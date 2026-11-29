@@ -92,13 +92,19 @@ def _unique_dir(base):
     return p
 
 
+_SAFE_TICKER = re.compile(r'^[A-Za-z]{1,5}([.-][A-Za-z])?$')   # same shape the on-demand path accepts; keeps tickers out of path tricks
+
+
 def archive(eval_dir, ledger_dir, date, kind, run_id, rows, meta, extract=None):
     extract = extract or _ep.extract
     eval_dir, ledger_dir = pathlib.Path(eval_dir), pathlib.Path(ledger_dir)
     run = _unique_dir(ledger_dir / 'runs' / date / run_id)
-    ok, failed, history = [], [], []
+    ok, failed, rejected, history = [], [], [], []
     for row in rows:
         t = row['ticker']
+        if not isinstance(t, str) or not _SAFE_TICKER.match(t):
+            rejected.append(t)
+            continue
         log = next(iter(sorted(eval_dir.glob(f'{t}-*.log'))), None)
         layers = {}
         if log:
@@ -110,7 +116,7 @@ def archive(eval_dir, ledger_dir, date, kind, run_id, rows, meta, extract=None):
         history.append({**row, 'date': date, 'run_id': run.name, 'kind': kind, 'layer_verdicts': verdicts,
                         'archived': bool(layers), **{k: v for k, v in meta.items() if k not in row}})
     manifest = {'run_id': run.name, 'kind': kind, 'date': date, 'archived_at': datetime.datetime.now().isoformat(timespec='seconds'),
-                'git_sha': _git_sha(), 'tickers_ok': ok, 'tickers_failed': failed, 'meta': meta}
+                'git_sha': _git_sha(), 'tickers_ok': ok, 'tickers_failed': failed, 'tickers_rejected': rejected, 'meta': meta}
     (run / 'manifest.json').write_text(json.dumps(manifest, indent=1, ensure_ascii=False), encoding='utf-8')
     ledger_dir.mkdir(parents=True, exist_ok=True)
     with open(ledger_dir / 'history.jsonl', 'a', encoding='utf-8') as fh:   # append only, never rewritten

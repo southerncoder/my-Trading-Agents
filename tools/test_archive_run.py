@@ -94,6 +94,18 @@ class Archive(unittest.TestCase):
         hist = [json.loads(l) for l in (self.ledger / 'history.jsonl').read_text(encoding='utf-8').splitlines()]
         self.assertEqual({h['ticker'] for h in hist}, {'AAA', 'BBB'})  # failures are stored too
 
+    def test_unsafe_ticker_is_rejected_and_nothing_is_written_outside_the_run(self):
+        rows = [{'ticker': '../../evil'}, {'ticker': 'a/b'}, {'ticker': 'AAA'}]
+        run = ar.archive(eval_dir=self.eval, ledger_dir=self.ledger, date='2026-11-30', kind='nightly', run_id='r4',
+                         rows=rows, meta={}, extract=lambda p: {'market': 'VERDICT: BULLISH; CONFIDENCE: 8'})
+        m = json.loads((run / 'manifest.json').read_text(encoding='utf-8'))
+        self.assertEqual(m['tickers_rejected'], ['../../evil', 'a/b'])
+        self.assertEqual(m['tickers_ok'], ['AAA'])
+        self.assertEqual(sorted(f.name for f in run.iterdir()), ['AAA.json', 'AAA.log.gz', 'manifest.json'])
+        self.assertFalse((self.ledger / 'evil.json').exists())
+        hist = [json.loads(l) for l in (self.ledger / 'history.jsonl').read_text(encoding='utf-8').splitlines()]
+        self.assertEqual([h['ticker'] for h in hist], ['AAA'])
+
 
 if __name__ == '__main__':
     unittest.main()

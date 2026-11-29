@@ -53,7 +53,16 @@ export function analysisRouter(deps: ServiceDeps): Router {
     const exclude = new Set([...busy, ...(deps.watchlist?.() ?? []).map((t) => t.toUpperCase())])
     const [ticker] = drawRandom(universe, 1, `${Date.now()}-${Math.random()}`, exclude)
     if (!ticker) throw new UserError('Every stock on the list is already on your watchlist or being analysed.', 409)
-    const id = await requestAnalysis(pool, { ticker, reason: 'random_draw' })
+    let id: number | null
+    try {
+      id = await requestAnalysis(pool, { ticker, reason: 'random_draw' })
+    } catch (e) {
+      // Another click won the race for the single live random slot (analysis_requests_one_random_live): hand back that one.
+      if ((e as { code?: string }).code !== '23505') throw e
+      const winner = (await pool.query(`SELECT * FROM analysis_requests WHERE reason = 'random_draw' AND status IN ('queued','running') ORDER BY id LIMIT 1`)).rows[0]
+      if (!winner) throw new UserError('That stock was just queued by someone else. Try again.', 409)
+      return ok(res, winner)
+    }
     if (!id) throw new UserError('That stock was just queued by someone else. Try again.', 409)
     ok(res, (await pool.query('SELECT * FROM analysis_requests WHERE id = $1', [id])).rows[0], 201)
   }))
@@ -61,8 +70,9 @@ export function analysisRouter(deps: ServiceDeps): Router {
   /** The host worker takes the oldest queued request. Lost runs are failed first so they do not block a ticker. */
   r.post('/analysis-requests/claim', h(async (_req, res) => {
     await pool.query(
-      `UPDATE analysis_requests SET status = 'failed', finished_at = now(), error = 'no result within ${STALE_RUNNING_MINUTES} minutes'
-       WHERE status = 'running' AND started_at < now() - interval '${STALE_RUNNING_MINUTES} minutes'`,
+      `UPDATE analysis_requests SET status = 'failed', finished_at = now(), error = $2
+       WHERE status = 'running' AND started_at < now() - make_interval(mins => $1::int)`,
+      [STALE_RUNNING_MINUTES, `no result within ${STALE_RUNNING_MINUTES} minutes`],
     )
     const { rows } = await pool.query(
       `UPDATE analysis_requests SET status = 'running', started_at = now()

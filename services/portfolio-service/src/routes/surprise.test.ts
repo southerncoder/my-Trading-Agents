@@ -59,3 +59,38 @@ describe('Surprise me: an analysis of a randomly drawn stock', () => {
     expect(await api.post('/analysis-requests/random')).toMatchObject({ status: 409 })
   })
 })
+
+describe('Surprise me: races and lost runs', () => {
+  let db: Awaited<ReturnType<typeof testDb>>
+  let api: Awaited<ReturnType<typeof serve>>
+  beforeAll(async () => {
+    db = await testDb()
+    const deps: ServiceDeps = { pool: db.pool, market, ledgerPath: 'none', watchlist: () => [], universe: () => ['AAA', 'BBB', 'CCC', 'DDD', 'EEE', 'FFF'] }
+    api = await serve(createApp({ pool: db.pool, routers: buildRouters(deps) }))
+  })
+  afterAll(async () => {
+    await api.close()
+    await db.drop()
+  })
+
+  it('two clicks at the same moment queue exactly one random analysis, and both get that one back', async () => {
+    const [a, b] = await Promise.all([api.post('/analysis-requests/random'), api.post('/analysis-requests/random')])
+    expect([a.status, b.status].sort()).toEqual([200, 201])
+    expect((a.data as { id: number }).id).toBe((b.data as { id: number }).id)
+    const live = await db.pool.query(`SELECT count(*)::int AS n FROM analysis_requests WHERE reason = 'random_draw' AND status IN ('queued','running')`)
+    expect(live.rows[0].n).toBe(1)
+  })
+
+  it('a run that has been going longer than 45 minutes is failed on the next claim, a recent one is left alone', async () => {
+    await db.pool.query(`UPDATE analysis_requests SET status = 'failed', finished_at = now() WHERE status IN ('queued','running')`)
+    await db.pool.query(
+      `INSERT INTO analysis_requests (ticker, reason, status, started_at) VALUES ('OLD1','on_demand','running', now() - interval '46 minutes'), ('NEW1','on_demand','running', now() - interval '10 minutes')`,
+    )
+    expect((await api.post('/analysis-requests/claim')).data).toBeNull()
+    const { rows } = await db.pool.query(`SELECT ticker, status, error FROM analysis_requests WHERE ticker IN ('OLD1','NEW1') ORDER BY ticker`)
+    expect(rows).toEqual([
+      { ticker: 'NEW1', status: 'running', error: null },
+      { ticker: 'OLD1', status: 'failed', error: 'no result within 45 minutes' },
+    ])
+  })
+})
