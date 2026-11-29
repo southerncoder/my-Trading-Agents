@@ -74,10 +74,22 @@ never in scripts or code. Local models need a server (Ollama or LM Studio); rais
 
 - `data/ledger/decisions.jsonl` and `history.jsonl` are the tracked, append-only record of every call.
 - `data/ledger/runs/<date>/<run_id>/` holds the full per-run archive (about 1 MB a night). It is gitignored, so back it up:
-  `.\tools\backup-ledger-runs.ps1` copies it to a second disk without ever deleting. Set the destination with
-  `-Destination <path>` or the `TA_BACKUP_DIR` environment variable.
+  `.\tools\backup-ledger-runs.ps1` copies it to a second disk without ever deleting. The default
+  destination is a sibling folder `my-Trading-Agents-ledger-backup` next to the repo; set another with `-Destination <path>`
+  or the `TA_BACKUP_DIR` environment variable (ideally a different disk).
 - `.\tools\score-ledger.ps1` scores past calls against what the price did next (needs a few weeks of nights).
 - `logs/` is gitignored.
+- The two ledger files are tracked, so they grow in git history every night and make every call public. If you do not want
+  that, add them to `.gitignore` and rely on the backup instead.
+
+## Data sources, terms and privacy
+
+- **Provider terms.** Prices come from Yahoo Finance through an unofficial route, plus BLS and Federal Reserve data, news
+  feeds and optional Reddit sentiment. This suits personal use; you are responsible for each provider's terms and rate
+  limits when you run it.
+- **Logos.** Your browser fetches company logos from Simple Icons and DuckDuckGo favicons, which tells those sites which
+  tickers you view. Build the frontend with `VITE_REMOTE_LOGOS=off` to show lettered badges and make no third-party requests.
+- **Nothing leaves your machine otherwise** except the calls to the LLM provider and data sources you configure.
 
 ## Secrets
 
@@ -88,7 +100,7 @@ Compose, so nothing sensitive goes in a `.env` file or on a command line. See `t
 This is a public repository:
 - Create the files in an editor. Never paste a key into an issue, PR, chat or commit message.
 - Never commit anything from `docker/secrets/`, `.env*` (except the `*.example` templates), `.mcp.json` or `.claude/`.
-- The pre-commit hook scans for keys; install it (see [Git hooks](GIT-HOOKS.md)) and do not bypass it.
+- The pre-commit hook scans for keys; install it (`.\scripts\setup-hooks.ps1`, see [Git hooks](GIT-HOOKS.md)) and do not bypass it.
 - portfolio-service has no authentication because it listens on localhost only. Add auth before exposing it anywhere else.
 
 ## Development

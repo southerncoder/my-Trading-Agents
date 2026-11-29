@@ -1,0 +1,70 @@
+name: Web app CI
+
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'services/web-frontend/**', 'services/portfolio-service/**', '.github/workflows/web-app.yml' ]
+  pull_request:
+    branches: [ main ]
+    paths: [ 'services/web-frontend/**', 'services/portfolio-service/**', '.github/workflows/web-app.yml' ]
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '24'
+
+jobs:
+  web-frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/web-frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: services/web-frontend/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit -p .
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  portfolio-service:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/portfolio-service
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci-only-throwaway
+          POSTGRES_DB: ci
+        ports: [ '5432:5432' ]
+        options: >-
+          --health-cmd "pg_isready -U ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Throwaway credentials for the disposable CI database only.
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGUSER: ci
+      PGPASSWORD: ci-only-throwaway
+      PGDATABASE: ci
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: services/portfolio-service/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit -p .
+      - run: npm test

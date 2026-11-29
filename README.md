@@ -6,6 +6,8 @@
 	<sub>Originally created by Tauric Research</sub>
 </p>
 
+> **Paper trading and analysis only. Nothing here places real orders, and nothing is investment advice.**
+
 **Production-Ready TypeScript Multi-Agent LLM Trading Framework** with enterprise memory system, multi-provider data integration, and comprehensive social sentiment analysis.
 
 ## 🎯 Current Status: **Production Ready** ✅
@@ -213,54 +215,6 @@ graph TB
 - [docs/DOCKER-README.md](docs/DOCKER-README.md) - Docker deployment guide
 - [docs/FEATURE-FLAGS.md](docs/FEATURE-FLAGS.md) - Feature flag system
 
-## 🔁 Recent changes (branch: add-kiro)
-
-This branch contains repository hygiene and secrets-migration improvements plus local contributor safeguards. The diagram below shows the new artifacts and how they relate to runtime secrets and the local pre-commit enforcement.
-
-```mermaid
-flowchart TB
-    Dev[Developer/Contributor]
-    PreCommit[.pre-commit-config.yaml]
-    LocalHook[scripts/hooks/pre-commit<br/>(bash / PowerShell)]
-    SetupHooks[scripts/setup-hooks.sh / .ps1]
-    Tools[tools/]
-    Migrate[tools/migrate-secrets.sh \n tools/migrate-secrets.ps1]
-    Replace[tools/replace-candidates.json]
-    SecretsDir[docker/secrets/ (gitignored)]
-    Zep[services/zep_graphiti]
-    MEM[Zep Graphiti Memory]
-    NEO[(Neo4j DB)]
-    CI[gitleaks / CI scan]
-
-    Dev -->|installs| SetupHooks
-    Dev -->|commits| PreCommit
-    PreCommit --> LocalHook
-    LocalHook -->|blocks tokens| Dev
-    PreCommit --> CI
-
-    Tools --> Migrate
-    Tools --> Replace
-    Migrate --> SecretsDir
-    SecretsDir --> Zep
-    Zep --> MEM
-    MEM --> NEO
-    CI -.->|scan on push| Replace
-
-    classDef infra fill:#e8f5e8,stroke:#388e3c
-    classDef scripts fill:#fff3e0,stroke:#f57c00
-    classDef tools fill:#f3e5f5,stroke:#7b1fa2
-
-    class SetupHooks,LocalHook,PreCommit scripts
-    class Tools,Migrate,Replace tools
-    class Zep,MEM,NEO infra
-```
-
-Short summary:
-- Added `.pre-commit-config.yaml` and lightweight staged-file hooks in `scripts/hooks/` (bash + PowerShell) to block accidental tokens during commits.
-- Consolidated migration helpers to `tools/` and deduped `tools/replace-candidates.json` (sanitized). The canonical migration scripts live in `tools/` (PowerShell + shell variants).
-- Hardened `docker/secrets/.gitignore` so helper scripts are not stored in the secrets directory. Runtime secret files remain gitignored and are populated by the migration helpers.
-- CI-level scanning (gitleaks) should continue to run on pushes; local hooks provide quick feedback for contributors.
-
 ### Development Planning
 - [docs/todos/LEARNING-SYSTEM.md](docs/todos/LEARNING-SYSTEM.md) - Learning system documentation
 - [docs/todos/MARKET_DATA_PROVIDER_OPTIONS.md](docs/todos/MARKET_DATA_PROVIDER_OPTIONS.md) - Market data providers
@@ -304,6 +258,8 @@ npx vite-node examples/learning-market-analyst-integration.ts
 ```
 
 ## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md) (report vulnerabilities privately). Short version:
 
 1. **File Organization**: Use component-based folder structure (see [.github/copilot-instructions.md](.github/copilot-instructions.md))
 2. **Security**: Never commit real credentials, IPs, or sensitive information (see [docs/GIT-HOOKS.md](docs/GIT-HOOKS.md))

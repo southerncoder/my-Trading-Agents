@@ -8,7 +8,9 @@ import { badgeColor, faviconUrl, simpleIconSlug, simpleIconUrl } from './brand'
  */
 export function BrandIcon({ ticker, size = 20, className = '' }: { ticker: string; size?: number; className?: string }) {
   const brand = useBrand(ticker)
-  const sources = [
+  // Logos come from third-party sites, which see which tickers you view. Build with VITE_REMOTE_LOGOS=off to use lettered badges only.
+  const remote = import.meta.env.VITE_REMOTE_LOGOS !== 'off'
+  const sources = !remote ? [] : [
     ...(brand?.name ? [simpleIconUrl(simpleIconSlug(brand.name))] : []),
     ...(brand?.domain ? [faviconUrl(brand.domain)] : []),
   ]

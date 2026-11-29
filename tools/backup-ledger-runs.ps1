@@ -4,10 +4,10 @@
   so a mistake in the source can never remove what was already backed up.
 .EXAMPLE
   .\tools\backup-ledger-runs.ps1
-  .\tools\backup-ledger-runs.ps1 -Destination 'E:\Backups\ta-ledger'
+  .\tools\backup-ledger-runs.ps1 -Destination 'D:\path\to\second-disk\ledger'
 #>
 param(
-  [string]$Destination = $(if ($env:TA_BACKUP_DIR) { $env:TA_BACKUP_DIR } else { 'F:\Backups\my-Trading-Agents\ledger' })
+  [string]$Destination = $(if ($env:TA_BACKUP_DIR) { $env:TA_BACKUP_DIR } else { Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) 'my-Trading-Agents-ledger-backup' })
 )
 $ErrorActionPreference = 'Continue'
 $root = Split-Path $PSScriptRoot -Parent

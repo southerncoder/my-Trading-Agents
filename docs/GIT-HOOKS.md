@@ -28,7 +28,7 @@ The TradingAgents repository uses Git hooks to enforce security best practices a
 - GitHub Tokens (`ghp_*`, `gho_*`)
 - Generic hex strings (potential secrets)
 
-**Installing:** the hooks are not tracked by git. Copy `scripts/hooks/pre-commit` and `scripts/hooks/pre-commit.ps1` into `.git/hooks/` (and `chmod +x` on Unix).
+**Installing:** the hooks are not tracked by git. Run `.\scripts\setup-hooks.ps1` (Windows) or `scripts/setup-hooks.sh` (Unix); they copy `scripts/hooks/*` into `.git/hooks/`.
 
 ### 2. Commit-msg Hook
 **Location:** `.git/hooks/commit-msg`
