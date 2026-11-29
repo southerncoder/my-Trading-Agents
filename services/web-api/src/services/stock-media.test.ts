@@ -13,6 +13,21 @@ describe('titleFromUrl', () => {
   it('falls back to the site name', () => {
     expect(titleFromUrl('https://example.com/a/1')).toBe('example.com')
   })
+  it('never passes an opaque code or video id off as a headline', () => {
+    const gnews = 'https://news.google.com/rss/articles/CBMirgFBVV95cUxOT0k0WHNmMTlENGVHajBYaG96VUxkcmN1d2RrcHEtbG13RlFFN3dmSzNGNnNGVW9a?oc=5'
+    expect(titleFromUrl(gnews)).toBe('Google News story (headline not available)')
+    expect(titleFromUrl('https://youtu.be/4xTZe0wK3mE')).toBe('Video on YouTube (title not available)')
+    expect(titleFromUrl('https://www.youtube.com/watch?v=4xTZe0wK3mE')).toBe('Video on YouTube (title not available)')
+    expect(titleFromUrl('https://x.com/udderbruva/status/2126338157314531592')).toBe('Post on X (text not available)')
+    expect(titleFromUrl('https://twitter.com/someone/status/123456789012')).toBe('Post on X (text not available)')
+  })
+  it('still reads real slugs on sites that also host opaque links', () => {
+    expect(titleFromUrl('https://www.youtube.com/watch/kraft-heinz-split-explained-in-five-minutes')).toBe('Kraft heinz split explained in five minutes')
+    expect(titleFromUrl('https://news.google.com/stories/kraft-heinz-breakup-what-investors-should-know')).toBe('Kraft heinz breakup what investors should know')
+  })
+  it('treats a single long mixed-case token on any site as a code, not words', () => {
+    expect(titleFromUrl('https://example.com/a/Zk3Qp9TnR2xLw8VbY4')).toBe('example.com')
+  })
 })
 
 describe('pickArticles', () => {

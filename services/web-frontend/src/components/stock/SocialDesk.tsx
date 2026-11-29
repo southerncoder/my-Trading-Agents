@@ -167,7 +167,7 @@ export function SocialDesk({ media, loading, ticker, company, social, date }: { 
                     )
                   })}
                 </ul>
-                <p className="np-sans np-muted mt-1 text-xs">▲ upbeat ▼ downbeat ● neutral for {ticker}, as SentiSense read it. Titles come from the link addresses.</p>
+                <p className="np-sans np-muted mt-1 text-xs">▲ upbeat ▼ downbeat ● neutral for {ticker}, as SentiSense read it. SentiSense sends no headlines, so each title is read from the link address; links with no readable address (Google News, posts, videos) get a plain label and still open the original.</p>
               </div>
             )}
 

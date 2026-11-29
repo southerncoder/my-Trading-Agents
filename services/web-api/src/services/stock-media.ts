@@ -61,7 +61,30 @@ export function domainOf(url: string): string {
   }
 }
 
-/** "as-tech-stocks-crash-is-berkshire-a-safe-haven" -> "As tech stocks crash is berkshire a safe haven". */
+/** A word as it appears in a readable slug: "stocks", "Berkshire", "MindControl". Random codes ("FBVV95cUx") are not. */
+const WORDLIKE = /^(?:[A-Z]?[a-z]+)(?:[A-Z][a-z]+)*$|^\d{1,4}$/
+
+/** True when most of the pieces look like words, so a link's slug can stand in for a headline. */
+function readable(words: string): boolean {
+  const tokens = words.split(' ').filter(Boolean)
+  if (tokens.length === 0) return false
+  if (tokens.length === 1) return /^[a-z]{8,}$/.test(tokens[0])
+  return tokens.filter((t) => WORDLIKE.test(t)).length / tokens.length >= 0.7
+}
+
+/** What to call a link that has no readable slug: say what kind of thing it is instead of showing a code. */
+function opaqueLabel(url: string): string {
+  const host = domainOf(url)
+  if (host === 'news.google.com') return 'Google News story (headline not available)'
+  if (host === 'youtu.be' || host === 'youtube.com' || host.endsWith('.youtube.com')) return 'Video on YouTube (title not available)'
+  if (host === 'x.com' || host === 'twitter.com') return 'Post on X (text not available)'
+  return host
+}
+
+/**
+ * "as-tech-stocks-crash-is-berkshire-a-safe-haven" -> "As tech stocks crash is berkshire a safe haven".
+ * Links with no readable slug (Google News codes, video ids, social posts) get a plain label, never the code.
+ */
 export function titleFromUrl(url: string): string {
   let path: string
   try {
@@ -71,13 +94,19 @@ export function titleFromUrl(url: string): string {
   }
   const parts = path.split('/').filter(Boolean)
   const slug = [...parts].reverse().find((p) => /[a-z]{3,}[-_][a-z]{3,}/i.test(p)) ?? parts[parts.length - 1] ?? ''
-  const words = decodeURIComponent(slug)
+  let decoded = slug
+  try {
+    decoded = decodeURIComponent(slug)
+  } catch {
+    /* keep the raw slug */
+  }
+  const words = decoded
     .replace(/\.(html?|php|aspx?)$/i, '')
     .replace(/[-_]+/g, ' ')
     .replace(/\b[0-9a-f]{8,}\b|\b\d{5,}\b/gi, '')
     .replace(/\s+/g, ' ')
     .trim()
-  if (words.length < 8) return domainOf(url)
+  if (words.length < 8 || !readable(words)) return opaqueLabel(url)
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
