@@ -14,6 +14,7 @@ import path from 'path';
 export type Vendor = 'finnhub' | 'alpha-vantage' | 'marketstack' | 'tiingo';
 
 export interface QuotaRule {
+  perHour?: number;
   perDay?: number;
   perMonth?: number;
 }
@@ -22,8 +23,9 @@ export const VENDOR_QUOTAS: Record<Vendor, QuotaRule> = {
   finnhub: { perDay: 1500 },
   'alpha-vantage': { perDay: 20 },
   marketstack: { perDay: 6, perMonth: 90 },
-  // Free plan: 1,000 requests a day, 50 an hour, 500 distinct symbols a month.
-  tiingo: { perDay: 400 },
+  // Free plan: 1,000 requests a day, 50 an hour, 500 distinct symbols a month. The hourly cap is the one a night's
+  // burst of analyses hits first, so it is counted too, a little under the real limit.
+  tiingo: { perHour: 40, perDay: 400 },
 };
 
 interface Counter {
@@ -31,7 +33,10 @@ interface Counter {
   dayCount: number;
   month: string;
   monthCount: number;
-  /** Set when the vendor refused (quota used up, key rejected, plan too small): no calls until this date. */
+  /** The UTC hour (YYYY-MM-DDTHH) the hourly count belongs to. */
+  hour?: string;
+  hourCount?: number;
+  /** Set when the vendor refused (quota used up, key rejected, plan too small): no calls until this date or time. */
   blockedUntil?: string;
   blockReason?: string;
 }
@@ -86,6 +91,11 @@ export class VendorStore {
       c.month = today.slice(0, 7);
       c.monthCount = 0;
     }
+    const hour = this.now().toISOString().slice(0, 13);
+    if (c.hour !== hour) {
+      c.hour = hour;
+      c.hourCount = 0;
+    }
     return c;
   }
 
@@ -99,8 +109,10 @@ export class VendorStore {
   refusal(vendor: Vendor, calls = 1): string | undefined {
     const c = this.counter(vendor);
     const today = utcDay(this.now());
-    if (c.blockedUntil && today < c.blockedUntil) return c.blockReason ?? 'paused after the provider refused';
+    // blockedUntil is a date (YYYY-MM-DD) or, for an hourly pause, a full timestamp; both compare as text.
+    if (c.blockedUntil && this.now().toISOString() < c.blockedUntil) return c.blockReason ?? 'paused after the provider refused';
     const q = this.quotas[vendor];
+    if (q.perHour !== undefined && (c.hourCount ?? 0) + calls > q.perHour) return `hourly budget of ${q.perHour} calls used`;
     if (q.perDay !== undefined && c.dayCount + calls > q.perDay) return `daily budget of ${q.perDay} calls used`;
     if (q.perMonth !== undefined && c.monthCount + calls > q.perMonth) return `monthly budget of ${q.perMonth} calls used`;
     return undefined;
@@ -112,20 +124,23 @@ export class VendorStore {
     const c = this.counter(vendor);
     c.dayCount += calls;
     c.monthCount += calls;
+    c.hourCount = (c.hourCount ?? 0) + calls;
     delete c.blockedUntil;
     delete c.blockReason;
     this.saveCounter(vendor, c);
     return true;
   }
 
-  /** Stop calling a vendor until tomorrow, or until next month for a monthly limit. */
-  block(vendor: Vendor, until: 'day' | 'month', reason: string): void {
+  /** Stop calling a vendor until the next hour, tomorrow, or next month for a monthly limit. */
+  block(vendor: Vendor, until: 'hour' | 'day' | 'month', reason: string): void {
     const c = this.counter(vendor);
     const d = this.now();
-    const next = until === 'day'
-      ? new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1))
-      : new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1));
-    c.blockedUntil = utcDay(next);
+    const next = until === 'hour'
+      ? new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours() + 1))
+      : until === 'day'
+        ? new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1))
+        : new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1));
+    c.blockedUntil = until === 'hour' ? next.toISOString() : utcDay(next);
     c.blockReason = reason;
     this.saveCounter(vendor, c);
   }

@@ -68,7 +68,7 @@ const big = (n: number | undefined) =>
   n === undefined ? 'n/a' : n >= 1e12 ? `${(n / 1e12).toFixed(2)}T` : n >= 1e9 ? `${(n / 1e9).toFixed(1)}B` : `${(n / 1e6).toFixed(0)}M`;
 
 /** A refusal from the vendor that should pause it, or undefined. */
-function refusalOf(vendor: Vendor, status: number, body: any): { until: 'day' | 'month'; reason: string } | undefined {
+function refusalOf(vendor: Vendor, status: number, body: any): { until: 'hour' | 'day' | 'month'; reason: string } | undefined {
   if (status === 401 || status === 403) return { until: 'day', reason: `key rejected (${status})` };
   if (vendor === 'marketstack') {
     const code = String(body?.error?.code ?? '');
@@ -84,7 +84,8 @@ function refusalOf(vendor: Vendor, status: number, body: any): { until: 'day' | 
   }
   if (vendor === 'tiingo') {
     const text = typeof body === 'string' ? body : String(body?.detail ?? '');
-    if (/request allocation|run over/i.test(text)) return { until: 'day', reason: 'hourly or daily request limit reached' };
+    if (/hourly/i.test(text) && /request allocation|run over/i.test(text)) return { until: 'hour', reason: 'hourly request limit reached' };
+    if (/request allocation|run over/i.test(text)) return { until: 'day', reason: 'daily request limit reached' };
     if (/invalid token/i.test(text)) return { until: 'day', reason: 'key rejected' };
   }
   if (status === 429) return { until: 'day', reason: 'rate limited (429)' };

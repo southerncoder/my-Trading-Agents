@@ -1,4 +1,4 @@
-import express from "express";
+﻿import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import winston from "winston";
@@ -21,6 +21,7 @@ loadSecrets();
 
 import { mergeArticles } from "./utils/merge-articles.js";
 import { filterRelevant, financialQuery, lookupCompanyName } from "./utils/relevance.js";
+import { gatherUntilEnough, newsCacheTtl } from "./utils/gather.js";
 
 // Dynamically import provider modules AFTER environment and secrets are loaded
 const { default: BraveNewsProvider } = await import("./providers/brave-news.js");
@@ -496,15 +497,26 @@ app.get("/api/financial-news/:symbol", async (req, res) => {
     // Ask every configured provider at once and merge what comes back, so one provider's
     // blind spots (Brave rate limits, NewsAPI returning nothing for large caps) do not hide stories.
     // Which providers run is configurable; SerpAPI is metered, so it is off by default.
-    const wanted = (process.env.FINANCIAL_NEWS_PROVIDERS || "brave-news,google-news,newsapi,tavily")
+    // Asked in this order, one after another, and the rest are skipped once the page is full: Google News
+    // (free) first, then the metered ones.
+    const wanted = (process.env.FINANCIAL_NEWS_PROVIDERS || "google-news,brave-news,tavily,newsapi")
       .split(",")
       .map((x) => x.trim())
       .filter(Boolean);
     // The company name drives both the search ("AT&T" stock, not "T stock") and the relevance filter.
     const company = await lookupCompanyName(symbol, process.env.YAHOO_FINANCE_URL);
     const params = { symbol, company, lookBackDays, pageSize };
-    const outcomes = await Promise.all(
-      wanted.map(async (provider) => {
+    const wantCount = Math.max(1, parseInt(pageSize) || 20);
+    const relevantSoFar = (outs) =>
+      filterRelevant(mergeArticles(outs.filter((o) => o.articles?.length), 200), {
+        symbol,
+        company,
+        lookBackDays: parseInt(lookBackDays) || 7,
+        maxUndated: 2,
+      }).articles.length >= wantCount;
+    const outcomes = await gatherUntilEnough(
+      wanted,
+      async (provider) => {
         try {
           if (!(await checkProviderHealth(provider))) return { provider, skipped: "unhealthy" };
           let attempt;
@@ -523,9 +535,9 @@ app.get("/api/financial-news/:symbol", async (req, res) => {
           logger.warn(`Provider ${provider} failed for financial news`, { symbol, error: error.message });
           return { provider, error: error.message };
         }
-      })
+      },
+      relevantSoFar,
     );
-    const wantCount = Math.max(1, parseInt(pageSize) || 20);
     // Merge wide first, then drop off-topic and stale items, then trim: filtering after the trim would
     // leave short pages whenever the newest items are junk.
     const widened = mergeArticles(outcomes.filter((o) => o.articles?.length), 200);
@@ -540,6 +552,7 @@ app.get("/api/financial-news/:symbol", async (req, res) => {
       used: outcomes.filter((o) => o.articles?.length).map((o) => ({ name: o.provider, articles: o.articles.length })),
       empty: outcomes.filter((o) => o.articles && !o.articles.length).map((o) => o.provider),
       skipped: outcomes.filter((o) => o.skipped).map((o) => o.provider),
+      skippedBecause: outcomes.filter((o) => o.skipped).map((o) => `${o.provider}: ${o.skipped}`),
       failed: outcomes.filter((o) => o.error).map((o) => ({ name: o.provider, error: o.error })),
       filtered: filterStats,
     };
@@ -547,8 +560,12 @@ app.get("/api/financial-news/:symbol", async (req, res) => {
     const usedProvider = providerReport.used.map((u) => u.name).join("+") || null;
 
     if (!result) {
-      // Every provider failed or was empty: report empty, but do not cache it.
-      return res.json({ status: "success", provider: null, providers: providerReport, data: { articles: [] } });
+      const emptyResponse = { status: "success", provider: null, providers: providerReport, data: { articles: [] } };
+      // Nothing relevant: remember that for a while so the same four searches are not repeated on every visit,
+      // but not when every provider failed (that may be a passing fault).
+      const allFailed = outcomes.length > 0 && outcomes.every((o) => o.error || o.skipped === "unhealthy");
+      if (!allFailed) cache.set(cacheKey, emptyResponse, newsCacheTtl(0));
+      return res.json(emptyResponse);
     }
 
     const response = {
@@ -559,7 +576,7 @@ app.get("/api/financial-news/:symbol", async (req, res) => {
     };
 
     // Cache the result
-    cache.set(cacheKey, response);
+    cache.set(cacheKey, response, newsCacheTtl(merged.length));
 
     logger.info("Financial news fetched successfully", {
       symbol,

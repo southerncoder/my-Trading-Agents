@@ -147,6 +147,47 @@ async function main() {
     check('tiingo limit pauses', a.line.includes('request limit reached') && lim.calls.length === 1, { a, calls: lim.calls.length });
   }
 
+  // Tiingo's free plan allows 50 requests an hour as well as 1,000 a day: an hourly budget, and an hourly refusal
+  // pauses only until the next hour (not the rest of the night).
+  {
+    const bars = (closes: number[]) => closes.map((c, i) => ({ date: ['2026-11-24', '2026-11-25'][i] as string, open: c, high: c, low: c, close: c }));
+    let t = new Date('2026-11-25T22:10:00Z');
+    const clock = () => t;
+    const f = fake([[/tiingo/, 200, [{ date: '2026-11-24T00:00:00.000Z', close: 70 }, { date: '2026-11-25T00:00:00.000Z', close: 70 }]]]);
+    const store = new VendorStore(fs.mkdtempSync(path.join(os.tmpdir(), 'vendor-')), clock, {
+      finnhub: {}, 'alpha-vantage': {}, marketstack: {}, tiingo: { perDay: 400, perHour: 2 },
+    });
+    const deps = { getJson: f.getJson, store, now: clock, env: { TIINGO_API_KEY: 'k4' } };
+    await tiingoCheck('AAA', today, bars([70, 70]), deps);
+    await tiingoCheck('BBB', today, bars([70, 70]), deps);
+    const third = await tiingoCheck('CCC', today, bars([70, 70]), deps);
+    check('tiingo hourly budget stops the third call', f.calls.length === 2 && third.status === 'unavailable' && /hourly budget of 2/.test(third.line), { calls: f.calls.length, third });
+    t = new Date('2026-11-25T23:01:00Z');
+    const later = await tiingoCheck('CCC', today, bars([70, 70]), deps);
+    check('tiingo budget returns the next hour', f.calls.length === 3 && later.status === 'match', { calls: f.calls.length, later });
+
+    t = new Date('2026-11-25T22:10:00Z');
+    const lim = fake([[/tiingo/, 429, 'You have run over your hourly request allocation.']]);
+    const s2 = new VendorStore(fs.mkdtempSync(path.join(os.tmpdir(), 'vendor-')), clock);
+    const d2 = { getJson: lim.getJson, store: s2, now: clock, env: { TIINGO_API_KEY: 'k4' } };
+    await tiingoCheck('KO', today, bars([70, 70]), d2);
+    t = new Date('2026-11-25T22:40:00Z');
+    await tiingoCheck('PG', today, bars([70, 70]), d2);
+    check('hourly refusal still paused within the hour', lim.calls.length === 1, lim.calls.length);
+    t = new Date('2026-11-25T23:01:00Z');
+    await tiingoCheck('PG', today, bars([70, 70]), d2);
+    check('hourly refusal lifts at the next hour', lim.calls.length === 2, lim.calls.length);
+
+    const day = fake([[/tiingo/, 429, 'You have run over your daily request allocation.']]);
+    t = new Date('2026-11-25T22:10:00Z');
+    const s3 = new VendorStore(fs.mkdtempSync(path.join(os.tmpdir(), 'vendor-')), clock);
+    const d3 = { getJson: day.getJson, store: s3, now: clock, env: { TIINGO_API_KEY: 'k4' } };
+    await tiingoCheck('KO', today, bars([70, 70]), d3);
+    t = new Date('2026-11-25T23:30:00Z');
+    await tiingoCheck('PG', today, bars([70, 70]), d3);
+    check('daily refusal still lasts until tomorrow', day.calls.length === 1, day.calls.length);
+  }
+
   if (failures.length) {
     console.error('❌ Vendor blocks:\n  ' + failures.join('\n  '));
     process.exit(1);
