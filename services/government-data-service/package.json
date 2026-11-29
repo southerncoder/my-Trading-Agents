@@ -34,7 +34,7 @@
     "eslint": "^10.14.0",
     "native-typescript": "npm:typescript@^7.0.2",
     "tsx": "^4.19.2",
-    "typescript": "^6.0.3",
+    "typescript": "^7.0.2",
     "vitest": "^5.1.0"
   },
   "keywords": [
