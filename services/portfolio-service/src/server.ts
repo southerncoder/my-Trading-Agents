@@ -1,5 +1,5 @@
 import { createApp } from './app.js'
-import { reviewModelFrom, watchlistFrom } from './config.js'
+import { reviewModelFrom, universeFrom, watchlistFrom } from './config.js'
 import { createPool, dbConfig } from './db/pool.js'
 import { migrate } from './db/migrate.js'
 import { createYahoo } from './market/yahoo.js'
@@ -40,6 +40,7 @@ async function main() {
     ollamaUrl: process.env.OLLAMA_URL ?? 'http://host.docker.internal:11434',
     reviewModel: () => process.env.REVIEW_MODEL || reviewModelFrom(toolsDir),
     watchlist: () => watchlistFrom(toolsDir),
+    universe: () => universeFrom(toolsDir),
   })
   const app = createApp({ pool, routers })
   app.listen(port, () => console.log(`[portfolio-service] listening on ${port}`))
@@ -49,3 +50,4 @@ main().catch((e) => {
   console.error('[portfolio-service] failed to start:', e)
   process.exit(1)
 })
+

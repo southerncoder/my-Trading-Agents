@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupStages, rewardRisk } from './analysisStages'
+import { groupId, groupStages, pageIndex, rewardRisk } from './analysisStages'
 
 describe('groupStages', () => {
   const full = {
@@ -45,5 +45,24 @@ describe('rewardRisk', () => {
     expect(rewardRisk(null, 95, 110)).toBeNull()
     expect(rewardRisk(100, null, 110)).toBeNull()
     expect(rewardRisk(100, 100, 110)).toBeNull()
+  })
+})
+
+describe('pageIndex (the sticky "on this page" list)', () => {
+  const groups = groupStages({ market: 'm', bull: 'b', pm: 'p' })
+  it('lists the plan, the review when there is one, then each analysis group in order', () => {
+    expect(pageIndex(groups, true).map((e) => e.label)).toEqual(['The plan', "Professor's review", 'The four analysts', 'The debate', 'The final call'])
+  })
+  it('leaves the review out when the call has none', () => {
+    expect(pageIndex(groups, false).map((e) => e.id)).not.toContain('review')
+  })
+  it('gives every entry a unique id that matches the group anchor', () => {
+    const ids = pageIndex(groups, true).map((e) => e.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(ids).toContain(groupId('The debate'))
+    expect(groupId('The debate')).toBe('group-the-debate')
+  })
+  it('still lists the plan when the full reports were not saved', () => {
+    expect(pageIndex([], false).map((e) => e.id)).toEqual(['plan'])
   })
 })

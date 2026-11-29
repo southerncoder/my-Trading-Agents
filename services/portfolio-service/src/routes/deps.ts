@@ -16,6 +16,8 @@ export interface ServiceDeps {
   reviewModel?: () => string | null
   /** Tickers already on the watchlist (excluded from screen and news picks). */
   watchlist?: () => string[]
+  /** Stocks the random picker draws from (tools/universe.json). */
+  universe?: () => string[]
   /** Replaceable LLM call for the weekly review (tests). */
   llm?: (model: string, system: string, user: string) => Promise<string>
   /** Replaceable fetch for the news service (tests). */
@@ -50,3 +52,4 @@ export async function quotePrice(deps: ServiceDeps, ticker: string): Promise<num
   if (!p || !(p > 0)) throw new UserError(`No price found for ${ticker}`, 404)
   return p
 }
+

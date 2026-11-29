@@ -64,3 +64,18 @@ export function rewardRisk(entry: number | null, walk: number | null, target: nu
   const reward = Math.abs(target - entry)
   return risk > 0 ? Math.round((reward / risk) * 10) / 10 : null
 }
+
+export interface IndexEntry {
+  id: string
+  label: string
+}
+export const groupId = (title: string) => `group-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`
+
+/** The sections of a pick page, in page order, for the sticky "on this page" list. */
+export function pageIndex(groups: StageGroup[], hasReview: boolean): IndexEntry[] {
+  return [
+    { id: 'plan', label: 'The plan' },
+    ...(hasReview ? [{ id: 'review', label: "Professor's review" }] : []),
+    ...groups.map((g) => ({ id: groupId(g.title), label: g.title })),
+  ]
+}

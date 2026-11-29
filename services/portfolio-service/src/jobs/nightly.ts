@@ -4,6 +4,7 @@ import { valuation } from '../domain/accounting.js'
 import { addDays, addTradingDays, tradingDaysBetween } from '../domain/calendar.js'
 import { callSaysExit, checkExit, isBigMove } from '../domain/exits.js'
 import { triggerFill } from '../domain/fills.js'
+import { drawRandom } from '../domain/random-draw.js'
 import { atr } from '../domain/indicators.js'
 import { riskAlerts, type Rules } from '../domain/risk.js'
 import { round, type Bar } from '../domain/types.js'
@@ -19,7 +20,18 @@ export interface NightlyDeps {
   pool: pg.Pool
   market: Market
   ledgerPath: string
+  /** Stocks the random control portfolio draws from; without it there is no random portfolio. */
+  universe?: () => string[]
+  /** Watchlist stocks, which the random draw leaves out (they are analysed anyway). */
+  watchlist?: () => string[]
+  /** Stocks drawn each night (default 5) and the days each is held (default 10). */
+  randomPerNight?: number
+  randomHoldDays?: number
 }
+
+export const RANDOM_NAME = 'Random picks (control)'
+const RANDOM_PER_NIGHT = 5
+const RANDOM_HOLD_DAYS = 10
 
 export const SHADOW_NAME = 'System picks (shadow)'
 const SHADOW_RULES: Partial<Rules> = { position_size: 2000, max_position_pct: 100, max_sector_pct: 100, max_open_positions: 500 }
@@ -34,6 +46,49 @@ export async function ensureShadow(pool: pg.Pool, date: string, spyClose: number
   const { rows } = await pool.query<{ id: number }>(`SELECT id FROM portfolios WHERE kind = 'shadow' AND NOT archived ORDER BY id LIMIT 1`)
   if (rows[0]) return getPortfolio(pool, rows[0].id)
   return createPortfolio(pool, { name: SHADOW_NAME, kind: 'shadow', startingCash: 100000, createdOn: date, rules: SHADOW_RULES, spyClose })
+}
+
+/**
+ * The random control portfolio: no calls, no stops or targets (stop 100% and target 1000% can never be reached),
+ * just equal-dollar buys of random stocks, each sold after a fixed hold. What the system's picks have to beat.
+ */
+export async function ensureRandom(pool: pg.Pool, date: string, spyClose: number | null, holdDays = RANDOM_HOLD_DAYS): Promise<PortfolioRow> {
+  const { rows } = await pool.query<{ id: number }>(`SELECT id FROM portfolios WHERE kind = 'random' AND NOT archived ORDER BY id LIMIT 1`)
+  if (rows[0]) return getPortfolio(pool, rows[0].id)
+  const rules: Partial<Rules> = { position_size: 2000, max_position_pct: 100, max_sector_pct: 100, max_open_positions: 500, stop_pct: 100, target_pct: 1000, max_hold_days: holdDays }
+  return createPortfolio(pool, { name: RANDOM_NAME, kind: 'random', startingCash: 100000, createdOn: date, rules, spyClose })
+}
+
+/** Tonight's random draw as market orders, drawn once per night (seeded by the date) and never for a stock already held, ordered or on the watchlist. */
+async function randomOpens(db: Db, p: PortfolioRow, date: string, deps: NightlyDeps, summary: Summary) {
+  const done = (await db.query(`SELECT 1 FROM orders WHERE portfolio_id = $1 AND created_on = $2 LIMIT 1`, [p.id, date])).rows[0]
+  if (done) return
+  const busy = (await db.query<{ ticker: string }>(
+    `SELECT ticker FROM positions WHERE portfolio_id = $1 AND status = 'open' UNION SELECT ticker FROM orders WHERE portfolio_id = $1 AND status = 'pending'`, [p.id],
+  )).rows.map((r) => r.ticker)
+  const exclude = new Set([...busy, ...(deps.watchlist?.() ?? []).map((t) => t.toUpperCase()), 'SPY'])
+  for (const ticker of drawRandom(deps.universe?.() ?? [], deps.randomPerNight ?? RANDOM_PER_NIGHT, date, exclude)) {
+    await db.query(
+      `INSERT INTO orders (portfolio_id, ticker, direction, intent, kind, amount, status, created_on, expires_on, source, note)
+       VALUES ($1,$2,'long','open','market',$3,'pending',$4,$5,'random','random: control draw')`,
+      [p.id, ticker, p.rules.position_size, date, addTradingDays(date, 3)],
+    )
+    summary.randomOrders++
+  }
+}
+
+/** Random positions are sold by the hold rule alone: no alerts, no re-analysis requests, no response to calls. */
+async function processRandomPositions(db: Db, p: PortfolioRow, h: History, lastChecked: string, date: string, summary: Summary) {
+  const { rows: open } = await db.query<PositionRow>(`SELECT * FROM positions WHERE portfolio_id = $1 AND status = 'open' ORDER BY id`, [p.id])
+  for (const pos of open) {
+    for (const bar of h.window(pos.ticker, later(lastChecked, pos.opened_on), date)) {
+      const hit = checkExit({ direction: pos.direction, stop: pos.stop_price, target: pos.target_price, holdUntil: pos.hold_until }, bar)
+      if (!hit) continue
+      await closeInTx(db, { portfolioId: p.id, positionId: pos.id, price: hit.price, date: bar.date, note: `random: ${hit.kind}` })
+      summary.randomClosed++
+      break
+    }
+  }
 }
 
 interface History {
@@ -342,6 +397,8 @@ interface Summary {
   shadowClosed: number
   baselineOrders: number
   baselineFills: number
+  randomOrders: number
+  randomClosed: number
   notes: string[]
   equity: Record<string, number>
 }
@@ -354,7 +411,7 @@ interface Summary {
 export async function runNightly(deps: NightlyDeps, date: string) {
   const { pool, market } = deps
   const run = (await pool.query<{ id: number }>(`INSERT INTO runs (kind, run_date) VALUES ('nightly', $1) RETURNING id`, [date])).rows[0].id
-  const summary: Summary = { candidates: 0, fills: 0, expired: 0, alerts: 0, shadowOpened: 0, shadowOrders: 0, shadowClosed: 0, baselineOrders: 0, baselineFills: 0, notes: [], equity: {} }
+  const summary: Summary = { candidates: 0, fills: 0, expired: 0, alerts: 0, shadowOpened: 0, shadowOrders: 0, shadowClosed: 0, baselineOrders: 0, baselineFills: 0, randomOrders: 0, randomClosed: 0, notes: [], equity: {} }
   try {
     const ing = await ingestLedger(pool, deps.ledgerPath, date)
     await backfillFullAnalysis(pool, deps.ledgerPath)
@@ -391,6 +448,7 @@ export async function runNightly(deps: NightlyDeps, date: string) {
     await pool.query(`UPDATE positions p SET sector = t.sector FROM tickers t WHERE p.sector IS NULL AND t.ticker = p.ticker AND t.sector IS NOT NULL`)
 
     await ensureShadow(pool, date, h.barOn('SPY', date)?.close ?? null)
+    if (deps.universe?.().length) await ensureRandom(pool, date, h.barOn('SPY', date)?.close ?? null, deps.randomHoldDays)
     const { rows: portfolios } = await pool.query<{ id: number }>(`SELECT id FROM portfolios WHERE NOT archived AND created_on <= $1 ORDER BY id`, [date])
     for (const { id } of portfolios) {
       try {
@@ -399,7 +457,10 @@ export async function runNightly(deps: NightlyDeps, date: string) {
           await processOrders(db, p, h, lastChecked, date, summary)
           if (p.kind === 'shadow') await shadowOpens(db, await getPortfolio(db, id), date, summary)
           // The baseline only follows the calls: no exit rules, alerts or re-analysis requests.
-          if (p.kind === 'baseline') await baselineOrders(db, await getPortfolio(db, id), date, summary)
+          if (p.kind === 'random') {
+            await processRandomPositions(db, await getPortfolio(db, id), h, lastChecked, date, summary)
+            await randomOpens(db, await getPortfolio(db, id), date, deps, summary)
+          } else if (p.kind === 'baseline') await baselineOrders(db, await getPortfolio(db, id), date, summary)
           else await processPositions(db, await getPortfolio(db, id), h, lastChecked, date, summary)
           return snapshotAndRisk(db, id, h, date)
         })

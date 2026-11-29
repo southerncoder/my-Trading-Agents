@@ -266,6 +266,8 @@ export const fetchRequests = async () => z.array(requestSchema).parse(await get(
 export const fetchRequest = async (id: number) =>
   z.object({ request: requestSchema, candidate: pickSchema.partial().extend({ id: n, ticker: z.string(), run_date: z.string(), label: z.string() }).passthrough().nullable() }).parse(await get(`/analysis-requests/${id}`))
 export const requestAnalysis = async (ticker: string) => requestSchema.parse(await post('/analysis-requests', { ticker }))
+/** Queues a full analysis of one random S&P 500 stock; an already-queued draw is returned as is. */
+export const surpriseMe = async () => requestSchema.parse(await post('/analysis-requests/random'))
 export const fetchResults = async () => resultsSchema.parse(await get('/sources/results'))
 export const fetchReviews = async () => z.array(reviewSchema).parse(await get('/reviews'))
 export const fetchReview = async (weekEnding: string) => reviewSchema.parse(await get(`/reviews/${weekEnding}`))

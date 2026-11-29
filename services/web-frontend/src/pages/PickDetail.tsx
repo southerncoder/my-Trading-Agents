@@ -5,7 +5,8 @@ import { PageHeader, muted } from '../components/viz'
 import { Term } from '../components/learn/Learn'
 import { timingTitle } from '../components/learn/glossary'
 import { Markdown } from '../components/portfolio/Markdown'
-import { groupStages, rewardRisk } from '../components/portfolio/analysisStages'
+import { groupId, groupStages, pageIndex, rewardRisk } from '../components/portfolio/analysisStages'
+import { PageIndex } from '../components/portfolio/PageIndex'
 import { money, useLoad } from '../components/portfolio/ui'
 import { card } from '../components/today/format'
 import { TickerLink } from '../components/TickerLink'
@@ -21,7 +22,7 @@ function Plan({ p }: { p: Pick }) {
   const rr = rewardRisk(entry, p.walk_away, target)
   const typeTerm = p.trigger_type === 'breakout' ? 'breakout' : p.trigger_type === 'pullback' ? 'pullback' : null
   return (
-    <section id="plan" className="space-y-3 rounded-2xl p-5" style={card}>
+    <section id="plan" className="scroll-mt-16 space-y-3 rounded-2xl p-5" style={card}>
       <h2 className="text-lg font-semibold">The plan</h2>
       <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
         <div>
@@ -73,6 +74,9 @@ function Plan({ p }: { p: Pick }) {
 
 function Review({ p }: { p: Pick }) {
   const r = p.educational_review
+  const detailed = useViewMode().mode === 'detailed'
+  const [choice, setChoice] = useState<boolean | null>(null)
+  const open = choice ?? detailed
   if (!r) return null
   const rows: [string, string | undefined][] = [
     ['In short', r.summary],
@@ -83,14 +87,17 @@ function Review({ p }: { p: Pick }) {
     ['Does it fit a portfolio?', r.portfolio_fit],
   ]
   return (
-    <section id="review" className="space-y-3 rounded-2xl p-5" style={card}>
+    <section id="review" className="scroll-mt-16 space-y-3 rounded-2xl p-5" style={card}>
       <h2 className="flex items-center gap-2 text-lg font-semibold"><GraduationCap className="h-5 w-5" aria-hidden="true" /> The Professor&rsquo;s review</h2>
-      {rows.filter(([, t]) => t).map(([h, t]) => (
+      {rows.filter(([, t], i) => t && (open || i === 0)).map(([h, t]) => (
         <div key={h}>
           <h3 className="font-medium">{h}</h3>
           <p className="leading-relaxed">{t}</p>
         </div>
       ))}
+      {rows.slice(1).some(([, t]) => t) && (
+        <button type="button" className="text-sm underline" onClick={() => setChoice(!open)}>{open ? 'Show only the short version' : 'Show the rest of the review'}</button>
+      )}
     </section>
   )
 }
@@ -102,22 +109,26 @@ function FullAnalysis({ p }: { p: Pick }) {
   const [open, setOpen] = useState<Record<string, boolean>>({})
   const isOpen = (k: string) => open[k] ?? detailed
   const keys = groups.flatMap((g) => g.stages.map((s) => s.key))
-  const allOpen = keys.length > 0 && keys.every(isOpen)
+  const gKeys = groups.map((g) => groupId(g.title))
+  const allOpen = keys.length > 0 && keys.every(isOpen) && gKeys.every(isOpen)
   return (
     <section id="analysis" className="space-y-4 rounded-2xl p-5" style={card}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-semibold">The full analysis ({keys.length} reports)</h2>
         {keys.length > 0 && (
-          <button type="button" className="text-sm underline" onClick={() => setOpen(Object.fromEntries(keys.map((k) => [k, !allOpen])))}>
+          <button type="button" className="text-sm underline" onClick={() => setOpen(Object.fromEntries([...keys, ...gKeys].map((k) => [k, !allOpen])))}>
             {allOpen ? 'Fold everything' : 'Open everything'}
           </button>
         )}
       </div>
       {groups.length === 0 && <p style={muted}>The full reports were not saved for this call. Only the plan and the review above exist.</p>}
       {groups.map((g) => (
-        <div key={g.title} className="space-y-2">
+        <details key={g.title} id={groupId(g.title)} open={isOpen(groupId(g.title))} onToggle={(e) => { const o = (e.currentTarget as HTMLDetailsElement).open; setOpen((m) => (m[groupId(g.title)] === o || (m[groupId(g.title)] === undefined && o === detailed) ? m : { ...m, [groupId(g.title)]: o })) }} className="scroll-mt-16 space-y-2">
+          <summary className="cursor-pointer list-none">
+            <h3 className="inline font-semibold">{g.title}</h3>
+            <span className="text-sm" style={muted}> &middot; {g.stages.length} {g.stages.length === 1 ? 'report' : 'reports'}</span>
+          </summary>
           <div>
-            <h3 className="font-semibold">{g.title}</h3>
             <p className="text-sm" style={muted}>
               {g.help}
               {g.terms.length > 0 && <> Words: {g.terms.map((t, i) => <span key={t}>{i ? ', ' : ''}<Term id={t} /></span>)}.</>}
@@ -129,7 +140,7 @@ function FullAnalysis({ p }: { p: Pick }) {
               <div className="mt-2"><Markdown text={s.text} /></div>
             </details>
           ))}
-        </div>
+        </details>
       ))}
     </section>
   )
@@ -140,21 +151,21 @@ export function PickDetail() {
   const n = Number(id)
   const { data: p, error } = useLoad(() => fetchPick(n), `pick-${n}`)
   return (
-    <div className="app-page mx-auto max-w-4xl space-y-5 p-3 sm:p-4 md:p-8">
+    <div className="app-page mx-auto max-w-6xl space-y-5 p-3 sm:p-4 md:p-8">
       <Link to="/picks" className="inline-flex items-center gap-1 text-sm underline"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> All picks</Link>
       {error && <p role="alert" style={{ color: '#D4501A' }}>{error}</p>}
       {!p && !error && <p style={muted}>Loading&hellip;</p>}
       {p && (
         <>
           <PageHeader title={p.ticker} sub={<>{p.company ? `${p.company} · ` : ''}analysed {p.run_date} · <TickerLink ticker={p.ticker} /> chart and news</>} />
-          <nav aria-label="On this page" className="flex flex-wrap gap-3 text-sm">
-            <a href="#plan" className="underline">Plan</a>
-            {p.educational_review && <a href="#review" className="underline">Professor&rsquo;s review</a>}
-            <a href="#analysis" className="underline">Full analysis</a>
-          </nav>
-          <Plan p={p} />
-          <Review p={p} />
-          <FullAnalysis p={p} />
+          <div className="grid gap-5 lg:grid-cols-[11rem_minmax(0,1fr)]">
+            <PageIndex entries={pageIndex(groupStages(p.full_analysis), !!p.educational_review)} />
+            <div className="min-w-0 space-y-5">
+              <Plan p={p} />
+              <Review p={p} />
+              <FullAnalysis p={p} />
+            </div>
+          </div>
         </>
       )}
     </div>

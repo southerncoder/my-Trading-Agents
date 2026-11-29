@@ -9,7 +9,7 @@ import { round, type Direction } from '../domain/types.js'
 import { UserError } from '../routes/http.js'
 
 /** owner: you trade it; shadow: takes every pick at a fixed dollar size; baseline: follows every call with a fixed share count. */
-export type PortfolioKind = 'owner' | 'shadow' | 'baseline'
+export type PortfolioKind = 'owner' | 'shadow' | 'baseline' | 'random'
 
 export interface PortfolioRow {
   id: number

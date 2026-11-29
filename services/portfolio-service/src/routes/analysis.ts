@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { tx } from '../db/pool.js'
 import { callSaysExit } from '../domain/exits.js'
+import { drawRandom } from '../domain/random-draw.js'
 import { analysisSchema, upsertCandidate, type Candidate } from '../store/candidates.js'
 import { insertAlert, requestAnalysis } from '../store/events.js'
 import { tickerSchema, type ServiceDeps } from './deps.js'
@@ -39,6 +40,24 @@ export function analysisRouter(deps: ServiceDeps): Router {
     ok(res, (await pool.query(`SELECT * FROM analysis_requests WHERE ticker = $1 AND status IN ('queued','running')`, [ticker])).rows[0])
   }))
 
+  /**
+   * "Surprise me": a full analysis of one stock drawn at random from the universe list, leaving out the watchlist
+   * and anything already queued or running. While a random one is still waiting, that one is returned.
+   */
+  r.post('/analysis-requests/random', h(async (_req, res) => {
+    const waiting = (await pool.query(`SELECT * FROM analysis_requests WHERE reason = 'random_draw' AND status IN ('queued','running') ORDER BY id LIMIT 1`)).rows[0]
+    if (waiting) return ok(res, waiting)
+    const universe = deps.universe?.() ?? []
+    if (!universe.length) throw new UserError('There is no stock list to draw from. Run tools\\refresh-universe.ps1 first.', 409)
+    const busy = (await pool.query<{ ticker: string }>(`SELECT ticker FROM analysis_requests WHERE status IN ('queued','running')`)).rows.map((x) => x.ticker)
+    const exclude = new Set([...busy, ...(deps.watchlist?.() ?? []).map((t) => t.toUpperCase())])
+    const [ticker] = drawRandom(universe, 1, `${Date.now()}-${Math.random()}`, exclude)
+    if (!ticker) throw new UserError('Every stock on the list is already on your watchlist or being analysed.', 409)
+    const id = await requestAnalysis(pool, { ticker, reason: 'random_draw' })
+    if (!id) throw new UserError('That stock was just queued by someone else. Try again.', 409)
+    ok(res, (await pool.query('SELECT * FROM analysis_requests WHERE id = $1', [id])).rows[0], 201)
+  }))
+
   /** The host worker takes the oldest queued request. Lost runs are failed first so they do not block a ticker. */
   r.post('/analysis-requests/claim', h(async (_req, res) => {
     await pool.query(
@@ -65,7 +84,7 @@ export function analysisRouter(deps: ServiceDeps): Router {
       if (!reqRow) throw new UserError('Request not found', 404)
       if (reqRow.status !== 'running') throw new UserError(`That request is ${reqRow.status}, not running`, 409)
       if (analysis.ticker !== reqRow.ticker) throw new UserError(`The analysis is for ${analysis.ticker}, the request for ${reqRow.ticker}`)
-      const source = reqRow.reason === 'on_demand' ? 'on_demand' : 'reanalysis'
+      const source = reqRow.reason === 'on_demand' ? 'on_demand' : reqRow.reason === 'random_draw' ? 'random_draw' : 'reanalysis'
       const cid = await upsertCandidate(db, analysis, source)
       const candidate = (
         await db.query<Candidate>('SELECT * FROM candidates WHERE id = COALESCE($1, (SELECT id FROM candidates WHERE run_date = $2 AND ticker = $3 AND source = $4))', [cid, analysis.date, analysis.ticker, source])

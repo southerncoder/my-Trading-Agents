@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chartGeometry, groupPicks, mdBlocks, pickAction, SOURCE_LABEL } from './helpers'
+import { chanceVerdict, chartGeometry, groupPicks, mdBlocks, pickAction, SOURCE_LABEL } from './helpers'
 
 describe('mdBlocks (the small Markdown subset reviews use)', () => {
   it('reads headings, paragraphs, bullets and tables; bold is marked for the renderer', () => {
@@ -52,5 +52,33 @@ describe('picks', () => {
     expect(pickAction(p({ kind: 'trigger', direction: 'short', trigger_price: 9 }) as never)).toEqual({ kind: 'trigger', text: 'Short if it reaches $9.00' })
     expect(pickAction(p({ tradeable: false }) as never)).toBeNull()
     expect(pickAction(p({ kind: 'trigger', trigger_price: null }) as never)).toBeNull()
+  })
+})
+
+describe('random draw source', () => {
+  it('is labelled so it never reads as a system pick, and sorts after your own requests', () => {
+    expect(SOURCE_LABEL.random_draw).toBe('Random draw')
+    const g = groupPicks([{ source: 'random_draw' }, { source: 'on_demand' }, { source: 'watchlist' }] as never)
+    expect(g.map((x) => x.source)).toEqual(['watchlist', 'on_demand', 'random_draw'])
+  })
+})
+
+describe('chanceVerdict (do the picks beat random?)', () => {
+  const side = (returnPct: number, closed: number) => ({ returnPct, closed })
+  it('says there is too little evidence until both sides have 20 closed trades', () => {
+    const v = chanceVerdict(side(5, 6), side(1, 30))
+    expect(v.enough).toBe(false)
+    expect(v.text).toMatch(/too few/i)
+  })
+  it('says the picks are ahead of chance by the gap once there is enough data', () => {
+    const v = chanceVerdict(side(4.2, 25), side(1.1, 40))
+    expect(v.enough).toBe(true)
+    expect(v.text).toMatch(/ahead of random by 3\.1/)
+  })
+  it('says behind when the random draw did better', () => {
+    expect(chanceVerdict(side(0, 25), side(2, 25)).text).toMatch(/behind random by 2\.0/)
+  })
+  it('calls a gap under half a point a tie', () => {
+    expect(chanceVerdict(side(1.2, 25), side(1, 25)).text).toMatch(/no real difference/i)
   })
 })

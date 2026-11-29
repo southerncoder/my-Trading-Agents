@@ -314,7 +314,7 @@
 /* Southern Coding layout improvements */
 .theme-southerncoding .container {
   max-width: 100%;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .theme-southerncoding .grid {

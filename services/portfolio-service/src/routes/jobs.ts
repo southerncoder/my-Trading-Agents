@@ -11,7 +11,7 @@ export function jobsRouter(deps: ServiceDeps): Router {
   /** Called by tools/nightly-run.ps1 after the analysis finishes. */
   r.post('/jobs/nightly', h(async (req, res) => {
     const { date } = z.object({ date: dateSchema }).parse(req.body)
-    ok(res, await runNightly({ pool, market: deps.market, ledgerPath: deps.ledgerPath }, date))
+    ok(res, await runNightly({ pool, market: deps.market, ledgerPath: deps.ledgerPath, universe: deps.universe, watchlist: deps.watchlist }, date))
   }))
 
   r.get('/runs', h(async (req, res) => {
@@ -21,3 +21,4 @@ export function jobsRouter(deps: ServiceDeps): Router {
 
   return r
 }
+

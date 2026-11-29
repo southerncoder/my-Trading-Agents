@@ -90,6 +90,7 @@ export const SOURCE_LABEL: Record<string, string> = {
   news: 'In the news',
   on_demand: 'You asked',
   reanalysis: 'Re-checked',
+  random_draw: 'Random draw',
 }
 export const SOURCE_HELP: Record<string, string> = {
   watchlist: 'Stocks on your watchlist, analysed every night.',
@@ -97,8 +98,9 @@ export const SOURCE_HELP: Record<string, string> = {
   news: 'Large companies that showed up in several market headlines today.',
   on_demand: 'Analyses you asked for from this page.',
   reanalysis: 'Fresh looks at positions you hold, asked for by the exit and move rules.',
+  random_draw: 'A stock drawn at random from the S&P 500 with the Surprise me button. It is not a system pick, so it shows how the analysis does on a stock nobody chose.',
 }
-const ORDER = ['watchlist', 'screen', 'news', 'on_demand', 'reanalysis']
+const ORDER = ['watchlist', 'screen', 'news', 'on_demand', 'reanalysis', 'random_draw']
 
 export function groupPicks<T extends Pick>(picks: T[]): { source: string; picks: T[] }[] {
   const sources = [...new Set(picks.map((p) => p.source))].sort((a, b) => (ORDER.indexOf(a) + 99) % 99 - (ORDER.indexOf(b) + 99) % 99)
@@ -134,6 +136,22 @@ const KIND_INFO: Record<string, { tag: string | null; label: string }> = {
   owner: { tag: null, label: 'Owner portfolio' },
   shadow: { tag: 'shadow', label: 'System shadow' },
   baseline: { tag: 'baseline', label: 'Follows every call' },
+  random: { tag: 'random', label: 'Random control (picks by chance)' },
 }
 
 export const kindInfo = (kind: string) => KIND_INFO[kind] ?? { tag: kind, label: `${kind} portfolio (runs by itself)` }
+
+/** Closed trades needed on each side before a gap between the system and chance means much. */
+export const CHANCE_MIN_TRADES = 20
+
+export function chanceVerdict(system: { returnPct: number; closed: number }, random: { returnPct: number; closed: number }): { enough: boolean; text: string } {
+  if (system.closed < CHANCE_MIN_TRADES || random.closed < CHANCE_MIN_TRADES) {
+    return {
+      enough: false,
+      text: `Too few finished trades to be sure (${system.closed} system, ${random.closed} random; about ${CHANCE_MIN_TRADES} each are needed). A gap now could easily be luck.`,
+    }
+  }
+  const gap = system.returnPct - random.returnPct
+  if (Math.abs(gap) < 0.5) return { enough: true, text: 'The system picks and random picks did about the same: no real difference yet.' }
+  return { enough: true, text: `System picks are ${gap > 0 ? 'ahead of' : 'behind'} random by ${Math.abs(gap).toFixed(1)} points.` }
+}

@@ -337,7 +337,7 @@
 /* Paper theme layout improvements */
 .theme-paper .container {
   max-width: 100%;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .theme-paper .grid {

@@ -9,7 +9,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { groupPicks, pickAction, SOURCE_HELP, SOURCE_LABEL } from '../components/portfolio/helpers'
 import { button, field, money, primaryButton, primaryStyle, sectionTitle, useLoad } from '../components/portfolio/ui'
 import { card, muted } from '../components/today/format'
-import { buy, fetchPicks, fetchPortfolios, fetchRequests, requestAnalysis, triggerOrder, type Pick } from '../services/portfolio'
+import { buy, fetchPicks, fetchPortfolios, fetchRequests, requestAnalysis, surpriseMe, triggerOrder, type Pick } from '../services/portfolio'
 import { TickerLink } from '../components/TickerLink'
 import { timingTitle } from '../components/learn/glossary'
 import { useViewMode } from '../components/learn/viewModeContext'
@@ -169,6 +169,17 @@ export function Picks() {
     }
   }
 
+  async function surprise() {
+    setAskMsg(null)
+    try {
+      const r = await surpriseMe()
+      setAskMsg({ text: `Random draw: ${r.ticker}. It is queued for a full analysis and will be labelled "Random draw", not a system pick.`, ok: true })
+      setReqTick((t) => t + 1)
+    } catch (err) {
+      setAskMsg({ text: (err as Error).message, ok: false })
+    }
+  }
+
   const data = picks.data
   const shown = (data?.picks ?? []).filter((p) => showAll || p.tradeable)
   const hidden = (data?.picks.length ?? 0) - shown.length
@@ -289,13 +300,14 @@ export function Picks() {
             <input value={ticker} onChange={(e) => setTicker(e.target.value)} maxLength={10} placeholder="AAPL" autoCapitalize="characters" spellCheck={false} className={`${field} w-28 uppercase`} style={card} />
           </label>
           <button type="submit" disabled={!ticker.trim()} className={button} style={card}>Ask for an analysis</button>
+          <button type="button" onClick={surprise} className={button} style={card} title="Draws one S&P 500 stock at random and runs the full analysis on it">Surprise me</button>
         </form>
         {askMsg && <p role={askMsg.ok ? 'status' : 'alert'} className="text-sm" style={askMsg.ok ? good : bad}>{askMsg.text}</p>}
         <ul className="space-y-1 text-sm">
           {requests.data?.slice(0, 10).map((r) => (
             <li key={r.id} className="flex flex-wrap gap-x-2">
               <TickerLink ticker={r.ticker} />
-              <span style={muted}>{r.reason.replace('_', ' ')}</span>
+              <span style={muted}>{r.reason === 'random_draw' ? 'random draw' : r.reason.replace('_', ' ')}</span>
               <span style={r.status === 'failed' ? bad : r.status === 'done' ? good : muted}>{r.status}</span>
               {r.status === 'done' && r.label && <span>{r.label} ({r.decision} {r.confidence?.toFixed(2)})</span>}
               {r.status === 'failed' && r.error && <span className="text-xs" style={muted}>{r.error.slice(0, 120)}</span>}

@@ -22,7 +22,7 @@ export async function insertAlert(db: Db, a: AlertInput): Promise<boolean> {
   return (rowCount ?? 0) > 0
 }
 
-export type RequestReason = 'on_demand' | 'stop_hit' | 'target_hit' | 'big_move' | 'stale'
+export type RequestReason = 'on_demand' | 'stop_hit' | 'target_hit' | 'big_move' | 'stale' | 'random_draw'
 
 /** Queues a fresh analysis of a ticker unless one is already queued or running. Returns the request id or null. */
 export async function requestAnalysis(

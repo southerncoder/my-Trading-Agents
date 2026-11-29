@@ -3,11 +3,51 @@ import { ChartGuide } from '../components/learn/Learn'
 import { Link, useNavigate } from 'react-router-dom'
 import { Condition, PortfolioLines, SourceDots, excessOf } from '../components/results/charts'
 import { Briefcase, CircleDot, FlaskConical, LineChart, ListOrdered, Trophy, Users } from 'lucide-react'
-import { kindInfo, SOURCE_LABEL } from '../components/portfolio/helpers'
+import { chanceVerdict, kindInfo, SOURCE_LABEL } from '../components/portfolio/helpers'
 import { useLoad } from '../components/portfolio/ui'
 import { fmtPct, moveColor } from '../components/today/format'
-import { fetchPerformance, fetchResults, type Performance } from '../services/portfolio'
+import { fetchPerformance, fetchPositions, fetchResults, type Performance, type PortfolioSummary } from '../services/portfolio'
 import { Card, HBars, PageHeader, SectionTitle, SegmentBar, StatTile, muted } from '../components/viz'
+
+type Closed = { shadow: number; random: number }
+
+function Chance({ portfolios }: { portfolios: PortfolioSummary[] }) {
+  const shadow = portfolios.find((p) => p.kind === 'shadow')
+  const random = portfolios.find((p) => p.kind === 'random')
+  const baseline = portfolios.find((p) => p.kind === 'baseline')
+  const [closed, setClosed] = useState<Closed | null>(null)
+  const shadowId = shadow?.id
+  const randomId = random?.id
+  useEffect(() => {
+    if (shadowId === undefined || randomId === undefined) return
+    let live = true
+    Promise.all([fetchPositions(shadowId, 'closed'), fetchPositions(randomId, 'closed')])
+      .then(([a, b]) => live && setClosed({ shadow: a.length, random: b.length }))
+      .catch(() => live && setClosed({ shadow: 0, random: 0 }))
+    return () => {
+      live = false
+    }
+  }, [shadowId, randomId])
+  if (!shadow || !random) return null
+  const v = chanceVerdict({ returnPct: shadow.returnPct, closed: closed?.shadow ?? 0 }, { returnPct: random.returnPct, closed: closed?.random ?? 0 })
+  const tiles: { label: string; p: PortfolioSummary | undefined }[] = [
+    { label: 'System picks (shadow)', p: shadow },
+    { label: 'Follows every call (baseline)', p: baseline },
+    { label: 'Random picks (control)', p: random },
+  ]
+  return (
+    <Card className="space-y-4">
+      <SectionTitle id="chance" icon={FlaskConical} title="Do the picks beat chance?" sub="A control portfolio draws 5 random S&P 500 stocks a night and holds each 10 trading days, with no analysis at all. If the system cannot beat it, the analysis adds nothing beyond luck." />
+      <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3 md:grid-cols-[repeat(4,minmax(0,1fr))]">
+        {tiles.filter((t) => t.p).map((t) => (
+          <StatTile key={t.label} icon={Briefcase} label={t.label} value={fmtPct(t.p!.returnPct, 2)} hint={`SPY ${t.p!.spyReturnPct === null ? 'n/a' : fmtPct(t.p!.spyReturnPct, 2)}`} />
+        ))}
+      </div>
+      <p role="status" className="text-base" style={{ fontWeight: 500 }}>{closed ? v.text : 'Counting finished trades...'}</p>
+      <ChartGuide shows={"Each portfolio's return since it started, next to SPY over the same days."} good={"System picks ahead of random by a clear margin once each has 20 or more finished trades."} careful={"Early gaps are mostly luck: five random stocks can beat a careful analysis for weeks."} terms={["random-control", "shadow", "sample"]} />
+    </Card>
+  )
+}
 
 export function Results() {
   const { data, error } = useLoad(fetchResults, 'r')
@@ -100,6 +140,8 @@ export function Results() {
           <ChartGuide shows={"For each pick source, the shadow portfolio's average return minus SPY's over the same days."} good={"A source consistently above zero once it has 20 or more closed positions."} careful={"Faded bars have fewer than 20 closed positions; open ones are valued at the last close and can still change."} terms={["shadow", "vs-spy", "sample"]} />
         </Card>
       )}
+
+      {data && <Chance portfolios={data.portfolios} />}
 
       {data && data.positions.length > 0 && (
         <Card className="space-y-4">

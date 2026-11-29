@@ -44,7 +44,7 @@ export interface EducationalReview {
   portfolio_fit: string
 }
 
-export type Source = 'watchlist' | 'screen' | 'news' | 'on_demand' | 'reanalysis'
+export type Source = 'watchlist' | 'screen' | 'news' | 'on_demand' | 'reanalysis' | 'random_draw'
 
 /** The nightly ledger's group says where a ticker came from: screen and news picks, otherwise the watchlist. */
 export function sourceForGroup(group: string | null | undefined): Source {
