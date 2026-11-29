@@ -2,6 +2,7 @@ import { ReactNode, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { MoreHorizontal, Palette, TrendingUp } from 'lucide-react'
 import { ThemeSelector } from './ThemeSelector'
+import { ViewModeToggle } from './learn/ViewModeToggle'
 import { MORE, PRIMARY, isActive, type NavItem } from './nav'
 
 interface LayoutProps {
@@ -141,6 +142,8 @@ export function Layout({ children }: LayoutProps) {
               )}
             </div>
           </nav>
+
+          <ViewModeToggle />
 
           <div className="relative">
             <button

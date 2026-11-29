@@ -12,6 +12,7 @@ import { card, muted } from '../components/today/format'
 import { buy, fetchPicks, fetchPortfolios, fetchRequests, requestAnalysis, triggerOrder, type Pick } from '../services/portfolio'
 import { TickerLink } from '../components/TickerLink'
 import { timingTitle } from '../components/learn/glossary'
+import { useViewMode } from '../components/learn/viewModeContext'
 
 const bad = { color: '#D4501A' }
 const good = { color: '#0A8F80' }
@@ -25,7 +26,10 @@ function Reasons({ p }: { p: Pick }) {
 }
 
 function ProfessorReview({ p }: { p: Pick }) {
-  const [open, setOpen] = useState(false)
+  const [choice, setChoice] = useState<boolean | null>(null)
+  const detailed = useViewMode().mode === 'detailed'
+  const open = choice ?? detailed
+  const setOpen = (f: (o: boolean) => boolean) => setChoice(f(open))
   const r = p.educational_review
   if (!r) return null
   return (

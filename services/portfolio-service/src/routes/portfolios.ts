@@ -83,7 +83,15 @@ export function portfoliosRouter(deps: ServiceDeps): Router {
     const id = idParam(req.params.id)
     await getPortfolio(pool, id)
     const pending = req.query.status === 'pending'
-    const { rows } = await pool.query(`SELECT * FROM orders WHERE portfolio_id = $1 ${pending ? "AND status = 'pending'" : ''} ORDER BY id DESC LIMIT 200`, [id])
+    // The last close and the typical daily move (ATR, saved with the call) say how far a waiting order is from filling.
+    const { rows } = await pool.query(
+      `SELECT o.*,
+              (SELECT b.close::float8 FROM bars b WHERE b.ticker = o.ticker ORDER BY b.date DESC LIMIT 1) AS last_close,
+              (c.inputs->>'atr')::float8 AS atr
+       FROM orders o LEFT JOIN candidates c ON c.id = o.candidate_id
+       WHERE o.portfolio_id = $1 ${pending ? "AND o.status = 'pending'" : ''} ORDER BY o.id DESC LIMIT 200`,
+      [id],
+    )
     ok(res, rows)
   }))
 

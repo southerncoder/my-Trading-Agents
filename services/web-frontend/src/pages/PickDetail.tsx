@@ -9,6 +9,7 @@ import { groupStages, rewardRisk } from '../components/portfolio/analysisStages'
 import { money, useLoad } from '../components/portfolio/ui'
 import { card } from '../components/today/format'
 import { TickerLink } from '../components/TickerLink'
+import { useViewMode } from '../components/learn/viewModeContext'
 import { fetchPick, type Pick } from '../services/portfolio'
 
 function Plan({ p }: { p: Pick }) {
@@ -96,9 +97,12 @@ function Review({ p }: { p: Pick }) {
 
 function FullAnalysis({ p }: { p: Pick }) {
   const groups = groupStages(p.full_analysis)
+  const detailed = useViewMode().mode === 'detailed'
+  // A report the reader opened or folded keeps that choice; the rest follow the view mode.
   const [open, setOpen] = useState<Record<string, boolean>>({})
+  const isOpen = (k: string) => open[k] ?? detailed
   const keys = groups.flatMap((g) => g.stages.map((s) => s.key))
-  const allOpen = keys.length > 0 && keys.every((k) => open[k])
+  const allOpen = keys.length > 0 && keys.every(isOpen)
   return (
     <section id="analysis" className="space-y-4 rounded-2xl p-5" style={card}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -120,7 +124,7 @@ function FullAnalysis({ p }: { p: Pick }) {
             </p>
           </div>
           {g.stages.map((s) => (
-            <details key={s.key} open={!!open[s.key]} onToggle={(e) => { const o = (e.currentTarget as HTMLDetailsElement).open; setOpen((m) => (m[s.key] === o ? m : { ...m, [s.key]: o })) }} className="rounded-lg border px-3 py-2" style={{ borderColor: 'var(--color-border, #e2e8f0)' }}>
+            <details key={s.key} open={isOpen(s.key)} onToggle={(e) => { const o = (e.currentTarget as HTMLDetailsElement).open; setOpen((m) => (isOpen(s.key) === o && m[s.key] === undefined ? m : m[s.key] === o ? m : { ...m, [s.key]: o })) }} className="rounded-lg border px-3 py-2" style={{ borderColor: 'var(--color-border, #e2e8f0)' }}>
               <summary className="cursor-pointer font-medium">{s.title}{s.who && <span className="text-sm font-normal" style={muted}> &mdash; {s.who}</span>}</summary>
               <div className="mt-2"><Markdown text={s.text} /></div>
             </details>

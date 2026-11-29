@@ -1,6 +1,7 @@
 import { Routes, Route } from 'react-router-dom'
 import { ThemeProvider } from './contexts/ThemeContext'
 import { Layout } from './components/Layout'
+import { ViewModeProvider } from './components/learn/ViewModeProvider'
 import { Dashboard } from './pages/Dashboard'
 import { Today } from './pages/Today'
 import { Stock } from './pages/Stock'
@@ -21,6 +22,7 @@ import { Reviews } from './pages/Reviews'
 function App() {
   return (
     <ThemeProvider>
+      <ViewModeProvider>
       <Layout>
         <Routes>
           <Route path="/" element={<Today />} />
@@ -43,6 +45,7 @@ function App() {
           <Route path="/glossary" element={<Glossary />} />
         </Routes>
       </Layout>
+      </ViewModeProvider>
     </ThemeProvider>
   )
 }

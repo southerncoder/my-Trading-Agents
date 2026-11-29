@@ -103,6 +103,22 @@ describe('API routes', () => {
     await api.post(`/portfolios/${pid}/orders/${(o.data as { id: number }).id}/cancel`)
   })
 
+  it('waiting orders carry the last close and the typical daily move (ATR) saved with the call, so the screen can say how far away they are', async () => {
+    const { rows: [c] } = await db.pool.query(`SELECT id FROM candidates WHERE ticker = 'KO' AND run_date = '2026-11-20'`)
+    await db.pool.query(`UPDATE candidates SET inputs = inputs || '{"atr": 1.5}'::jsonb WHERE id = $1`, [c.id])
+    await db.pool.query(`INSERT INTO bars (ticker, date, open, high, low, close) VALUES ('KO','2026-11-20',69,71,68,70) ON CONFLICT DO NOTHING`)
+    const o = await api.post(`/portfolios/${pid}/trigger-orders`, { ticker: 'KO', triggerPrice: 73, quantity: 1, candidateId: c.id })
+    expect(o.status).toBe(201)
+    const list = (await api.get(`/portfolios/${pid}/orders?status=pending`)).data as Record<string, unknown>[]
+    expect(list.find((x) => x.id === (o.data as { id: number }).id)).toMatchObject({ ticker: 'KO', last_close: 70, atr: 1.5 })
+    await api.post(`/portfolios/${pid}/orders/${(o.data as { id: number }).id}/cancel`)
+    // An order with no saved call still lists, with no ATR.
+    const m = await api.post(`/portfolios/${pid}/trigger-orders`, { ticker: 'MSFT', triggerPrice: 105 })
+    const again = (await api.get(`/portfolios/${pid}/orders?status=pending`)).data as Record<string, unknown>[]
+    expect(again.find((x) => x.id === (m.data as { id: number }).id)).toMatchObject({ atr: null })
+    await api.post(`/portfolios/${pid}/orders/${(m.data as { id: number }).id}/cancel`)
+  })
+
   it('places a trigger order from a reference price, lists it and cancels it', async () => {
     const o = await api.post(`/portfolios/${pid}/trigger-orders`, { ticker: 'MSFT', triggerPrice: 105 })
     expect(o).toMatchObject({ status: 201, data: { trigger_when: 'above', amount: 500, status: 'pending' } })

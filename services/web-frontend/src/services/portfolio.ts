@@ -93,6 +93,8 @@ export const orderSchema = z.looseObject({
   fill_price: nn,
   source: sn,
   note: sn,
+  last_close: nn.optional(),
+  atr: nn.optional(),
 })
 export type Order = z.infer<typeof orderSchema>
 

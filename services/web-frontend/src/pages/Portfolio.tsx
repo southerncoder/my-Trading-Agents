@@ -7,6 +7,11 @@ import { Link, useParams } from 'react-router-dom'
 import { IndexChart } from '../components/portfolio/IndexChart'
 import { OpenPositions } from '../components/portfolio/OpenPositions'
 import { ALERT_LABEL, SOURCE_LABEL } from '../components/portfolio/helpers'
+import { groupOrders } from '../components/portfolio/orderGroups'
+import { Term } from '../components/learn/Learn'
+import { IntroNote } from '../components/learn/IntroNote'
+import { useViewMode } from '../components/learn/viewModeContext'
+import { foldOpen } from '../components/learn/viewMode'
 import { button, field, money, sectionTitle, signedMoney, useLoad } from '../components/portfolio/ui'
 import { card, fmtPct, moveColor, muted } from '../components/today/format'
 import { TickerLink, TickerName } from '../components/TickerLink'
@@ -20,7 +25,7 @@ import { TimingToggle } from '../components/portfolio/TimingReview'
 const EXIT_KINDS = new Set(['stop_hit', 'target_hit', 'max_hold', 'sell_call', 'reanalysis', 'big_move'])
 const bad = { color: '#D4501A' }
 
-function Tile({ title, children, hint, chart }: { title: string; children: React.ReactNode; hint?: string; chart?: React.ReactNode }) {
+function Tile({ title, children, hint, chart }: { title: React.ReactNode; children: React.ReactNode; hint?: string; chart?: React.ReactNode }) {
   return (
     <div className="min-w-0 rounded-xl p-4" style={card}>
       <div className="text-sm" style={muted}>{title}</div>
@@ -155,18 +160,53 @@ function OrderDistances({ orders, sparks, onStock }: { orders: Order[]; sparks: 
   )
 }
 
-/** Tiles and a bar per closed position: what each one made or lost. */
-function ClosedResults({ closed, onStock, portfolioId }: { closed: Position[]; onStock: (t: string) => void; portfolioId: number }) {
+/** Every waiting order, grouped by what it waits for and nearest first; groups of more than six start folded. */
+function WaitingOrders({ orders, sparks, owner, onCancel }: { orders: Order[]; sparks: Record<string, Closes>; owner: boolean; onCancel: (orderId: number) => void }) {
+  const groups = groupOrders(orders, (t) => sparks[t]?.[sparks[t].length - 1]?.close)
+  const { mode } = useViewMode()
+  return (
+    <div className="space-y-2">
+      {groups.map((g) => (
+        <details key={g.key} open={foldOpen(mode, g.rows.length <= 6)} className="rounded-lg border px-3 py-2" style={{ borderColor: 'var(--color-border, #e2e8f0)' }}>
+          <summary className="cursor-pointer font-medium">
+            {g.title} <span className="font-normal" style={muted}>&middot; {g.rows.length} order{g.rows.length === 1 ? '' : 's'}</span>
+          </summary>
+          <p className="mt-1 text-xs" style={muted}><Term id={g.term} /> &mdash; {g.help}{g.rows.length > 6 ? ' Nearest first.' : ''}</p>
+          <ul className="mt-2 space-y-1 text-sm">
+            {g.rows.map(({ order: o, pct, days }) => (
+              <li key={o.id} className="flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  <TickerLink ticker={o.ticker} /> {o.intent === 'close' ? 'sell' : o.direction === 'long' ? 'buy' : 'short'} {o.quantity ? `${o.quantity} share${o.quantity === 1 ? '' : 's'}` : money(o.amount, 0)}
+                  {g.key === 'open' ? ' at the next market open' : ` if the price ${o.trigger_when === 'above' ? 'rises to' : 'falls to'} ${money(o.trigger_price)}`}
+                  {pct !== null && <span style={muted}> &middot; {fmtPct(pct)} from the last close{days !== null ? `, about ${days} typical day${days === 1 ? '' : 's'}` : ''}</span>}
+                  <span style={muted}> &middot; placed {o.created_on}, expires {o.expires_on ?? '-'}</span>
+                </span>
+                {owner && <button type="button" className={button} style={card} onClick={() => onCancel(o.id)}>Cancel</button>}
+              </li>
+            ))}
+          </ul>
+        </details>
+      ))}
+    </div>
+  )
+}
+
+/** The closed-trades record for the scoreboard strip: how many made money and what they came to in total. */
+function ClosedTile({ closed }: { closed: Position[] }) {
   const wins = closed.filter((x) => x.realized_pnl > 0).length
   const total = closed.reduce((a, x) => a + x.realized_pnl, 0)
   return (
+    <Tile title="Closed trades" hint={`${wins} of ${closed.length} made money`}>
+      <span style={{ color: moveColor(total) }}>{signedMoney(total)}</span>
+    </Tile>
+  )
+}
+
+/** A bar per closed position, what each one made or lost, and the timing reviews. (The totals are in the scoreboard strip.) */
+function ClosedResults({ closed, onStock, portfolioId }: { closed: Position[]; onStock: (t: string) => void; portfolioId: number }) {
+  return (
     <Card className="space-y-3">
       <SectionTitle title="Closed positions" sub="Profit or loss taken on each closed position. Click for the stock." />
-      <div className="grid grid-cols-[repeat(3,minmax(0,1fr))] gap-3">
-        <Tile title="Closed">{closed.length}</Tile>
-        <Tile title="Won" hint="closed at a profit">{wins} of {closed.length}</Tile>
-        <Tile title="Taken in total"><span style={{ color: moveColor(total) }}>{signedMoney(total)}</span></Tile>
-      </div>
       <HBars
         labelWidth={70}
         format={(v) => signedMoney(v)}
@@ -213,6 +253,7 @@ export function Portfolio() {
   const p = summary.data
   const owner = p?.kind === 'owner'
   const navigate = useNavigate()
+  const { mode } = useViewMode()
   const sparks = useSparks([...(open.data ?? []).map((x) => x.ticker), ...(orders.data ?? []).map((o) => o.ticker)])
 
   if (summary.error) return <div className="p-4"><p role="alert" style={bad}>{summary.error}</p><Link to="/portfolios" className="underline">Back to portfolios</Link></div>
@@ -223,22 +264,23 @@ export function Portfolio() {
       <header className="space-y-2">
         <Link to="/portfolios" className="text-base underline">&larr; Portfolios</Link>
         <h1>{p.name}</h1>
-        <p className="max-w-3xl text-lg" style={muted}>
+        <IntroNote id={`portfolio-${p.kind}`}>
           {owner
             ? 'Your paper portfolio. You record trades; the nightly run checks each exit plan and the limits and raises alerts.'
             : p.kind === 'baseline'
               ? `Baseline: follows every call by itself, buying ${p.rules.follow_shares ?? 1} share${(p.rules.follow_shares ?? 1) === 1 ? '' : 's'} on a buy call (now, or at the trigger) and selling the same on a sell call. No stops or targets, so each position's trades show exactly what following the advice did.`
               : 'Shadow portfolio: takes every pick at the same size and exits by the rules, so it shows what the system would do on its own.'}
           {' '}Started {p.created_on} with {money(p.starting_cash, 0)}.
-        </p>
+        </IntroNote>
       </header>
 
       {actionError && <p role="alert" className="text-sm" style={bad}>{actionError}</p>}
-      <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3 md:grid-cols-[repeat(4,minmax(0,1fr))]">
+      <div className={`grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3 ${closed.data && closed.data.length > 0 ? 'md:grid-cols-[repeat(5,minmax(0,1fr))]' : 'md:grid-cols-[repeat(4,minmax(0,1fr))]'}`}>
         <Tile title="Value" hint={`cash ${money(p.cash, 0)} · invested ${money(p.longValue + p.shortValue, 0)}`} chart={perf.data && perf.data.series.length > 1 ? <Sparkline values={perf.data.series.map((s) => s.portfolio)} width={90} height={30} label="value since it started, indexed to 100" /> : undefined}>{money(p.equity, 0)}</Tile>
         <Tile title="Return" hint={p.spyReturnPct === null ? 'since it started' : `${p.returnPct >= p.spyReturnPct ? 'ahead of' : 'behind'} SPY by ${Math.abs(p.returnPct - p.spyReturnPct).toFixed(2)} points`}><span style={{ color: moveColor(p.returnPct) }}>{fmtPct(p.returnPct)}</span></Tile>
-        <Tile title="SPY over the same days" hint="the yardstick" chart={perf.data && perf.data.series.filter((s) => s.spy !== null).length > 1 ? <Sparkline values={perf.data.series.flatMap((s) => (s.spy === null ? [] : [s.spy]))} width={90} height={30} color="#8a94a6" label="SPY over the same days, indexed to 100" /> : undefined}>{p.spyReturnPct === null ? 'n/a' : fmtPct(p.spyReturnPct)}</Tile>
-        <Tile title="Worst drop from a peak" hint="at nightly closes">{p.maxDrawdownPct ? `-${p.maxDrawdownPct}%` : '0%'}</Tile>
+        <Tile title={<Term id="etf">SPY over the same days</Term>} hint="the yardstick" chart={perf.data && perf.data.series.filter((s) => s.spy !== null).length > 1 ? <Sparkline values={perf.data.series.flatMap((s) => (s.spy === null ? [] : [s.spy]))} width={90} height={30} color="#8a94a6" label="SPY over the same days, indexed to 100" /> : undefined}>{p.spyReturnPct === null ? 'n/a' : fmtPct(p.spyReturnPct)}</Tile>
+        <Tile title={<Term id="drawdown">Worst drop from a peak</Term>} hint="at nightly closes">{p.maxDrawdownPct ? `-${p.maxDrawdownPct}%` : '0%'}</Tile>
+        {closed.data && closed.data.length > 0 && <ClosedTile closed={closed.data} />}
       </div>
 
       <section className="rounded-lg p-4" style={card} aria-labelledby="perf">
@@ -349,22 +391,12 @@ export function Portfolio() {
         <h2 id="orders" className={sectionTitle}>Waiting orders</h2>
         {orders.data?.length === 0 && <p className="text-sm" style={muted}>No orders waiting for a price.</p>}
         <OrderDistances orders={orders.data ?? []} sparks={sparks} onStock={(t) => navigate(`/stock/${t}`)} />
-        <ul className="space-y-1 text-sm">
-          {orders.data?.map((o) => (
-            <li key={o.id} className="flex flex-wrap items-center justify-between gap-2">
-              <span>
-                <TickerLink ticker={o.ticker} /> {o.intent === 'close' ? 'sell' : o.direction === 'long' ? 'buy' : 'short'} {o.quantity ? `${o.quantity} share${o.quantity === 1 ? '' : 's'}` : money(o.amount, 0)} {o.intent === 'close' ? 'at the next market open' : o.trigger_price === null || o.trigger_price === undefined ? 'at the next market open' : `if the price ${o.trigger_when === 'above' ? 'rises to' : 'falls to'} ${money(o.trigger_price)}`}
-                <span style={muted}> &middot; placed {o.created_on}, expires {o.expires_on ?? '-'}</span>
-              </span>
-              {owner && <button type="button" className={button} style={card} onClick={() => act(() => cancelOrder(id, o.id))}>Cancel</button>}
-            </li>
-          ))}
-        </ul>
+        <WaitingOrders orders={orders.data ?? []} sparks={sparks} owner={owner} onCancel={(oid) => act(() => cancelOrder(id, oid))} />
       </section>
 
       {closed.data && closed.data.length > 0 && <ClosedResults closed={closed.data} portfolioId={id} onStock={(t) => navigate(`/stock/${t}`)} />}
 
-      <details className="rounded-lg p-4" style={card}>
+      <details className="rounded-lg p-4" style={card} open={mode === 'detailed' || undefined}>
         <summary className="cursor-pointer font-semibold">Closed positions ({closed.data?.length ?? 0}) and trade history</summary>
         <div className="mt-2 space-y-3 overflow-x-auto text-sm">
           <table className="data-table w-full">

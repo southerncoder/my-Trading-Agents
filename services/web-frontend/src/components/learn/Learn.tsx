@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { GraduationCap } from 'lucide-react'
 import { ENTRY } from './glossary'
+import { useViewMode } from './viewModeContext'
 
 const accent = 'var(--color-primary, #2563eb)'
 const muted = { color: 'var(--color-text-muted, #64748b)' }
@@ -22,7 +23,10 @@ export function Term({ id, children }: { id: string; children?: React.ReactNode 
  * out for, and the glossary words it uses.
  */
 export function ChartGuide({ shows, good, careful, terms = [] }: { shows: string; good?: string; careful?: string; terms?: string[] }) {
-  const [open, setOpen] = useState(false)
+  const [choice, setChoice] = useState<boolean | null>(null)
+  const detailed = useViewMode().mode === 'detailed'
+  const open = choice ?? detailed
+  const setOpen = (o: boolean) => setChoice(o)
   return (
     <div className="rounded-lg text-sm" style={{ border: '1px dashed var(--color-border, #cbd5e1)' }}>
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 px-3 py-2 text-left font-medium">
