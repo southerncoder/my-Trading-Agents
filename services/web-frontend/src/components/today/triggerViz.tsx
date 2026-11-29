@@ -7,8 +7,8 @@ import { useNames } from '../brandStore'
 import { TickerTag, tagWidth } from '../viz'
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api'
-const TRIGGER = '#0A8F80'
-const WALK = '#D4501A'
+const TRIGGER = 'var(--tone-good, #0A8F80)'
+const WALK = 'var(--tone-bad, #D4501A)'
 
 export type Closes = { date: string; close: number }[]
 

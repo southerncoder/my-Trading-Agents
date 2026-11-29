@@ -41,7 +41,7 @@ function Rich({ text, onCite }: { text: string; onCite?: (source: string) => voi
               className="rounded px-1 font-semibold tabular-nums"
               style={{
                 background: 'color-mix(in srgb, var(--color-primary, #2563eb) 9%, transparent)',
-                color: neg ? '#D4501A' : pos ? '#0A8F80' : undefined,
+                color: neg ? 'var(--tone-bad, #D4501A)' : pos ? 'var(--tone-good, #0A8F80)' : undefined,
               }}
             >
               {t.text}

@@ -6,8 +6,8 @@ import { TickerTag, tagWidth } from '../viz'
 import { fmtPct } from '../today/format'
 import { money } from './ui'
 
-const TRIGGER = '#0A8F80'
-const WALK = '#D4501A'
+const TRIGGER = 'var(--tone-good, #0A8F80)'
+const WALK = 'var(--tone-bad, #D4501A)'
 
 /** The price a pick enters at: the trigger when it waits for one, otherwise the last price. */
 export function entryOf(p: Pick): number | null {

@@ -14,7 +14,7 @@ import { ProfessorNote } from '../components/today/ProfessorNote'
 const STATUS = {
   queued: { icon: Clock, color: '#64748b', word: 'Waiting for the worker' },
   running: { icon: Loader2, color: 'var(--viz-1, #2a78d6)', word: 'Running' },
-  done: { icon: CheckCircle2, color: '#0A8F80', word: 'Done' },
+  done: { icon: CheckCircle2, color: 'var(--tone-good, #0A8F80)', word: 'Done' },
   failed: { icon: XCircle, color: '#b91c1c', word: 'Failed' },
 } as const
 
@@ -65,8 +65,8 @@ function Result({ id }: { id: number }) {
           <div className="mb-1 flex flex-wrap justify-between gap-2 text-sm">
             <span className="font-semibold">Last 90 trading days</span>
             <span className="flex gap-3 text-xs" style={muted}>
-              <span><span style={{ color: '#0A8F80' }}>– –</span> trigger</span>
-              <span><span style={{ color: '#D4501A' }}>– –</span> walk away</span>
+              <span><span style={{ color: 'var(--tone-good, #0A8F80)' }}>– –</span> trigger</span>
+              <span><span style={{ color: 'var(--tone-bad, #D4501A)' }}>– –</span> walk away</span>
             </span>
           </div>
           <PriceSpark closes={sparks[c.ticker] ?? []} trigger={(c.trigger_price as number | null) ?? null} walk={(c.walk_away as number | null) ?? null} width={560} height={150} axis />
@@ -92,8 +92,8 @@ function Result({ id }: { id: number }) {
       {risks.length > 0 && (
         <div className="grid gap-2 md:grid-cols-2">
           {risks.map((r) => (
-            <div key={r} className="rounded-xl p-3" style={{ border: '1px solid var(--color-border, #e2e8f0)', borderLeft: '3px solid #D4501A' }}>
-              <div className="flex gap-1.5"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" style={{ color: '#D4501A' }} aria-hidden="true" />{r}</div>
+            <div key={r} className="rounded-xl p-3" style={{ border: '1px solid var(--color-border, #e2e8f0)', borderLeft: '3px solid var(--tone-bad, #D4501A)' }}>
+              <div className="flex gap-1.5"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" style={{ color: 'var(--tone-bad, #D4501A)' }} aria-hidden="true" />{r}</div>
               <div className="mt-1 flex flex-wrap gap-x-3 text-xs" style={muted}>
                 Read up:
                 {newsSearches(riskQuery(name ?? c.ticker, r)).map((l) => (
@@ -184,7 +184,7 @@ export function Analysis() {
             <Play className="h-4 w-4" aria-hidden="true" /> Analyze
           </button>
         </form>
-        {msg && <p role={msg.ok ? 'status' : 'alert'} className="text-sm" style={{ color: msg.ok ? '#0A8F80' : '#b91c1c' }}>{msg.text}</p>}
+        {msg && <p role={msg.ok ? 'status' : 'alert'} className="text-sm" style={{ color: msg.ok ? 'var(--tone-good, #0A8F80)' : '#b91c1c' }}>{msg.text}</p>}
         {stale && (
           <p className="text-sm" style={{ color: '#b45309' }}>
             A request has waited more than 20 minutes: the worker task on this computer may be off. It is the scheduled task &quot;Portfolio analysis worker&quot; (tools/portfolio-worker.ps1).

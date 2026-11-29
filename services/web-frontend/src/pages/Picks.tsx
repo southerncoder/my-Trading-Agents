@@ -14,8 +14,8 @@ import { TickerLink } from '../components/TickerLink'
 import { timingTitle } from '../components/learn/glossary'
 import { useViewMode } from '../components/learn/viewModeContext'
 
-const bad = { color: '#D4501A' }
-const good = { color: '#0A8F80' }
+const bad = { color: 'var(--tone-bad, #D4501A)' }
+const good = { color: 'var(--tone-good, #0A8F80)' }
 
 function Reasons({ p }: { p: Pick }) {
   const r = p.reasons as { checks?: string[]; headlines?: string[]; mentions?: number } | null | undefined
@@ -114,8 +114,8 @@ function PickCard({ p, portfolioId, shares, onTraded, closes = [] }: { p: Pick; 
       {risks.length > 0 && (
         <div className="space-y-1.5 pt-1">
           {risks.map((r) => (
-            <div key={r} className="rounded-lg px-3 py-2" style={{ border: '1px solid var(--color-border, #e2e8f0)', borderLeft: '3px solid #D4501A' }}>
-              <div className="flex items-start gap-1.5"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" style={{ color: '#D4501A' }} aria-hidden="true" />{r}</div>
+            <div key={r} className="rounded-lg px-3 py-2" style={{ border: '1px solid var(--color-border, #e2e8f0)', borderLeft: '3px solid var(--tone-bad, #D4501A)' }}>
+              <div className="flex items-start gap-1.5"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" style={{ color: 'var(--tone-bad, #D4501A)' }} aria-hidden="true" />{r}</div>
               <div className="mt-1 flex flex-wrap gap-x-3 text-xs" style={muted}>
                 Read up:
                 {newsSearches(riskQuery(shortName(p.company, p.ticker), r)).map((l) => (

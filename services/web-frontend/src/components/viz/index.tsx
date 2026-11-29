@@ -236,10 +236,10 @@ export function useTableToggle() {
 /** Color for a call label: sell or exit red-orange, trim orange, buy now teal, buy-on-trigger blue, everything else hold amber. */
 export function callColor(label: string): string {
   const l = label.toLowerCase()
-  if (l.includes('sell') || l.includes('exit')) return '#D4501A'
+  if (l.includes('sell') || l.includes('exit')) return 'var(--tone-bad, #D4501A)'
   if (l.includes('trim') || l.includes('reduce')) return 'var(--viz-2, #eb6834)'
   if (l.includes('buy') && (l.includes('trigger') || l.includes('if') || l.includes('wait'))) return 'var(--viz-1, #2a78d6)'
-  if (l.includes('buy')) return '#0A8F80'
+  if (l.includes('buy')) return 'var(--tone-good, #0A8F80)'
   return '#B7791F'
 }
 

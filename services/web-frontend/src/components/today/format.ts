@@ -1,5 +1,5 @@
-export const UP = '#0A8F80'
-export const DOWN = '#D4501A'
+export const UP = 'var(--tone-good, #0A8F80)'
+export const DOWN = 'var(--tone-bad, #D4501A)'
 
 export function fmtPct(n: number | null | undefined, digits = 1): string {
   if (n === null || n === undefined) return '—'

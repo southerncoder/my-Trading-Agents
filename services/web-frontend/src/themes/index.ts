@@ -42,7 +42,9 @@ export interface Theme {
   };
 }
 
-export type ThemeName = 'southerncoding' | 'paper' | 'material';
+export type ThemeName = 'southerncoding' | 'paper' | 'material' | 'terminal';
+
+import { DEFAULT_SETTINGS, terminalTheme } from './terminal';
 
 export const themes: Record<ThemeName, Theme> = {
   southerncoding: {
@@ -96,8 +98,8 @@ export const themes: Record<ThemeName, Theme> = {
       primary: '#41403e',
       secondary: '#f3f3f3',
       accent: '#d32f2f',
-      background: '#f5f5f5',
-      surface: '#ffffff',
+      background: '#f6f1e7',
+      surface: '#fffdf9',
       text: {
         primary: '#212121',
         secondary: '#424242',
@@ -176,6 +178,7 @@ export const themes: Record<ThemeName, Theme> = {
       lg: '0 10px 20px rgba(0, 0, 0, 0.19), 0 6px 6px rgba(0, 0, 0, 0.23)',
     },
   },
+  terminal: terminalTheme(DEFAULT_SETTINGS),
 };
 
 export const getTheme = (themeName: ThemeName): Theme => {

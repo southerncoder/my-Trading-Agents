@@ -424,17 +424,67 @@
   text-overflow: ellipsis;
 }
 
-.theme-paper h1::after, .theme-paper h2::after, .theme-paper h3::after {
+/* One short pencil stroke under the page title only. On h2 and h3 it ran across the whole row and cut through the text below. */
+.theme-paper h1::after {
   content: '';
   position: absolute;
-  bottom: -4px;
+  bottom: -5px;
   left: 0;
-  right: 0;
-  height: 2px;
+  width: min(100%, 5rem);
+  height: 3px;
   background: var(--color-primary);
-  border-radius: 2px;
-  transform: scaleX(0.8) rotate(0.5deg);
-  opacity: 0.3;
+  border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  transform: rotate(-0.8deg);
+  opacity: 0.45;
+}
+
+/* The Layouts panel floats over the page; the card overlay would add scrollable height to it. */
+.theme-paper .layouts-panel::before { display: none; }
+
+/* Header: a sheet of paper with a double pencil rule, a hand-drawn logo and sketched buttons. */
+.theme-paper header.sticky {
+  background: var(--color-surface) !important;
+  border-bottom: 2px solid var(--color-primary) !important;
+  box-shadow: 0 4px 0 -2px rgba(65, 64, 62, 0.28);
+}
+.theme-paper header.sticky a[aria-label='TradingAgents home'] > span:first-child {
+  background: transparent !important;
+  border: 2px solid var(--color-primary);
+  border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  transform: rotate(-4deg);
+}
+.theme-paper header.sticky a[aria-label='TradingAgents home'] > span:first-child svg {
+  color: var(--color-primary) !important;
+}
+.theme-paper header.sticky a[aria-label='TradingAgents home'] > span:last-child {
+  font-family: 'Courier Prime', monospace !important;
+  font-size: 1.1rem !important;
+  letter-spacing: 0.02em;
+}
+.theme-paper header.sticky nav a,
+.theme-paper header.sticky nav button,
+.theme-paper header.sticky button[aria-label='Change theme'] {
+  border: 2px solid transparent !important;
+  border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  background: transparent !important;
+  color: var(--color-text-secondary) !important;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+.theme-paper header.sticky nav a:hover,
+.theme-paper header.sticky nav button:hover,
+.theme-paper header.sticky button[aria-label='Change theme']:hover {
+  border-color: var(--color-primary) !important;
+  border-style: dashed !important;
+  transform: rotate(-1deg);
+}
+.theme-paper header.sticky nav a[aria-current='page'] {
+  border: 2px solid var(--color-primary) !important;
+  color: var(--color-primary) !important;
+  font-weight: 700;
+  transform: rotate(-1deg);
+}
+.theme-paper header.sticky button[aria-label='Change theme'] {
+  border-color: var(--color-primary) !important;
 }
 
 /* Scrollbar styling */

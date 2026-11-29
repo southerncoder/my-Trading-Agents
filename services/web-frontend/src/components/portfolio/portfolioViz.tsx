@@ -7,8 +7,8 @@ import type { Closes } from '../today/triggerViz'
 import { fmtPct } from '../today/format'
 import { money } from './ui'
 
-const TARGET = '#0A8F80'
-const STOP = '#D4501A'
+const TARGET = 'var(--tone-good, #0A8F80)'
+const STOP = 'var(--tone-bad, #D4501A)'
 const COST = '#8a94a6'
 
 /**

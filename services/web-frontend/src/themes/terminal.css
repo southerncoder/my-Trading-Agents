@@ -1,0 +1,187 @@
+/* Terminal layout: dense monospace text on black, thin rules, square corners, no shadows.
+   Colors, font and size come from the Terminal settings (see terminal.ts and ThemeContext). */
+
+:root[data-density] { font-size: var(--terminal-font-size, 13px); }
+:root[data-density='compact'] { --terminal-line: 1.3; }
+:root[data-density='normal'] { --terminal-line: 1.5; }
+:root[data-density='roomy'] { --terminal-line: 1.75; }
+
+.theme-terminal {
+  font-family: var(--font-primary);
+  background: var(--color-background);
+  color: var(--color-text-primary);
+  line-height: var(--terminal-line, 1.3);
+  letter-spacing: 0.01em;
+}
+.theme-terminal *,
+.theme-terminal *::before,
+.theme-terminal *::after {
+  font-family: var(--font-primary) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  transition: none !important;
+}
+.theme-terminal input[type='range'] { accent-color: var(--color-primary); }
+.theme-terminal ::selection { background: var(--color-primary); color: var(--color-background); }
+
+/* Headings are labels, not display type. */
+.theme-terminal h1,
+.theme-terminal h2,
+.theme-terminal h3 {
+  font-weight: 700 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-primary);
+}
+.theme-terminal h1 { font-size: 1.35rem !important; }
+.theme-terminal h2 { font-size: 1.05rem !important; }
+.theme-terminal h3 { font-size: 0.95rem !important; }
+
+/* Panels: a thin rule instead of a rounded card. */
+.theme-terminal main section,
+.theme-terminal main li.rounded-2xl,
+.theme-terminal main [class*='rounded-'] {
+  border-color: var(--color-border);
+}
+.theme-terminal main section[class*='rounded-'],
+.theme-terminal main li[class*='rounded-'] {
+  border: 1px solid var(--color-border) !important;
+  background: transparent !important;
+}
+.theme-terminal main .card,
+.theme-terminal .card {
+  background: var(--color-surface) !important;
+  border: 1px solid var(--color-border) !important;
+}
+
+/* Tables: tight, ruled, uppercase column heads. */
+.theme-terminal table { border-collapse: collapse; }
+.theme-terminal th {
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 600;
+  color: var(--color-primary);
+  border-bottom: 1px solid var(--color-border);
+}
+.theme-terminal td { padding-top: 0.15rem; padding-bottom: 0.15rem; }
+.theme-terminal tr { border-color: var(--color-border) !important; }
+
+.theme-terminal a { color: var(--color-primary); text-decoration-style: dotted; }
+.theme-terminal hr { border-color: var(--color-border); }
+
+/* Controls */
+.theme-terminal input:not([type='color']):not([type='range']),
+.theme-terminal select,
+.theme-terminal textarea {
+  background: var(--color-background) !important;
+  color: var(--color-text-primary) !important;
+  border: 1px solid var(--color-border) !important;
+}
+.theme-terminal input:focus,
+.theme-terminal select:focus,
+.theme-terminal textarea:focus,
+.theme-terminal button:focus-visible,
+.theme-terminal a:focus-visible {
+  outline: 1px solid var(--color-primary) !important;
+  outline-offset: 1px;
+}
+.theme-terminal main button:not([class*='bg-']) {
+  border: 1px solid var(--color-border);
+}
+.theme-terminal main nav button { border: 1px solid transparent !important; }
+.theme-terminal main button:hover:not(:disabled) {
+  background: var(--color-primary) !important;
+  color: var(--color-background) !important;
+}
+
+/* Top bar: a status line with inverted tabs. */
+.theme-terminal header.sticky {
+  background: var(--color-background) !important;
+  border-bottom: 1px solid var(--color-primary) !important;
+}
+.theme-terminal header.sticky a[aria-label='TradingAgents home'] > span:first-child {
+  background: transparent !important;
+  border: 1px solid var(--color-primary);
+}
+.theme-terminal header.sticky a[aria-label='TradingAgents home'] > span:first-child svg { color: var(--color-primary) !important; }
+.theme-terminal header.sticky a[aria-label='TradingAgents home'] > span:last-child {
+  color: var(--color-primary) !important;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 0.9rem !important;
+}
+.theme-terminal header.sticky nav a,
+.theme-terminal header.sticky nav button,
+.theme-terminal header.sticky button[aria-label='Change layout'] {
+  background: transparent !important;
+  color: var(--color-text-secondary) !important;
+  border: 1px solid transparent !important;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.8rem !important;
+}
+.theme-terminal header.sticky nav a:hover,
+.theme-terminal header.sticky nav button:hover,
+.theme-terminal header.sticky button[aria-label='Change layout']:hover {
+  border-color: var(--color-primary) !important;
+}
+.theme-terminal header.sticky nav a[aria-current='page'] {
+  background: var(--color-primary) !important;
+  color: var(--color-background) !important;
+  font-weight: 700;
+}
+.theme-terminal header.sticky button[aria-label='Change layout'] { border-color: var(--color-border) !important; }
+
+/* Scrollbars */
+.theme-terminal ::-webkit-scrollbar { width: 10px; height: 10px; }
+.theme-terminal ::-webkit-scrollbar-track { background: var(--color-background); }
+.theme-terminal ::-webkit-scrollbar-thumb { background: var(--color-border); border: 1px solid var(--color-primary); }
+
+/* ---- Stage 2 chrome: command line, ticker tape, function keys, status bar ---- */
+.theme-terminal .term-cmd {
+  display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;
+  padding: 0.25rem 1rem; border-top: 1px solid var(--color-border);
+  background: var(--color-background);
+}
+.theme-terminal .term-cmd-prompt { color: var(--color-primary); font-weight: 700; }
+.theme-terminal .term-cmd input {
+  flex: 1 1 14rem; min-width: 0; background: transparent; border: 0; outline: none;
+  color: var(--color-text-primary); padding: 0.2rem 0;
+}
+.theme-terminal .term-cmd input:focus { border-bottom: 1px solid var(--color-primary); }
+.theme-terminal .term-cmd-note { color: var(--color-text-secondary); flex-basis: 100%; }
+
+.theme-terminal .term-tape {
+  display: flex; align-items: center; border-top: 1px solid var(--color-border);
+  background: var(--color-surface); overflow: hidden; white-space: nowrap;
+}
+.theme-terminal .term-tape-label {
+  flex: none; padding: 0.15rem 0.6rem; background: var(--color-primary); color: var(--color-background); font-weight: 700;
+}
+.theme-terminal .term-tape-track { overflow: hidden; flex: 1; }
+.theme-terminal .term-tape-move { display: inline-flex; gap: 1.5rem; padding-left: 1rem; animation: term-scroll 90s linear infinite; }
+.theme-terminal .term-tape-move:hover { animation-play-state: paused; }
+.theme-terminal .term-tape-move > span { display: inline-flex; gap: 1.5rem; }
+.theme-terminal .term-tape-item { color: var(--color-text-primary); text-decoration: none; }
+.theme-terminal .term-tape-item b { color: var(--color-primary); }
+@keyframes term-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) {
+  .theme-terminal .term-tape-move { animation: none; overflow-x: auto; }
+}
+
+.theme-terminal .term-bottom {
+  position: sticky; bottom: 0; z-index: 30; display: none;
+  border-top: 1px solid var(--color-border); background: var(--color-background);
+}
+@media (min-width: 1024px) {
+  .theme-terminal .term-bottom { display: block; }
+}
+.theme-terminal .term-keys { display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; padding: 0.2rem 1rem; }
+.theme-terminal .term-keys a { color: var(--color-text-primary); text-decoration: none; }
+.theme-terminal .term-keys a:hover { background: var(--color-primary); color: var(--color-background); }
+.theme-terminal .term-key { background: var(--color-primary); color: var(--color-background); padding: 0 0.3rem; margin-right: 0.3rem; font-weight: 700; }
+.theme-terminal .term-status {
+  display: flex; flex-wrap: wrap; gap: 0 1.25rem; padding: 0.2rem 1rem;
+  border-top: 1px solid var(--color-border); color: var(--color-text-secondary);
+}

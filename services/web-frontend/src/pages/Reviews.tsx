@@ -15,7 +15,7 @@ export function Reviews() {
   return (
     <div className="app-page mx-auto max-w-6xl space-y-6 p-3 sm:p-4 md:p-8">
       <PageHeader icon={BookOpen} title="Weekly review" sub="Written each Friday after the nightly run, from the week's numbers, to teach rather than to tip. Every result is compared with SPY." />
-      {list.error && <p role="alert" style={{ color: '#D4501A' }}>Could not load reviews: {list.error}</p>}
+      {list.error && <p role="alert" style={{ color: 'var(--tone-bad, #D4501A)' }}>Could not load reviews: {list.error}</p>}
       {list.data?.length === 0 && <p className="text-sm" style={muted}>No reviews yet. The first one is written on Friday evening.</p>}
 
       {!!list.data?.length && (
@@ -50,7 +50,7 @@ export function Reviews() {
           <ReviewSections text={review.data.body_md ?? ''} />
         </section>
       )}
-      {review.error && <p role="alert" style={{ color: '#D4501A' }}>{review.error}</p>}
+      {review.error && <p role="alert" style={{ color: 'var(--tone-bad, #D4501A)' }}>{review.error}</p>}
     </div>
   )
 }

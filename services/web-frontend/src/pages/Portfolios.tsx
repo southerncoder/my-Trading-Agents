@@ -68,7 +68,7 @@ export function Portfolios() {
         </p>
       </header>
 
-      {error && <p role="alert" className="text-sm" style={{ color: '#D4501A' }}>Could not load portfolios: {error}</p>}
+      {error && <p role="alert" className="text-sm" style={{ color: 'var(--tone-bad, #D4501A)' }}>Could not load portfolios: {error}</p>}
       {!data && !error && <p role="status" className="text-sm" style={muted}>Loading...</p>}
 
       {data && data.some((p) => p.spyReturnPct !== null) && (
@@ -106,7 +106,7 @@ export function Portfolios() {
               <div className="mt-2 flex flex-wrap gap-x-3 text-xs" style={muted}>
                 <span>{p.openPositions} open</span>
                 <span>{p.pendingOrders} waiting orders</span>
-                <span style={p.openAlerts ? { color: '#D4501A', fontWeight: 600 } : undefined}>{p.openAlerts} alerts</span>
+                <span style={p.openAlerts ? { color: 'var(--tone-bad, #D4501A)', fontWeight: 600 } : undefined}>{p.openAlerts} alerts</span>
                 <span>since {p.created_on}</span>
               </div>
             </Link>
@@ -138,7 +138,7 @@ export function Portfolios() {
           Every position starts at the same dollar size: the model&apos;s confidence is not calibrated yet, so it does not set the size.
           Stops, targets and limits can be changed on the portfolio page.
         </p>
-        {msg && <p role="alert" className="text-sm" style={{ color: '#D4501A' }}>{msg}</p>}
+        {msg && <p role="alert" className="text-sm" style={{ color: 'var(--tone-bad, #D4501A)' }}>{msg}</p>}
       </form>
       <button type="button" className={button} style={card} onClick={reload}>Refresh</button>
     </div>

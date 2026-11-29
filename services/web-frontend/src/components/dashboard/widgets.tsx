@@ -83,7 +83,7 @@ export function ServiceChips({ services }: { services: Platform['services'] }) {
     <div className="flex flex-wrap gap-2">
       {services.map((s) => {
         const Icon = s.ok ? CheckCircle2 : XCircle
-        const color = s.ok ? '#0A8F80' : '#b91c1c'
+        const color = s.ok ? 'var(--tone-good, #0A8F80)' : '#b91c1c'
         return (
           <span key={s.name} className="flex items-center gap-1.5 rounded-full px-3 py-1 text-sm" style={{ border: `1px solid ${color}` }} title={`${s.role}${s.ms !== null ? ` · ${s.ms} ms` : ''}`}>
             <Icon className="h-4 w-4" style={{ color }} aria-hidden="true" />

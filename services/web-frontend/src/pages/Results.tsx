@@ -80,7 +80,7 @@ export function Results() {
         title="Results by source"
         sub="Measured on the shadow portfolio, which takes every pick at the same size and exits by the rules, so your own choices do not bias the comparison. Every return sits next to SPY over the same days."
       />
-      {error && <p role="alert" style={{ color: '#D4501A' }}>Could not load results: {error}</p>}
+      {error && <p role="alert" style={{ color: 'var(--tone-bad, #D4501A)' }}>Could not load results: {error}</p>}
       {!data && !error && <p role="status" className="text-lg" style={muted}>Loading...</p>}
 
       {data && (
@@ -228,7 +228,7 @@ export function Results() {
               detail={`${ft.beatSpy} of ${ft.closedPositions} closed positions beat SPY over their own holding days.`}
             />
           </div>
-          <SegmentBar unit=" positions" parts={[{ label: 'Beat SPY', value: ft.beatSpy, color: '#0A8F80' }, { label: 'Did not', value: Math.max(0, ft.closedPositions - ft.beatSpy), color: '#D4501A' }]} />
+          <SegmentBar unit=" positions" parts={[{ label: 'Beat SPY', value: ft.beatSpy, color: 'var(--tone-good, #0A8F80)' }, { label: 'Did not', value: Math.max(0, ft.closedPositions - ft.beatSpy), color: 'var(--tone-bad, #D4501A)' }]} />
           <p className="text-xs" style={muted}>The bar was written down before any results existed, so it cannot be bent to fit them.</p>
           <ChartGuide shows={"The forward test written down before any results: the shadow portfolio must match SPY and at least half its closed positions must beat SPY over 40 trading days."} good={"Both conditions passing when the 40 days are up."} careful={"'So far' readings swing a lot in the first weeks. The bar cannot be moved to fit the results."} terms={["shadow", "vs-spy"]} />
         </Card>

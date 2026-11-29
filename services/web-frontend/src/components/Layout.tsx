@@ -1,9 +1,11 @@
-import { ReactNode, useEffect, useState } from 'react'
+import { ReactNode, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { MoreHorizontal, Palette, TrendingUp } from 'lucide-react'
 import { ThemeSelector } from './ThemeSelector'
+import { useTheme } from '../contexts/ThemeContext'
 import { ViewModeToggle } from './learn/ViewModeToggle'
 import { MORE, PRIMARY, isActive, type NavItem } from './nav'
+import { CommandBar, StatusBar, TickerTape } from './terminal/TerminalChrome'
 
 interface LayoutProps {
   children: ReactNode
@@ -54,7 +56,9 @@ function TopLink({ item, active }: { item: NavItem; active: boolean }) {
 
 export function Layout({ children }: LayoutProps) {
   const { pathname } = useLocation()
+  const { themeName } = useTheme()
   const [themeOpen, setThemeOpen] = useState(false)
+  const layoutsRef = useRef<HTMLDivElement>(null)
   const [moreOpen, setMoreOpen] = useState(false)
   const api = useApiState()
   const moreActive = MORE.some((m) => isActive(pathname, m.href))
@@ -71,8 +75,16 @@ export function Layout({ children }: LayoutProps) {
         setThemeOpen(false)
       }
     }
+    // A click anywhere outside the Layouts button and its panel closes the panel.
+    const onDown = (e: MouseEvent) => {
+      if (layoutsRef.current && !layoutsRef.current.contains(e.target as Node)) setThemeOpen(false)
+    }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('mousedown', onDown)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('mousedown', onDown)
+    }
   }, [])
 
   const moreMenu = (
@@ -145,10 +157,10 @@ export function Layout({ children }: LayoutProps) {
 
           <ViewModeToggle />
 
-          <div className="relative">
+          <div className="relative" ref={layoutsRef}>
             <button
               type="button"
-              aria-label="Change theme"
+              aria-label="Change layout"
               aria-expanded={themeOpen}
               onClick={() => {
                 setThemeOpen(!themeOpen)
@@ -158,15 +170,26 @@ export function Layout({ children }: LayoutProps) {
               style={{ color: themeOpen ? 'var(--color-primary)' : 'var(--color-text-secondary, inherit)', border }}
             >
               <Palette style={{ width: '1.1rem', height: '1.1rem' }} aria-hidden="true" />
-              Theme
+              Layouts
             </button>
             {themeOpen && (
-              <div className="card absolute right-0 z-50 mt-2" style={{ minWidth: '14rem', maxWidth: '90vw' }}>
+              <div
+                className="card layouts-panel"
+                role="dialog"
+                aria-label="Layouts"
+                style={{ position: 'fixed', top: '3.75rem', right: '0.75rem', zIndex: 60, padding: '0.75rem', margin: 0, width: themeName === 'terminal' ? '21rem' : '16rem', maxWidth: 'calc(100vw - 1.5rem)', maxHeight: 'calc(100vh - 4.5rem)', overflowY: 'auto', overflowX: 'hidden' }}
+              >
                 <ThemeSelector />
               </div>
             )}
           </div>
         </div>
+        {themeName === 'terminal' && (
+          <>
+            <CommandBar />
+            <TickerTape />
+          </>
+        )}
       </header>
 
       <main className="container flex-1" style={{ paddingTop: 'clamp(0.75rem, 3vw, 2rem)', paddingBottom: 'clamp(0.75rem, 3vw, 2rem)' }}>
@@ -181,12 +204,14 @@ export function Layout({ children }: LayoutProps) {
           <span>Paper trading only. Not investment advice.</span>
           <span role="status">
             API:{' '}
-            <span style={{ color: api === 'connected' ? '#0A8F80' : api === 'unreachable' ? '#D4501A' : undefined }}>
+            <span style={{ color: api === 'connected' ? 'var(--tone-good, #0A8F80)' : api === 'unreachable' ? 'var(--tone-bad, #D4501A)' : undefined }}>
               {api === 'checking' ? 'checking...' : api === 'connected' ? 'connected' : 'not reachable'}
             </span>
           </span>
         </div>
       </footer>
+
+      {themeName === 'terminal' && <StatusBar api={api} />}
 
       {/* Phone and tablet: tab bar pinned to the bottom, thumb-reachable. */}
       {moreOpen && (

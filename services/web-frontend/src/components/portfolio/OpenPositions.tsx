@@ -22,7 +22,7 @@ function ShareChanges({ trades }: { trades: Trade[] }) {
           <span
             key={t.id}
             className="rounded px-1.5 py-0.5"
-            style={{ border: `1px solid ${up ? '#0A8F80' : '#D4501A'}`, color: up ? '#0A8F80' : '#D4501A' }}
+            style={{ border: `1px solid ${up ? 'var(--tone-good, #0A8F80)' : 'var(--tone-bad, #D4501A)'}`, color: up ? 'var(--tone-good, #0A8F80)' : 'var(--tone-bad, #D4501A)' }}
             title={`${t.action} ${shares(t.quantity)} at ${money(t.price)} on ${t.traded_on}${t.note ? ` (${t.note})` : ''}`}
           >
             {up ? '+' : '−'}{shares(t.quantity)} <span style={muted}>{t.traded_on.slice(5)} @ {money(t.price)}</span>

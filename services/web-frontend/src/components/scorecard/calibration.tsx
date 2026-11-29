@@ -63,7 +63,7 @@ export function CalibrationChart({ detail }: { detail: ScoreDetail[] }) {
   const [box, W] = useWidth<HTMLDivElement>(300, 900, 700)
   const bs = bands(detail)
   const v = verdict(bs, detail.length)
-  const color = { wait: '#64748b', yes: '#0A8F80', no: '#b91c1c', unclear: '#b45309' }[v.tone]
+  const color = { wait: '#64748b', yes: 'var(--tone-good, #0A8F80)', no: '#b91c1c', unclear: '#b45309' }[v.tone]
   const H = 240
   const L = 44
   const x = scale(-0.5, bs.length - 0.5, L, W - 10)

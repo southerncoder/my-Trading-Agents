@@ -17,7 +17,7 @@ const STAGES: Array<[string, string]> = [
 
 const LEAN: Record<string, { text: string; color: string }> = {
   wait: { text: 'wait', color: 'var(--viz-1, #2a78d6)' },
-  now: { text: 'act now', color: '#0A8F80' },
+  now: { text: 'act now', color: 'var(--tone-good, #0A8F80)' },
   none: { text: 'no view', color: '#64748b' },
 }
 
@@ -51,8 +51,8 @@ export function RowDetail({ row, closes = [] }: { row: NightlyRow; closes?: Clos
           <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-sm">
             <span className="font-semibold">Last {closes.length || 90} trading days</span>
             <span className="flex gap-3 text-xs" style={muted}>
-              <span><span style={{ color: '#0A8F80' }}>– –</span> trigger</span>
-              <span><span style={{ color: '#D4501A' }}>– –</span> walk away</span>
+              <span><span style={{ color: 'var(--tone-good, #0A8F80)' }}>– –</span> trigger</span>
+              <span><span style={{ color: 'var(--tone-bad, #D4501A)' }}>– –</span> walk away</span>
             </span>
           </div>
           {closes.length > 1 ? (
@@ -62,8 +62,8 @@ export function RowDetail({ row, closes = [] }: { row: NightlyRow; closes?: Clos
           )}
         </div>
         <div className="grid grid-cols-2 gap-2 content-start">
-          <Fig icon={Target} label={`Trigger${row.trigger_type ? ` · ${row.trigger_type}` : ''}`} value={fmtPrice(row.trigger_price)} hint={row.distance_to_trigger_pct !== null ? `${fmtPct(row.distance_to_trigger_pct)} away` : undefined} color="#0A8F80" />
-          <Fig icon={LogOut} label="Walk away below" value={fmtPrice(row.walk_away)} hint="the idea is dropped" color="#D4501A" />
+          <Fig icon={Target} label={`Trigger${row.trigger_type ? ` · ${row.trigger_type}` : ''}`} value={fmtPrice(row.trigger_price)} hint={row.distance_to_trigger_pct !== null ? `${fmtPct(row.distance_to_trigger_pct)} away` : undefined} color="var(--tone-good, #0A8F80)" />
+          <Fig icon={LogOut} label="Walk away below" value={fmtPrice(row.walk_away)} hint="the idea is dropped" color="var(--tone-bad, #D4501A)" />
           <Fig icon={Flag} label="Typical days away" value={days === null ? '—' : Math.abs(days).toFixed(1)} hint={row.atr ? `one day ≈ ${fmtPrice(row.atr)}` : undefined} />
           <Fig icon={Flag} label="Confidence" value={`${Math.round(row.confidence * 100)}%`} hint="not yet calibrated" />
         </div>
@@ -80,12 +80,12 @@ export function RowDetail({ row, closes = [] }: { row: NightlyRow; closes?: Clos
 
       {risks.length > 0 && (
         <div className="space-y-2">
-          <div className="flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wide" style={{ color: '#D4501A' }}>
+          <div className="flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wide" style={{ color: 'var(--tone-bad, #D4501A)' }}>
             <AlertTriangle className="h-4 w-4" aria-hidden="true" /> Key risks
           </div>
           <div className="grid gap-2 md:grid-cols-2">
             {risks.map((r) => (
-              <div key={r} className="rounded-xl p-3" style={{ ...box, borderLeft: '3px solid #D4501A' }}>
+              <div key={r} className="rounded-xl p-3" style={{ ...box, borderLeft: '3px solid var(--tone-bad, #D4501A)' }}>
                 <div>{r}</div>
                 <div className="mt-1 flex flex-wrap gap-x-3 text-xs" style={muted}>
                   Read up:

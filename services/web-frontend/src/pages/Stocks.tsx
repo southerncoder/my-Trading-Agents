@@ -22,10 +22,30 @@ type Notice = { kind: 'ok' | 'error'; text: string }
 const field = 'rounded border px-2 py-2 text-sm'
 const rule = { borderTop: '1px solid var(--color-border, #e2e8f0)' }
 
+type StockView = 'cards' | 'list' | 'table'
+const VIEW_KEY = 'trading-agents-stocks-view'
+function readView(): StockView {
+  try {
+    const v = localStorage.getItem(VIEW_KEY)
+    return v === 'list' || v === 'table' ? v : 'cards'
+  } catch {
+    return 'cards'
+  }
+}
+
 export function Stocks() {
   const navigate = useNav()
   const [data, setData] = useState<Watchlist | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [view, setViewState] = useState<StockView>(readView)
+  const setView = (v: StockView) => {
+    setViewState(v)
+    try {
+      localStorage.setItem(VIEW_KEY, v)
+    } catch {
+      /* storage unavailable: the choice just lasts until reload */
+    }
+  }
   const [list, setList] = useState<ListFilter>('all')
   const [cadence, setCadence] = useState<CadenceFilter>('all')
 
@@ -320,17 +340,34 @@ export function Stocks() {
         </label>
       </div>
 
+      <div role="group" aria-label="How to show the stocks" className="flex gap-1 text-sm">
+        {(['cards', 'list', 'table'] as const).map((v) => (
+          <button
+            key={v}
+            type="button"
+            aria-pressed={view === v}
+            onClick={() => setView(v)}
+            className="rounded border px-3 py-1 capitalize"
+            style={view === v ? { ...card, fontWeight: 700, borderColor: 'var(--color-primary, #2563eb)', color: 'var(--color-primary, #2563eb)' } : card}
+          >
+            {v}
+          </button>
+        ))}
+      </div>
+
       {shown.length === 0 ? (
         <p style={muted}>No stocks match these filters.</p>
       ) : (
         <>
+          {view === 'cards' && (
           <section className="space-y-2" aria-label="Stock board">
             <StockBoard stocks={shown} sparks={sparks} />
             <p className="text-xs" style={muted}>Each tile: the last 30 trading days of closes (green dashes: the trigger price of the latest call), the change over those days, and the latest call with its confidence and date. Colored top edge = the call.</p>
           </section>
+          )}
 
-          {/* Phones: one card per stock. */}
-          <ul className="space-y-2 md:hidden" aria-label="Watchlist stocks">
+          {view === 'list' && (
+          <ul className="space-y-2" aria-label="Watchlist stocks">
             {shown.map((s, i) => (
               <li key={`${s.ticker}-${i}`} className="rounded-lg p-3" style={card}>
                 <div className="flex items-baseline justify-between">
@@ -344,9 +381,10 @@ export function Stocks() {
               </li>
             ))}
           </ul>
+          )}
 
-          {/* Tablets and desktops: the table. */}
-          <div className="hidden overflow-x-auto rounded-lg md:block" style={card}>
+          {view === 'table' && (
+          <div className="overflow-x-auto rounded-lg" style={card}>
             <table className="w-full text-left text-sm">
               <caption className="sr-only">Watchlist stocks with their schedule and latest call</caption>
               <thead style={muted}>
@@ -378,6 +416,7 @@ export function Stocks() {
               </tbody>
             </table>
           </div>
+          )}
         </>
       )}
     </div>

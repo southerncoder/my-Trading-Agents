@@ -40,7 +40,7 @@ const STAGES: Array<{ key: string; name: string; hint: string; icon: React.Eleme
 /** The ledger's per-stage timing lean, keyed by stage tab. */
 const STANCE_KEY: Record<string, string> = { market: 'market', research_manager: 'rm', trader: 'trader', pm: 'pm' }
 const STANCE_TEXT: Record<string, { text: string; color: string }> = {
-  now: { text: 'act now', color: '#0A8F80' },
+  now: { text: 'act now', color: 'var(--tone-good, #0A8F80)' },
   wait: { text: 'wait', color: 'var(--viz-1, #2a78d6)' },
   none: { text: 'no trade', color: '#64748b' },
 }
@@ -105,7 +105,7 @@ function MarketGauges({ text }: { text: string }) {
           min={0}
           max={100}
           fmt={(v) => v.toFixed(1)}
-          zones={[{ to: 30, color: '#0A8F80', name: 'oversold' }, { to: 70, color: '#94a3b8', name: 'neutral' }, { to: 100, color: '#D4501A', name: 'overbought' }]}
+          zones={[{ to: 30, color: 'var(--tone-good, #0A8F80)', name: 'oversold' }, { to: 70, color: '#94a3b8', name: 'neutral' }, { to: 100, color: 'var(--tone-bad, #D4501A)', name: 'overbought' }]}
           note="Momentum: below 30 often means sold too hard, above 70 bought too hard."
         />
       )}
@@ -116,7 +116,7 @@ function MarketGauges({ text }: { text: string }) {
           min={0}
           max={4}
           fmt={() => `${ratio.toFixed(1)}×`}
-          zones={[{ to: 1, color: '#94a3b8', name: 'quiet' }, { to: 2, color: 'var(--viz-1, #2a78d6)', name: 'busy' }, { to: 4, color: '#D4501A', name: 'heavy' }]}
+          zones={[{ to: 1, color: '#94a3b8', name: 'quiet' }, { to: 2, color: 'var(--viz-1, #2a78d6)', name: 'busy' }, { to: 4, color: 'var(--tone-bad, #D4501A)', name: 'heavy' }]}
           note="Heavy volume means many traders acted on the day's move."
         />
       )}
@@ -127,7 +127,7 @@ function MarketGauges({ text }: { text: string }) {
           min={0}
           max={10}
           fmt={() => `${f.atrPct!.toFixed(1)}%`}
-          zones={[{ to: 2, color: '#0A8F80', name: 'calm' }, { to: 5, color: '#94a3b8', name: 'normal' }, { to: 10, color: '#D4501A', name: 'wild' }]}
+          zones={[{ to: 2, color: 'var(--tone-good, #0A8F80)', name: 'calm' }, { to: 5, color: '#94a3b8', name: 'normal' }, { to: 10, color: 'var(--tone-bad, #D4501A)', name: 'wild' }]}
           note={`ATR(14) ${f.atr?.toFixed(2)}: one ordinary day's swing.`}
         />
       )}
@@ -146,7 +146,7 @@ function SocialGauge({ text }: { text: string }) {
         min={-100}
         max={100}
         fmt={(v) => `${v > 0 ? '+' : ''}${v.toFixed(0)}`}
-        zones={[{ to: -20, color: '#D4501A', name: 'bearish' }, { to: 20, color: '#94a3b8', name: 'mixed' }, { to: 100, color: '#0A8F80', name: 'bullish' }]}
+        zones={[{ to: -20, color: 'var(--tone-bad, #D4501A)', name: 'bearish' }, { to: 20, color: '#94a3b8', name: 'mixed' }, { to: 100, color: 'var(--tone-good, #0A8F80)', name: 'bullish' }]}
         note="Bullish minus bearish mentions, as the social report states it."
       />
     </div>

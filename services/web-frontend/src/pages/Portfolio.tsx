@@ -23,7 +23,7 @@ import type { Closes } from '../components/today/triggerViz'
 import { TimingToggle } from '../components/portfolio/TimingReview'
 
 const EXIT_KINDS = new Set(['stop_hit', 'target_hit', 'max_hold', 'sell_call', 'reanalysis', 'big_move'])
-const bad = { color: '#D4501A' }
+const bad = { color: 'var(--tone-bad, #D4501A)' }
 
 function Tile({ title, children, hint, chart }: { title: React.ReactNode; children: React.ReactNode; hint?: string; chart?: React.ReactNode }) {
   return (
@@ -152,7 +152,7 @@ function OrderDistances({ orders, sparks, onStock }: { orders: Order[]; sparks: 
           key: String(o.id),
           label: o.ticker, ticker: o.ticker,
           value: d,
-          color: d < 0 ? '#D4501A' : '#0A8F80',
+          color: d < 0 ? 'var(--tone-bad, #D4501A)' : 'var(--tone-good, #0A8F80)',
           note: `${o.intent === 'close' ? 'sell' : o.direction === 'long' ? 'buy' : 'short'} at ${money(o.trigger_price)} · expires ${o.expires_on ?? '-'}`,
         }))}
       />
@@ -346,7 +346,7 @@ export function Portfolio() {
         {alerts.data?.length === 0 && <p className="text-sm" style={muted}>Nothing needs your attention.</p>}
         <ul className="space-y-2">
           {alerts.data?.map((a) => (
-            <li key={a.id} className="rounded p-2 text-sm" style={{ border: `1px solid ${a.severity === 'action' ? '#D4501A' : 'var(--color-border, #e2e8f0)'}` }}>
+            <li key={a.id} className="rounded p-2 text-sm" style={{ border: `1px solid ${a.severity === 'action' ? 'var(--tone-bad, #D4501A)' : 'var(--color-border, #e2e8f0)'}` }}>
               <div className="flex flex-wrap items-baseline gap-x-2">
                 <strong>{ALERT_LABEL[a.kind] ?? a.kind}</strong>
                 {a.ticker && !a.ticker.startsWith('sector:') && <TickerLink ticker={a.ticker} />}

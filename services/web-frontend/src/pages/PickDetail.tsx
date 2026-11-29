@@ -153,7 +153,7 @@ export function PickDetail() {
   return (
     <div className="app-page mx-auto max-w-6xl space-y-5 p-3 sm:p-4 md:p-8">
       <Link to="/picks" className="inline-flex items-center gap-1 text-sm underline"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> All picks</Link>
-      {error && <p role="alert" style={{ color: '#D4501A' }}>{error}</p>}
+      {error && <p role="alert" style={{ color: 'var(--tone-bad, #D4501A)' }}>{error}</p>}
       {!p && !error && <p style={muted}>Loading&hellip;</p>}
       {p && (
         <>

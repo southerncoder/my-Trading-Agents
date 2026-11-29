@@ -41,7 +41,7 @@ export function PageIndex({ entries }: { entries: IndexEntry[] }) {
               onClick={() => go(e.id)}
               aria-current={current === e.id ? 'true' : undefined}
               className="w-full whitespace-nowrap rounded-md px-2 py-1 text-left text-sm lg:whitespace-normal"
-              style={current === e.id ? { background: 'rgba(37,99,235,0.12)', fontWeight: 600 } : muted}
+              style={current === e.id ? { background: 'color-mix(in srgb, var(--color-primary, #2563eb) 14%, transparent)', fontWeight: 600 } : muted}
             >
               {e.label}
             </button>

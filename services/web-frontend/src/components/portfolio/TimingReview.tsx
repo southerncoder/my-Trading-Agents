@@ -4,8 +4,8 @@ import { fetchTiming, type Timing } from '../../services/portfolio'
 import { scale, useWidth, viz } from '../stock/charts'
 import { muted } from '../today/format'
 
-const BUY = '#0A8F80'
-const SELL = '#D4501A'
+const BUY = 'var(--tone-good, #0A8F80)'
+const SELL = 'var(--tone-bad, #D4501A)'
 const TONE = { good: { icon: CheckCircle2, color: BUY }, bad: { icon: XCircle, color: SELL }, neutral: { icon: Clock, color: '#64748b' } }
 const TOPIC: Record<string, string> = { entry: 'Buying', exit: 'Selling', after: 'After the sale', held: 'So far' }
 const isBuyCall = (label: string, decision: string) => /^(buy|add)/i.test(label) || decision === 'BUY'

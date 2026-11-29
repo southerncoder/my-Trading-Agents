@@ -129,7 +129,7 @@ export function ServiceGrid({ services }: { services: Platform['services'] }) {
   return (
     <ul className="grid grid-cols-[repeat(1,minmax(0,1fr))] gap-3 sm:grid-cols-[repeat(2,minmax(0,1fr))] lg:grid-cols-[repeat(3,minmax(0,1fr))]">
       {services.map((s) => {
-        const color = s.ok ? '#0A8F80' : '#b91c1c'
+        const color = s.ok ? 'var(--tone-good, #0A8F80)' : '#b91c1c'
         const Icon = s.ok ? CheckCircle2 : XCircle
         const slow = s.ok && (s.ms ?? 0) > 1000
         return (
@@ -178,7 +178,7 @@ export function ModelTimeline({ nights }: { nights: Platform['nights'] }) {
 }
 
 const STATE = {
-  ok: { icon: CheckCircle2, color: '#0A8F80', word: 'Working' },
+  ok: { icon: CheckCircle2, color: 'var(--tone-good, #0A8F80)', word: 'Working' },
   bad: { icon: XCircle, color: '#b91c1c', word: 'Not working' },
   off: { icon: MinusCircle, color: '#64748b', word: 'Off' },
 } as const
@@ -221,10 +221,10 @@ export function PriceChecks({ checks }: { checks: PriceCheck[] }) {
     : `${matched} of ${checks.length} stocks match Nasdaq's closes${unknown.length ? ` (${unknown.length} could not be compared)` : ''}.`
   return (
     <div className="space-y-3">
-      <p className="rounded-lg px-3 py-2 font-semibold" style={{ border: `1px solid ${bad.length ? '#b91c1c' : '#0A8F80'}`, color: bad.length ? '#b91c1c' : '#0A8F80' }}>{summary}</p>
+      <p className="rounded-lg px-3 py-2 font-semibold" style={{ border: `1px solid ${bad.length ? '#b91c1c' : 'var(--tone-good, #0A8F80)'}`, color: bad.length ? '#b91c1c' : 'var(--tone-good, #0A8F80)' }}>{summary}</p>
       <ul className="flex flex-wrap gap-1.5">
         {checks.map((c) => {
-          const color = c.status === 'match' ? '#0A8F80' : c.status === 'mismatch' ? '#b91c1c' : '#64748b'
+          const color = c.status === 'match' ? 'var(--tone-good, #0A8F80)' : c.status === 'mismatch' ? '#b91c1c' : '#64748b'
           const tip = c.worst
             ? `${c.ticker}: largest difference ${c.maxDiffPct}% on ${c.worst.date} (Yahoo ${c.worst.yahoo}, Nasdaq ${c.worst.nasdaq}), ${c.compared} days compared`
             : `${c.ticker}: ${c.status === 'no_prices' ? 'no Yahoo prices' : 'Nasdaq had no data'}`

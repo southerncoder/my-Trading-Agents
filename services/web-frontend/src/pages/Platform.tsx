@@ -10,7 +10,7 @@ import { Card, HBars, PageHeader, SectionTitle, SegmentBar, StatTile, callColor,
 const SEVERITY = {
   problem: { icon: AlertOctagon, color: '#b91c1c', word: 'Problem' },
   warning: { icon: AlertTriangle, color: '#b45309', word: 'Check' },
-  ok: { icon: CheckCircle2, color: '#0A8F80', word: 'OK' },
+  ok: { icon: CheckCircle2, color: 'var(--tone-good, #0A8F80)', word: 'OK' },
 } as const
 
 const CADENCE_COLOR = { nightly: 'var(--viz-1, #2a78d6)', weekly: 'var(--viz-2, #eb6834)', once: 'var(--viz-3, #1baf7a)', paused: '#94a3b8' }

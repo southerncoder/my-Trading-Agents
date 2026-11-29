@@ -1,11 +1,14 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { Theme, ThemeName, getTheme } from '../themes';
+import { TerminalSettings, contrastRatio, parseSettings, terminalTheme } from '../themes/terminal';
 
 interface ThemeContextType {
   theme: Theme;
   themeName: ThemeName;
   setTheme: (themeName: ThemeName) => void;
   availableThemes: ThemeName[];
+  terminalSettings: TerminalSettings;
+  setTerminalSettings: (s: TerminalSettings) => void;
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
@@ -20,8 +23,14 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
     return (saved as ThemeName) || 'material';
   });
 
-  const theme = getTheme(themeName);
-  const availableThemes: ThemeName[] = ['southerncoding', 'paper', 'material'];
+  const [terminalSettings, setTerminalState] = useState<TerminalSettings>(() => parseSettings(localStorage.getItem('trading-agents-terminal')));
+  const setTerminalSettings = (s: TerminalSettings) => {
+    setTerminalState(s);
+    localStorage.setItem('trading-agents-terminal', JSON.stringify(s));
+  };
+
+  const theme = themeName === 'terminal' ? terminalTheme(terminalSettings) : getTheme(themeName);
+  const availableThemes: ThemeName[] = ['southerncoding', 'paper', 'material', 'terminal'];
 
   const setTheme = (newThemeName: ThemeName) => {
     setThemeName(newThemeName);
@@ -46,7 +55,28 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
     root.style.setProperty('--color-neutral', theme.colors.neutral);
     root.style.setProperty('--color-border', theme.colors.border);
     // Charts pick their light or dark color steps from this (see --viz-* in index.css).
-    root.dataset.mode = theme.name === 'southerncoding' ? 'dark' : 'light';
+    const dark = theme.name === 'terminal' ? contrastRatio(terminalSettings.colors.background, '#000000') < contrastRatio(terminalSettings.colors.background, '#ffffff') : theme.name === 'southerncoding';
+    root.dataset.mode = dark ? 'dark' : 'light';
+    // Gains and losses drawn with the shared tone colors follow the Terminal's own gain and loss colors.
+    if (theme.name === 'terminal') {
+      root.style.setProperty('--tone-good', theme.colors.bull);
+      root.style.setProperty('--tone-bad', theme.colors.bear);
+      root.style.setProperty('--terminal-font-size', `${terminalSettings.fontSize}px`);
+      root.dataset.density = terminalSettings.density;
+      // Charts draw in the Terminal palette: highlight, cyan, gain, loss.
+      root.style.setProperty('--viz-1', theme.colors.primary);
+      root.style.setProperty('--viz-2', '#5CC8FF');
+      root.style.setProperty('--viz-3', theme.colors.bull);
+      root.style.setProperty('--viz-4', theme.colors.bear);
+      root.style.setProperty('--viz-surface', theme.colors.background);
+      root.style.setProperty('--viz-grid', theme.colors.border);
+    } else {
+      root.style.removeProperty('--tone-good');
+      root.style.removeProperty('--tone-bad');
+      root.style.removeProperty('--terminal-font-size');
+      delete root.dataset.density;
+      for (const v of ['--viz-1', '--viz-2', '--viz-3', '--viz-4', '--viz-surface', '--viz-grid']) root.style.removeProperty(v);
+    }
     root.style.setProperty('--color-shadow', theme.colors.shadow);
     
     root.style.setProperty('--font-primary', theme.fonts.primary);
@@ -69,10 +99,10 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
 
     // Set theme class on body
     document.body.className = `theme-${themeName}`;
-  }, [theme, themeName]);
+  }, [theme, themeName, terminalSettings]);
 
   return (
-    <ThemeContext.Provider value={{ theme, themeName, setTheme, availableThemes }}>
+    <ThemeContext.Provider value={{ theme, themeName, setTheme, availableThemes, terminalSettings, setTerminalSettings }}>
       {children}
     </ThemeContext.Provider>
   );
