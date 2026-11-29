@@ -5,6 +5,8 @@ import { dateSchema, type ServiceDeps } from './deps.js'
 import { UserError, h, ok } from './http.js'
 
 const PICK_SOURCES = ['watchlist', 'screen', 'news']
+/** Analyses you asked for (a ticker, or Surprise me). Nightly picks and re-analyses of held positions are not these. */
+const ON_DEMAND_SOURCES = ['on_demand', 'random_draw']
 
 /** Lists carry a flag instead of the full analysis (about 30 KB a call); GET /picks/:id returns all of it. */
 const lean = <T extends { full_analysis?: unknown }>(c: T) => {
@@ -41,6 +43,27 @@ export function picksRouter(deps: ServiceDeps): Router {
         return { ...lean(repairDeep(c)), tradeable: intent !== null, direction: intent?.direction ?? null, kind: intent?.kind ?? null }
       }),
     })
+  }))
+
+  /**
+   * The latest saved analysis of every stock you asked for (typed in, or Surprise me) that is not on the watchlist,
+   * newest first. The Stocks page shows these so an analysis is not only reachable from Picks.
+   */
+  r.get('/picks/on-demand', h(async (_req, res) => {
+    const onList = (deps.watchlist?.() ?? []).map((t) => t.toUpperCase())
+    const { rows } = await pool.query<Candidate & { company: string | null; sector: string | null }>(
+      `SELECT * FROM (
+         SELECT DISTINCT ON (c.ticker) c.*, t.name AS company, t.sector
+         FROM candidates c LEFT JOIN tickers t ON t.ticker = c.ticker
+         WHERE c.source = ANY($1) AND NOT (upper(c.ticker) = ANY($2))
+         ORDER BY c.ticker, c.run_date DESC, c.id DESC
+       ) latest ORDER BY run_date DESC, id DESC LIMIT 200`,
+      [ON_DEMAND_SOURCES, onList],
+    )
+    ok(res, rows.map((c) => {
+      const intent = pickIntent(c.label)
+      return { ...lean(repairDeep(c)), tradeable: intent !== null, direction: intent?.direction ?? null, kind: intent?.kind ?? null }
+    }))
   }))
 
   /** Every journal entry for one ticker, newest first (the decision history behind a position). */

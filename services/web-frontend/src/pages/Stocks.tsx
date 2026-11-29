@@ -2,6 +2,8 @@ import { List as ListIcon } from 'lucide-react'
 import { useNavigate as useNav } from 'react-router-dom'
 import { Card, HBars, SectionTitle, SegmentBar, callColor } from '../components/viz'
 import { useCallback, useEffect, useState } from 'react'
+import { fetchOnDemandPicks, type Pick as SavedPick } from '../services/portfolio'
+import { onDemandStocks } from '../components/stocks/on-demand'
 import { fetchWatchlist, postWatchlistRequest, type WatchStock, type Watchlist, type WatchlistRequestInput } from '../services/nightly'
 import { filterStocks, type CadenceFilter, type ListFilter } from '../components/stocks/filter'
 import { buildAddRequest, CADENCE_HELP, describePending, pendingFor, shownCadence } from '../components/stocks/request-form'
@@ -55,12 +57,18 @@ export function Stocks() {
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(null)
-  const sparks = useSparks((data?.stocks ?? []).map((s) => s.ticker))
+  const [onDemand, setOnDemand] = useState<SavedPick[]>([])
+  const [promoList, setPromoList] = useState<'core' | 'brands'>('core')
+  const [promoCadence, setPromoCadence] = useState<WatchlistRequestInput['cadence']>('nightly')
+  const extras = onDemandStocks(onDemand, (data?.stocks ?? []).map((s) => s.ticker), data?.pending ?? [])
+  const sparks = useSparks([...(data?.stocks ?? []), ...extras].map((s) => s.ticker))
 
   const load = useCallback(async () => {
     try {
       setData(await fetchWatchlist())
       setError(null)
+      // Secondary: the page still works without the on-demand list, so a failure here is not an error for the page.
+      setOnDemand(await fetchOnDemandPicks().catch(() => []))
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Could not load the watchlist')
     }
@@ -126,6 +134,28 @@ export function Stocks() {
       setNote('')
     }
   }
+
+  async function promote(s: WatchStock) {
+    const built = buildAddRequest({ ticker: s.ticker, list: promoList, cadence: promoCadence, lesson: s.lesson ?? '' }, known)
+    if (!built.ok) {
+      setNotice({ kind: 'error', text: built.error })
+      return
+    }
+    await send(built.request, `Saved. ${s.ticker} will be added to the watchlist when the next nightly run starts.`)
+  }
+
+  const addButton = (s: WatchStock) => (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={() => void promote(s)}
+      aria-label={`Add ${s.ticker} to the watchlist`}
+      className="rounded border px-3 py-1 text-sm font-medium disabled:opacity-50"
+      style={card}
+    >
+      Add to watchlist
+    </button>
+  )
 
   const scheduleControl = (s: WatchStock) => {
     const waiting = pendingFor(pending, s.ticker)
@@ -418,6 +448,95 @@ export function Stocks() {
           </div>
           )}
         </>
+      )}
+      {extras.length > 0 && (
+        <section className="space-y-3" aria-labelledby="ondemand-heading">
+          <div>
+            <h2 id="ondemand-heading" className="text-lg font-semibold">Analysed on demand</h2>
+            <p className="max-w-3xl text-sm" style={muted}>
+              {extras.length} stock{extras.length === 1 ? '' : 's'} you asked about (typed in or Surprise me) that
+              {extras.length === 1 ? ' is' : ' are'} not on the watchlist. Each shows its latest saved analysis. Adding one
+              queues it for the next nightly run, like the form above.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-end gap-3 text-sm">
+            <label className="flex flex-col gap-1">
+              Add to list
+              <select value={promoList} onChange={(e) => setPromoList(e.target.value as 'core' | 'brands')} className={field} style={card}>
+                <option value="core">Core</option>
+                <option value="brands">Brands</option>
+              </select>
+            </label>
+            <label className="flex flex-col gap-1">
+              Schedule
+              <select value={promoCadence} onChange={(e) => setPromoCadence(e.target.value as WatchlistRequestInput['cadence'])} className={field} style={card}>
+                {CADENCES.map((c) => (
+                  <option key={c.value} value={c.value}>{c.label}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          {view === 'cards' && (
+            <>
+              <StockBoard stocks={extras} sparks={sparks} />
+              <div className="flex flex-wrap items-center gap-2 text-sm" role="group" aria-label="Add an analysed stock to the watchlist">
+                {extras.map((s) => (
+                  <button key={s.ticker} type="button" disabled={busy} onClick={() => void promote(s)} aria-label={`Add ${s.ticker} to the watchlist`} className="rounded border px-3 py-1 disabled:opacity-50" style={card}>
+                    + {s.ticker}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+
+          {view === 'list' && (
+            <ul className="space-y-2" aria-label="Stocks analysed on demand">
+              {extras.map((s) => (
+                <li key={s.ticker} className="rounded-lg p-3" style={card}>
+                  <div className="flex items-baseline justify-between">
+                    <span className="font-semibold">
+                      {tickerCell(s)} {s.lesson && <span className="ml-1 text-xs font-normal" style={muted}>{s.lesson}</span>}
+                    </span>
+                    <span className="font-semibold">{s.latest ? fmtPrice(s.latest.price) : <span style={muted}>-</span>}</span>
+                  </div>
+                  <p className="mt-1 text-sm">{latestCell(s)}</p>
+                  <div className="mt-2">{addButton(s)}</div>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {view === 'table' && (
+            <div className="overflow-x-auto rounded-lg" style={card}>
+              <table className="w-full text-left text-sm">
+                <caption className="sr-only">Stocks analysed on demand, with their latest call</caption>
+                <thead style={muted}>
+                  <tr>
+                    <th scope="col" className="p-3">Stock</th>
+                    <th scope="col" className="p-3">How</th>
+                    <th scope="col" className="p-3">Last 90 days</th>
+                    <th scope="col" className="p-3">Latest call</th>
+                    <th scope="col" className="p-3 text-right">Price</th>
+                    <th scope="col" className="p-3"><span className="sr-only">Add to the watchlist</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {extras.map((s) => (
+                    <tr key={s.ticker} style={rule}>
+                      <th scope="row" className="p-3 font-semibold">{tickerCell(s)}</th>
+                      <td className="p-3">{s.lesson ?? 'Asked for'}</td>
+                      <td className="p-3"><PriceSpark closes={sparks[s.ticker] ?? []} trigger={s.latest?.trigger_price ?? null} width={140} height={36} /></td>
+                      <td className="p-3">{latestCell(s)}</td>
+                      <td className="p-3 text-right">{s.latest ? fmtPrice(s.latest.price) : <span style={muted}>-</span>}</td>
+                      <td className="p-3">{addButton(s)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
       )}
     </div>
   )

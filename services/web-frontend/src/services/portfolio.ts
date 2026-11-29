@@ -260,6 +260,8 @@ export const triggerOrder = (id: number, b: TradeInput & { triggerPrice: number 
 export const sell = (id: number, positionId: number, b: { quantity?: number; price?: number }) => post(`/portfolios/${id}/positions/${positionId}/sell`, b)
 export const cancelOrder = (id: number, orderId: number) => post(`/portfolios/${id}/orders/${orderId}/cancel`)
 
+/** The latest saved analysis of every stock you asked for that is not on the watchlist. */
+export const fetchOnDemandPicks = async () => z.array(pickSchema).parse(await get('/picks/on-demand'))
 export const fetchPicks = async (date?: string) => picksSchema.parse(await get(`/picks${date ? `?date=${encodeURIComponent(date)}` : ''}`))
 export const fetchPick = async (id: number) => pickSchema.parse(await get(`/picks/${id}`))
 export const fetchRequests = async () => z.array(requestSchema).parse(await get('/analysis-requests'))
