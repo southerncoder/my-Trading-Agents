@@ -4,6 +4,7 @@ import { Card, HBars, SectionTitle, SegmentBar, callColor } from '../components/
 import { useCallback, useEffect, useState } from 'react'
 import { fetchOnDemandPicks, type Pick as SavedPick } from '../services/portfolio'
 import { onDemandStocks } from '../components/stocks/on-demand'
+import { ChartGuide } from '../components/learn/Learn'
 import { fetchWatchlist, postWatchlistRequest, type WatchStock, type Watchlist, type WatchlistRequestInput } from '../services/nightly'
 import { filterStocks, type CadenceFilter, type ListFilter } from '../components/stocks/filter'
 import { buildAddRequest, CADENCE_HELP, describePending, pendingFor, shownCadence } from '../components/stocks/request-form'
@@ -201,7 +202,7 @@ export function Stocks() {
     )
 
   return (
-    <div className="app-page mx-auto max-w-6xl space-y-6 p-3 sm:p-4 md:p-8">
+    <div className="app-page mx-auto max-w-[1700px] space-y-6 p-3 sm:p-4 md:p-8">
       <header className="space-y-2">
         <h1 className="flex items-center gap-3"><ListIcon className="h-9 w-9" style={{ color: 'var(--color-primary, #2563eb)' }} aria-hidden="true" />Stocks</h1>
         <p className="max-w-3xl text-lg" style={muted}>
@@ -239,6 +240,7 @@ export function Stocks() {
               .slice(0, 8)
               .map((x) => ({ key: x.ticker, label: x.ticker, ticker: x.ticker, value: (x.latest?.confidence ?? 0) * 100, note: x.latest?.label, color: callColor(x.latest?.label ?? '') }))}
           />
+          <ChartGuide shows="The latest call's confidence for the eight stocks the analysis is surest about." good="A tall bar means the pipeline's last step felt strongly, and the confidence is worth reading together with the call it belongs to." careful="Confidence is the model's own rating, not a probability of being right. Check how past calls did on the Scorecard before leaning on it." terms={['call', 'confidence']} />
         </Card>
       </div>
 
@@ -256,6 +258,7 @@ export function Stocks() {
                 .sort((a, b) => b.c - a.c)
                 .map(({ x, c }) => ({ key: x.ticker, label: x.ticker, ticker: x.ticker, value: c, note: x.latest?.label ?? 'not analysed' }))}
             />
+            <ChartGuide shows="How much each stock's price moved over the last 30 trading days, best to worst." good="Use it to see which stocks have run up or sold off before reading their latest call." careful="A big recent rise is not a reason to buy, and a big fall is not a bargain by itself. The call and its reasons matter more." terms={['pullback', 'breakout']} />
           </Card>
           <Card className="space-y-3">
             <SectionTitle title="Where each sits in its 90-day range" sub="0% = at the lowest close of the last 90 trading days, 100% = at the highest. Near the low can mean a bargain or a falling knife; read the call." />
@@ -270,6 +273,7 @@ export function Stocks() {
                 .sort((a, b) => b.r - a.r)
                 .map(({ x, r }) => ({ key: x.ticker, label: x.ticker, ticker: x.ticker, value: r, note: `${fmtPrice(sparks[x.ticker][sparks[x.ticker].length - 1].close)}` }))}
             />
+            <ChartGuide shows="Where each stock's latest close sits between its lowest and highest close of the last 90 trading days." good="Near 0% can be a bargain, near 100% can be strength. Neither means much without the call." careful="A stock near its low may be a falling knife, and one near its high may be about to turn. Treat the position as context only." terms={['support-resistance']} />
           </Card>
         </div>
       )}
@@ -392,7 +396,7 @@ export function Stocks() {
           {view === 'cards' && (
           <section className="space-y-2" aria-label="Stock board">
             <StockBoard stocks={shown} sparks={sparks} />
-            <p className="text-xs" style={muted}>Each tile: the last 30 trading days of closes (green dashes: the trigger price of the latest call), the change over those days, and the latest call with its confidence and date. Colored top edge = the call.</p>
+            <ChartGuide shows="One tile per stock: the last 30 trading days of closes, the change over those days, and the latest call with its confidence and date." good="A colored top edge shows the call at a glance, and the green dashes mark the trigger price of the latest call so you can see how far away it is." careful="Tiles are only as fresh as the last nightly run. A stock that has not been analysed yet shows its schedule instead of a call." terms={['call', 'trigger', 'confidence']} />
           </section>
           )}
 

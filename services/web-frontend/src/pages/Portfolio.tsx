@@ -263,7 +263,7 @@ export function Portfolio() {
   if (!p) return <p role="status" className="p-4 text-sm" style={muted}>Loading...</p>
 
   return (
-    <div className="app-page mx-auto max-w-6xl space-y-6 p-3 sm:p-4 md:p-8">
+    <div className="app-page mx-auto max-w-[1700px] space-y-6 p-3 sm:p-4 md:p-8">
       <header className="space-y-2">
         <Link to="/portfolios" className="text-base underline">&larr; Portfolios</Link>
         <h1>{p.name}</h1>

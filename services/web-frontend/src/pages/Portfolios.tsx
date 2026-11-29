@@ -59,7 +59,7 @@ export function Portfolios() {
   }
 
   return (
-    <div className="app-page mx-auto max-w-6xl space-y-6 p-3 sm:p-4 md:p-8">
+    <div className="app-page mx-auto max-w-[1700px] space-y-6 p-3 sm:p-4 md:p-8">
       <header className="space-y-2">
         <h1 className="flex items-center gap-3"><Briefcase className="h-9 w-9" style={{ color: 'var(--color-primary, #2563eb)' }} aria-hidden="true" />Portfolios</h1>
         <p className="max-w-3xl text-lg" style={muted}>

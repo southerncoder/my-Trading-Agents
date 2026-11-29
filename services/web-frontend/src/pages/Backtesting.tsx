@@ -113,7 +113,7 @@ export function Backtesting() {
 
   const taken = bt?.trades.filter((t) => t.entryDate) ?? []
   return (
-    <div className="app-page mx-auto max-w-6xl space-y-8 p-3 sm:p-4 md:p-8">
+    <div className="app-page mx-auto max-w-[1700px] space-y-8 p-3 sm:p-4 md:p-8">
       <PageHeader icon={FlaskConical} title="Backtesting" sub="What following the past calls would have done, replayed on real daily prices with the simple rules you pick. $1,000 per trade, no fees, one position per stock at a time." />
 
       <Card className="space-y-4">
@@ -182,19 +182,19 @@ export function Backtesting() {
 
           <details className="rounded-lg p-4" style={{ border: '1px solid var(--color-border, #e2e8f0)' }}>
             <summary className="cursor-pointer font-semibold">All trades as a table</summary>
-            <div className="mt-3 overflow-x-auto">
+            <div className="@container mt-3 overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead style={muted}><tr><th className="p-2">Stock</th><th className="p-2">Call</th><th className="p-2">Bought</th><th className="p-2">Sold</th><th className="p-2 text-right">Return</th><th className="p-2 text-right">SPY</th><th className="p-2 text-right">Profit</th></tr></thead>
+                <thead style={muted}><tr><th className="px-1.5 py-2">Stock</th><th className="px-1.5 py-2">Call</th><th className="px-1.5 py-2">Bought</th><th className="px-1.5 py-2">Sold</th><th className="px-1.5 py-2 text-right">Return</th><th className="hidden p-2 text-right @2xl:table-cell">SPY</th><th className="px-1.5 py-2 text-right">Profit</th></tr></thead>
                 <tbody>
                   {taken.map((t) => (
                     <tr key={`${t.ticker}-${t.callDate}`} style={{ borderTop: '1px solid var(--color-border, #e2e8f0)' }}>
-                      <td className="p-2"><TickerLink ticker={t.ticker} /></td>
-                      <td className="p-2">{t.callDate} · {t.label}</td>
-                      <td className="p-2 tabular-nums">{t.entryDate} at {fmtPrice(t.entry ?? null)}</td>
-                      <td className="p-2 tabular-nums">{t.exitDate} at {fmtPrice(t.exit ?? null)}{t.exitReason === 'stop' ? ' (walk-away)' : t.outcome === 'open' ? ' (still held)' : ''}</td>
-                      <td className="p-2 text-right tabular-nums" style={{ color: moveColor(t.retPct ?? 0) }}>{fmtPct(t.retPct ?? null)}</td>
-                      <td className="p-2 text-right tabular-nums" style={muted}>{t.spyRetPct === undefined ? '—' : fmtPct(t.spyRetPct)}</td>
-                      <td className="p-2 text-right tabular-nums">{money(t.pnl ?? 0)}</td>
+                      <td className="px-1.5 py-2"><TickerLink ticker={t.ticker} /></td>
+                      <td className="px-1.5 py-2">{t.callDate} · {t.label}</td>
+                      <td className="px-1.5 py-2 tabular-nums">{t.entryDate} at {fmtPrice(t.entry ?? null)}</td>
+                      <td className="px-1.5 py-2 tabular-nums">{t.exitDate} at {fmtPrice(t.exit ?? null)}{t.exitReason === 'stop' ? ' (walk-away)' : t.outcome === 'open' ? ' (still held)' : ''}</td>
+                      <td className="px-1.5 py-2 text-right tabular-nums" style={{ color: moveColor(t.retPct ?? 0) }}>{fmtPct(t.retPct ?? null)}</td>
+                      <td className="hidden p-2 text-right tabular-nums @2xl:table-cell" style={muted}>{t.spyRetPct === undefined ? '—' : fmtPct(t.spyRetPct)}</td>
+                      <td className="px-1.5 py-2 text-right tabular-nums">{money(t.pnl ?? 0)}</td>
                     </tr>
                   ))}
                 </tbody>

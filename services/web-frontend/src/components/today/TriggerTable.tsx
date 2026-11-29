@@ -20,7 +20,7 @@ const rule = { borderTop: '1px solid var(--color-border, #e2e8f0)' }
 function Distance({ r }: { r: NightlyRow }) {
   if (r.distance_to_trigger_pct === null) return <span style={muted}>{DASH}</span>
   return (
-    <span className="inline-flex items-center gap-2">
+    <span className="inline-flex flex-wrap items-center gap-x-2">
       <Ladder r={r} />
       <span className="tabular-nums font-semibold">{fmtPct(r.distance_to_trigger_pct)}</span>
     </span>
@@ -117,17 +117,17 @@ export function TriggerTable({ rows, compact }: { rows: NightlyRow[]; compact?: 
       </ul>
 
       {/* Tablets and desktops: the table. */}
-      <div className="hidden overflow-x-auto rounded-lg md:block" style={card}>
+      <div className="@container hidden overflow-x-auto rounded-lg md:block" style={card}>
         <table className="w-full text-base">
           <thead>
             <tr className="text-left" style={muted}>
-              <th className="p-3 font-normal">Stock</th>
-              <th className="p-3 font-normal">Last 30 days</th>
-              <th className="p-3 font-normal">Price</th>
-              <th className="p-3 font-normal">Trigger</th>
-              <th className="p-3 font-normal">Distance</th>
-              <th className="p-3 font-normal">Since last night</th>
-              <th className="p-3 font-normal">Confidence</th>
+              <th className="px-2 py-3 font-normal">Stock</th>
+              <th className="hidden px-2 py-3 font-normal @5xl:table-cell">Last 30 days</th>
+              <th className="px-2 py-3 font-normal">Price</th>
+              <th className="hidden px-2 py-3 font-normal @md:table-cell">Trigger</th>
+              <th className="hidden px-2 py-3 font-normal @2xl:table-cell">Distance</th>
+              <th className="hidden px-2 py-3 font-normal @5xl:table-cell">Since last night</th>
+              <th className="hidden px-2 py-3 font-normal @5xl:table-cell">Confidence</th>
             </tr>
           </thead>
           <tbody>
@@ -136,8 +136,8 @@ export function TriggerTable({ rows, compact }: { rows: NightlyRow[]; compact?: 
               return (
                 <Fragment key={`${r.ticker}-${i}`}>
                   <tr style={rule} className="clickable-row" onClick={() => setOpen(isOpen ? null : i)}>
-                    <td className="p-3">
-                      <span className="inline-flex items-center gap-2">
+                    <td className="px-2 py-3">
+                      <span className="inline-flex flex-wrap items-center gap-x-2">
                         <button
                           type="button"
                           aria-expanded={isOpen}
@@ -153,21 +153,21 @@ export function TriggerTable({ rows, compact }: { rows: NightlyRow[]; compact?: 
                       </span>
                       {r.inside_half_day && <CloseTag />}
                     </td>
-                    <td className="p-2"><PriceSpark closes={spark(r)} trigger={r.trigger_price} walk={r.walk_away} /></td>
-                    <td className="p-3 font-semibold tabular-nums">{fmtPrice(r.price)}</td>
-                    <td className="p-3">
+                    <td className="hidden px-2 py-2 @5xl:table-cell"><PriceSpark closes={spark(r)} trigger={r.trigger_price} walk={r.walk_away} width={130} height={36} /></td>
+                    <td className="px-2 py-3 font-semibold tabular-nums">{fmtPrice(r.price)}</td>
+                    <td className="hidden px-2 py-3 @md:table-cell">
                       {fmtPrice(r.trigger_price)}
-                      <span className="ml-1 text-xs" style={muted}>
+                      <span className="block text-xs" style={muted}>
                         {r.trigger_type ?? ''}
                       </span>
                     </td>
-                    <td className="p-3">
+                    <td className="hidden px-2 py-3 @2xl:table-cell">
                       <Distance r={r} />
                     </td>
-                    <td className="p-3" style={{ color: moveColor(r.change_pct) ?? muted.color }}>
+                    <td className="hidden px-2 py-3 @5xl:table-cell" style={{ color: moveColor(r.change_pct) ?? muted.color }}>
                       {arrow(r.change_pct)} {fmtPct(r.change_pct)}
                     </td>
-                    <td className="p-3"><ConfidenceBar value={r.confidence} /></td>
+                    <td className="hidden px-2 py-3 @5xl:table-cell"><ConfidenceBar value={r.confidence} /></td>
                   </tr>
                   {isOpen && (
                     <tr>

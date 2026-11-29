@@ -74,7 +74,7 @@ export function Results() {
   const best = [...src].filter((s) => s.avgExcessPct !== null).sort((a, b) => (b.avgExcessPct ?? 0) - (a.avgExcessPct ?? 0))[0]
 
   return (
-    <div className="app-page mx-auto max-w-6xl space-y-8 p-3 sm:p-4 md:p-8">
+    <div className="app-page mx-auto max-w-[1700px] space-y-8 p-3 sm:p-4 md:p-8">
       <PageHeader
         icon={Trophy}
         title="Results by source"

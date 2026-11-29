@@ -180,7 +180,7 @@ export function Scorecard() {
   const byStock = d.groups.ticker.filter((c) => c.horizon === h).sort((a, b) => b.avg_excess_pct - a.avg_excess_pct)
 
   return (
-    <div className="app-page mx-auto max-w-6xl space-y-8 p-4 md:p-8">
+    <div className="app-page mx-auto max-w-[1700px] space-y-8 p-4 md:p-8">
       <PageHeader icon={Target} title="Scorecard" sub={<>Did past calls work? Each bar is how much the stock beat (or lagged) {d.benchmark} after the call, so a falling market does not make every call look bad.</>}>
         <Segmented label="Horizon" value={h} onChange={setHorizon} options={d.horizons.map((x) => ({ value: x, label: `${x} day${x === 1 ? '' : 's'}` }))} />
       </PageHeader>

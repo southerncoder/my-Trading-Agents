@@ -67,7 +67,7 @@ export function Platform() {
   const byLabel = night ? Object.entries(night.summary.by_label).sort((a, b) => b[1] - a[1]) : []
 
   return (
-    <div className="app-page mx-auto max-w-6xl space-y-8 p-4 md:p-8">
+    <div className="app-page mx-auto max-w-[1700px] space-y-8 p-4 md:p-8">
       <PageHeader icon={Server} title="Platform" sub="How the nightly analysis ran, what it ran on and what it covers." />
 
       <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3 md:grid-cols-[repeat(4,minmax(0,1fr))]">

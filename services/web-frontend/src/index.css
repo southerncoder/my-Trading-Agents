@@ -483,7 +483,7 @@
   /* Responsive utilities */
   .container {
     width: 100%;
-    max-width: 1200px;
+    max-width: 1800px;
     margin: 0 auto;
     padding: 0 clamp(1rem, 4vw, 2rem);
   }
@@ -858,4 +858,10 @@ tr.clickable-row:hover { background: color-mix(in srgb, var(--color-primary, #25
   .sbs { column-count: 2; column-gap: 1.5rem; }
   .sbs > * { break-inside: avoid; margin-bottom: 1.5rem; }
   .sbs > .wide { column-span: all; }
+}
+
+/* Tailwind's own .container (utilities layer) caps width at 96rem, which beats the rule above.
+   Unlayered CSS wins over any layer, so wide screens get the room the data tables need. */
+.container {
+  max-width: 1800px;
 }

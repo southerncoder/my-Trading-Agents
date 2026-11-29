@@ -104,7 +104,7 @@ export function History() {
   const beat = scored.filter((r) => (r.vs_spy['1'] ?? 0) > 0).length
 
   return (
-    <div className="app-page mx-auto max-w-6xl space-y-8 p-3 sm:p-4 md:p-8">
+    <div className="app-page mx-auto max-w-[1700px] space-y-8 p-3 sm:p-4 md:p-8">
       <PageHeader icon={HistoryIcon} title="Call history" sub="Every call the nightly analysis has made, newest first, with how the stock did against SPY afterwards." />
 
       <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3 md:grid-cols-[repeat(4,minmax(0,1fr))]">
@@ -130,37 +130,37 @@ export function History() {
             <Segmented label="Kind of call" value={family} onChange={setFamily} options={[{ value: 'all', label: 'All' }, ...FAMILIES.map((f) => ({ value: f.key, label: f.name }))]} />
           </div>
         </div>
-        <div className="overflow-x-auto">
+        <div className="@container overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead style={muted}>
               <tr>
-                <th className="p-2 font-normal">Night</th>
-                <th className="p-2 font-normal">Stock</th>
-                <th className="p-2 font-normal">Last 30 days</th>
-                <th className="p-2 font-normal">Call</th>
-                <th className="p-2 font-normal">Confidence</th>
-                <th className="p-2 text-right font-normal">Price</th>
-                <th className="p-2 text-right font-normal">Trigger</th>
-                <th className="p-2 text-right font-normal">1 day</th>
-                <th className="p-2 text-right font-normal">3 days</th>
-                <th className="p-2 text-right font-normal">5 days</th>
+                <th className="px-1.5 py-2 font-normal">Night</th>
+                <th className="px-1.5 py-2 font-normal">Stock</th>
+                <th className="hidden px-1.5 py-2 font-normal @5xl:table-cell">Last 30 days</th>
+                <th className="px-1.5 py-2 font-normal">Call</th>
+                <th className="hidden px-1.5 py-2 font-normal @4xl:table-cell">Confidence</th>
+                <th className="px-1.5 py-2 text-right font-normal">Price</th>
+                <th className="hidden px-1.5 py-2 text-right font-normal @4xl:table-cell">Trigger</th>
+                <th className="px-1.5 py-2 text-right font-normal">1 day</th>
+                <th className="px-1.5 py-2 text-right font-normal">3 days</th>
+                <th className="hidden px-1.5 py-2 text-right font-normal @4xl:table-cell">5 days</th>
               </tr>
             </thead>
             <tbody>
               {pageRows.map((r) => (
                 <tr key={`${r.date}-${r.ticker}`} style={{ borderTop: '1px solid var(--color-border, #e2e8f0)' }}>
-                  <td className="whitespace-nowrap p-2 tabular-nums">{r.date}</td>
-                  <td className="p-2"><TickerLink ticker={r.ticker} /><div className="text-xs" style={muted}>{r.group}</div></td>
-                  <td className="p-2"><PriceSpark closes={(sparks[r.ticker] ?? []).slice(-30)} trigger={r.trigger_price} walk={r.walk_away} width={110} height={30} /></td>
-                  <td className="p-2">
-                    <span className="whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold" style={{ border: `1.5px solid ${familyColor(familyOf(r.label))}` }}>{r.label}</span>
+                  <td className="whitespace-nowrap px-1.5 py-2 tabular-nums">{r.date}</td>
+                  <td className="px-1.5 py-2"><TickerLink ticker={r.ticker} /><div className="text-xs" style={muted}>{r.group}</div></td>
+                  <td className="hidden px-1.5 py-2 @5xl:table-cell"><PriceSpark closes={(sparks[r.ticker] ?? []).slice(-30)} trigger={r.trigger_price} walk={r.walk_away} width={90} height={30} /></td>
+                  <td className="px-1.5 py-2">
+                    <span className="inline-block rounded-full px-2 py-0.5 text-xs font-semibold" style={{ border: `1.5px solid ${familyColor(familyOf(r.label))}` }}>{r.label}</span>
                   </td>
-                  <td className="p-2"><ConfidenceBar value={r.confidence} /></td>
-                  <td className="p-2 text-right tabular-nums">{fmtPrice(r.price)}</td>
-                  <td className="p-2 text-right tabular-nums">{r.trigger_price ? fmtPrice(r.trigger_price) : <span style={muted}>—</span>}</td>
-                  <td className="p-2 text-right">{resultCell(r.vs_spy['1'])}</td>
-                  <td className="p-2 text-right">{resultCell(r.vs_spy['3'])}</td>
-                  <td className="p-2 text-right">{resultCell(r.vs_spy['5'])}</td>
+                  <td className="hidden px-1.5 py-2 @4xl:table-cell"><ConfidenceBar value={r.confidence} /></td>
+                  <td className="px-1.5 py-2 text-right tabular-nums">{fmtPrice(r.price)}</td>
+                  <td className="hidden px-1.5 py-2 text-right tabular-nums @4xl:table-cell">{r.trigger_price ? fmtPrice(r.trigger_price) : <span style={muted}>—</span>}</td>
+                  <td className="px-1.5 py-2 text-right">{resultCell(r.vs_spy['1'])}</td>
+                  <td className="px-1.5 py-2 text-right">{resultCell(r.vs_spy['3'])}</td>
+                  <td className="hidden px-1.5 py-2 text-right @4xl:table-cell">{resultCell(r.vs_spy['5'])}</td>
                 </tr>
               ))}
             </tbody>

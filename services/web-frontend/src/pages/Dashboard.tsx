@@ -321,7 +321,7 @@ export function Dashboard() {
   }
 
   return (
-    <div className="app-page mx-auto max-w-6xl space-y-8 p-3 sm:p-4 md:p-8">
+    <div className="app-page mx-auto max-w-[1700px] space-y-8 p-3 sm:p-4 md:p-8">
       {/* Header */}
       <div
         className="relative overflow-hidden rounded-2xl p-6"

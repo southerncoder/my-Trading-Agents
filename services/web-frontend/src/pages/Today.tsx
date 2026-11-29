@@ -74,7 +74,7 @@ export function Today() {
   const step = 'rounded border px-3 py-2 text-sm disabled:opacity-40'
 
   return (
-    <div className="app-page mx-auto max-w-6xl space-y-8 p-3 sm:p-4 md:p-8" aria-busy={loading}>
+    <div className="app-page mx-auto max-w-[1700px] space-y-8 p-3 sm:p-4 md:p-8" aria-busy={loading}>
       <header className="space-y-3">
         <div>
           <h1>{older ? 'Past night' : 'Today'}</h1>
