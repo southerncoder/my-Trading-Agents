@@ -14,7 +14,7 @@ services:
     image: pgvector/pgvector:pg16
     container_name: trading-agents-postgresql
     ports:
-      - "5432:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-38420}:5432"
     environment:
       - POSTGRES_DB_FILE=/run/secrets/postgres_db
       - POSTGRES_USER_FILE=/run/secrets/postgres_user
@@ -40,7 +40,7 @@ services:
     image: redis:8.10-alpine
     container_name: trading-agents-redis
     ports:
-      - "6379:6379"
+      - "127.0.0.1:${REDIS_PORT:-38421}:6379"
     command: redis-server --appendonly yes --appendfsync everysec
     volumes:
       - redis_data:/data
@@ -59,8 +59,8 @@ services:
     image: neo4j:5.26.33
     container_name: trading-agents-neo4j
     ports:
-      - "7474:7474"
-      - "7687:7687"
+      - "127.0.0.1:${NEO4J_HTTP_PORT:-38422}:7474"
+      - "127.0.0.1:${NEO4J_BOLT_PORT:-38423}:7687"
     environment:
       - NEO4J_AUTH=${NEO4J_USER:-neo4j}/${NEO4J_PASSWORD}
       - NEO4J_PLUGINS=["apoc"]
@@ -89,16 +89,22 @@ services:
   zep-graphiti:
     image: zepai/graphiti:0.31.2
     container_name: trading-agents-zep-graphiti
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
-      - "8000:8000"
+      - "127.0.0.1:${GRAPHITI_PORT:-38410}:8000"
     environment:
       - NEO4J_URI=bolt://trading-agents-neo4j:7687
       - neo4j_uri=bolt://trading-agents-neo4j:7687
       - neo4j_user=${NEO4J_USER:-neo4j}
       - neo4j_password=${NEO4J_PASSWORD}
-      - OPENAI_API_KEY=/run/secrets/openai_api_key
-      - openai_api_key=/run/secrets/news_api_key
-      - EMBEDDER_PROVIDER=openai
+      # Local Ollama through its OpenAI-compatible API. graphiti 0.31.2 only lets the server override the
+      # LLM model; its embedder uses the default model name `text-embedding-3-small`, so an Ollama alias of
+      # that name points at ${EMBEDDING_MODEL} (see tools/setup-ollama-models.ps1). Vectors are cut to 1024 dims.
+      - OPENAI_API_KEY=ollama
+      - OPENAI_BASE_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}/v1
+      - MODEL_NAME=${GRAPHITI_LLM_MODEL:-qwen3.5:9b}
+      - EMBEDDING_MODEL_NAME=text-embedding-3-small
     depends_on:
       neo4j:
         condition: service_healthy
@@ -131,12 +137,14 @@ services:
       - NEWS_API_KEY_FILE=/run/secrets/news_api_key
       - BRAVE_NEWS_API_KEY_FILE=/run/secrets/brave_news_api_key
       - GOOGLE_API_KEY_FILE=/run/secrets/google_api_key
+      - YAHOO_FINANCE_URL=http://yahoo-finance:3002
     secrets:
       - news_api_key
       - brave_news_api_key
       - google_api_key
+      - tavily_api_key
     ports:
-      - "3004:3004"
+      - "127.0.0.1:${NEWS_PORT:-38404}:3004"
     networks:
       - my-Trading-Agents
 
@@ -152,25 +160,28 @@ services:
       - NODE_ENV=development
       - LOG_LEVEL=debug
       - PORT=3005
+      # Loaded from docker/secrets by tools/compose.ps1; empty means "not configured".
+      - FRED_API_KEY=${FRED_API_KEY:-}
+      - BLS_API_KEY=${BLS_API_KEY:-}
+      - CENSUS_API_KEY=${CENSUS_API_KEY:-}
     ports:
-      - "3005:3005"
+      - "127.0.0.1:${GOVERNMENT_DATA_PORT:-38405}:3005"
     networks:
       - my-Trading-Agents
 
-  # Finance Aggregator Service
-  finance-aggregator:
+  # Yahoo Finance Service (market data / quotes for trading-agents)
+  yahoo-finance:
     build:
-      context: ./services/finance-aggregator-service
+      context: ./services/yahoo-finance-service
       dockerfile: Dockerfile
-    image: finance-aggregator-service:latest
-    container_name: trading-finance-aggregator
+    image: yahoo-finance-service:latest
+    container_name: trading-yahoo-finance
     restart: unless-stopped
     environment:
       - NODE_ENV=development
-      - LOG_LEVEL=debug
-      - PORT=3006
+      - PORT=3002
     ports:
-      - "3006:3006"
+      - "127.0.0.1:${YAHOO_FINANCE_PORT:-38402}:3002"
     networks:
       - my-Trading-Agents
 
@@ -186,21 +197,13 @@ services:
       - NODE_ENV=development
       - LOG_LEVEL=debug
       - PORT=3007
-      - REDDIT_CLIENT_ID_FILE=/run/secrets/reddit_client_id
-      - REDDIT_CLIENT_SECRET_FILE=/run/secrets/reddit_client_secret
-      - REDDIT_USERNAME_FILE=/run/secrets/reddit_username
-      - REDDIT_PASSWORD_FILE=/run/secrets/reddit_password
-      - REDDIT_USER_AGENT_FILE=/run/secrets/reddit_user_agent
+      # Reddit is no longer supported: no credentials are passed, so its client stays unconfigured.
       - TWITTER_BEARER_TOKEN_FILE=/run/secrets/twitter_bearer_token
     secrets:
-      - reddit_client_id
-      - reddit_client_secret
-      - reddit_username
-      - reddit_password
-      - reddit_user_agent
+      - sentisense_api_key
       - twitter_bearer_token
     ports:
-      - "3007:3007"
+      - "127.0.0.1:${SOCIAL_PORT:-38407}:3007"
     networks:
       - my-Trading-Agents
 
@@ -215,14 +218,50 @@ services:
       dockerfile: Dockerfile
     container_name: trading-agents-main
     restart: unless-stopped
+    # The idle menu waits on an open terminal; analyses run through `exec`. Without a TTY the menu exits at once
+    # (it used to be kept alive only by a provider health-check timer that spent the metered APIs' quotas).
+    stdin_open: true
+    tty: true
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       - NODE_ENV=development
       - LOG_LEVEL=debug
       - TRADING_AGENTS_WEB_MODE=true
-      - DATABASE_URL=postgresql://postgres:password@postgresql:5432/trading_agents
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-trading_agent}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgresql:5432/${POSTGRES_DB:-trading_agents}
       - NEO4J_URI=bolt://neo4j:7687
       - NEO4J_USER=neo4j
       - NEO4J_PASSWORD=${NEO4J_PASSWORD}
+      # LLM: local Ollama (default port) on the host
+      - LLM_PROVIDER=${LLM_PROVIDER:-ollama}
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      - LLM_BACKEND_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}/v1
+      - DEFAULT_LLM_MODEL=${DEFAULT_LLM_MODEL:-qwen3.5:9b}
+      - QUICK_THINK_LLM=${QUICK_THINK_LLM:-qwen3.5:9b}
+      - DEEP_THINK_LLM=${DEEP_THINK_LLM:-qwen3.5:9b}
+      # Per-agent models (env wins over the LM Studio defaults in src/agents/configs/*.json)
+      - MARKET_ANALYST_LLM_MODEL=${MARKET_ANALYST_LLM_MODEL:-${DEFAULT_LLM_MODEL:-qwen3.5:9b}}
+      - SOCIAL_ANALYST_LLM_MODEL=${SOCIAL_ANALYST_LLM_MODEL:-${DEFAULT_LLM_MODEL:-qwen3.5:9b}}
+      - NEWS_ANALYST_LLM_MODEL=${NEWS_ANALYST_LLM_MODEL:-${DEFAULT_LLM_MODEL:-qwen3.5:9b}}
+      - FUNDAMENTALS_ANALYST_LLM_MODEL=${FUNDAMENTALS_ANALYST_LLM_MODEL:-${DEFAULT_LLM_MODEL:-qwen3.5:9b}}
+      - BULL_RESEARCHER_LLM_MODEL=${BULL_RESEARCHER_LLM_MODEL:-${DEFAULT_LLM_MODEL:-qwen3.5:9b}}
+      - BEAR_RESEARCHER_LLM_MODEL=${BEAR_RESEARCHER_LLM_MODEL:-${DEFAULT_LLM_MODEL:-qwen3.5:9b}}
+      - RESEARCH_MANAGER_LLM_MODEL=${RESEARCH_MANAGER_LLM_MODEL:-${DEFAULT_LLM_MODEL:-qwen3.5:9b}}
+      - RISKY_ANALYST_LLM_MODEL=${RISKY_ANALYST_LLM_MODEL:-${DEFAULT_LLM_MODEL:-qwen3.5:9b}}
+      - SAFE_ANALYST_LLM_MODEL=${SAFE_ANALYST_LLM_MODEL:-${DEFAULT_LLM_MODEL:-qwen3.5:9b}}
+      - NEUTRAL_ANALYST_LLM_MODEL=${NEUTRAL_ANALYST_LLM_MODEL:-${DEFAULT_LLM_MODEL:-qwen3.5:9b}}
+      - PORTFOLIO_MANAGER_LLM_MODEL=${PORTFOLIO_MANAGER_LLM_MODEL:-${DEFAULT_LLM_MODEL:-qwen3.5:9b}}
+      - TRADER_LLM_MODEL=${TRADER_LLM_MODEL:-${DEFAULT_LLM_MODEL:-qwen3.5:9b}}
+      - ANALYSIS_ADJUSTMENTS=${ANALYSIS_ADJUSTMENTS:-}
+      - EMBEDDING_MODEL=${EMBEDDING_MODEL:-qwen3-embedding:4b}
+      - OLLAMA_NUM_CTX=${OLLAMA_NUM_CTX:-16384}
+      - OLLAMA_THINK=${OLLAMA_THINK:-false}
+      - LLM_TIMEOUT_MS=${LLM_TIMEOUT_MS:-300000}
+      # Data services (compose-internal ports)
+      - GOVERNMENT_DATA_URL=http://government-data:3005
+      - NEWS_AGGREGATOR_URL=http://news-aggregator:3004
+      - YAHOO_FINANCE_URL=http://yahoo-finance:3002
+      - REDDIT_SERVICE_URL=http://social-sentiment:3007
       - ZEP_GRAPHITI_URL=http://zep-graphiti:8000
       - REDIS_URL=redis://redis:6379
     depends_on:
@@ -238,6 +277,7 @@ services:
       - ./.env.local:/app/.env.local:ro
       - ./logs:/app/logs
       - ./exports:/app/exports
+      - ./results:/app/results
     networks:
       - my-Trading-Agents
     healthcheck:
@@ -262,13 +302,8 @@ services:
       - NODE_ENV=development
       - LOG_LEVEL=debug
       - PORT=3001
-      - CORS_ORIGIN=http://localhost:3000
-      - FRONTEND_URL=http://localhost:3000
-      - TRADING_AGENTS_SERVICE_PATH=/app/trading-agents
-      - ANALYSIS_TIMEOUT=300000
-      - MAX_CONCURRENT_ANALYSES=3
-      - ENABLE_ANALYSIS_CACHING=true
-      - ANALYSIS_CACHE_TIMEOUT=300000
+      - CORS_ORIGIN=http://localhost:${FRONTEND_PORT:-38400}
+      - FRONTEND_URL=http://localhost:${FRONTEND_PORT:-38400}
     depends_on:
       trading-agents:
         condition: service_healthy
@@ -276,8 +311,12 @@ services:
       - ./.env.local:/app/.env.local:ro
       - ./services/trading-agents:/app/trading-agents:ro
       - ./logs:/app/logs
+      - ./data:/app/data:ro
+      - ./tools:/app/tools:ro
+      # The only writable spot for the page: a queue the nightly launcher reads. It never edits watchlist.json.
+      - ./data/requests:/app/requests
     ports:
-      - "3001:3001"
+      - "127.0.0.1:${WEB_API_PORT:-38401}:3001"
     networks:
       - my-Trading-Agents
     healthcheck:
@@ -286,6 +325,42 @@ services:
       timeout: 10s
       retries: 3
       start_period: 30s
+
+  # Paper portfolios: picks, orders, positions, exit and risk rules, results against SPY.
+  # Owns schema "portfolio" in Postgres. The agent pipeline is reached only through the host worker
+  # (tools/portfolio-worker.ps1), never from this container.
+  portfolio-service:
+    build:
+      context: ./services/portfolio-service
+      dockerfile: Dockerfile
+    container_name: trading-agents-portfolio
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      - NODE_ENV=production
+      - PORT=3008
+      - YAHOO_URL=http://yahoo-finance:3002
+      - NEWS_URL=http://news-aggregator:3004
+      - OLLAMA_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      - LEDGER_PATH=/app/data/ledger/decisions.jsonl
+      - TOOLS_DIR=/app/tools
+    secrets:
+      - postgres_db
+      - postgres_user
+      - postgres_password
+    volumes:
+      - ./data/ledger:/app/data/ledger:ro
+      - ./tools:/app/tools:ro
+    depends_on:
+      postgresql:
+        condition: service_healthy
+      yahoo-finance:
+        condition: service_started
+    ports:
+      - "127.0.0.1:${PORTFOLIO_PORT:-38408}:3008"
+    networks:
+      - my-Trading-Agents
 
   # Web Frontend
   web-frontend:
@@ -296,17 +371,17 @@ services:
     restart: unless-stopped
     environment:
       - NODE_ENV=development
-      - VITE_API_URL=http://localhost:3001/api
-      - VITE_WS_URL=ws://localhost:3001
     ports:
-      - "3000:80"
+      - "127.0.0.1:${FRONTEND_PORT:-38400}:80"
     depends_on:
       web-api:
         condition: service_healthy
+      portfolio-service:
+        condition: service_started
     networks:
       - my-Trading-Agents
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost/health"]
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/health"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -366,19 +441,13 @@ secrets:
     file: ./docker/secrets/news_api_key.txt
   brave_news_api_key:
     file: ./docker/secrets/brave_news_api_key.txt
+  tavily_api_key:
+    file: ./docker/secrets/tavily_api_key.txt
   google_api_key:
     file: ./docker/secrets/google_api_key.txt
   
   # Social Media API Secrets
-  reddit_client_id:
-    file: ./docker/secrets/reddit_client_id.txt
-  reddit_client_secret:
-    file: ./docker/secrets/reddit_client_secret.txt
-  reddit_username:
-    file: ./docker/secrets/reddit_username.txt
-  reddit_password:
-    file: ./docker/secrets/reddit_password.txt
-  reddit_user_agent:
-    file: ./docker/secrets/reddit_user_agent.txt
+  sentisense_api_key:
+    file: ./docker/secrets/sentisense_api_key.txt
   twitter_bearer_token:
     file: ./docker/secrets/twitter_bearer_token.txt

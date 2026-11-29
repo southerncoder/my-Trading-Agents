@@ -85,7 +85,13 @@ app.get('/api/historical/:symbol', async (req, res) => {
       interval: interval
     };
 
-    const result = await yahooFinance.historical(symbol, queryOptions);
+    // chart() instead of historical(): right after the close Yahoo returns a half-built bar for the
+    // day with null fields, and historical() rejects the whole answer ("SOME (but not all) null
+    // values"). chart() returns it as-is, so drop bars without a close and keep the rest.
+    const chart = await yahooFinance.chart(symbol, queryOptions);
+    const result = (chart?.quotes || [])
+      .filter((q) => q && q.date && Number.isFinite(q.close))
+      .map((q) => ({ ...q, adjClose: q.adjclose ?? q.adjClose ?? q.close }));
 
     if (!result || result.length === 0) {
       logger.warn('No historical data found', { symbol, startDate, endDate });
@@ -208,7 +214,11 @@ app.get('/api/quote-summary/:symbol', async (req, res) => {
     const { symbol } = req.params;
     const { modules = ['price', 'summaryDetail', 'defaultKeyStatistics'] } = req.query;
 
-    const moduleArray = Array.isArray(modules) ? modules : [modules];
+    // Accept repeated params and comma-separated lists; yahoo-finance2 requires an array of module names.
+    const moduleArray = (Array.isArray(modules) ? modules : [modules])
+      .flatMap((m) => String(m).split(','))
+      .map((m) => m.trim())
+      .filter(Boolean);
 
     logger.info('Fetching quote summary', { symbol, modules: moduleArray });
 

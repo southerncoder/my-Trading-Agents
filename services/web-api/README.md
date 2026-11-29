@@ -210,3 +210,33 @@ See `docs/AUTHENTICATION-ARCHITECTURE.md` for detailed planning.
 - **[Security Setup Guide](docs/SECURITY-SETUP.md)** - Comprehensive security configuration
 - **[Authentication Architecture](docs/AUTHENTICATION-ARCHITECTURE.md)** - Future authentication planning
 - **[Certificate Management](certs/README.md)** - HTTPS certificate setup
+## Nightly brief endpoints
+
+Read-only views of the nightly ledger (`data/ledger/decisions.jsonl`), used by the Today page.
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/nightly/dates` | Ledger dates, newest first |
+| `GET /api/nightly/latest` | The newest night: rows, summary, and a `stale` flag |
+| `GET /api/nightly/:date` | One night (`YYYY-MM-DD`) |
+
+The ledger path comes from `NIGHTLY_LEDGER_PATH` (default `/app/data/ledger/decisions.jsonl`). In Docker, `./data` is mounted read-only at `/app/data`; this service never writes to it. A night is `stale` when it is older than the most recent weekday night (after 6 PM Chicago time the current weekday counts). `skipped_lines` counts ledger lines that could not be read.
+
+### Stock detail
+
+`GET /api/nightly/stock/:ticker?date=YYYY-MM-DD` returns the ticker's history across ledger nights and that night's 12 stage write-ups (from `<NIGHTLY_LOGS_PATH>/<date>/pipeline.json`, default `/app/logs/nightly`). `stages` is `null` when that night's write-ups are missing. Tickers must match `^[A-Z][A-Z0-9.\-]{0,9}$`.
+
+### Watchlist and run status (read-only)
+
+- `GET /api/watchlist` - the stocks in `tools/watchlist.json` (mounted read-only at `/app/tools`, override with `WATCHLIST_PATH`), each joined to its latest ledger call (`latest` is `null` if never analysed), plus counts by schedule. An unreadable file returns `available: false`, not an error. It also returns `pending`, the changes still waiting for the next nightly run.
+- `POST /api/watchlist/requests` - ask to add a stock (`{action:"add", ticker, list:"core"|"brands", cadence, lesson?}`) or change a schedule (`{action:"set_cadence", ticker, cadence}`). The API never edits `watchlist.json`: it appends one line to `data/requests/watchlist.jsonl` (mounted at `/app/requests`, override with `WATCHLIST_REQUESTS_PATH`), and `tools/nightly-run.ps1` applies the queue at the start of the next run and records each result in `watchlist.done.jsonl`. Replies: 202 `{id}`, 400 invalid, 404 unknown stock, 409 already listed or already pending, 415 not JSON, 429 more than 25 waiting. There is no remove.
+- `GET /api/nightly/status` - the newest night's `status.txt` lines (the local `Page:` line is dropped) and the models recorded for the newest ledger night. Either part is `null` when missing.
+
+### Scorecard
+
+`npm run score` (in `services/web-api`, run on your PC) scores every ledger call and writes `logs/nightly/scorecard.json`; `tools/nightly-run.ps1` runs it after each brief (non-fatal, output in `logs/nightly/score.log`). It reads daily history from the yahoo-finance service (`YAHOO_URL`, default `http://localhost:38402`).
+
+- Horizons of 1, 3 and 5 trading days from the call-day close, counted only once matured, as excess return over SPY.
+- Trigger calls: a breakout fills at the higher of the open and the trigger, a pullback at the lower; touching the walk-away price first cancels the call.
+- If history cannot be fetched, the previous `scorecard.json` is kept and the script exits non-zero.
+- `GET /api/nightly/scorecard` serves the file (`{ scorecard: null }` when absent). This supersedes `tools/score-ledger.ps1`.

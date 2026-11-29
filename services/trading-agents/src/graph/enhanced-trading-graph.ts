@@ -6,6 +6,8 @@
  * Now includes lazy loading for performance optimization.
  */
 
+import { assessDataQuality } from '../agents/base/evidence';
+import { parseDecision } from '../agents/base/decision-parser';
 import { TradingAgentsConfig } from '../types/config';
 import { ModelProvider } from '../models/index';
 import { AnalystType } from './langgraph-working';
@@ -290,7 +292,7 @@ export class EnhancedTradingAgentsGraph {
 
       // Initialize government data client
       if (this.enableGovernmentData) {
-        this.governmentDataClient = new GovernmentDataClient({ baseUrl: this.config.governmentData?.baseUrl ?? 'http://localhost:3005' });
+        this.governmentDataClient = new GovernmentDataClient({ baseUrl: this.config.governmentData?.baseUrl ?? process.env.GOVERNMENT_DATA_URL ?? 'http://localhost:3005' });
       }
 
       logger.info('initializeEnhancedComponents', 'Enhanced components initialized successfully', {
@@ -348,7 +350,11 @@ export class EnhancedTradingAgentsGraph {
   /**
    * Execute analysis and extract trading decision with enhanced components integration
    */
-  async analyzeAndDecide(companyOfInterest: string, tradeDate: string): Promise<{
+  async analyzeAndDecide(
+    companyOfInterest: string,
+    tradeDate: string,
+    precomputedExecution?: { success: boolean; result?: any; error?: string }
+  ): Promise<{
     decision: string;
     reasoning: string[];
     confidence: number;
@@ -358,6 +364,7 @@ export class EnhancedTradingAgentsGraph {
     ensembleSignal?: any;
     positionSize?: any;
     governmentData?: any;
+    educationalReview?: any;
   }> {
     let memoryInsights: any = null;
     let riskAssessment: any = null;
@@ -368,11 +375,12 @@ export class EnhancedTradingAgentsGraph {
     // Get government data insights first (for fundamental analysis)
     if (this.governmentDataClient) {
       try {
-        governmentData = await this.governmentDataClient.getCompanyProfile(companyOfInterest);
+        // The compact point-in-time summary, not the full company file (several MB per stock).
+        governmentData = await this.governmentDataClient.getFundamentalsSummary(companyOfInterest, tradeDate);
         logger.info('analyzeAndDecide', 'Government data retrieved', {
           company: companyOfInterest,
-          hasSecFilings: !!governmentData.secFilings,
-          hasEconomicData: !!governmentData.economicIndicators
+          filings: governmentData.recentFilings?.length ?? 0,
+          annualPeriods: governmentData.annual?.length ?? 0
         });
       } catch (error) {
         logger.warn('analyzeAndDecide', 'Failed to get government data', {
@@ -422,7 +430,8 @@ export class EnhancedTradingAgentsGraph {
       }
     }
 
-    const execution = await this.execute(companyOfInterest, tradeDate);
+    // Reuse an execution the caller already ran; running the 12-agent pipeline twice doubles cost and time.
+    const execution = precomputedExecution ?? await this.execute(companyOfInterest, tradeDate);
 
     if (!execution.success) {
       return {
@@ -513,25 +522,38 @@ export class EnhancedTradingAgentsGraph {
       }
     }
 
-    // Extract decision from messages if ensemble signal not available
+    // The decision comes from the Portfolio Manager's explicit final lines, never from
+    // keyword-scanning every message (which made the last mention of "buy"/"bearish" win).
     if (!ensembleSignal) {
-      for (const message of messages) {
-        if (message.content) {
-          reasoning.push(message.content);
+      const pmText = String(
+        execution.result?.risk_debate_state?.judge_decision ?? execution.result?.final_trade_decision ?? ''
+      );
+      const parsed = parseDecision(pmText);
+      decision = parsed.decision;
+      confidence = parsed.confidence;
+      if (parsed.source === 'default') {
+        reasoning.push('No explicit decision from the Portfolio Manager; defaulting to HOLD with low confidence.');
+      }
+      if (parsed.downgradeReason) reasoning.push(`CONSISTENCY CHECK: ${parsed.downgradeReason}`);
+      if (parsed.dataGaps?.length) reasoning.push(`Data gaps: ${parsed.dataGaps.join('; ')}`);
+      if (parsed.keyRisks?.length) reasoning.push(`Key risks: ${parsed.keyRisks.join('; ')}`);
+      if (parsed.changeMyMind) reasoning.push(`What would change the decision: ${parsed.changeMyMind}`);
+      if (pmText) {
+        reasoning.push(pmText);
+      }
+    }
 
-          // Simple decision extraction logic
-          const content = message.content.toLowerCase();
-          if (content.includes('buy') || content.includes('bullish')) {
-            decision = 'BUY';
-            confidence = Math.max(confidence, 0.7);
-          } else if (content.includes('sell') || content.includes('bearish')) {
-            decision = 'SELL';
-            confidence = Math.max(confidence, 0.7);
-          } else if (content.includes('hold')) {
-            decision = 'HOLD';
-            confidence = Math.max(confidence, 0.6);
-          }
-        }
+    // Data-quality guard: never act on a decision built on missing core evidence.
+    {
+      const quality = assessDataQuality(execution.result ?? {});
+      console.log(`Data quality: market=${quality.market} news=${quality.news} fundamentals=${quality.fundamentals} social=${quality.social}`);
+      if (quality.criticalMissing) {
+        decision = 'HOLD';
+        confidence = Math.min(confidence, 0.3);
+        reasoning.push(`DATA QUALITY GUARD: core analyst data unavailable (${quality.missing.join(', ')}); forced HOLD with low confidence.`);
+      } else if (!quality.social) {
+        confidence = Math.min(confidence, 0.7);
+        reasoning.push('DATA QUALITY: social sentiment unavailable; confidence capped at 0.70.');
       }
     }
 
@@ -605,6 +627,12 @@ export class EnhancedTradingAgentsGraph {
       }
     }
 
+    // Educational review from the Professor agent, if it ran successfully.
+    const educationalReview = execution.result?.metadata?.educational_review ?? null;
+    if (educationalReview) {
+      reasoning.push(`Professor Review: ${educationalReview.summary || 'No summary provided'}`);
+    }
+
     return {
       decision,
       reasoning,
@@ -614,7 +642,8 @@ export class EnhancedTradingAgentsGraph {
       riskAssessment,
       ensembleSignal,
       positionSize,
-      governmentData
+      governmentData,
+      educationalReview
     };
   }
 

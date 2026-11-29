@@ -4,12 +4,16 @@
 
 const tests = [
   'tests/workflow/basic-config.test.ts',
+  'tests/workflow/professor-timing.test.ts',
+  'tests/workflow/vendor-blocks.test.ts',
   'tests/workflow/agent-memory.test.ts',
   'tests/workflow/trading-graph-memory.test.ts',
   'tests/workflow/client-memory-integration.test.ts',
   'tests/workflow/environment-validation.test.ts',
   'tests/workflow/roundtrip-memory-similarity.test.ts'
   ,'tests/workflow/langgraph-enforcement.test.ts'
+  ,'tests/workflow/sec-fundamentals.test.ts'
+  ,'tests/workflow/macro-context.test.ts'
 ];
 
 interface RawImportResult { name: string; ok: boolean; error?: string }

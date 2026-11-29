@@ -2,6 +2,11 @@ import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { StructuredTool } from '@langchain/core/tools';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { AbstractAgent } from '../base/index';
+import { fetchToolData, fetchError, pickKeys } from '../base/tool-data';
+import { ENTRY_STANCE_LINE, VERDICT_LINE, adjustmentOn, entryCheck } from '../base/evidence';
+import { indicatorBlock, typicalMoveLine, parseBars } from '../base/indicators';
+import { priceCrossCheck } from '../base/vendor-blocks';
+import { macroBlock } from '../base/macro-context';
 import { AgentState } from '../../types/agent-states';
 import { createLogger } from '../../utils/enhanced-logger';
 import { withLLMResilience, OPENAI_LLM_CONFIG, createResilientLLM } from '../../utils/resilient-llm';
@@ -44,7 +49,47 @@ export class MarketAnalyst extends AbstractAgent {
       const systemPrompt = this.getSystemPrompt();
       
       // Create human message with context
-      const humanMessage = this.createAnalysisRequest(state);
+      // The price service treats endDate as exclusive, so ask for the day after to include the trade date's own bar.
+      const tradeDay = new Date(state.trade_date + 'T00:00:00Z');
+      const end = new Date(tradeDay);
+      end.setUTCDate(end.getUTCDate() + 1);
+      const start = new Date(tradeDay);
+      start.setUTCDate(start.getUTCDate() - 90);
+      const iso = (d: Date) => d.toISOString().slice(0, 10);
+      const yesterday = new Date();
+      yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+      const calls: any[] = [
+        { tool: 'get_historical_price_data', args: { symbol: state.company_of_interest, startDate: iso(start), endDate: iso(end) }, maxChars: 9000 }
+      ];
+      if (iso(tradeDay) >= iso(yesterday)) {
+        calls.push({
+          tool: 'get_current_quote',
+          args: { symbol: state.company_of_interest },
+          transform: pickKeys(['regularMarketPrice', 'regularMarketChangePercent', 'regularMarketVolume', 'averageDailyVolume3Month', 'fiftyTwoWeekHigh', 'fiftyTwoWeekLow', 'fiftyDayAverage', 'twoHundredDayAverage', 'marketCap', 'trailingPE', 'forwardPE', 'epsTrailingTwelveMonths', 'regularMarketTime'])
+        });
+      }
+      const dataBlock = await fetchToolData(this.tools, calls);
+      // No price history means nothing to analyse. Say so explicitly instead of letting the model
+      // invent levels; the data-quality guard then forces HOLD.
+      const priceError = fetchError(dataBlock, 'get_historical_price_data');
+      if (priceError) {
+        this.logger.warn('process', 'Price history unavailable; skipping LLM analysis', { error: priceError, company: state.company_of_interest });
+        return {
+          messages: state.messages,
+          market_report: `MARKET DATA UNAVAILABLE: price history could not be fetched (${priceError.slice(0, 160)})`,
+          sender: this.name,
+        };
+      }
+      const baseRequest = this.createAnalysisRequest(state);
+      const indicators = adjustmentOn('indicators') ? indicatorBlock(dataBlock) : '';
+      const moveLine = adjustmentOn('indicators') ? typicalMoveLine(dataBlock) : '';
+      // Market-wide backdrop as known on the trade date (official BLS and FRED data); a note when unavailable.
+      // Second source for the closes (Tiingo, then Marketstack); a mismatch is carried into the report for the later stages.
+      const [macro, priceCheck] = await Promise.all([
+        macroBlock(state.trade_date),
+        priceCrossCheck(state.company_of_interest, state.trade_date, parseBars(dataBlock)),
+      ]);
+      const humanMessage = new HumanMessage(baseRequest.content.toString() + '\n\n' + dataBlock + (indicators ? '\n\n' + indicators : '') + '\n\n' + priceCheck.line + '\n\n' + macro);
       
       this.logger.debug('process', 'Prepared LLM messages for market analysis', {
         systemPromptLength: systemPrompt.length,
@@ -97,7 +142,7 @@ export class MarketAnalyst extends AbstractAgent {
 
       return {
         messages: updatedMessages,
-        market_report: marketReport,
+        market_report: (priceCheck.status === 'mismatch' ? priceCheck.line + '\n\n' : '') + (moveLine ? moveLine + '\n\n' : '') + marketReport,
         sender: this.name,
       };
     } catch (error) {
@@ -127,6 +172,9 @@ Your responsibilities include:
 Guidelines for analysis:
 - Use available market data tools to gather comprehensive information
 - Focus on technical analysis and price action
+- Use the MACRO BACKDROP block (official jobs, inflation, rates, yield curve, volatility and credit data) to say in a
+  sentence or two whether the market-wide environment supports or works against a position in this stock; quote its
+  figures and dates rather than recalling economic conditions from memory
 - Consider both short-term and long-term trends
 - Identify key technical levels and patterns
 - Assess market volatility and risk factors
@@ -151,6 +199,11 @@ Provide a comprehensive market analysis report in the following structure:
 - Entry and exit considerations
 - Risk factors and volatility assessment
 - Market sentiment indicators
+
+### Macro Backdrop
+- Two or three sentences from the MACRO BACKDROP block only, quoting its figures and months (jobs, inflation, and
+  rates or volatility when given): does the economy-wide environment help or hurt a position in this stock, and why
+  for this kind of business? If the block says data is missing or unavailable, say so in one line.
 
 ### Conclusion
 - Overall technical outlook (bullish/bearish/neutral)
@@ -184,7 +237,7 @@ Keep your analysis fact-based, concise, and actionable. Use market data tools wh
     
     const prompt = `Perform a comprehensive market analysis for ${company_of_interest} as of ${trade_date}.
 
-Please use your available tools to gather the following market data:
+Using ONLY the fetched data supplied below (never invent figures; write "not available" when a figure is missing), cover:
 1. Recent price data and trading volume
 2. Technical indicators and momentum signals  
 3. Historical price patterns and trends
@@ -195,6 +248,6 @@ Analysis Date: ${trade_date}
 
 Focus on providing actionable technical analysis that will inform trading decisions. Be thorough but concise in your analysis.`;
 
-    return new HumanMessage(prompt);
+    return new HumanMessage(prompt + entryCheck() + VERDICT_LINE + ENTRY_STANCE_LINE);
   }
 }

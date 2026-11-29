@@ -1,5 +1,9 @@
 # Quick Start Guide
 
+> Looking for the web app (nightly analysis, picks and paper portfolios)? Start with the
+> [README quick start](../README.md#quick-start) and the [portfolio app guide](PORTFOLIO-APP.md).
+> This page covers the interactive CLI.
+
 ## Prerequisites
 
 - **Node.js 18+** and npm

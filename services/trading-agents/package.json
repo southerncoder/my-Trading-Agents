@@ -39,7 +39,8 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write \"src/**/*.{ts,js,json}\"",
     "format:check": "prettier --check \"src/**/*.{ts,js,json}\"",
-    "type-check": "tsc --noEmit",
+    "type-check": "node node_modules/native-typescript/bin/tsc --noEmit",
+    "type-check:6": "node node_modules/typescript/bin/tsc --noEmit",
     "quality": "npm run type-check && npm run lint && npm run format:check",
     "quality:fix": "npm run format && npm run lint:fix",
     "audit:security": "npm audit --audit-level moderate",
@@ -127,7 +128,6 @@
     "redis": "^6.3.1",
     "rimraf": "^6.0.1",
     "twilio": "^6.3.0",
-    "typescript": "^5.9.3",
     "vite": "^8.3.8",
     "vite-node": "^6.0.0",
     "vite-tsconfig-paths": "^6.1.1",
@@ -143,15 +143,6 @@
     },
     "nodemon": {
       "minimatch": "^11.0.8"
-    },
-    "eslint": {
-      "minimatch": "^11.0.8"
-    },
-    "@eslint/config-array": {
-      "minimatch": "^11.0.8"
-    },
-    "@typescript-eslint/typescript-estree": {
-      "minimatch": "^11.0.8"
     }
   },
   "devDependencies": {
@@ -162,17 +153,18 @@
     "@types/node": "^24.7.2",
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.15.5",
-    "@typescript-eslint/eslint-plugin": "^8.46.0",
-    "@typescript-eslint/parser": "^8.46.0",
-    "eslint": "^9.37.0",
+    "eslint": "^10.15.0",
+    "globals": "^17.14.0",
     "jest": "^30.2.0",
+    "native-typescript": "npm:typescript@^7.0.2",
     "nodemon": "^3.1.10",
     "prettier": "^3.6.2",
     "ts-jest": "^29.4.5",
     "ts-node": "^10.9.2",
     "tsc-alias": "^1.8.16",
     "tsconfig-paths": "^4.2.0",
-    "tsx": "^4.20.6"
+    "tsx": "^4.20.6",
+    "typescript": "^6.0.3"
   },
   "keywords": [
     "trading",

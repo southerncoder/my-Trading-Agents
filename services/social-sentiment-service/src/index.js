@@ -7,6 +7,7 @@ import winston from 'winston';
 import dotenv from 'dotenv';
 import { RedditAPIClient } from './reddit-client.js';
 import { SentimentAnalyzer } from './sentiment-analyzer.js';
+import { SentiSenseClient } from './sentisense-client.js';
 import { loadSecrets } from './utils/secrets.js';
 
 // Load environment variables
@@ -26,6 +27,7 @@ const redditConfig = {
 
 const redditClient = new RedditAPIClient(redditConfig);
 const sentimentAnalyzer = new SentimentAnalyzer();
+const sentiSense = new SentiSenseClient(process.env.SENTISENSE_API_KEY);
 
 // Simple in-memory cache
 const cache = new Map();
@@ -82,11 +84,14 @@ app.use(express.json({ limit: '10mb' }));
 const rateLimiter = new RateLimiterMemory({
   keyGenerator: (req) => req.ip,
   points: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS) || 100,
-  duration: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 60000
+  // rate-limiter-flexible takes `duration` in SECONDS; the env var is in milliseconds.
+  // (Passing ms directly made the window ~16.7 hours and locked out the healthcheck.)
+  duration: Math.max(1, Math.round((parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 60000) / 1000))
 });
 
 // Rate limiting middleware
 const rateLimitMiddleware = async (req, res, next) => {
+  if (req.path === '/health') return next(); // never rate-limit the container healthcheck
   try {
     await rateLimiter.consume(req.ip);
     next();
@@ -127,16 +132,16 @@ const authenticateAPI = (req, res, next) => {
 app.use(rateLimitMiddleware);
 
 // Health check endpoint (before authentication middleware)
+// Reddit is no longer supported (not checked, not called by the pipeline). Twitter is not listed: nothing calls it.
 app.get('/health', (req, res) => {
-  res.json({ 
+  res.json({
     status: 'healthy',
     service: 'social-sentiment-service',
     timestamp: new Date().toISOString(),
     version: '1.0.0',
     uptime: process.uptime(),
     platforms: {
-      reddit: !!process.env.REDDIT_CLIENT_ID,
-      twitter: !!process.env.TWITTER_BEARER_TOKEN
+      sentisense: { configured: sentiSense.configured, ok: sentiSense.configured }
     }
   });
 });
@@ -343,6 +348,16 @@ app.get('/api/post/:subreddit/:postId/comments', cacheMiddleware(600), async (re
 });
 
 // Get service statistics
+// SentiSense: scored news + social sentiment per ticker (30 min in-client cache)
+app.get('/api/sentisense/:symbol', async (req, res) => {
+  try {
+    res.json({ success: true, data: await sentiSense.getSymbol(req.params.symbol) });
+  } catch (error) {
+    logger.error('SentiSense request failed', { error: error.message });
+    res.status(503).json({ success: false, error: error.message });
+  }
+});
+
 app.get('/api/stats', (req, res) => {
   res.json({
     cacheSize: cache.size,

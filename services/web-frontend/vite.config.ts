@@ -8,7 +8,7 @@ import { resolve } from 'path'
 export default defineConfig({
   plugins: [tailwindcss(), react()],
   server: {
-    port: 3000,
+    port: Number(process.env.FRONTEND_DEV_PORT || 38440),
     host: true,
     https: process.env.HTTPS_ENABLED === 'true' ? (() => {
       const keyPath = resolve(import.meta.dirname, 'certs/frontend-key.pem')
@@ -26,14 +26,15 @@ export default defineConfig({
       }
     })() : false,
     proxy: {
-      '/api': {
-        target: process.env.HTTPS_ENABLED === 'true' ? 'https://localhost:3001' : 'http://localhost:3001',
+      // Paper portfolios have their own service (nginx routes it the same way in the container).
+      '/api/portfolio': {
+        // Inside the dev container localhost is the container itself, so Compose sets PORTFOLIO_URL to the service name.
+        target: process.env.PORTFOLIO_URL || `http://localhost:${process.env.PORTFOLIO_PORT || '38408'}`,
         changeOrigin: true,
-        secure: false, // Allow self-signed certificates in development
       },
-      '/ws': {
-        target: process.env.HTTPS_ENABLED === 'true' ? 'wss://localhost:3001' : 'ws://localhost:3001',
-        ws: true,
+      '/api': {
+        target: process.env.HTTPS_ENABLED === 'true' ? `https://localhost:${process.env.WEB_API_PORT || '38401'}` : `http://localhost:${process.env.WEB_API_PORT || '38401'}`,
+        changeOrigin: true,
         secure: false, // Allow self-signed certificates in development
       },
     },

@@ -29,6 +29,14 @@ import { mkdirSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { select, confirm, Separator } from '@inquirer/prompts';
 
+/** Exit only after stdout/stderr drain so piped output (final decision, report) is not truncated. */
+function exitAfterFlush(code: number): void {
+  let pending = 2;
+  const done = () => { if (--pending === 0) process.exit(code); };
+  process.stdout.write("", done);
+  process.stderr.write("", done);
+}
+
 export class TradingAgentsCLI {
   private display: DisplaySystem;
   private messageBuffer: MessageBuffer;
@@ -247,9 +255,10 @@ export class TradingAgentsCLI {
           analysisDate,
           analysts: [AnalystType.MARKET, AnalystType.SOCIAL, AnalystType.NEWS, AnalystType.FUNDAMENTALS], // Default analysts
           researchDepth: 1, // Default depth
-          llmProvider: 'remote_lmstudio', // Default provider - should be specified in config.json
-          shallowThinker: process.env.QUICK_THINK_LLM || 'microsoft/phi-4-reasoning-plus',
-          deepThinker: process.env.DEEP_THINK_LLM || 'microsoft/phi-4-reasoning-plus'
+          // Provider/models come from the environment (LLM_PROVIDER, QUICK_THINK_LLM, DEEP_THINK_LLM, DEFAULT_LLM_MODEL)
+          llmProvider: (process.env.LLM_PROVIDER as LLMProvider | undefined) || 'remote_lmstudio',
+          shallowThinker: process.env.QUICK_THINK_LLM || process.env.DEFAULT_LLM_MODEL || 'microsoft/phi-4-reasoning-plus',
+          deepThinker: process.env.DEEP_THINK_LLM || process.env.DEFAULT_LLM_MODEL || 'microsoft/phi-4-reasoning-plus'
         };
         console.log('🔍 DEBUG: Using selections:', selections);
       } else {
@@ -378,7 +387,7 @@ export class TradingAgentsCLI {
         const fullState = executionResult.result;
         
         // Also get the simplified analysis result for decision extraction
-        const analysisResult = await graph.analyzeAndDecide(selections.ticker, selections.analysisDate);
+        const analysisResult = await graph.analyzeAndDecide(selections.ticker, selections.analysisDate, executionResult);
         
         // Simulate streaming by processing the result
         this.handleAnalysisResult(analysisResult, selections, logFile, reportDir);
@@ -395,17 +404,19 @@ export class TradingAgentsCLI {
 
         // Create enhanced final state with all detailed agent reports
         const finalState = {
+          ticker: selections.ticker,
           // Include decision summary
           final_trade_decision: `Decision: ${analysisResult.decision} (Confidence: ${analysisResult.confidence})`,
           reasoning: analysisResult.reasoning.join('\n'),
           messages: analysisResult.messages,
-          
+          educational_review: analysisResult.educationalReview ?? null,
+
           // Include all detailed agent reports from full state
           ...fullState,
-          
+
           // Ensure we have the main analysis sections
           market_report: fullState?.market_report,
-          sentiment_report: fullState?.sentiment_report, 
+          sentiment_report: fullState?.sentiment_report,
           news_report: fullState?.news_report,
           fundamentals_report: fullState?.fundamentals_report,
           investment_debate_state: fullState?.investment_debate_state,
@@ -423,13 +434,26 @@ export class TradingAgentsCLI {
         }
 
         // Save detailed state report
-        const detailedReport = this.generateDetailedReport(finalState, analysisResult);
+        const detailedReport = this.generateDetailedReport(finalState, {
+          ...analysisResult,
+          ticker: selections.ticker,
+          analysisDate: selections.analysisDate
+        });
         writeFileSync(join(reportDir, 'detailed_agent_report.md'), detailedReport);
 
         // Show final decision
         this.display.showSuccess(`Final trading decision: ${decision} (Confidence: ${analysisResult.confidence})`);
+
+        // Print the Professor review to the log so nightly/ondemand parsers can extract it.
+        if (analysisResult.educationalReview) {
+          console.log('\n```json')
+          console.log(JSON.stringify(analysisResult.educationalReview))
+          console.log('```')
+          console.log('Professor review printed above.')
+        }
+
         this.display.showSuccess('Analysis completed successfully!');
-        
+
         // Complete operation timer
         const duration = timer();
         console.log(chalk.green(`\n✅ Analysis completed in ${duration}ms`));
@@ -471,7 +495,11 @@ export class TradingAgentsCLI {
     
     // Save analysis report
     try {
-      const reportContent = `# Trading Analysis Report\n\n## Decision: ${analysisResult.decision}\n\n## Confidence: ${analysisResult.confidence}\n\n## Reasoning:\n${analysisResult.reasoning.join('\n\n')}`;
+      const review = analysisResult.educationalReview;
+      const reviewMd = review
+        ? `\n\n## Professor's Review (beginner-friendly)\n\n**Summary:** ${review.summary}\n\n**Why not before the flag?** ${review.why_not_before_flag}\n\n**The figures explained:** ${review.figures_explained}\n\n**Buy low, sell high?** ${review.buy_low_sell_high}\n\n**Risk temperament:** ${review.risk_temperament}\n\n**Portfolio fit:** ${review.portfolio_fit}`
+        : '';
+      const reportContent = `# Trading Analysis Report\n\n## Decision: ${analysisResult.decision}\n\n## Confidence: ${analysisResult.confidence}\n\n## Reasoning:\n${analysisResult.reasoning.join('\n\n')}${reviewMd}`;
       writeFileSync(join(reportDir, 'analysis_report.md'), reportContent);
     } catch {
       // Ignore file write errors
@@ -851,7 +879,16 @@ export async function createCLI(): Promise<Command> {
     .argument('[date]', 'Analysis date (YYYY-MM-DD format)')
     .action(async (ticker?: string, date?: string) => {
       const cli = new TradingAgentsCLI();
-      await cli.runAnalysis(ticker, date);
+      try {
+        await cli.runAnalysis(ticker, date);
+      } catch (error) {
+        console.error(error instanceof Error ? error.message : String(error));
+        exitAfterFlush(1);
+      }
+      // Non-interactive runs must terminate; provider health monitors keep the event loop alive.
+      if (ticker) {
+        exitAfterFlush(0);
+      }
     });
 
   program

@@ -5,13 +5,107 @@
 @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&family=Source+Code+Pro:wght@400;500;700&display=swap');
 /* Import theme-specific styles */
 @import './themes/southerncoding.css';
 @import './themes/paper.css';
 @import './themes/material.css';
+@import './themes/terminal.css';
 
 @import "tailwindcss";
-@config "../tailwind.config.js";
+
+/* Theme tokens (moved from tailwind.config.js). Each --color-*, --font-*, --shadow-* and --animate-* name becomes a utility. */
+@theme {
+  --font-press-start: "Press Start 2P", monospace;
+  --font-fira-code: "Fira Code", monospace;
+  --font-inter: Inter, sans-serif;
+
+  /* Futuristic color palette inspired by southerncoding.dev */
+  --color-electric-blue: #7dd3fc;
+  --color-neon-green: #00ff88;
+  --color-neon-pink: #ff0080;
+  --color-cyber-purple: #8b5cf6;
+  --color-matrix-green: #00ff41;
+
+  /* Dark theme base colors */
+  --color-dark-50: #1e293b;
+  --color-dark-100: #0f172a;
+  --color-dark-200: #020617;
+  --color-dark-300: #000000;
+
+  /* Trading-specific colors */
+  --color-bull-50: #ecfdf5;
+  --color-bull-400: #4ade80;
+  --color-bull-500: #00ff88; /* Neon green */
+  --color-bull-600: #00e676;
+  --color-bull-700: #00c853;
+  --color-bull-800: #00a047;
+  --color-bull-900: #007c3a;
+  --color-bear-50: #fef2f2;
+  --color-bear-400: #f87171;
+  --color-bear-500: #ff0080; /* Neon pink */
+  --color-bear-600: #e91e63;
+  --color-bear-700: #c2185b;
+  --color-bear-800: #ad1457;
+  --color-bear-900: #880e4f;
+
+  /* Neutral grays for dark theme (same values as Tailwind's slate 50-900) */
+  --color-slate-50: #f8fafc;
+  --color-slate-100: #f1f5f9;
+  --color-slate-200: #e2e8f0;
+  --color-slate-300: #cbd5e1;
+  --color-slate-400: #94a3b8;
+  --color-slate-500: #64748b;
+  --color-slate-600: #475569;
+  --color-slate-700: #334155;
+  --color-slate-800: #1e293b;
+  --color-slate-900: #0f172a;
+
+  --shadow-neon: 0 0 5px currentColor, 0 0 10px currentColor, 0 0 15px currentColor;
+  --shadow-neon-lg: 0 0 10px currentColor, 0 0 20px currentColor, 0 0 30px currentColor;
+  --shadow-cyber: 0 4px 14px 0 rgba(125, 211, 252, 0.15);
+  --shadow-cyber-lg: 0 8px 25px 0 rgba(125, 211, 252, 0.25);
+
+  --animate-pulse-slow: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  --animate-bounce-slow: bounce 2s infinite;
+  --animate-blink: blink 1.5s step-end infinite;
+  --animate-glow: glow 2s ease-in-out infinite alternate;
+  --animate-matrix: matrix 20s linear infinite;
+  --animate-slide-up: slideUp 0.5s ease-out;
+  --animate-fade-in: fadeIn 0.3s ease-out;
+
+  @keyframes blink {
+    from, to { opacity: 0; }
+    50% { opacity: 1; }
+  }
+  @keyframes glow {
+    from { box-shadow: 0 0 5px #7dd3fc, 0 0 10px #7dd3fc, 0 0 15px #7dd3fc; }
+    to { box-shadow: 0 0 10px #7dd3fc, 0 0 20px #7dd3fc, 0 0 30px #7dd3fc; }
+  }
+  @keyframes matrix {
+    0% { transform: translateY(-100%); }
+    100% { transform: translateY(100vh); }
+  }
+  @keyframes slideUp {
+    from { transform: translateY(20px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+}
+
+/* Background images have no theme namespace in Tailwind 4, so they are utilities */
+@utility bg-gradient-cyber {
+  background-image: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #334155 100%);
+}
+@utility bg-gradient-neon {
+  background-image: linear-gradient(135deg, #7dd3fc 0%, #8b5cf6 50%, #ec4899 100%);
+}
+@utility bg-gradient-matrix {
+  background-image: linear-gradient(180deg, transparent 0%, #00ff41 50%, transparent 100%);
+}
 
 /* CSS Custom Properties for theme system */
 :root {
@@ -389,7 +483,7 @@
   /* Responsive utilities */
   .container {
     width: 100%;
-    max-width: 1200px;
+    max-width: 1800px;
     margin: 0 auto;
     padding: 0 clamp(1rem, 4vw, 2rem);
   }
@@ -698,4 +792,76 @@
       color: black !important;
     }
   }
+}
+
+/* Portfolio pages: section headings and data tables. The themes style every h2 at page-title size. */
+h2.section-title { font-size: 1.125rem !important; line-height: 1.6rem !important; margin: 0 0 0.25rem 0 !important; font-weight: 600 !important; letter-spacing: normal !important; }
+table.data-table th, table.data-table td { padding: 0.35rem 0.5rem; vertical-align: top; }
+
+/* Clickable affordances: tickers, tiles, cards and rows all show they can be clicked. */
+a.ticker-link { font-weight: 600; color: inherit; text-decoration: underline; text-decoration-style: dotted; text-decoration-color: var(--color-text-muted, #94a3b8); text-underline-offset: 3px; transition: color 150ms, text-decoration-color 150ms; }
+a.ticker-link:hover, a.ticker-link:focus-visible { color: var(--color-primary, #2563eb); text-decoration-style: solid; text-decoration-color: currentColor; }
+.clickable { cursor: pointer; transition: transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease; text-decoration: none; color: inherit; }
+.clickable:hover, .clickable:focus-visible { border-color: var(--color-primary, #2563eb) !important; box-shadow: 0 4px 18px color-mix(in srgb, var(--color-primary, #2563eb) 22%, transparent) !important; transform: translateY(-1px); }
+.clickable:focus-visible, a.ticker-link:focus-visible { outline: 2px solid var(--color-primary, #2563eb); outline-offset: 2px; }
+tr.clickable-row { cursor: pointer; transition: background 120ms; }
+tr.clickable-row:hover { background: color-mix(in srgb, var(--color-primary, #2563eb) 7%, transparent); }
+.chevron { transition: transform 150ms ease; }
+.chevron[data-open='true'] { transform: rotate(180deg); }
+
+/* Chart colors (dataviz reference palette, first three categorical slots, validated for each surface). */
+:root {
+  --viz-1: #3987e5;
+  --viz-2: #d95926;
+  --viz-3: #199e70;
+  --viz-4: #c98500;
+  --viz-surface: #0f172a;
+  --viz-grid: rgba(148, 163, 184, 0.16);
+}
+:root[data-mode='light'] {
+  --viz-1: #2a78d6;
+  --viz-2: #eb6834;
+  --viz-3: #1baf7a;
+  --viz-4: #eda100;
+  --viz-surface: #ffffff;
+  --viz-grid: rgba(15, 23, 42, 0.08);
+}
+
+/* Stock page: larger, bolder headings than the theme defaults (the themes style every h2 at page-title size). */
+.stock-page h1 { font-size: clamp(2.25rem, 5vw, 3rem) !important; font-weight: 800 !important; line-height: 1.1 !important; margin: 0 !important; letter-spacing: -0.02em !important; }
+.stock-page h2 { font-size: 1.5rem !important; font-weight: 700 !important; line-height: 1.3 !important; margin: 0 !important; letter-spacing: normal !important; }
+.stock-page h3 { font-size: 1.375rem !important; font-weight: 600 !important; line-height: 1.3 !important; margin: 0 !important; }
+
+/* Newsprint panel on the stock page (social desk). */
+:root { --paper: #1d1c18; --paper-ink: #ece6d6; --paper-muted: #b3ab98; --paper-rule: #4a463c; --paper-accent: #e0a15a; }
+:root[data-mode='light'] { --paper: #faf6ec; --paper-ink: #1b1a17; --paper-muted: #5f5a4e; --paper-rule: #cfc6b0; --paper-accent: #9a3412; }
+.newsprint { background: var(--paper); color: var(--paper-ink); font-family: Georgia, 'Times New Roman', Times, serif; }
+.newsprint a { color: var(--paper-ink); text-decoration: underline; text-decoration-color: var(--paper-rule); text-underline-offset: 3px; }
+.newsprint a:hover { color: var(--paper-accent); text-decoration-color: var(--paper-accent); }
+.newsprint .np-muted { color: var(--paper-muted); }
+.newsprint .np-rule { border-color: var(--paper-rule); }
+.newsprint .np-sans { font-family: var(--font-primary, Inter, system-ui, sans-serif); }
+.stock-page .newsprint h2, .stock-page .newsprint h3 { font-family: Georgia, 'Times New Roman', Times, serif !important; }
+.newsprint *:not(.np-sans):not(.np-sans *):not(svg):not(svg *) { font-family: Georgia, 'Times New Roman', Times, serif; }
+.stock-page .newsprint h2#desk-heading { font-size: clamp(2.25rem, 5vw, 3.25rem) !important; font-weight: 800 !important; letter-spacing: -0.01em !important; }
+
+/* Every redesigned page: big bold headings (the themes style every h2 at page-title size). */
+.app-page h1 { font-size: clamp(2.1rem, 4.5vw, 2.75rem) !important; font-weight: 800 !important; line-height: 1.1 !important; margin: 0 !important; letter-spacing: -0.02em !important; }
+.app-page h2 { font-size: 1.5rem !important; font-weight: 700 !important; line-height: 1.3 !important; margin: 0 !important; letter-spacing: normal !important; }
+.app-page h3 { font-size: 1.25rem !important; font-weight: 600 !important; line-height: 1.3 !important; margin: 0 !important; }
+
+/* Gain and loss colors every layout shares; the Terminal layout replaces them with its own. */
+:root { --tone-good: #0A8F80; --tone-bad: #D4501A; }
+
+/* Portfolio page: two columns on wide screens when chosen. Wide sections span both. */
+@media (min-width: 1280px) {
+  .sbs { column-count: 2; column-gap: 1.5rem; }
+  .sbs > * { break-inside: avoid; margin-bottom: 1.5rem; }
+  .sbs > .wide { column-span: all; }
+}
+
+/* Tailwind's own .container (utilities layer) caps width at 96rem, which beats the rule above.
+   Unlayered CSS wins over any layer, so wide screens get the room the data tables need. */
+.container {
+  max-width: 1800px;
 }

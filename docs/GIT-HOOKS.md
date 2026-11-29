@@ -16,7 +16,7 @@ The TradingAgents repository uses Git hooks to enforce security best practices a
 2. **Docker Secrets** - Blocks `docker/secrets/*.txt` files
 3. **API Key Scanning** - Detects hardcoded secrets using regex patterns
 4. **File Size Check** - Warns about files >5MB
-5. **Linting** - Runs ESLint on TypeScript/JavaScript files
+5. **Linting (ratchet)** - Runs each service's own ESLint on its staged files. Errors block the commit; a file's warning count may not rise compared with `HEAD`, so existing warnings are tolerated but new ones are not
 6. **Gitignore Verification** - Runs `scripts/verify-gitignore.ps1`
 7. **Certificate Files** - Prevents committing `.key`, `.pem`, `.crt`, etc.
 
@@ -27,6 +27,8 @@ The TradingAgents repository uses Git hooks to enforce security best practices a
 - Slack Tokens (`xoxb-*`)
 - GitHub Tokens (`ghp_*`, `gho_*`)
 - Generic hex strings (potential secrets)
+
+**Installing:** the hooks are not tracked by git. Run `.\scripts\setup-hooks.ps1` (Windows) or `scripts/setup-hooks.sh` (Unix); they copy `scripts/hooks/*` into `.git/hooks/`.
 
 ### 2. Commit-msg Hook
 **Location:** `.git/hooks/commit-msg`

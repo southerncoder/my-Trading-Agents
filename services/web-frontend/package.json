@@ -6,14 +6,16 @@
   "scripts": {
     "dev": "vite",
     "dev:https": "cross-env HTTPS_ENABLED=true vite",
-    "build": "tsc && vite build",
+    "build": "node node_modules/typescript/bin/tsc && vite build",
     "preview": "vite preview",
     "preview:https": "cross-env HTTPS_ENABLED=true vite preview",
     "generate-certs": "bash scripts/generate-local-certs.sh",
     "generate-certs:windows": "powershell -ExecutionPolicy Bypass -File scripts/generate-local-certs.ps1",
     "lint": "eslint .",
+    "test": "vitest run",
     "lint:fix": "eslint . --fix",
-    "type-check": "tsc --noEmit",
+    "type-check": "node node_modules/native-typescript/bin/tsc --noEmit",
+    "type-check:6": "node node_modules/typescript/bin/tsc --noEmit",
     "docker:build": "docker build -t trading-agents-web-frontend .",
     "docker:run": "docker run -p 3000:80 trading-agents-web-frontend"
   },
@@ -25,22 +27,18 @@
     "react-dom": "^19.0.0",
     "react-router-dom": "^7.18.5",
     "tailwindcss": "^4.3.5",
-    "zod": "^4.6.7",
-    "zustand": "^5.0.1"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.1",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^6.3.0",
     "cross-env": "^10.1.0",
     "eslint": "^10.14.0",
-    "eslint-plugin-react-hooks": "^7.1.1",
-    "eslint-plugin-react-refresh": "^0.5.7",
-    "globals": "^17.14.0",
-    "typescript": "^5.6.3",
-    "typescript-eslint": "^8.72.2",
-    "vite": "^8.3.8"
+    "native-typescript": "npm:typescript@^7.0.2",
+    "typescript": "^6.0.3",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.1"
   },
   "overrides": {
     "eslint": {

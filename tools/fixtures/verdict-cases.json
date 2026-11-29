@@ -1,0 +1,246 @@
+{
+ "_about": "Shared by tools/test_archive_run.py (Python parse_verdict/layer_verdicts) and services/web-frontend analysisStages.test.ts (parseVerdict/verdictChips). Both parsers must agree on every case. stated=true means the layer wrote its own VERDICT line.",
+ "parse": [
+  {
+   "name": "stated with confidence",
+   "text": "text\nVERDICT: BULLISH; CONFIDENCE: 7\nENTRY STANCE: WAIT",
+   "expect": {
+    "verdict": "bullish",
+    "confidence": 7,
+    "stated": true
+   }
+  },
+  {
+   "name": "stated, markdown bold, no confidence",
+   "text": "**VERDICT: bearish**",
+   "expect": {
+    "verdict": "bearish",
+    "confidence": null,
+    "stated": true
+   }
+  },
+  {
+   "name": "stated, lower case",
+   "text": "verdict: bullish; confidence: 3",
+   "expect": {
+    "verdict": "bullish",
+    "confidence": 3,
+    "stated": true
+   }
+  },
+  {
+   "name": "stated, two-digit confidence",
+   "text": "VERDICT: NEUTRAL; CONFIDENCE: 10",
+   "expect": {
+    "verdict": "neutral",
+    "confidence": 10,
+    "stated": true
+   }
+  },
+  {
+   "name": "stated, bold with confidence",
+   "text": "**VERDICT: BEARISH; CONFIDENCE: 6**",
+   "expect": {
+    "verdict": "bearish",
+    "confidence": 6,
+    "stated": true
+   }
+  },
+  {
+   "name": "last stated line wins",
+   "text": "VERDICT: BULLISH; CONFIDENCE: 9\n...\nVERDICT: NEUTRAL; CONFIDENCE: 4",
+   "expect": {
+    "verdict": "neutral",
+    "confidence": 4,
+    "stated": true
+   }
+  },
+  {
+   "name": "stated beats a heuristic line",
+   "text": "Overall outlook: bearish\nVERDICT: BULLISH; CONFIDENCE: 5",
+   "expect": {
+    "verdict": "bullish",
+    "confidence": 5,
+    "stated": true
+   }
+  },
+  {
+   "name": "stated with Windows line endings",
+   "text": "analysis\r\nVERDICT: BEARISH; CONFIDENCE: 8\r\n",
+   "expect": {
+    "verdict": "bearish",
+    "confidence": 8,
+    "stated": true
+   }
+  },
+  {
+   "name": "heuristic from an outlook line",
+   "text": "### Conclusion\n- **Overall Social Sentiment Outlook:** Bullish (Short-term).",
+   "expect": {
+    "verdict": "bullish",
+    "confidence": null,
+    "stated": false
+   }
+  },
+  {
+   "name": "heuristic: recommendation BUY",
+   "text": "- **Recommendation**: BUY\n- **Entry**: pullback",
+   "expect": {
+    "verdict": "bullish",
+    "confidence": null,
+    "stated": false
+   }
+  },
+  {
+   "name": "heuristic: recommendation SELL",
+   "text": "- **Recommendation**: SELL",
+   "expect": {
+    "verdict": "bearish",
+    "confidence": null,
+    "stated": false
+   }
+  },
+  {
+   "name": "heuristic: rating strong buy",
+   "text": "Rating: Strong Buy",
+   "expect": {
+    "verdict": "bullish",
+    "confidence": null,
+    "stated": false
+   }
+  },
+  {
+   "name": "heuristic: outlook hold maps to neutral",
+   "text": "Outlook: hold",
+   "expect": {
+    "verdict": "neutral",
+    "confidence": null,
+    "stated": false
+   }
+  },
+  {
+   "name": "heuristic: the last labelled line wins",
+   "text": "Overall: Bullish\nFinal recommendation: SELL",
+   "expect": {
+    "verdict": "bearish",
+    "confidence": null,
+    "stated": false
+   }
+  },
+  {
+   "name": "heuristic: Windows line endings",
+   "text": "intro\r\nOverall: Bearish\r\nclosing remarks",
+   "expect": {
+    "verdict": "bearish",
+    "confidence": null,
+    "stated": false
+   }
+  },
+  {
+   "name": "heuristic ignores a labelled line over 300 characters",
+   "text": "Overall blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah bullish",
+   "expect": null
+  },
+  {
+   "name": "no stance at all",
+   "text": "Some prose with no stance at all.",
+   "expect": null
+  },
+  {
+   "name": "empty",
+   "text": "",
+   "expect": null
+  }
+ ],
+ "pm": [
+  {
+   "name": "pm_json decision BUY with confidence 0.7",
+   "stored": {
+    "pm_json": {
+     "decision": "BUY",
+     "confidence": 0.7
+    }
+   },
+   "expect": {
+    "verdict": "bullish",
+    "confidence": 7,
+    "stated": true
+   }
+  },
+  {
+   "name": "pm_json hold maps to neutral",
+   "stored": {
+    "pm_json": {
+     "decision": "hold",
+     "confidence": 0.4
+    }
+   },
+   "expect": {
+    "verdict": "neutral",
+    "confidence": 4,
+    "stated": true
+   }
+  },
+  {
+   "name": "pm_json without confidence",
+   "stored": {
+    "pm_json": {
+     "decision": "SELL"
+    }
+   },
+   "expect": {
+    "verdict": "bearish",
+    "confidence": null,
+    "stated": true
+   }
+  },
+  {
+   "name": "pm confidence 0.45 rounds half up to 5",
+   "stored": {
+    "pm_json": {
+     "decision": "BUY",
+     "confidence": 0.45
+    }
+   },
+   "expect": {
+    "verdict": "bullish",
+    "confidence": 5,
+    "stated": true
+   }
+  },
+  {
+   "name": "pm confidence 0.25 rounds half up to 3",
+   "stored": {
+    "pm_json": {
+     "decision": "BUY",
+     "confidence": 0.25
+    }
+   },
+   "expect": {
+    "verdict": "bullish",
+    "confidence": 3,
+    "stated": true
+   }
+  },
+  {
+   "name": "pm without json falls back to its text",
+   "stored": {
+    "pm": "VERDICT: BEARISH; CONFIDENCE: 2"
+   },
+   "expect": {
+    "verdict": "bearish",
+    "confidence": 2,
+    "stated": true
+   }
+  },
+  {
+   "name": "pm with an unknown decision and no text has no verdict",
+   "stored": {
+    "pm_json": {
+     "decision": "ABSTAIN"
+    }
+   },
+   "expect": null
+  }
+ ]
+}

@@ -13,6 +13,7 @@ app.use(express.urlencoded({ extended: true }));
 const govData = new GovFinancialData({
   fredApiKey: process.env.FRED_API_KEY,
   blsApiKey: process.env.BLS_API_KEY,
+  censusApiKey: process.env.CENSUS_API_KEY,
   userAgent: process.env.USER_AGENT || 'TradingAgents/1.0.0 (trading-agents@example.com)',
 });
 
@@ -205,6 +206,7 @@ app.get('/api/bls/indicators', async (req, res) => {
 
 // Census endpoints
 app.get('/api/census/states/:year', async (req, res) => {
+  if (!govData.census.hasKey) return res.status(503).json({ error: 'Census needs a free API key (CENSUS_API_KEY in docker/secrets/census_api_key.txt); none is configured.' });
   try {
     const { year } = req.params;
     const { variables } = req.query;
@@ -214,14 +216,15 @@ app.get('/api/census/states/:year', async (req, res) => {
     const variableList = variables ? (variables as string).split(',') : [];
     const data = await govData.census.getStateEconomicData(parseInt(year), variableList);
     
-    res.json(data);
+    return res.json(data);
   } catch (error) {
     logger.error('Census state data request failed', { error, year: req.params.year });
-    res.status(500).json({ error: 'Internal server error' });
+    return res.status(500).json({ error: 'Internal server error' });
   }
 });
 
 app.get('/api/census/counties/:year/:state', async (req, res) => {
+  if (!govData.census.hasKey) return res.status(503).json({ error: 'Census needs a free API key (CENSUS_API_KEY in docker/secrets/census_api_key.txt); none is configured.' });
   try {
     const { year, state } = req.params;
     const { variables } = req.query;
@@ -231,10 +234,10 @@ app.get('/api/census/counties/:year/:state', async (req, res) => {
     const variableList = variables ? (variables as string).split(',') : [];
     const data = await govData.census.getCountyEconomicData(parseInt(year), variableList, state);
     
-    res.json(data);
+    return res.json(data);
   } catch (error) {
     logger.error('Census county data request failed', { error, year: req.params.year, state: req.params.state });
-    res.status(500).json({ error: 'Internal server error' });
+    return res.status(500).json({ error: 'Internal server error' });
   }
 });
 
@@ -249,6 +252,50 @@ app.get('/api/company/:ticker', async (req, res) => {
   } catch (error) {
     logger.error('Unified company profile request failed', { error, ticker: req.params.ticker });
     res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Market-wide macro backdrop for the analysts, as known on asOf (BLS always; FRED when a key is configured).
+app.get('/api/macro', async (req, res) => {
+  const asOf = typeof req.query.asOf === 'string' ? req.query.asOf : new Date().toISOString().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(asOf) || Number.isNaN(Date.parse(asOf))) return res.status(400).json({ error: 'asOf must be YYYY-MM-DD' });
+  try {
+    return res.json(await govData.getMacroSummary(asOf));
+  } catch (error) {
+    logger.error('Macro summary failed', { error, asOf });
+    return res.status(502).json({ error: 'Macro data unavailable' });
+  }
+});
+
+// Compact point-in-time fundamentals for the analysts (no look-ahead: only filings made by asOf).
+app.get('/api/company/:ticker/fundamentals', async (req, res) => {
+  const ticker = String(req.params.ticker).toUpperCase();
+  const asOf = typeof req.query.asOf === 'string' ? req.query.asOf : new Date().toISOString().slice(0, 10);
+  if (!/^[A-Z][A-Z0-9.\-]{0,9}$/.test(ticker)) return res.status(400).json({ error: 'Invalid ticker' });
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(asOf) || Number.isNaN(Date.parse(asOf))) return res.status(400).json({ error: 'asOf must be YYYY-MM-DD' });
+  try {
+    const summary = await govData.getFundamentalsSummary(ticker, asOf);
+    if (!summary) return res.status(404).json({ error: `No SEC filer found for ${ticker}` });
+    return res.json(summary);
+  } catch (error) {
+    logger.error('Fundamentals summary failed', { error, ticker });
+    return res.status(502).json({ error: 'SEC data unavailable' });
+  }
+});
+
+// Item 2 (Properties) of the latest 10-K by asOf: plants, offices, data centers and other assets, quoted.
+app.get('/api/company/:ticker/properties', async (req, res) => {
+  const ticker = String(req.params.ticker).toUpperCase();
+  const asOf = typeof req.query.asOf === 'string' ? req.query.asOf : new Date().toISOString().slice(0, 10);
+  if (!/^[A-Z][A-Z0-9.\-]{0,9}$/.test(ticker)) return res.status(400).json({ error: 'Invalid ticker' });
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(asOf) || Number.isNaN(Date.parse(asOf))) return res.status(400).json({ error: 'asOf must be YYYY-MM-DD' });
+  try {
+    const section = await govData.getProperties(ticker, asOf);
+    if (!section) return res.status(404).json({ error: `No Properties section found for ${ticker}` });
+    return res.json(section);
+  } catch (error) {
+    logger.error('Properties section failed', { error, ticker });
+    return res.status(502).json({ error: 'SEC data unavailable' });
   }
 });
 

@@ -15,7 +15,9 @@ import { RiskyAnalyst } from '../agents/risk-mgmt/risky-analyst';
 import { SafeAnalyst } from '../agents/risk-mgmt/safe-analyst';
 import { NeutralAnalyst } from '../agents/risk-mgmt/neutral-analyst';
 import { PortfolioManager } from '../agents/risk-mgmt/portfolio-manager';
+import { Professor } from '../agents/educational/professor';
 import { LearningTrader } from '../agents/traders/learning-trader';
+import { Trader } from '../agents/trader/trader';
 import { ModelProvider, LLMProvider } from '../models/provider';
 import { createLogger } from '../utils/enhanced-logger';
 import { YahooFinanceAPI } from '../dataflows/yahoo-finance';
@@ -258,9 +260,29 @@ export class AgentFactory {
    */
   async createPortfolioManager(): Promise<PortfolioManager> {
     logger.info('createPortfolioManager', 'Creating Portfolio Manager instance');
-    
+
     const llm = await this.createLLM('deepThinkLlm'); // Use deep thinking model
     return new PortfolioManager(llm, []);
+  }
+
+  /**
+   * Create Professor (educational reviewer)
+   */
+  async createProfessor(): Promise<Professor> {
+    logger.info('createProfessor', 'Creating Professor instance');
+
+    const llm = await this.createLLM('deepThinkLlm'); // Use deep thinking model
+    return new Professor(llm, []);
+  }
+
+  /**
+   * Create Trader (drafts the trading plan the risk team reviews)
+   */
+  async createTrader(): Promise<Trader> {
+    logger.info('createTrader', 'Creating Trader instance');
+
+    const llm = await this.createLLM('deepThinkLlm'); // the profile puts Trader with the decision models
+    return new Trader(llm, []);
   }
 
   /**

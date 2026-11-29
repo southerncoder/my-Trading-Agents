@@ -2,7 +2,9 @@ import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { StructuredTool } from '@langchain/core/tools';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { AbstractAgent } from '../base/index';
+import { VERDICT_LINE } from '../base/evidence';
 import { AgentState } from '../../types/agent-states';
+import { fetchSocialDigest } from '../../dataflows/service-digests';
 import { createLogger } from '../../utils/enhanced-logger';
 import { withLLMResilience, OPENAI_LLM_CONFIG, createResilientLLM } from '../../utils/resilient-llm';
 
@@ -17,7 +19,7 @@ export class SocialAnalyst extends AbstractAgent {
   constructor(llm: BaseChatModel, tools: StructuredTool[]) {
     super(
       'Social Analyst',
-      'Analyzes social media sentiment, Reddit discussions, and public opinion for market insights',
+      'Analyzes social media sentiment and public opinion for market insights',
       llm,
       tools
     );
@@ -44,7 +46,9 @@ export class SocialAnalyst extends AbstractAgent {
       const systemPrompt = this.getSystemPrompt();
       
       // Create human message with context
-      const humanMessage = this.createAnalysisRequest(state);
+      const digest = await fetchSocialDigest(state.company_of_interest);
+      const baseRequest = this.createAnalysisRequest(state);
+      const humanMessage = new HumanMessage(baseRequest.content.toString() + '\n\n' + digest);
       
       this.logger.debug('process', 'Prepared LLM messages for social sentiment analysis', {
         systemPromptLength: systemPrompt.length,
@@ -92,6 +96,11 @@ export class SocialAnalyst extends AbstractAgent {
         company: state.company_of_interest
       });
 
+      // Surface a failed data fetch in the report itself so downstream agents and the guard see it.
+      if (/DATA UNAVAILABLE/.test(digest)) {
+        sentimentReport = digest.split('\n')[0] + '\n\n' + sentimentReport;
+      }
+
       // Add response message to state
       const updatedMessages = [...state.messages, response];
 
@@ -119,7 +128,7 @@ export class SocialAnalyst extends AbstractAgent {
 
 Your responsibilities include:
 1. Analyzing social media sentiment and discussions
-2. Evaluating Reddit conversations and community opinions
+2. Evaluating community opinions in the supplied social data
 3. Tracking public perception and sentiment trends
 4. Identifying social media-driven market movements
 5. Assessing the impact of social sentiment on stock performance
@@ -143,8 +152,7 @@ Provide a comprehensive social sentiment analysis report in the following struct
 - Sentiment momentum and volatility
 
 ### Social Media Analysis
-- Reddit discussions and community sentiment
-- Twitter/X mentions and engagement levels
+- Community sentiment and mention volume in the supplied data
 - Platform-specific sentiment patterns
 
 ### Opinion Leaders & Influencers
@@ -189,8 +197,8 @@ Keep your analysis balanced, fact-based, and focused on actionable social sentim
     
     const prompt = `Perform a comprehensive social sentiment analysis for ${company_of_interest} as of ${trade_date}.
 
-Please use your available tools to gather the following social media data:
-1. Reddit discussions and community sentiment
+Using ONLY the fetched data supplied below (never invent figures; write "not available" when a figure is missing), cover the following social media data:
+1. Community sentiment and its trend
 2. Social media mentions and engagement
 3. Sentiment trends and opinion shifts
 4. Key influencer opinions and discussions
@@ -200,6 +208,6 @@ Analysis Date: ${trade_date}
 
 Focus on providing actionable social sentiment analysis that will inform trading decisions. Consider both quantitative sentiment metrics and qualitative discussion themes.`;
 
-    return new HumanMessage(prompt);
+    return new HumanMessage(prompt + VERDICT_LINE);
   }
 }

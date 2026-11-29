@@ -3,10 +3,6 @@ export interface SecurityConfig {
     windowMs: number
     max: number
   }
-  analysisRateLimit: {
-    windowMs: number
-    max: number
-  }
   cors: {
     allowedOrigins: string[]
   }
@@ -23,6 +19,9 @@ export interface SecurityConfig {
 const isDevelopment = process.env.NODE_ENV === 'development'
 const isProduction = process.env.NODE_ENV === 'production'
 const httpsEnabled = process.env.HTTPS_ENABLED === 'true'
+// Host-published ports (custom, non-default); override via FRONTEND_PORT / WEB_API_PORT
+const FRONTEND_PORT = process.env.FRONTEND_PORT || '38400'
+const PUBLIC_API_PORT = process.env.WEB_API_PORT || '38401'
 
 export const securityConfig: SecurityConfig = {
   rateLimit: {
@@ -30,16 +29,13 @@ export const securityConfig: SecurityConfig = {
     max: isDevelopment ? 1000 : 100 // More lenient in development
   },
   
-  analysisRateLimit: {
-    windowMs: isDevelopment ? 1 * 60 * 1000 : 5 * 60 * 1000, // 1 min in dev, 5 min in prod
-    max: isDevelopment ? 100 : 10 // More lenient in development
-  },
   
   cors: {
     allowedOrigins: [
-      'http://localhost:3000',
-      'https://localhost:3000',
-      ...(httpsEnabled ? ['https://localhost:3000', 'https://127.0.0.1:3000'] : []),
+      `http://localhost:${FRONTEND_PORT}`,
+      `http://127.0.0.1:${FRONTEND_PORT}`,
+      'https://localhost:' + FRONTEND_PORT,
+      ...(httpsEnabled ? ['https://localhost:' + FRONTEND_PORT, 'https://127.0.0.1:' + FRONTEND_PORT] : []),
       ...(process.env.FRONTEND_URL ? [process.env.FRONTEND_URL] : []),
       ...(process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(',') : [])
     ].filter(Boolean)
@@ -54,9 +50,9 @@ export const securityConfig: SecurityConfig = {
       imgSrc: ["'self'", "data:", "https:"],
       connectSrc: [
         "'self'", 
-        "ws://localhost:3001", 
-        "wss://localhost:3001",
-        ...(httpsEnabled ? ["wss://localhost:3001", "https://localhost:3001"] : []),
+        `ws://localhost:${PUBLIC_API_PORT}`, 
+        `wss://localhost:${PUBLIC_API_PORT}`,
+        ...(httpsEnabled ? [`wss://localhost:${PUBLIC_API_PORT}`, `https://localhost:${PUBLIC_API_PORT}`] : []),
         ...(isDevelopment ? ["ws://localhost:*", "http://localhost:*", "https://localhost:*"] : [])
       ],
       frameSrc: ["'none'"],
@@ -105,39 +101,39 @@ export const securityHeaders = {
 // Input validation patterns
 export const securityPatterns = {
   xss: [
-    /<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi,
-    /javascript:/gi,
-    /on\w+\s*=/gi,
-    /<iframe/gi,
-    /<object/gi,
-    /<embed/gi,
-    /<link/gi,
-    /<meta/gi
+    /<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/i,
+    /javascript:/i,
+    /\bon[a-z]+\s*=/i, // an event handler attribute (onclick=), not words like confidence=
+    /<iframe/i,
+    /<object/i,
+    /<embed/i,
+    /<link/i,
+    /<meta/i
   ],
   
   sqlInjection: [
-    /union.*select/gi,
-    /insert.*into/gi,
-    /delete.*from/gi,
-    /update.*set/gi,
-    /drop.*table/gi,
-    /alter.*table/gi
+    /union.*select/i,
+    /insert.*into/i,
+    /delete.*from/i,
+    /update.*set/i,
+    /drop.*table/i,
+    /alter.*table/i
   ],
   
   pathTraversal: [
-    /\.\./g,
-    /\/etc\/passwd/gi,
-    /\/proc\/self\/environ/gi,
-    /\/windows\/system32/gi
+    /\.\./,
+    /\/etc\/passwd/i,
+    /\/proc\/self\/environ/i,
+    /\/windows\/system32/i
   ],
   
   codeInjection: [
-    /eval\(/gi,
-    /function\s*\(/gi,
-    /setTimeout\(/gi,
-    /setInterval\(/gi,
-    /document\.cookie/gi,
-    /window\.location/gi
+    /eval\(/i,
+    /function\s*\(/i,
+    /setTimeout\(/i,
+    /setInterval\(/i,
+    /document\.cookie/i,
+    /window\.location/i
   ]
 }
 
@@ -145,5 +141,5 @@ export const securityPatterns = {
 export const trustedDomains = {
   fonts: ['fonts.googleapis.com', 'fonts.gstatic.com'],
   apis: ['api.tradingagents.local'], // Add your trusted API domains here
-  websockets: ['ws://localhost:3001', 'wss://localhost:3001']
+  websockets: [`ws://localhost:${PUBLIC_API_PORT}`, `wss://localhost:${PUBLIC_API_PORT}`]
 }

@@ -129,3 +129,20 @@ data/cache/
 *.backup
 
 docker/registry_data/
+# tokensave local code index
+.tokensave/
+# Added by code-review-graph
+.code-review-graph/
+
+# Watchlist change requests (queue + results)
+data/requests/
+
+# Playwright MCP screenshots and logs
+.playwright-mcp/
+
+# Full per-stage analysis copies (about 1 MB a night); the portfolio database and logs/nightly hold them.
+
+# Raw transcripts and per-layer archives of every run (history.jsonl beside them is tracked)
+# Personal paper-trading ledger (decisions, history, runs, analysis): local data, backed up by tools/backup-ledger-runs.ps1
+data/ledger/
+logs/nightly/

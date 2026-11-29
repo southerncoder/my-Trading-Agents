@@ -451,7 +451,7 @@
 /* Material Design layout improvements */
 .theme-material .container {
   max-width: 100%;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .theme-material .grid {

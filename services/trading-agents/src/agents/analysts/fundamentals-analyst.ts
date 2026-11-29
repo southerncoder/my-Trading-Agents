@@ -2,6 +2,10 @@ import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { StructuredTool } from '@langchain/core/tools';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { AbstractAgent } from '../base/index';
+import { VERDICT_LINE } from '../base/evidence';
+import { fetchToolData, fetchError, compactFundamentals } from '../base/tool-data';
+import { secFundamentalsBlock } from '../base/sec-fundamentals';
+import { vendorFundamentalsBlock } from '../base/vendor-blocks';
 import { AgentState } from '../../types/agent-states';
 import { createLogger } from '../../utils/enhanced-logger';
 import { withLLMResilience, OPENAI_LLM_CONFIG, createResilientLLM } from '../../utils/resilient-llm';
@@ -44,7 +48,26 @@ export class FundamentalsAnalyst extends AbstractAgent {
       const systemPrompt = this.getSystemPrompt();
       
       // Create human message with context
-      const humanMessage = this.createAnalysisRequest(state);
+      const dataBlock = await fetchToolData(this.tools, [
+        { tool: 'get_fundamentals', args: { symbol: state.company_of_interest, startDate: state.trade_date }, transform: compactFundamentals, maxChars: 9000 }
+      ]);
+      const fundError = fetchError(dataBlock, 'get_fundamentals');
+      if (fundError) {
+        this.logger.warn('process', 'Fundamentals unavailable; skipping LLM analysis', { error: fundError, company: state.company_of_interest });
+        return {
+          messages: state.messages,
+          fundamentals_report: `FUNDAMENTALS DATA UNAVAILABLE: fundamentals could not be fetched (${fundError.slice(0, 160)})`,
+          sender: this.name,
+        };
+      }
+      // Official figures from SEC filings, point-in-time to the trade date; a note instead when unavailable.
+      // Analyst consensus, earnings record and insider trades (Finnhub) and a valuation overview (Alpha Vantage).
+      const [secBlock, vendorBlock] = await Promise.all([
+        secFundamentalsBlock(state.company_of_interest, state.trade_date),
+        vendorFundamentalsBlock(state.company_of_interest, state.trade_date),
+      ]);
+      const baseRequest = this.createAnalysisRequest(state);
+      const humanMessage = new HumanMessage(baseRequest.content.toString() + '\n\n' + dataBlock + '\n\n' + secBlock + '\n\n' + vendorBlock);
       
       this.logger.debug('process', 'Prepared LLM messages for fundamentals analysis', {
         systemPromptLength: systemPrompt.length,
@@ -126,6 +149,8 @@ Your responsibilities include:
 
 Guidelines for analysis:
 - Use available fundamental data tools comprehensively
+- The SEC EDGAR block holds official 10-K/10-Q figures: prefer them over vendor data when the two disagree, cite the
+  period and filing date, and use the growth, margin and balance-sheet figures it gives rather than estimating
 - Focus on financial health and performance trends
 - Consider both quantitative metrics and qualitative factors
 - Evaluate management effectiveness and corporate governance
@@ -200,7 +225,7 @@ Keep your analysis thorough, data-driven, and focused on long-term fundamental v
     
     const prompt = `Perform a comprehensive fundamental analysis for ${company_of_interest} as of ${trade_date}.
 
-Please use your available tools to gather the following fundamental data:
+Using ONLY the fetched data supplied below (never invent figures; write "not available" when a figure is missing), cover:
 1. Financial statements (income statement, balance sheet, cash flow)
 2. Key financial ratios and valuation metrics
 3. Company insider sentiment and transactions
@@ -212,6 +237,6 @@ Analysis Date: ${trade_date}
 
 Focus on providing actionable fundamental analysis that will inform investment decisions. Be thorough in your evaluation of financial health, growth prospects, and valuation attractiveness.`;
 
-    return new HumanMessage(prompt);
+    return new HumanMessage(prompt + VERDICT_LINE);
   }
 }
