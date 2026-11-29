@@ -1,0 +1,99 @@
+"""Tests for tools/archive-run.py. Run: python -m unittest tools/test_archive_run.py -v"""
+import gzip
+import importlib.util
+import json
+import pathlib
+import tempfile
+import unittest
+
+_spec = importlib.util.spec_from_file_location('archive_run', pathlib.Path(__file__).with_name('archive-run.py'))
+ar = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(ar)
+
+
+class ParseVerdict(unittest.TestCase):
+    def test_stated_line(self):
+        v = ar.parse_verdict('blah\nVERDICT: BULLISH; CONFIDENCE: 7\nENTRY STANCE: WAIT')
+        self.assertEqual((v['verdict'], v['confidence'], v['method']), ('bullish', 7, 'stated'))
+
+    def test_stated_with_markdown_and_no_confidence(self):
+        v = ar.parse_verdict('**VERDICT: bearish**')
+        self.assertEqual((v['verdict'], v['confidence'], v['method']), ('bearish', None, 'stated'))
+
+    def test_last_stated_line_wins(self):
+        v = ar.parse_verdict('VERDICT: BULLISH; CONFIDENCE: 9\n...\nVERDICT: NEUTRAL; CONFIDENCE: 4')
+        self.assertEqual(v['verdict'], 'neutral')
+
+    def test_heuristic_from_outlook_line(self):
+        v = ar.parse_verdict('### Conclusion\n- **Overall Social Sentiment Outlook:** Bullish (Short-term).')
+        self.assertEqual((v['verdict'], v['method']), ('bullish', 'heuristic'))
+
+    def test_heuristic_from_recommendation(self):
+        v = ar.parse_verdict('- **Recommendation**: BUY\n- **Entry**: pullback')
+        self.assertEqual((v['verdict'], v['method']), ('bullish', 'heuristic'))
+
+    def test_unreadable_is_unknown_not_guessed(self):
+        self.assertIsNone(ar.parse_verdict('Some prose with no stance at all.'))
+        self.assertIsNone(ar.parse_verdict(''))
+
+
+class LayerVerdicts(unittest.TestCase):
+    def test_all_layers_and_pm_from_json(self):
+        d = {'market': 'VERDICT: NEUTRAL; CONFIDENCE: 6', 'social': 'x', 'pm_json': {'decision': 'HOLD', 'confidence': 0.6}}
+        out = ar.layer_verdicts(d)
+        self.assertEqual(out['market']['verdict'], 'neutral')
+        self.assertIsNone(out['social'])
+        self.assertEqual(out['pm'], {'verdict': 'neutral', 'confidence': 6, 'method': 'stated'})
+        self.assertEqual(set(out), set(ar.LAYERS))
+
+
+class Archive(unittest.TestCase):
+    def setUp(self):
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+        self.eval = self.tmp / 'eval'
+        self.eval.mkdir()
+        (self.eval / 'AAA-1.log').write_text('raw transcript text', encoding='utf-8')
+        self.ledger = self.tmp / 'ledger'
+
+    def run_it(self, run_id):
+        rows = [{'ticker': 'AAA', 'decision': 'HOLD', 'price': 10.0, 'pe': 15.2}]
+        return ar.archive(eval_dir=self.eval, ledger_dir=self.ledger, date='2026-11-30', kind='nightly',
+                          run_id=run_id, rows=rows, meta={'profile': 'p'}, extract=lambda p: {'market': 'VERDICT: BULLISH; CONFIDENCE: 8'})
+
+    def test_writes_manifest_log_ticker_json_and_history(self):
+        run = self.run_it('r1')
+        self.assertEqual(json.loads((run / 'manifest.json').read_text(encoding='utf-8'))['tickers_ok'], ['AAA'])
+        self.assertEqual(gzip.decompress((run / 'AAA.log.gz').read_bytes()).decode('utf-8'), 'raw transcript text')
+        t = json.loads((run / 'AAA.json').read_text(encoding='utf-8'))
+        self.assertEqual(t['layers']['market'], 'VERDICT: BULLISH; CONFIDENCE: 8')
+        self.assertEqual(t['layer_verdicts']['market']['verdict'], 'bullish')
+        hist = [json.loads(l) for l in (self.ledger / 'history.jsonl').read_text(encoding='utf-8').splitlines()]
+        self.assertEqual(hist[0]['run_id'], 'r1')
+        self.assertEqual(hist[0]['pe'], 15.2)
+        self.assertEqual(hist[0]['layer_verdicts']['market']['confidence'], 8)
+
+    def test_second_run_never_replaces_the_first(self):
+        self.run_it('r1')
+        self.run_it('r2')
+        hist = (self.ledger / 'history.jsonl').read_text(encoding='utf-8').splitlines()
+        self.assertEqual([json.loads(l)['run_id'] for l in hist], ['r1', 'r2'])
+        self.assertTrue((self.ledger / 'runs' / '2026-11-30' / 'r1' / 'AAA.json').exists())
+
+    def test_reusing_a_run_id_does_not_overwrite(self):
+        first = self.run_it('same')
+        second = self.run_it('same')
+        self.assertNotEqual(first, second)
+        self.assertTrue(first.exists() and second.exists())
+
+    def test_ticker_without_a_log_is_recorded_as_failed(self):
+        rows = [{'ticker': 'AAA'}, {'ticker': 'BBB'}]
+        run = ar.archive(eval_dir=self.eval, ledger_dir=self.ledger, date='2026-11-30', kind='nightly', run_id='r3',
+                         rows=rows, meta={}, extract=lambda p: {})
+        m = json.loads((run / 'manifest.json').read_text(encoding='utf-8'))
+        self.assertIn('BBB', m['tickers_failed'])
+        hist = [json.loads(l) for l in (self.ledger / 'history.jsonl').read_text(encoding='utf-8').splitlines()]
+        self.assertEqual({h['ticker'] for h in hist}, {'AAA', 'BBB'})  # failures are stored too
+
+
+if __name__ == '__main__':
+    unittest.main()

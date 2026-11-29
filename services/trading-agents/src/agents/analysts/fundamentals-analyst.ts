@@ -2,6 +2,7 @@ import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { StructuredTool } from '@langchain/core/tools';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { AbstractAgent } from '../base/index';
+import { VERDICT_LINE } from '../base/evidence';
 import { fetchToolData, fetchError, compactFundamentals } from '../base/tool-data';
 import { secFundamentalsBlock } from '../base/sec-fundamentals';
 import { vendorFundamentalsBlock } from '../base/vendor-blocks';
@@ -236,6 +237,6 @@ Analysis Date: ${trade_date}
 
 Focus on providing actionable fundamental analysis that will inform investment decisions. Be thorough in your evaluation of financial health, growth prospects, and valuation attractiveness.`;
 
-    return new HumanMessage(prompt);
+    return new HumanMessage(prompt + VERDICT_LINE);
   }
 }

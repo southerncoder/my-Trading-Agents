@@ -142,3 +142,6 @@ data/requests/
 
 # Full per-stage analysis copies (about 1 MB a night); the portfolio database and logs/nightly hold them.
 data/ledger/analysis/
+
+# Raw transcripts and per-layer archives of every run (history.jsonl beside them is tracked)
+data/ledger/runs/

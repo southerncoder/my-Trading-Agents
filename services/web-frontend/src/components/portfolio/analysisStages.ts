@@ -79,3 +79,69 @@ export function pageIndex(groups: StageGroup[], hasReview: boolean): IndexEntry[
     ...groups.map((g) => ({ id: groupId(g.title), label: g.title })),
   ]
 }
+
+export type Verdict = 'bullish' | 'neutral' | 'bearish'
+export interface LayerVerdict {
+  verdict: Verdict
+  confidence: number | null
+  /** true when the layer wrote its own VERDICT line; false when read from an outlook or recommendation line (a guess). */
+  stated: boolean
+}
+export interface VerdictChip {
+  key: string
+  title: string
+  v: LayerVerdict | null
+}
+
+const WORD_TO_VERDICT: Record<string, Verdict> = {
+  bullish: 'bullish', buy: 'bullish', 'strong buy': 'bullish',
+  bearish: 'bearish', sell: 'bearish', 'strong sell': 'bearish',
+  neutral: 'neutral', hold: 'neutral',
+}
+const STATED = /VERDICT:\W*(BULLISH|NEUTRAL|BEARISH)\W*(?:CONFIDENCE:\W*(\d{1,2}))?/gi
+const HEUR_LINE = /(overall|outlook|recommendation|rating|proposal|verdict)/i
+const HEUR_WORD = /\b(bullish|bearish|neutral|strong buy|strong sell|buy|sell|hold)\b/i
+
+/** Mirrors tools/archive-run.py parse_verdict: the layer's own VERDICT line, else a labelled guess, else null. */
+export function parseVerdict(text: string): LayerVerdict | null {
+  if (!text) return null
+  const all = [...text.matchAll(STATED)]
+  if (all.length) {
+    const m = all[all.length - 1]
+    return { verdict: m[1].toLowerCase() as Verdict, confidence: m[2] ? Number(m[2]) : null, stated: true }
+  }
+  const lines = text.split('\n').reverse()
+  for (const line of lines) {
+    if (line.length < 300 && HEUR_LINE.test(line)) {
+      const w = HEUR_WORD.exec(line)
+      if (w) return { verdict: WORD_TO_VERDICT[w[1].toLowerCase()], confidence: null, stated: false }
+    }
+  }
+  return null
+}
+
+/** One chip per layer in pipeline order. The portfolio manager's verdict comes from its JSON decision. */
+export function verdictChips(stored: Record<string, unknown> | null | undefined): VerdictChip[] {
+  if (!stored) return []
+  return Object.keys(STAGE).map((key) => {
+    const raw = stored[key]
+    let v: LayerVerdict | null = null
+    if (key === 'pm') {
+      const structured = stored.pm_json ?? raw
+      const obj = typeof structured === 'string' ? safeJson(structured) : structured
+      const d = obj && typeof obj === 'object' ? String((obj as Record<string, unknown>).decision ?? '').toLowerCase() : ''
+      const c = obj && typeof obj === 'object' ? (obj as Record<string, unknown>).confidence : null
+      if (WORD_TO_VERDICT[d]) v = { verdict: WORD_TO_VERDICT[d], confidence: typeof c === 'number' && c <= 1 ? Math.round(c * 10) : null, stated: true }
+      else if (typeof raw === 'string') v = parseVerdict(raw)
+    } else if (typeof raw === 'string') v = parseVerdict(raw)
+    return { key, title: STAGE[key].title, v }
+  })
+}
+
+function safeJson(s: string): unknown {
+  try {
+    return JSON.parse(s)
+  } catch {
+    return null
+  }
+}

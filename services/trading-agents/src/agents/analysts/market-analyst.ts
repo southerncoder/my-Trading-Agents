@@ -3,7 +3,7 @@ import { StructuredTool } from '@langchain/core/tools';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { AbstractAgent } from '../base/index';
 import { fetchToolData, fetchError, pickKeys } from '../base/tool-data';
-import { ENTRY_STANCE_LINE, adjustmentOn, entryCheck } from '../base/evidence';
+import { ENTRY_STANCE_LINE, VERDICT_LINE, adjustmentOn, entryCheck } from '../base/evidence';
 import { indicatorBlock, typicalMoveLine, parseBars } from '../base/indicators';
 import { priceCrossCheck } from '../base/vendor-blocks';
 import { macroBlock } from '../base/macro-context';
@@ -248,6 +248,6 @@ Analysis Date: ${trade_date}
 
 Focus on providing actionable technical analysis that will inform trading decisions. Be thorough but concise in your analysis.`;
 
-    return new HumanMessage(prompt + entryCheck() + ENTRY_STANCE_LINE);
+    return new HumanMessage(prompt + entryCheck() + VERDICT_LINE + ENTRY_STANCE_LINE);
   }
 }

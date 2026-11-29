@@ -206,6 +206,20 @@ Set-Content -Path $ledgerFile -Value (@($keep) + @($lines)) -Encoding utf8
 Write-Host "Ledger: $ledgerFile ($($keep.Count + @($lines).Count) lines)"
 $file = Join-Path $outDir 'brief-data.json'
 ($rows | ConvertTo-Json -Depth 4) | Set-Content -Path $file -Encoding utf8
+# Keep everything, every run, append-only (tools/archive-run.py): raw transcripts, every layer's text and verdict,
+# the market snapshot, and who failed. Best effort: a failure here must never lose the night's brief.
+try {
+  $archRows = foreach ($r in $rows) {
+    $h = [ordered]@{}; foreach ($p in $r.PSObject.Properties) { $h[$p.Name] = $p.Value }
+    $h['stance'] = $trace[$r.ticker]; $h['seconds'] = $secondsOf[$r.ticker]
+    $h
+  }
+  $archRowsFile = Join-Path $outDir 'archive-rows.json'; $archMetaFile = Join-Path $outDir 'archive-meta.json'
+  ConvertTo-Json -InputObject @($archRows) -Depth 6 | Set-Content -Path $archRowsFile -Encoding utf8
+  [ordered]@{ profile = $prof.Profile; adjustments = $Adjustments; fast_model = $prof.Fast; decision_model = $prof.Decision; requested = @($Tickers); reused_eval = [bool]$ReuseEvalDir } |
+    ConvertTo-Json | Set-Content -Path $archMetaFile -Encoding utf8
+  & python (Join-Path $PSScriptRoot 'archive-run.py') run --eval-dir $evalDir.FullName --date $Date --kind nightly --rows $archRowsFile --meta $archMetaFile | Out-Host
+} catch { Write-Warning "Run archive failed: $($_.Exception.Message)" }
 # Full transcript per stock (every analyst, the debate, the plan, the risk voices, the final memo) for the page.
 try { & python (Join-Path $PSScriptRoot 'extract-pipeline.py') $evalDir.FullName (Join-Path $outDir 'pipeline.json') | Out-Null } catch { Write-Warning "Transcript extract failed: $($_.Exception.Message)" }
 # Keep a copy beside the ledger (the portfolio service mounts that folder) so the pick page can show every stage's full text.

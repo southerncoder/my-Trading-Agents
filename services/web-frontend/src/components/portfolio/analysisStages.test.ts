@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupId, groupStages, pageIndex, rewardRisk } from './analysisStages'
+import { groupId, groupStages, pageIndex, parseVerdict, rewardRisk, verdictChips } from './analysisStages'
 
 describe('groupStages', () => {
   const full = {
@@ -64,5 +64,41 @@ describe('pageIndex (the sticky "on this page" list)', () => {
   })
   it('still lists the plan when the full reports were not saved', () => {
     expect(pageIndex([], false).map((e) => e.id)).toEqual(['plan'])
+  })
+})
+
+describe('parseVerdict', () => {
+  it('reads the own stage VERDICT line, with or without confidence and markdown', () => {
+    expect(parseVerdict('text\nVERDICT: BULLISH; CONFIDENCE: 7\nENTRY STANCE: WAIT')).toEqual({ verdict: 'bullish', confidence: 7, stated: true })
+    expect(parseVerdict('**VERDICT: bearish**')).toEqual({ verdict: 'bearish', confidence: null, stated: true })
+  })
+  it('uses the last VERDICT line when there are several', () => {
+    expect(parseVerdict('VERDICT: BULLISH; CONFIDENCE: 9\n...\nVERDICT: NEUTRAL; CONFIDENCE: 4')?.verdict).toBe('neutral')
+  })
+  it('falls back to an outlook or recommendation line and marks it as a guess', () => {
+    expect(parseVerdict('- **Overall Social Sentiment Outlook:** Bullish (Short-term).')).toEqual({ verdict: 'bullish', confidence: null, stated: false })
+    expect(parseVerdict('- **Recommendation**: BUY')).toEqual({ verdict: 'bullish', confidence: null, stated: false })
+    expect(parseVerdict('- **Recommendation**: SELL')?.verdict).toBe('bearish')
+  })
+  it('returns null rather than guessing when nothing says', () => {
+    expect(parseVerdict('Some prose with no stance.')).toBeNull()
+    expect(parseVerdict('')).toBeNull()
+  })
+})
+
+describe('verdictChips', () => {
+  it('lists every known layer in pipeline order, with null where no verdict can be read', () => {
+    const chips = verdictChips({ market: 'VERDICT: NEUTRAL; CONFIDENCE: 6', pm: JSON.stringify({ decision: 'HOLD', confidence: 0.6 }) })
+    expect(chips.map((c) => c.key)).toEqual(['market', 'social', 'news', 'fundamentals', 'bull', 'bear', 'research_manager', 'trader', 'aggressive', 'conservative', 'neutral', 'pm'])
+    expect(chips[0].v).toEqual({ verdict: 'neutral', confidence: 6, stated: true })
+    expect(chips[1].v).toBeNull()
+    expect(chips[11].v).toEqual({ verdict: 'neutral', confidence: 6, stated: true })
+  })
+  it('reads the portfolio manager verdict from the stored pm_json when the pm text has none', () => {
+    const chips = verdictChips({ pm: 'long prose, no verdict line', pm_json: { decision: 'BUY', confidence: 0.7 } })
+    expect(chips.find((c) => c.key === 'pm')?.v).toEqual({ verdict: 'bullish', confidence: 7, stated: true })
+  })
+  it('returns no chips when there is no stored analysis', () => {
+    expect(verdictChips(null)).toEqual([])
   })
 })

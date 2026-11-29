@@ -85,6 +85,12 @@ try {
   $out.fast_model = (& docker exec trading-agents-main printenv MARKET_ANALYST_LLM_MODEL 2>$null)
   $out.decision_model = (& docker exec trading-agents-main printenv PORTFOLIO_MANAGER_LLM_MODEL 2>$null)
 } catch { }
+# Keep everything, every run (append-only archive; see tools/archive-run.py). Best effort: never block the answer.
+try {
+  $rowFile = Join-Path $dir 'archive-rows.json'
+  ConvertTo-Json -InputObject @($out) -Depth 8 | Set-Content -Path $rowFile -Encoding utf8
+  & python (Join-Path $PSScriptRoot 'archive-run.py') run --eval-dir $dir --date $Date --kind ondemand --rows $rowFile | Out-Null
+} catch { Write-Warning "Run archive failed: $($_.Exception.Message)" }
 $jsonOut = $out | ConvertTo-Json -Depth 8 -Compress
 if ($OutFile) { [IO.File]::WriteAllText($OutFile, $jsonOut, (New-Object Text.UTF8Encoding($false))) }
 $jsonOut

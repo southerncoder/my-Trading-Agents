@@ -72,6 +72,15 @@ export function outputDiscipline(maxWords: number): string {
 }
 
 /**
+ * Every layer states its own verdict in one fixed line, so each layer's call is stored as data (not guessed from prose later).
+ * tools/archive-run.py reads these lines. Place it just before any ENTRY STANCE line.
+ */
+export const VERDICT_LINE =
+  '\n\nWrite one line in exactly this form, immediately before any ENTRY STANCE line (or last if there is none): ' +
+  'VERDICT: BULLISH or NEUTRAL or BEARISH; CONFIDENCE: a whole number 1-10 ' +
+  '(your own view of the stock for a multi-month buyer, based only on the evidence this stage has), for example "VERDICT: NEUTRAL; CONFIDENCE: 6".'
+
+/**
  * Measurement hook: each stage states, in one fixed line, whether it would act at today's price.
  * tools/trace-stance.py reads these lines to show where "wait for a trigger" enters the pipeline.
  */

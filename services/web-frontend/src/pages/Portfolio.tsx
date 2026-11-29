@@ -1,4 +1,6 @@
 import { useNavigate } from 'react-router-dom'
+import { PageIndex } from '../components/portfolio/PageIndex'
+import { SideBySideToggle, useSideBySide } from '../components/portfolio/sideBySide'
 import { Card, HBars, SectionTitle, SegmentBar, Sparkline } from '../components/viz'
 import { useSparks } from '../components/today/triggerViz'
 import { PlanMap, orderDistancePct, planProgress, sectorShares } from '../components/portfolio/portfolioViz'
@@ -227,6 +229,7 @@ function ClosedResults({ closed, onStock, portfolioId }: { closed: Position[]; o
 }
 
 export function Portfolio() {
+  const [sbs, setSbs] = useSideBySide()
   const id = Number(useParams().id)
   const [tick, setTick] = useState(0)
   const key = `${id}:${tick}`
@@ -274,8 +277,13 @@ export function Portfolio() {
         </IntroNote>
       </header>
 
+      <div className="grid gap-5 lg:grid-cols-[11rem_minmax(0,1fr)]">
+        <PageIndex entries={[{ id: 'perf', label: 'Against SPY' }, { id: 'alerts', label: 'Alerts' }, { id: 'open', label: 'Open positions' }, { id: 'orders', label: 'Waiting orders' }, { id: 'history', label: 'Trade history' }]} />
+        <div className="min-w-0">
+      <div className="mb-3 flex justify-end"><SideBySideToggle on={sbs} onChange={setSbs} /></div>
+      <div className={sbs ? 'sbs' : 'space-y-6'}>
       {actionError && <p role="alert" className="text-sm" style={bad}>{actionError}</p>}
-      <div className={`grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3 ${closed.data && closed.data.length > 0 ? 'md:grid-cols-[repeat(5,minmax(0,1fr))]' : 'md:grid-cols-[repeat(4,minmax(0,1fr))]'}`}>
+      <div className={`wide grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3 ${closed.data && closed.data.length > 0 ? 'md:grid-cols-[repeat(5,minmax(0,1fr))]' : 'md:grid-cols-[repeat(4,minmax(0,1fr))]'}`}>
         <Tile title="Value" hint={`cash ${money(p.cash, 0)} · invested ${money(p.longValue + p.shortValue, 0)}`} chart={perf.data && perf.data.series.length > 1 ? <Sparkline values={perf.data.series.map((s) => s.portfolio)} width={90} height={30} label="value since it started, indexed to 100" /> : undefined}>{money(p.equity, 0)}</Tile>
         <Tile title="Return" hint={p.spyReturnPct === null ? 'since it started' : `${p.returnPct >= p.spyReturnPct ? 'ahead of' : 'behind'} SPY by ${Math.abs(p.returnPct - p.spyReturnPct).toFixed(2)} points`}><span style={{ color: moveColor(p.returnPct) }}>{fmtPct(p.returnPct)}</span></Tile>
         <Tile title={<Term id="etf">SPY over the same days</Term>} hint="the yardstick" chart={perf.data && perf.data.series.filter((s) => s.spy !== null).length > 1 ? <Sparkline values={perf.data.series.flatMap((s) => (s.spy === null ? [] : [s.spy]))} width={90} height={30} color="#8a94a6" label="SPY over the same days, indexed to 100" /> : undefined}>{p.spyReturnPct === null ? 'n/a' : fmtPct(p.spyReturnPct)}</Tile>
@@ -283,7 +291,7 @@ export function Portfolio() {
         {closed.data && closed.data.length > 0 && <ClosedTile closed={closed.data} />}
       </div>
 
-      <section className="rounded-lg p-4" style={card} aria-labelledby="perf">
+      <section className="wide rounded-lg p-4" style={card} aria-labelledby="perf">
         <h2 id="perf" className={sectionTitle}>Against SPY</h2>
         {perf.data ? <IndexChart series={perf.data.series} name={p.name} /> : <p className="text-sm" style={muted}>Loading...</p>}
       </section>
@@ -296,7 +304,7 @@ export function Portfolio() {
       )}
 
       {open.data && open.data.length > 0 && (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="wide grid gap-4 lg:grid-cols-2">
           <Card className="space-y-3">
             <SectionTitle title="Where the money is" sub="Market value by sector (the four largest named, the rest together), and cash." />
             <SegmentBar
@@ -364,7 +372,7 @@ export function Portfolio() {
         </ul>
       </section>
 
-      <section className="space-y-2 rounded-lg p-4" style={card} aria-labelledby="open">
+      <section className="wide space-y-2 rounded-lg p-4" style={card} aria-labelledby="open">
         <h2 id="open" className={sectionTitle}>Open positions</h2>
         {open.data?.length === 0 && <p className="text-sm" style={muted}>None yet. {owner ? <>Record a buy from the <Link to="/picks" className="underline">Picks</Link> page.</> : `The ${p.kind} portfolio buys after the next nightly run.`}</p>}
         {open.data && open.data.length > 0 && (
@@ -396,7 +404,7 @@ export function Portfolio() {
 
       {closed.data && closed.data.length > 0 && <ClosedResults closed={closed.data} portfolioId={id} onStock={(t) => navigate(`/stock/${t}`)} />}
 
-      <details className="rounded-lg p-4" style={card} open={mode === 'detailed' || undefined}>
+      <details id="history" className="wide rounded-lg p-4" style={card} open={mode === 'detailed' || undefined}>
         <summary className="cursor-pointer font-semibold">Closed positions ({closed.data?.length ?? 0}) and trade history</summary>
         <div className="mt-2 space-y-3 overflow-x-auto text-sm">
           <table className="data-table w-full">
@@ -424,6 +432,9 @@ export function Portfolio() {
           <div className="mt-2"><RulesForm id={id} rules={p.rules} onDone={refresh} /></div>
         </details>
       )}
+      </div>
+        </div>
+      </div>
     </div>
   )
 }

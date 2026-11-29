@@ -6,6 +6,7 @@ import { Term } from '../components/learn/Learn'
 import { timingTitle } from '../components/learn/glossary'
 import { Markdown } from '../components/portfolio/Markdown'
 import { groupId, groupStages, pageIndex, rewardRisk } from '../components/portfolio/analysisStages'
+import { VerdictStrip } from '../components/portfolio/VerdictStrip'
 import { PageIndex } from '../components/portfolio/PageIndex'
 import { money, useLoad } from '../components/portfolio/ui'
 import { card } from '../components/today/format'
@@ -161,6 +162,7 @@ export function PickDetail() {
           <div className="grid gap-5 lg:grid-cols-[11rem_minmax(0,1fr)]">
             <PageIndex entries={pageIndex(groupStages(p.full_analysis), !!p.educational_review)} />
             <div className="min-w-0 space-y-5">
+              <VerdictStrip stored={p.full_analysis} />
               <Plan p={p} />
               <Review p={p} />
               <FullAnalysis p={p} />

@@ -2,6 +2,7 @@ import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { StructuredTool } from '@langchain/core/tools';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { AbstractAgent } from '../base/index';
+import { VERDICT_LINE } from '../base/evidence';
 import { AgentState } from '../../types/agent-states';
 import { fetchSocialDigest } from '../../dataflows/service-digests';
 import { createLogger } from '../../utils/enhanced-logger';
@@ -207,6 +208,6 @@ Analysis Date: ${trade_date}
 
 Focus on providing actionable social sentiment analysis that will inform trading decisions. Consider both quantitative sentiment metrics and qualitative discussion themes.`;
 
-    return new HumanMessage(prompt);
+    return new HumanMessage(prompt + VERDICT_LINE);
   }
 }
