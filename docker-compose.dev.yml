@@ -46,6 +46,7 @@ services:
       - NODE_ENV=development
       - WEB_API_PORT=${WEB_API_PORT:-38401}
       - FRONTEND_DEV_PORT=${FRONTEND_DEV_PORT:-38440}
+      - PORTFOLIO_URL=http://portfolio-service:3008
     ports:
       - "127.0.0.1:${FRONTEND_DEV_PORT:-38440}:${FRONTEND_DEV_PORT:-38440}"  # Vite dev server port
     command: npm run dev

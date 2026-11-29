@@ -511,9 +511,9 @@ export function createResilientLLM<T extends BaseChatModel>(
 export const OPENAI_LLM_CONFIG: LLMConfig = {
   maxRetries: 3,
   retryDelay: 2000,
-  timeout: 60000,
+  timeout: defaultLLMConfig.timeout, // honours LLM_TIMEOUT_MS (local models are slow)
   circuitBreakerConfig: {
-    timeout: 60000,
+    timeout: defaultLLMConfig.timeout,
     errorThresholdPercentage: 50,
     resetTimeout: 120000,
     name: 'openai-llm'

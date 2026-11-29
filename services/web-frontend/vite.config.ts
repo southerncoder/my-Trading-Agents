@@ -28,7 +28,8 @@ export default defineConfig({
     proxy: {
       // Paper portfolios have their own service (nginx routes it the same way in the container).
       '/api/portfolio': {
-        target: `http://localhost:${process.env.PORTFOLIO_PORT || '38408'}`,
+        // Inside the dev container localhost is the container itself, so Compose sets PORTFOLIO_URL to the service name.
+        target: process.env.PORTFOLIO_URL || `http://localhost:${process.env.PORTFOLIO_PORT || '38408'}`,
         changeOrigin: true,
       },
       '/api': {

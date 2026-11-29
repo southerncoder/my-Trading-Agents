@@ -281,7 +281,7 @@ export class AgentFactory {
   async createTrader(): Promise<Trader> {
     logger.info('createTrader', 'Creating Trader instance');
 
-    const llm = await this.createLLM();
+    const llm = await this.createLLM('deepThinkLlm'); // the profile puts Trader with the decision models
     return new Trader(llm, []);
   }
 

@@ -11,12 +11,13 @@ export async function migrate(pool: pg.Pool, schema: string, dir = MIGRATIONS_DI
   const client = await pool.connect()
   const applied: string[] = []
   try {
-    await client.query(`CREATE SCHEMA IF NOT EXISTS ${schema}`)
-    await client.query(`SET search_path TO ${schema}`)
-    await client.query('CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())')
-    // Serialize concurrent starts (two containers, or a test and the service).
+    // Serialize concurrent starts (two containers, or a test and the service). The lock comes first:
+    // even CREATE ... IF NOT EXISTS can race in the catalog and fail with a duplicate-key error on a fresh database.
     await client.query('SELECT pg_advisory_lock(hashtext($1))', [`migrate:${schema}`])
     try {
+      await client.query(`CREATE SCHEMA IF NOT EXISTS ${schema}`)
+      await client.query(`SET search_path TO ${schema}`)
+      await client.query('CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())')
       const done = new Set((await client.query<{ name: string }>('SELECT name FROM schema_migrations')).rows.map((r) => r.name))
       for (const f of files) {
         if (done.has(f)) continue

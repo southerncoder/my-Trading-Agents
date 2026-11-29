@@ -72,9 +72,18 @@ export class RedditAPIClient {
     }
 
     const data = await response.json();
+    // Reddit reports some OAuth failures (e.g. invalid_grant) inside an HTTP 200, with no access_token.
+    const expiresIn = Number(data?.expires_in);
+    if (typeof data?.access_token !== 'string' || !data.access_token || !Number.isFinite(expiresIn) || expiresIn <= 0) {
+      const error = `Reddit authentication failed: ${data?.error ?? 'no access token in response'}`;
+      this.lastLogin = { ok: false, at: Date.now(), error };
+      this.accessToken = null;
+      this.tokenExpiry = 0;
+      throw new Error(error);
+    }
     this.lastLogin = { ok: true, at: Date.now(), error: null };
     this.accessToken = data.access_token;
-    this.tokenExpiry = Date.now() + (data.expires_in * 1000) - 60000; // 1 minute buffer
+    this.tokenExpiry = Date.now() + (expiresIn * 1000) - 60000; // 1 minute buffer
 
     return this.accessToken;
   }
