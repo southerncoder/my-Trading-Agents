@@ -64,9 +64,9 @@ def layer_verdicts(d):
             pj = d.get('pm_json') if isinstance(d.get('pm_json'), dict) else None
             word = str((pj or {}).get('decision', '')).lower()
             conf = (pj or {}).get('confidence')
-            if word in WORD_TO_VERDICT:
+            if word in WORD_TO_VERDICT:   # confidence rounds half up, like Math.round in the web app (Python's round() goes to even)
                 out[k] = {'verdict': WORD_TO_VERDICT[word],
-                          'confidence': round(conf * 10) if isinstance(conf, (int, float)) and conf <= 1 else None,
+                          'confidence': int(conf * 10 + 0.5) if isinstance(conf, (int, float)) and conf <= 1 else None,
                           'method': 'stated'}
             else:
                 out[k] = parse_verdict(d.get(k, ''))

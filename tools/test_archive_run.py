@@ -107,5 +107,24 @@ class Archive(unittest.TestCase):
         self.assertEqual([h['ticker'] for h in hist], ['AAA'])
 
 
+class SharedVerdictCases(unittest.TestCase):
+    """The same cases are run by the TypeScript parser (services/web-frontend analysisStages.test.ts). Change both or neither."""
+    cases = json.loads(pathlib.Path(__file__).with_name('fixtures').joinpath('verdict-cases.json').read_text(encoding='utf-8'))
+
+    @staticmethod
+    def neutral(v):
+        return None if v is None else {'verdict': v['verdict'], 'confidence': v['confidence'], 'stated': v['method'] == 'stated'}
+
+    def test_parse_cases(self):
+        for c in self.cases['parse']:
+            with self.subTest(c['name']):
+                self.assertEqual(self.neutral(ar.parse_verdict(c['text'])), c['expect'])
+
+    def test_pm_cases(self):
+        for c in self.cases['pm']:
+            with self.subTest(c['name']):
+                self.assertEqual(self.neutral(ar.layer_verdicts(c['stored'])['pm']), c['expect'])
+
+
 if __name__ == '__main__':
     unittest.main()

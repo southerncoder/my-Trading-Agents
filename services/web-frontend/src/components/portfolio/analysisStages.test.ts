@@ -1,3 +1,4 @@
+import verdictCasesRaw from '../../../../../tools/fixtures/verdict-cases.json?raw'
 import { describe, expect, it } from 'vitest'
 import { groupId, groupStages, pageIndex, parseVerdict, rewardRisk, verdictChips } from './analysisStages'
 
@@ -100,5 +101,21 @@ describe('verdictChips', () => {
   })
   it('returns no chips when there is no stored analysis', () => {
     expect(verdictChips(null)).toEqual([])
+  })
+})
+/** The same cases are run by the Python archiver (tools/test_archive_run.py). Change both or neither. */
+describe('shared verdict cases (tools/fixtures/verdict-cases.json)', () => {
+  type Expect = { verdict: string; confidence: number | null; stated: boolean } | null
+  const cases = JSON.parse(verdictCasesRaw) as {
+    parse: { name: string; text: string; expect: Expect }[]
+    pm: { name: string; stored: Record<string, unknown>; expect: Expect }[]
+  }
+
+  it.each(cases.parse.map((c) => [c.name, c] as const))('parseVerdict: %s', (_n, c) => {
+    expect(parseVerdict(c.text)).toEqual(c.expect)
+  })
+
+  it.each(cases.pm.map((c) => [c.name, c] as const))('verdictChips pm: %s', (_n, c) => {
+    expect(verdictChips(c.stored).find((chip) => chip.key === 'pm')?.v ?? null).toEqual(c.expect)
   })
 })

@@ -219,7 +219,10 @@ try {
   [ordered]@{ profile = $prof.Profile; adjustments = $Adjustments; fast_model = $prof.Fast; decision_model = $prof.Decision; requested = @($Tickers); reused_eval = [bool]$ReuseEvalDir } |
     ConvertTo-Json | Set-Content -Path $archMetaFile -Encoding utf8
   & python (Join-Path $PSScriptRoot 'archive-run.py') run --eval-dir $evalDir.FullName --date $Date --kind nightly --rows $archRowsFile --meta $archMetaFile | Out-Host
+  if ($LASTEXITCODE -ne 0) { Write-Warning "Run archive FAILED (archive-run.py exit $LASTEXITCODE): tonight's transcripts and verdicts were not stored." }
 } catch { Write-Warning "Run archive failed: $($_.Exception.Message)" }
+# Second copy on another disk (add-only; skipped with a warning when the drive is not connected).
+try { & (Join-Path $PSScriptRoot 'backup-ledger-runs.ps1') | Out-Host } catch { Write-Warning "Archive backup failed: $($_.Exception.Message)" }
 # Full transcript per stock (every analyst, the debate, the plan, the risk voices, the final memo) for the page.
 try { & python (Join-Path $PSScriptRoot 'extract-pipeline.py') $evalDir.FullName (Join-Path $outDir 'pipeline.json') | Out-Null } catch { Write-Warning "Transcript extract failed: $($_.Exception.Message)" }
 # Keep a copy beside the ledger (the portfolio service mounts that folder) so the pick page can show every stage's full text.
