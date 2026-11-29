@@ -1,6 +1,41 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import type pg from 'pg'
 import { analysisSchema, sourceForGroup, upsertCandidate, type Analysis } from '../store/candidates.js'
+
+type Stages = Record<string, Record<string, string>>
+
+/** Every stage's full text for one night, written beside the ledger as analysis/<date>.json ({ticker: {stage: text}}). */
+function readAnalysis(ledgerPath: string, date: string): Stages {
+  const f = join(dirname(ledgerPath), 'analysis', `${date}.json`)
+  if (!existsSync(f)) return {}
+  try {
+    return JSON.parse(readFileSync(f, 'utf8').replace(/^\uFEFF/, '')) as Stages
+  } catch {
+    return {}
+  }
+}
+
+/**
+ * Fills in the full analysis of calls already in the journal, from the analysis files beside the ledger. Touches only
+ * that column, so calls that orders or positions point at stay as they were. A full analysis already stored is kept.
+ */
+export async function backfillFullAnalysis(pool: pg.Pool, ledgerPath: string): Promise<number> {
+  const dir = join(dirname(ledgerPath), 'analysis')
+  if (!existsSync(dir)) return 0
+  let filled = 0
+  for (const f of readdirSync(dir).filter((n) => /^\d{4}-\d{2}-\d{2}\.json$/.test(n))) {
+    const date = f.slice(0, 10)
+    for (const [ticker, stages] of Object.entries(readAnalysis(ledgerPath, date))) {
+      const r = await pool.query(
+        `UPDATE candidates SET full_analysis = $3 WHERE run_date = $1 AND ticker = $2 AND full_analysis IS NULL`,
+        [date, ticker, JSON.stringify(stages)],
+      )
+      filled += r.rowCount ?? 0
+    }
+  }
+  return filled
+}
 
 /**
  * Copies one night's calls from the nightly decision ledger (data/ledger/decisions.jsonl) into the decision
@@ -26,9 +61,10 @@ export async function ingestLedger(pool: pg.Pool, path: string, date: string) {
     if (parsed.date !== date) continue
     latest.set(`${parsed.ticker}|${sourceForGroup(parsed.group)}`, parsed)
   }
+  const analysis = readAnalysis(path, date)
   let stored = 0
   for (const a of latest.values()) {
-    if ((await upsertCandidate(pool, a, sourceForGroup(a.group))) !== null) stored++
+    if ((await upsertCandidate(pool, a, sourceForGroup(a.group), analysis[a.ticker] ?? null)) !== null) stored++
   }
   return { stored, skippedLines, missing: false }
 }

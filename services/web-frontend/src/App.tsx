@@ -14,6 +14,7 @@ import { Picks } from './pages/Picks'
 import { Portfolios } from './pages/Portfolios'
 import { Portfolio } from './pages/Portfolio'
 import { Glossary } from './pages/Glossary'
+import { PickDetail } from './pages/PickDetail'
 import { Results } from './pages/Results'
 import { Reviews } from './pages/Reviews'
 
@@ -33,6 +34,7 @@ function App() {
           <Route path="/backtesting" element={<Backtesting />} />
           <Route path="/history" element={<History />} />
           <Route path="/picks" element={<Picks />} />
+          <Route path="/picks/:id" element={<PickDetail />} />
           <Route path="/portfolios" element={<Portfolios />} />
           <Route path="/portfolios/:id" element={<Portfolio />} />
           <Route path="/results" element={<Results />} />

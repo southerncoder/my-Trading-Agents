@@ -106,6 +106,7 @@ function PickCard({ p, portfolioId, shares, onTraded, closes = [] }: { p: Pick; 
         )}
       </div>
       {p.rationale && <p className="line-clamp-3">{p.rationale}</p>}
+      <Link to={`/picks/${p.id}`} className="inline-block text-sm underline">See the plan, the Professor&rsquo;s review and all the analysis &rarr;</Link>
       {risks.length > 0 && (
         <div className="space-y-1.5 pt-1">
           {risks.map((r) => (

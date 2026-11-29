@@ -13,7 +13,7 @@ import { insertAlert, requestAnalysis } from '../store/events.js'
 import { latestMarks } from '../services/queries.js'
 import { closeInTx, createPortfolio, getPortfolio, openInTx, type PortfolioRow, type PositionRow } from '../services/portfolio-ops.js'
 import { UserError } from '../routes/http.js'
-import { ingestLedger } from './ingest.js'
+import { backfillFullAnalysis, ingestLedger } from './ingest.js'
 
 export interface NightlyDeps {
   pool: pg.Pool
@@ -357,6 +357,7 @@ export async function runNightly(deps: NightlyDeps, date: string) {
   const summary: Summary = { candidates: 0, fills: 0, expired: 0, alerts: 0, shadowOpened: 0, shadowOrders: 0, shadowClosed: 0, baselineOrders: 0, baselineFills: 0, notes: [], equity: {} }
   try {
     const ing = await ingestLedger(pool, deps.ledgerPath, date)
+    await backfillFullAnalysis(pool, deps.ledgerPath)
     summary.candidates = ing.stored
     if (ing.missing) summary.notes.push('decision ledger not found')
     if (ing.skippedLines) summary.notes.push(`${ing.skippedLines} unreadable ledger lines skipped`)

@@ -208,6 +208,8 @@ $file = Join-Path $outDir 'brief-data.json'
 ($rows | ConvertTo-Json -Depth 4) | Set-Content -Path $file -Encoding utf8
 # Full transcript per stock (every analyst, the debate, the plan, the risk voices, the final memo) for the page.
 try { & python (Join-Path $PSScriptRoot 'extract-pipeline.py') $evalDir.FullName (Join-Path $outDir 'pipeline.json') | Out-Null } catch { Write-Warning "Transcript extract failed: $($_.Exception.Message)" }
+# Keep a copy beside the ledger (the portfolio service mounts that folder) so the pick page can show every stage's full text.
+try { $an = Join-Path $ledgerDir 'analysis'; New-Item -ItemType Directory -Force -Path $an | Out-Null; Copy-Item (Join-Path $outDir 'pipeline.json') (Join-Path $an "$Date.json") -Force } catch { Write-Warning "Analysis copy failed: $($_.Exception.Message)" }
 # Data for the viewer page (logs/nightly/latest.html, written once); best effort, needs python.
 try { & python (Join-Path $PSScriptRoot 'build-brief-page.py') $file $Date | Out-Host } catch { Write-Warning "Page data build failed: $($_.Exception.Message)" }
 Copy-Item $file (Join-Path $root 'logs/nightly/latest.json') -Force

@@ -139,3 +139,6 @@ data/requests/
 
 # Playwright MCP screenshots and logs
 .playwright-mcp/
+
+# Full per-stage analysis copies (about 1 MB a night); the portfolio database and logs/nightly hold them.
+data/ledger/analysis/

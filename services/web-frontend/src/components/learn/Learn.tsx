@@ -11,7 +11,7 @@ export function Term({ id, children }: { id: string; children?: React.ReactNode 
   const e = ENTRY[id]
   if (!e) return <>{children}</>
   return (
-    <Link to={`/glossary#${id}`} title={e.short} className="underline decoration-dotted underline-offset-2">
+    <Link to={`/glossary#${id}`} title={`${e.short} Click for the full meaning${e.sources?.length ? ' and where to learn more' : ''}.`} className="underline decoration-dotted underline-offset-2">
       {children ?? e.term}
     </Link>
   )

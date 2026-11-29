@@ -57,6 +57,21 @@ describe('API routes', () => {
     expect(await api.post('/jobs/nightly', { date: 'yesterday' })).toMatchObject({ status: 400 })
   })
 
+  it('lists leave out the full analysis (it is large) but say whether one exists; one pick returns all of it', async () => {
+    const { rows: [c] } = await db.pool.query(`SELECT id FROM candidates WHERE ticker = 'KO' AND run_date = '2026-11-20'`)
+    await db.pool.query(`UPDATE candidates SET full_analysis = $2 WHERE id = $1`, [c.id, JSON.stringify({ market: 'Market text', pm: 'PM memo' })])
+    const pick = ((await api.get('/picks?date=2026-11-20')).data as { picks: Record<string, unknown>[] }).picks[0]
+    expect(pick).not.toHaveProperty('full_analysis')
+    expect(pick).toMatchObject({ has_full_analysis: true })
+    const hist = (await api.get('/picks/ticker/KO')).data as Record<string, unknown>[]
+    expect(hist[0]).not.toHaveProperty('full_analysis')
+    expect(hist[0]).toMatchObject({ has_full_analysis: true })
+    const one = (await api.get(`/picks/${c.id}`)).data as Record<string, unknown>
+    expect(one).toMatchObject({ id: c.id, ticker: 'KO', tradeable: true, full_analysis: { market: 'Market text', pm: 'PM memo' } })
+    expect((await api.get('/picks/999999')).status).toBe(404)
+    expect((await api.get('/picks/abc')).status).toBe(400)
+  })
+
   it('picks for a night show each call, whether it can be traded, and the dates available', async () => {
     const r = await api.get('/picks?date=2026-11-20')
     expect(r.data).toMatchObject({ date: '2026-11-20', dates: ['2026-11-20'], picks: [expect.objectContaining({ ticker: 'KO', source: 'watchlist', tradeable: true, direction: 'long', kind: 'market' })] })

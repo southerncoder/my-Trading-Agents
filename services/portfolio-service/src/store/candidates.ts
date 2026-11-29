@@ -68,6 +68,7 @@ export interface Candidate {
   key_risks: string[]
   pm: Record<string, unknown> | null
   educational_review: EducationalReview | null
+  full_analysis: Record<string, string> | null
   inputs: Record<string, unknown>
   profile: string | null
   llm_seconds: number | null
@@ -77,7 +78,7 @@ export interface Candidate {
  * Stores one analysis in the decision journal. A re-run for the same night, ticker and source replaces it,
  * unless an order or position already points at it: then the journal keeps what the decision was based on.
  */
-export async function upsertCandidate(db: Db, raw: Analysis, source: Source): Promise<number | null> {
+export async function upsertCandidate(db: Db, raw: Analysis, source: Source, fullAnalysis: Record<string, string> | null = null): Promise<number | null> {
   const a = repairDeep(raw)
   const pm = a.pm ?? null
   const review = a.educational_review ?? null
@@ -88,14 +89,15 @@ export async function upsertCandidate(db: Db, raw: Analysis, source: Source): Pr
   }
   const { rows } = await db.query<{ id: number }>(
     `INSERT INTO candidates (run_date, ticker, source, decision, confidence, action_now, label, price, trigger_price, trigger_type,
-       walk_away, rationale, key_risks, pm, educational_review, inputs, profile, fast_model, decision_model, llm_seconds)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
+       walk_away, rationale, key_risks, pm, educational_review, inputs, profile, fast_model, decision_model, llm_seconds, full_analysis)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
      ON CONFLICT (run_date, ticker, source) DO UPDATE SET
        decision = EXCLUDED.decision, confidence = EXCLUDED.confidence, action_now = EXCLUDED.action_now, label = EXCLUDED.label,
        price = EXCLUDED.price, trigger_price = EXCLUDED.trigger_price, trigger_type = EXCLUDED.trigger_type,
        walk_away = EXCLUDED.walk_away, rationale = EXCLUDED.rationale, key_risks = EXCLUDED.key_risks, pm = EXCLUDED.pm,
        educational_review = EXCLUDED.educational_review, inputs = EXCLUDED.inputs, profile = EXCLUDED.profile,
-       fast_model = EXCLUDED.fast_model, decision_model = EXCLUDED.decision_model, llm_seconds = EXCLUDED.llm_seconds
+       fast_model = EXCLUDED.fast_model, decision_model = EXCLUDED.decision_model, llm_seconds = EXCLUDED.llm_seconds,
+       full_analysis = COALESCE(EXCLUDED.full_analysis, candidates.full_analysis)
      WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.candidate_id = candidates.id)
        AND NOT EXISTS (SELECT 1 FROM positions p WHERE p.candidate_id = candidates.id)
      RETURNING id`,
@@ -105,6 +107,7 @@ export async function upsertCandidate(db: Db, raw: Analysis, source: Source): Pr
       typeof pm?.rationale === 'string' ? pm.rationale : null, JSON.stringify(risks), pm ? JSON.stringify(pm) : null,
       review ? JSON.stringify(review) : null, JSON.stringify(inputs), a.profile ?? null, a.fast_model ?? null, a.decision_model ?? null,
       a.seconds === null || a.seconds === undefined ? null : Math.round(a.seconds),
+      fullAnalysis ? JSON.stringify(repairDeep(fullAnalysis)) : null,
     ],
   )
   return rows[0]?.id ?? null

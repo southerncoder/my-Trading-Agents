@@ -1,9 +1,9 @@
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { testDb } from '../test/db.js'
-import { ingestLedger } from './ingest.js'
+import { backfillFullAnalysis, ingestLedger } from './ingest.js'
 
 const line = (o: Record<string, unknown>) =>
   JSON.stringify({
@@ -72,5 +72,42 @@ describe('ingestLedger', () => {
 
   it('a missing ledger file is not an error', async () => {
     expect(await ingestLedger(db.pool, join(tmpdir(), 'nope', 'x.jsonl'), '2026-11-20')).toMatchObject({ stored: 0, missing: true })
+  })
+})
+
+describe('full analysis storage', () => {
+  let db: Awaited<ReturnType<typeof testDb>>
+  let dir: string
+  const stages = { market: 'Market text', bull: 'Bull text', pm: 'PM memo' }
+  beforeAll(async () => {
+    db = await testDb()
+    dir = mkdtempSync(join(tmpdir(), 'ledger-'))
+    mkdirSync(join(dir, 'analysis'))
+  })
+  afterAll(async () => db.drop())
+
+  it('stores every stage text from analysis/<date>.json beside the ledger', async () => {
+    writeFileSync(join(dir, 'decisions.jsonl'), line({ ticker: 'KO' }) + '\n' + line({ ticker: 'PEP' }) + '\n')
+    writeFileSync(join(dir, 'analysis', '2026-11-20.json'), JSON.stringify({ KO: stages }))
+    await ingestLedger(db.pool, join(dir, 'decisions.jsonl'), '2026-11-20')
+    const rows = (await db.pool.query(`SELECT ticker, full_analysis FROM candidates ORDER BY ticker`)).rows
+    expect(rows).toEqual([{ ticker: 'KO', full_analysis: stages }, { ticker: 'PEP', full_analysis: null }])
+  })
+
+  it('backfill fills only the full analysis, even for a call an order points at, and never overwrites one already stored', async () => {
+    const { rows: [p] } = await db.pool.query(`INSERT INTO portfolios (name, kind, starting_cash, cash, created_on) VALUES ('p','owner',1000,1000,'2026-11-20') RETURNING id`)
+    const { rows: [c] } = await db.pool.query(`SELECT id FROM candidates WHERE ticker='PEP'`)
+    await db.pool.query(`INSERT INTO orders (portfolio_id, candidate_id, ticker, direction, intent, kind, amount, created_on) VALUES ($1,$2,'PEP','long','open','market',100,'2026-11-20')`, [p.id, c.id])
+    writeFileSync(join(dir, 'analysis', '2026-11-20.json'), JSON.stringify({ KO: { market: 'changed' }, PEP: stages }))
+    const n = await backfillFullAnalysis(db.pool, join(dir, 'decisions.jsonl'))
+    expect(n).toBe(1)
+    const rows = (await db.pool.query(`SELECT ticker, full_analysis, confidence FROM candidates ORDER BY ticker`)).rows
+    expect(rows[0].full_analysis).toEqual(stages)
+    expect(rows[1]).toMatchObject({ full_analysis: stages, confidence: 0.6 })
+  })
+
+  it('a night with no analysis file still stores the call', async () => {
+    writeFileSync(join(dir, 'decisions.jsonl'), line({ ticker: 'MCD', date: '2026-11-22' }) + '\n')
+    expect(await ingestLedger(db.pool, join(dir, 'decisions.jsonl'), '2026-11-22')).toMatchObject({ stored: 1 })
   })
 })

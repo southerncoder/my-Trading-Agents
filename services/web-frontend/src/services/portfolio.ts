@@ -153,6 +153,8 @@ export const pickSchema = z.looseObject({
   company: sn.optional(),
   sector: sn.optional(),
   llm_seconds: nn.optional(),
+  has_full_analysis: z.boolean().optional(),
+  full_analysis: z.record(z.string(), z.unknown()).nullable().optional(),
 })
 export type Pick = z.infer<typeof pickSchema>
 
@@ -257,6 +259,7 @@ export const sell = (id: number, positionId: number, b: { quantity?: number; pri
 export const cancelOrder = (id: number, orderId: number) => post(`/portfolios/${id}/orders/${orderId}/cancel`)
 
 export const fetchPicks = async (date?: string) => picksSchema.parse(await get(`/picks${date ? `?date=${encodeURIComponent(date)}` : ''}`))
+export const fetchPick = async (id: number) => pickSchema.parse(await get(`/picks/${id}`))
 export const fetchRequests = async () => z.array(requestSchema).parse(await get('/analysis-requests'))
 export const fetchRequest = async (id: number) =>
   z.object({ request: requestSchema, candidate: pickSchema.partial().extend({ id: n, ticker: z.string(), run_date: z.string(), label: z.string() }).passthrough().nullable() }).parse(await get(`/analysis-requests/${id}`))

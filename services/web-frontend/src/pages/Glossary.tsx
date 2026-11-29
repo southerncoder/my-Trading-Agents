@@ -33,6 +33,15 @@ export function Glossary() {
             <p className="text-lg font-medium">{e.short}</p>
             <p className="leading-relaxed">{e.long}</p>
             {e.example && <p className="rounded-lg px-3 py-2 text-sm" style={{ background: 'color-mix(in srgb, var(--color-primary, #2563eb) 6%, transparent)' }}>Example: {e.example}</p>}
+            {e.sources && (
+              <p className="text-sm">
+                Learn more:{' '}
+                {e.sources.map((x, i) => (
+                  <span key={x.url}>{i ? ' · ' : ''}<a href={x.url} target="_blank" rel="noreferrer" className="underline">{x.name}</a></span>
+                ))}
+              </p>
+            )}
+            {e.appWord && <p className="text-sm" style={muted}>This is this app&rsquo;s own word, so no outside page defines it.</p>}
             {e.seeAlso && (
               <p className="text-sm" style={muted}>
                 See also:{' '}

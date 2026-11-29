@@ -3,6 +3,7 @@ import { reviewModelFrom, watchlistFrom } from './config.js'
 import { createPool, dbConfig } from './db/pool.js'
 import { migrate } from './db/migrate.js'
 import { createYahoo } from './market/yahoo.js'
+import { backfillFullAnalysis } from './jobs/ingest.js'
 import { buildRouters } from './routes/index.js'
 
 const port = Number(process.env.PORT ?? 3008)
@@ -23,10 +24,18 @@ async function main() {
       await new Promise((r) => setTimeout(r, 3000))
     }
   }
+  // Fills in the full analysis of earlier calls from the files beside the ledger; best effort, only touches empty ones.
+  const ledgerPath = process.env.LEDGER_PATH ?? '/app/data/ledger/decisions.jsonl'
+  try {
+    const n = await backfillFullAnalysis(pool, ledgerPath)
+    if (n) console.log(`[portfolio-service] stored the full analysis of ${n} earlier calls`)
+  } catch (e) {
+    console.warn(`[portfolio-service] full-analysis backfill skipped: ${(e as Error).message}`)
+  }
   const routers = buildRouters({
     pool,
     market: createYahoo(process.env.YAHOO_URL ?? 'http://yahoo-finance:3002'),
-    ledgerPath: process.env.LEDGER_PATH ?? '/app/data/ledger/decisions.jsonl',
+    ledgerPath,
     newsUrl: process.env.NEWS_URL ?? 'http://news-aggregator:3004',
     ollamaUrl: process.env.OLLAMA_URL ?? 'http://host.docker.internal:11434',
     reviewModel: () => process.env.REVIEW_MODEL || reviewModelFrom(toolsDir),
