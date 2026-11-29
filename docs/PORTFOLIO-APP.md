@@ -72,15 +72,15 @@ never in scripts or code. Local models need a server (Ollama or LM Studio); rais
 
 ## Data and backups
 
-- `data/ledger/decisions.jsonl` and `history.jsonl` are the tracked, append-only record of every call.
-- `data/ledger/runs/<date>/<run_id>/` holds the full per-run archive (about 1 MB a night). It is gitignored, so back it up:
-  `.\tools\backup-ledger-runs.ps1` copies it to a second disk without ever deleting. The default
+- `data/ledger/decisions.jsonl` and `history.jsonl` are the append-only record of every call.
+- `data/ledger/runs/<date>/<run_id>/` holds the full per-run archive (about 1 MB a night).
+- All of `data/ledger/` is gitignored (it is your personal trading record), so back it up:
+  `.\tools\backup-ledger-runs.ps1` copies the runs and the two ledger files to a second disk without ever deleting. The default
   destination is a sibling folder `my-Trading-Agents-ledger-backup` next to the repo; set another with `-Destination <path>`
   or the `TA_BACKUP_DIR` environment variable (ideally a different disk).
 - `.\tools\score-ledger.ps1` scores past calls against what the price did next (needs a few weeks of nights).
 - `logs/` is gitignored.
-- The two ledger files are tracked, so they grow in git history every night and make every call public. If you do not want
-  that, add them to `.gitignore` and rely on the backup instead.
+- The ledger files were tracked in earlier commits, so those calls remain in git history. New entries stay local.
 
 ## Data sources, terms and privacy
 
