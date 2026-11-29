@@ -29,44 +29,48 @@
 
 ## Quick Start
 
-```bash
-# 1. Clone and setup
+**Needs:** Docker Desktop (Compose v2), Node.js 18+, Python 3, PowerShell (the helper scripts in `tools/` are PowerShell),
+and either a local model server (Ollama or LM Studio) or an API key for OpenAI, Anthropic or Google.
+
+```powershell
+# 1. Clone
 git clone https://github.com/southerncoder/my-Trading-Agents
 cd my-Trading-Agents
 
-# 2. Configure environment and secrets
-cp .env.example .env.local
-# Edit .env.local with basic settings
+# 2. Create secret files in docker/secrets/ (one value per file, gitignored; see tools/secrets-setup.md).
+#    At minimum the Postgres and Neo4j files plus one LLM source. Create them in an editor,
+#    and never paste a key into an issue, PR or chat.
 
-# Set up API keys in secret files
-# Edit files in docker/secrets/ with your actual API keys
+# 3. Start the stack (the wrapper loads docker/secrets for Compose)
+.\tools\compose.ps1 up -d --build
 
-# 3. Start all services
-docker compose up -d
+# 4. Open the app
+start http://localhost:38400
 
-# 4. Run CLI analysis
-docker compose exec trading-agents npm run cli
+# 5. Analyse a stock end to end (or ask for one from the Picks page)
+.\tools\analyze-ticker.ps1 -Ticker KO -OutFile $env:TEMP\ko.json
 ```
+
+The web app, nightly run, scheduling and backups are described in
+[docs/PORTFOLIO-APP.md](docs/PORTFOLIO-APP.md). For the original interactive CLI instead, see
+[docs/QUICK-START.md](docs/QUICK-START.md).
 
 ### Service Profiles
 
 ```bash
 # Start all core services
-docker compose up -d
+.\tools\compose.ps1 up -d
 
 # Include Reddit service
-docker compose --profile reddit up -d
-
-# Include local registry
-docker compose --profile registry up -d
+.\tools\compose.ps1 --profile reddit up -d
 
 # Web interface only
-docker compose up web-frontend web-api -d
+.\tools\compose.ps1 up web-frontend web-api -d
 ```
 
 ## Configuration
 
-Create `.env.local` in the project root with your API keys:
+To run a service outside Docker, create `.env.local` in the project root (placeholders shown):
 
 ```bash
 # LLM Providers (choose one or more)
@@ -87,9 +91,10 @@ REDDIT_CLIENT_ID=your_reddit_client_id
 REDDIT_CLIENT_SECRET=your_reddit_client_secret
 ```
 
-**🔐 Centralized Secret Management:**
-- All secrets are managed through the main `.env.local` file
-- Docker deployments use Docker secrets for secure credential management
+**Secret management:**
+- The Docker stack reads secrets from files in `docker/secrets/` (gitignored); `tools/compose.ps1` loads them
+- `.env.local` is only for running a service outside Docker, and is gitignored too
+- Use placeholders in docs and issues; never paste a real key anywhere public
 - See [docs/CONFIGURATION.md](docs/CONFIGURATION.md) for detailed setup
 
 ## Architecture Overview
@@ -197,11 +202,11 @@ graph TB
 ## Documentation
 
 ### Getting Started
+- **[Portfolio app guide](docs/PORTFOLIO-APP.md)** - The web app, nightly run, scheduling, data and backups
+- **[Secrets setup](tools/secrets-setup.md)** - Which secret files exist and how to create them
 - **[Quick Start Guide](docs/QUICK-START.md)** - Get up and running in 5 minutes
 - **[Configuration Guide](docs/CONFIGURATION.md)** - Complete config.json reference
 - **[Git Hooks](docs/GIT-HOOKS.md)** - Pre-commit security scanning for contributors
-- **[Docker Secrets](docs/DOCKER-SECRETS.md)** - Secure secret management via Docker secrets
-- **[Local Docker Registry](docs/DOCKER-LOCAL-REGISTRY.md)** - Run and use a local container registry
 
 ### Architecture & Components
 - [docs/zep-graphiti/ARCHITECTURE.md](docs/zep-graphiti/ARCHITECTURE.md) - Memory system architecture
@@ -257,7 +262,6 @@ Short summary:
 - CI-level scanning (gitleaks) should continue to run on pushes; local hooks provide quick feedback for contributors.
 
 ### Development Planning
-- [docs/todos/IMPLEMENTATION-GAP-ANALYSIS.md](docs/todos/IMPLEMENTATION-GAP-ANALYSIS.md) - Feature gap analysis and roadmap
 - [docs/todos/LEARNING-SYSTEM.md](docs/todos/LEARNING-SYSTEM.md) - Learning system documentation
 - [docs/todos/MARKET_DATA_PROVIDER_OPTIONS.md](docs/todos/MARKET_DATA_PROVIDER_OPTIONS.md) - Market data providers
 

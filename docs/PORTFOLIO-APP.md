@@ -1,0 +1,110 @@
+# Paper-trading portfolio assistant
+
+A local web app on top of the TradingAgents pipeline. Every night it analyses a watchlist (plus a few screen and news
+picks), shows the calls with their reasoning, and lets you record picks in paper portfolios that are scored against SPY.
+**Paper analysis only: nothing here places real orders and nothing is investment advice.**
+
+## What runs where
+
+Everything is bound to `127.0.0.1`; nothing is reachable from other machines.
+
+| Service | URL / port | Job |
+|---|---|---|
+| web-frontend (nginx) | http://localhost:38400 | The app (React + Vite build) |
+| web-api | 38401 | Backend for the app |
+| yahoo-finance-service | 38402 | Prices, trends, valuation |
+| news-aggregator-service | 38404 | News |
+| government-data-service | 38405 | BLS / Federal Reserve macro data |
+| social-sentiment-service | 38407 | Reddit sentiment (optional) |
+| portfolio-service | 38408 | Picks, orders, positions, results (Postgres schema `portfolio`) |
+| trading-agents | (container, no port) | The LangGraph analysis pipeline, driven by the scripts in `tools/` |
+| postgres / redis / neo4j | 38420 - 38423 | Storage |
+
+The agent pipeline is reached only through scripts on the host (`tools/analyze-ticker.ps1`, `tools/portfolio-worker.ps1`,
+`tools/nightly-run.ps1`), never from inside the portfolio-service container.
+
+## First run
+
+1. Create the secret files (see [Secrets](#secrets)), then start the stack:
+   ```powershell
+   .\tools\compose.ps1 up -d --build
+   .\tools\compose.ps1 ps          # everything should be healthy
+   ```
+2. Open http://localhost:38400. The pages stay empty until the first nightly run (or an on-demand analysis).
+3. Analyse one stock to see the whole loop. Ask for it from the Picks page, or from a shell:
+   ```powershell
+   .\tools\analyze-ticker.ps1 -Ticker KO -OutFile $env:TEMP\ko.json
+   ```
+   A single stock takes a few minutes on local models.
+4. Run the whole nightly job by hand (it skips US market holidays unless `-Force`):
+   ```powershell
+   .\tools\nightly-run.ps1
+   ```
+
+## Scheduling
+
+- **Nightly run:** point Windows Task Scheduler at `tools\nightly-run.ps1`, weekdays after the US close. It starts what it
+  needs, runs `tools\nightly-brief.ps1`, checks the result and writes `logs\nightly\<date>\status.txt`.
+- **Analysis worker:** `.\tools\register-portfolio-worker.ps1` registers a hidden task that runs every 10 minutes
+  and works through requests queued from the Picks page (and the nightly rules: stop or target hit, big move, stale
+  position). It exits at once when the queue is empty. `-Remove` unregisters it.
+
+## Pages
+
+Today (tonight's calls), Picks (the night's calls from the watchlist, a rule-based screen and the news; recording a pick
+buys paper shares or places an order that waits for its trigger), Portfolios, Stocks (watchlist plus an "Analysed on
+demand" section with an add-to-watchlist button), Results by source, Weekly review, Scorecard, Platform, Glossary,
+Dashboard, Analysis, Backtesting and History (every night's calls, searchable).
+
+**Learning / Detailed switch.** Learning keeps explanations visible and folds detail; Detailed opens every fold. The
+switch only appears on pages that react to it. `src/components/learn/modePages.ts` lists them and a test fails if a page
+reacts to the switch without being listed.
+
+**Responsive layout.** The header measures its own width and folds the switch and Layouts picker into one Menu button
+when they do not fit; below 1024px the Menu also carries the page links. Phones also get a bottom tab bar. Wide tables
+hide their least important columns instead of scrolling sideways.
+
+## Models
+
+Models are chosen by profile in `tools/model-profiles.json` (`hybrid`, `local`, `cloud`): a "fast" model for analysts,
+debate and risk, and a "decision" model for the Research Manager, Trader and Portfolio Manager. Change model names there,
+never in scripts or code. Local models need a server (Ollama or LM Studio); raise `LLM_TIMEOUT_MS` for slow ones.
+
+## Data and backups
+
+- `data/ledger/decisions.jsonl` and `history.jsonl` are the tracked, append-only record of every call.
+- `data/ledger/runs/<date>/<run_id>/` holds the full per-run archive (about 1 MB a night). It is gitignored, so back it up:
+  `.\tools\backup-ledger-runs.ps1` copies it to a second disk without ever deleting. Set the destination with
+  `-Destination <path>` or the `TA_BACKUP_DIR` environment variable.
+- `.\tools\score-ledger.ps1` scores past calls against what the price did next (needs a few weeks of nights).
+- `logs/` is gitignored.
+
+## Secrets
+
+Secrets live in `docker/secrets/`, one value per file (for example `postgres_password.txt`, `openai_api_key.txt`).
+The directory is gitignored apart from its `.gitignore`. `tools\compose.ps1` reads the files and passes them to
+Compose, so nothing sensitive goes in a `.env` file or on a command line. See `tools/secrets-setup.md` for the file list.
+
+This is a public repository:
+- Create the files in an editor. Never paste a key into an issue, PR, chat or commit message.
+- Never commit anything from `docker/secrets/`, `.env*` (except the `*.example` templates), `.mcp.json` or `.claude/`.
+- The pre-commit hook scans for keys; install it (see [Git hooks](GIT-HOOKS.md)) and do not bypass it.
+- portfolio-service has no authentication because it listens on localhost only. Add auth before exposing it anywhere else.
+
+## Development
+
+```powershell
+cd services\web-frontend
+npm ci
+npm test                      # vitest
+npx tsc --noEmit -p .         # type check
+npm run lint
+npm run dev                   # Vite on http://localhost:38440
+```
+
+Vite proxies `/api/portfolio` to portfolio-service (`PORTFOLIO_URL`, default `http://localhost:38408`; the dev Compose
+override sets `http://portfolio-service:3008` inside the container) and `/api` to web-api.
+
+portfolio-service and the other services each have `npm test` and `npx tsc --noEmit -p .`. Logic that needs
+testing lives in pure modules (for example `headerFit.ts`, `modePages.ts`, `analysisStages.ts`) so it can be tested
+without a browser. The Python archive step has its own tests: `python -m unittest tools/test_archive_run.py`.
