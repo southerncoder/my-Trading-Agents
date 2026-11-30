@@ -73,10 +73,34 @@ export interface FundamentalsSummary {
     businessAddress?: string;
     formerNames: { name: string; to?: string }[];
   };
+  /** The earlier filer whose figures fill in the history (a holding-company reorganization), when there is one. */
+  predecessor?: { cik: string; name: string };
   annual: PeriodFigures[];
   quarterly: PeriodFigures[];
   balance: BalanceFigures | null;
   digest: string;
+}
+
+/**
+ * Every fact from both filers, per concept and unit. Where both report the same period, the period logic keeps the
+ * most recent filing (the successor's restated comparative); on an equal filing date the first one listed wins, so
+ * the successor's facts go in first.
+ */
+export function mergeCompanyFacts(primary: CompanyFactsLike, older: CompanyFactsLike): CompanyFactsLike {
+  const facts: NonNullable<CompanyFactsLike['facts']> = {};
+  for (const source of [primary, older]) {
+    for (const [taxonomy, concepts] of Object.entries(source.facts ?? {})) {
+      const t = (facts[taxonomy] ??= {});
+      for (const [concept, { units }] of Object.entries(concepts)) {
+        const c = (t[concept] ??= { units: {} });
+        for (const [unit, list] of Object.entries(units ?? {})) {
+          const into = (c.units![unit] ??= []);
+          into.push(...list);
+        }
+      }
+    }
+  }
+  return { entityName: primary.entityName ?? older.entityName, facts };
 }
 
 const REVENUE = ['Revenues', 'RevenueFromContractWithCustomerExcludingAssessedTax', 'SalesRevenueNet', 'RevenueFromContractWithCustomerIncludingAssessedTax'];
@@ -88,6 +112,9 @@ function factsOf(cf: CompanyFactsLike, taxonomy: string, concept: string, unit: 
   return list.filter((f) => typeof f.val === 'number' && Number.isFinite(f.val) && f.filed <= asOf && f.end <= asOf);
 }
 
+/** Forms that report a fiscal year. A ~12-month figure in a 10-Q is a trailing-twelve-month total, not a year. */
+const ANNUAL_FORMS = new Set(['10-K', '10-K/A', '10-KT', '10-KT/A', '20-F', '20-F/A', '40-F', '40-F/A']);
+
 /** One value per period end: the latest filing made by `asOf` (picks up restatements, never later ones). */
 function byPeriod(facts: Fact[], kind: 'annual' | 'quarter' | 'instant'): Map<string, Fact> {
   const out = new Map<string, Fact>();
@@ -96,6 +123,7 @@ function byPeriod(facts: Fact[], kind: 'annual' | 'quarter' | 'instant'): Map<st
       if (!f.start) continue;
       const len = days(f.start, f.end);
       if (kind === 'annual' ? len < 350 || len > 380 : len < 80 || len > 100) continue;
+      if (kind === 'annual' && f.form && !ANNUAL_FORMS.has(f.form)) continue;
     } else if (f.start) continue;
     const prev = out.get(f.end);
     if (!prev || f.filed > prev.filed) out.set(f.end, f);
@@ -254,13 +282,23 @@ export function digest(s: Omit<FundamentalsSummary, 'digest'>): string {
   const lines = [
     `SEC EDGAR FILINGS for ${s.ticker} (${s.name}${s.industry ? `, ${s.industry}` : ''}), official figures from 10-K/10-Q filings made on or before ${s.asOf}:`,
   ];
+  if (s.predecessor) {
+    lines.push(`Figures before the reorganization come from the predecessor filer ${s.predecessor.name} (CIK ${s.predecessor.cik}).`);
+  }
+  // A change is shown only against the period just before; a gap (a new registrant, a missing filing) shows none.
+  const adjacent = (list: PeriodFigures[], i: number, min: number, max: number) => {
+    const prior = list[i + 1];
+    if (!prior) return undefined;
+    const gap = days(prior.end, list[i]!.end);
+    return gap >= min && gap <= max ? prior : undefined;
+  };
   if (s.annual.length) {
     lines.push('Annual (fiscal years):');
-    s.annual.forEach((p, i) => lines.push(periodLine('year', p, s.annual[i + 1])));
+    s.annual.forEach((p, i) => lines.push(periodLine('year', p, adjacent(s.annual, i, 350, 380))));
   } else lines.push('Annual figures: none in XBRL filings.');
   if (s.quarterly.length) {
     lines.push('Latest quarters (three months each, change vs the quarter before):');
-    s.quarterly.forEach((p, i) => lines.push(periodLine('quarter', p, s.quarterly[i + 1])));
+    s.quarterly.forEach((p, i) => lines.push(periodLine('quarter', p, adjacent(s.quarterly, i, 80, 100))));
   }
   const b = s.balance;
   if (b) {
@@ -284,9 +322,14 @@ export function summarizeFundamentals(a: {
   asOf: string;
   facts: CompanyFactsLike | null;
   submissions: SubmissionsLike | null;
+  /** An earlier filer for the same business (see predecessors.ts); its facts fill in the history. */
+  predecessor?: { cik: string; name: string; facts: CompanyFactsLike | null };
 }): FundamentalsSummary {
-  const cf = a.facts ?? {};
+  const own = a.facts ?? {};
+  const pre = a.predecessor?.facts ? a.predecessor : undefined;
+  const cf = pre ? mergeCompanyFacts(own, pre.facts!) : own;
   const base = {
+    ...(pre ? { predecessor: { cik: pre.cik, name: pre.name } } : {}),
     ticker: a.ticker.toUpperCase(),
     cik: a.cik,
     name: a.submissions?.name || cf.entityName || a.name,

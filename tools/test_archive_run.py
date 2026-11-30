@@ -47,6 +47,25 @@ class LayerVerdicts(unittest.TestCase):
         self.assertEqual(set(out), set(ar.LAYERS))
 
 
+class SecStatus(unittest.TestCase):
+    # Lines as the pipeline's logger writes them into the transcript (colour codes included).
+    OK = '2026-11-30 22:56:01.100 [\x1b[32mINFO\x1b[39m] agent:SecFundamentals:secFundamentalsBlock - \x1b[32mSEC filings delivered\x1b[39m | {"ticker":"NKE"}'
+    NO_FILER = '[\x1b[33mWARN\x1b[39m] agent:SecFundamentals:secFundamentalsBlock - SEC fundamentals unavailable | {"ticker":"SPY","status":404}'
+    DOWN = '[\x1b[33mWARN\x1b[39m] agent:SecFundamentals:secFundamentalsBlock - SEC fundamentals unavailable | {"ticker":"NKE","reason":"ECONNREFUSED"}'
+
+    def test_delivered(self):
+        self.assertEqual(ar.sec_status('x\n' + self.OK + '\ny'), 'delivered')
+
+    def test_no_sec_filer(self):
+        self.assertEqual(ar.sec_status(self.NO_FILER), 'no_filer')
+
+    def test_service_unreachable(self):
+        self.assertEqual(ar.sec_status(self.DOWN), 'unreachable')
+
+    def test_older_transcript_without_markers_is_unknown(self):
+        self.assertIsNone(ar.sec_status('raw transcript text'))
+
+
 class Archive(unittest.TestCase):
     def setUp(self):
         self.tmp = pathlib.Path(tempfile.mkdtemp())
@@ -71,6 +90,15 @@ class Archive(unittest.TestCase):
         self.assertEqual(hist[0]['run_id'], 'r1')
         self.assertEqual(hist[0]['pe'], 15.2)
         self.assertEqual(hist[0]['layer_verdicts']['market']['confidence'], 8)
+        self.assertEqual(t['sources'], {'sec_filings': None})
+        self.assertIsNone(hist[0]['sec_filings'])
+
+    def test_records_whether_sec_filings_reached_the_analyst(self):
+        (self.eval / 'AAA-1.log').write_text('start\n' + SecStatus.OK + '\nend', encoding='utf-8')
+        run = self.run_it('r1')
+        self.assertEqual(json.loads((run / 'AAA.json').read_text(encoding='utf-8'))['sources'], {'sec_filings': 'delivered'})
+        hist = [json.loads(l) for l in (self.ledger / 'history.jsonl').read_text(encoding='utf-8').splitlines()]
+        self.assertEqual(hist[0]['sec_filings'], 'delivered')
 
     def test_second_run_never_replaces_the_first(self):
         self.run_it('r1')

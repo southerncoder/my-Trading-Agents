@@ -75,6 +75,22 @@ def layer_verdicts(d):
     return out
 
 
+_SEC_OK = 'SEC filings delivered'
+_SEC_FAIL = 'SEC fundamentals unavailable'
+
+
+def sec_status(text):
+    """Whether the SEC EDGAR block reached the fundamentals analyst, from the pipeline's own log lines.
+    'delivered', 'no_filer' (the SEC has no filer, e.g. an ETF), 'unreachable', or None for transcripts made
+    before the pipeline logged it."""
+    for line in reversed(text.splitlines()):
+        if _SEC_OK in line:
+            return 'delivered'
+        if _SEC_FAIL in line:
+            return 'no_filer' if '"status":404' in line else 'unreachable'
+    return None
+
+
 def _git_sha():
     try:
         return subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=_here, capture_output=True, text=True, timeout=10).stdout.strip() or None
@@ -106,14 +122,17 @@ def archive(eval_dir, ledger_dir, date, kind, run_id, rows, meta, extract=None):
             rejected.append(t)
             continue
         log = next(iter(sorted(eval_dir.glob(f'{t}-*.log'))), None)
-        layers = {}
+        layers, sec = {}, None
         if log:
-            (run / f'{t}.log.gz').write_bytes(gzip.compress(log.read_bytes()))
+            raw = log.read_bytes()
+            (run / f'{t}.log.gz').write_bytes(gzip.compress(raw))
             layers = extract(log) or {}
+            sec = sec_status(raw.decode('utf-8-sig', 'replace'))
         verdicts = layer_verdicts(layers) if layers else {k: None for k in LAYERS}
         (ok if layers else failed).append(t)
-        (run / f'{t}.json').write_text(json.dumps({'ticker': t, 'row': row, 'layers': layers, 'layer_verdicts': verdicts}, ensure_ascii=False), encoding='utf-8')
-        history.append({**row, 'date': date, 'run_id': run.name, 'kind': kind, 'layer_verdicts': verdicts,
+        (run / f'{t}.json').write_text(json.dumps({'ticker': t, 'row': row, 'layers': layers, 'layer_verdicts': verdicts,
+                                                   'sources': {'sec_filings': sec}}, ensure_ascii=False), encoding='utf-8')
+        history.append({**row, 'date': date, 'run_id': run.name, 'kind': kind, 'layer_verdicts': verdicts, 'sec_filings': sec,
                         'archived': bool(layers), **{k: v for k, v in meta.items() if k not in row}})
     manifest = {'run_id': run.name, 'kind': kind, 'date': date, 'archived_at': datetime.datetime.now().isoformat(timespec='seconds'),
                 'git_sha': _git_sha(), 'tickers_ok': ok, 'tickers_failed': failed, 'tickers_rejected': rejected, 'meta': meta}
