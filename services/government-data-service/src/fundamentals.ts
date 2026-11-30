@@ -73,10 +73,33 @@ export interface FundamentalsSummary {
     businessAddress?: string;
     formerNames: { name: string; to?: string }[];
   };
+  /** The earlier filer whose figures fill in the history (a holding-company reorganization), when there is one. */
+  predecessor?: { cik: string; name: string };
   annual: PeriodFigures[];
   quarterly: PeriodFigures[];
   balance: BalanceFigures | null;
   digest: string;
+}
+
+/**
+ * Every fact from both filers, per concept and unit. Where both report the same period, the period logic already
+ * keeps the most recent filing, which is the successor's restated comparative.
+ */
+export function mergeCompanyFacts(primary: CompanyFactsLike, older: CompanyFactsLike): CompanyFactsLike {
+  const facts: NonNullable<CompanyFactsLike['facts']> = {};
+  for (const source of [older, primary]) {
+    for (const [taxonomy, concepts] of Object.entries(source.facts ?? {})) {
+      const t = (facts[taxonomy] ??= {});
+      for (const [concept, { units }] of Object.entries(concepts)) {
+        const c = (t[concept] ??= { units: {} });
+        for (const [unit, list] of Object.entries(units ?? {})) {
+          const into = (c.units![unit] ??= []);
+          into.push(...list);
+        }
+      }
+    }
+  }
+  return { entityName: primary.entityName ?? older.entityName, facts };
 }
 
 const REVENUE = ['Revenues', 'RevenueFromContractWithCustomerExcludingAssessedTax', 'SalesRevenueNet', 'RevenueFromContractWithCustomerIncludingAssessedTax'];
@@ -258,6 +281,9 @@ export function digest(s: Omit<FundamentalsSummary, 'digest'>): string {
   const lines = [
     `SEC EDGAR FILINGS for ${s.ticker} (${s.name}${s.industry ? `, ${s.industry}` : ''}), official figures from 10-K/10-Q filings made on or before ${s.asOf}:`,
   ];
+  if (s.predecessor) {
+    lines.push(`Figures before the reorganization come from the predecessor filer ${s.predecessor.name} (CIK ${s.predecessor.cik}).`);
+  }
   // A change is shown only against the period just before; a gap (a new registrant, a missing filing) shows none.
   const adjacent = (list: PeriodFigures[], i: number, min: number, max: number) => {
     const prior = list[i + 1];
@@ -295,9 +321,14 @@ export function summarizeFundamentals(a: {
   asOf: string;
   facts: CompanyFactsLike | null;
   submissions: SubmissionsLike | null;
+  /** An earlier filer for the same business (see predecessors.ts); its facts fill in the history. */
+  predecessor?: { cik: string; name: string; facts: CompanyFactsLike | null };
 }): FundamentalsSummary {
-  const cf = a.facts ?? {};
+  const own = a.facts ?? {};
+  const pre = a.predecessor?.facts ? a.predecessor : undefined;
+  const cf = pre ? mergeCompanyFacts(own, pre.facts!) : own;
   const base = {
+    ...(pre ? { predecessor: { cik: pre.cik, name: pre.name } } : {}),
     ticker: a.ticker.toUpperCase(),
     cik: a.cik,
     name: a.submissions?.name || cf.entityName || a.name,

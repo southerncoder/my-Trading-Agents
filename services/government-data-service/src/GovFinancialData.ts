@@ -13,6 +13,7 @@ import {
 } from './types/index.js';
 import { logger } from './utils/logger.js';
 import { summarizeFundamentals, type CompanyFactsLike, type FundamentalsSummary, type SubmissionsLike } from './fundamentals.js';
+import { predecessorOf } from './predecessors.js';
 import { extractProperties, htmlToText, latestAnnualReport, type PropertiesSection, type RecentFilingsLike } from './properties.js';
 import { BLS_SERIES, FRED_SERIES, blsAsOf, blsIndicators, fredIndicators, macroDigest, usDate, type BlsSeriesLike, type FredObs, type MacroIndicator } from './macro.js';
 
@@ -117,7 +118,8 @@ export class GovFinancialData {
     const company = await this.sec.getCompanyByTicker(ticker);
     if (!company) return null;
     const cik = String(company.cik_str);
-    const [facts, submissions] = await Promise.all([
+    const pre = predecessorOf(cik);
+    const [facts, submissions, preFacts] = await Promise.all([
       this.sec.getCompanyFacts(cik).catch((error) => {
         logger.warn(`No XBRL company facts for ${ticker}`, { error });
         return null;
@@ -126,11 +128,18 @@ export class GovFinancialData {
         logger.warn(`No submissions for ${ticker}`, { error });
         return null;
       }),
+      pre
+        ? this.sec.getCompanyFacts(pre.cik).catch((error) => {
+            logger.warn(`No XBRL company facts for ${ticker}'s predecessor ${pre.name}`, { error });
+            return null;
+          })
+        : Promise.resolve(null),
     ]);
     return summarizeFundamentals({
       ticker, cik, name: company.title, asOf,
       facts: facts as unknown as CompanyFactsLike | null,
       submissions: submissions as SubmissionsLike | null,
+      ...(pre && preFacts ? { predecessor: { ...pre, facts: preFacts as unknown as CompanyFactsLike } } : {}),
     });
   }
 
@@ -139,8 +148,13 @@ export class GovFinancialData {
     const company = await this.sec.getCompanyByTicker(ticker);
     if (!company) return null;
     const cik = String(company.cik_str);
-    const sub = (await this.sec.getCompanySubmissions(cik)) as { filings?: { recent?: RecentFilingsLike } } | null;
-    const report = latestAnnualReport(cik, sub?.filings?.recent, asOf);
+    const annualOf = async (c: string) => {
+      const sub = (await this.sec.getCompanySubmissions(c)) as { filings?: { recent?: RecentFilingsLike } } | null;
+      return latestAnnualReport(c, sub?.filings?.recent, asOf);
+    };
+    // A holding company that took over the ticker may not have filed a 10-K yet: use its predecessor's.
+    const pre = predecessorOf(cik);
+    const report = (await annualOf(cik)) ?? (pre ? await annualOf(pre.cik) : null);
     if (!report) return null;
     if (this.propertiesCache.has(report.url)) return this.propertiesCache.get(report.url) ?? null;
     const found = extractProperties(htmlToText(await this.sec.getArchiveText(report.url)));

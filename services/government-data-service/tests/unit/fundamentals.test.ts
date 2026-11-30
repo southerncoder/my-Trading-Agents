@@ -147,6 +147,39 @@ describe('summarizeFundamentals', () => {
     expect(s.digest).not.toContain('Fiscal year ended 2026-09-30');
   });
 
+  it('fills in the history a predecessor filer reported before a holding-company reorganization', () => {
+    const successor: CompanyFactsLike = {
+      facts: {
+        'us-gaap': {
+          Revenues: usd([
+            ['2026-07-01', '2026-09-30', 113, '2026-11-02', 2026, 'Q3', '10-Q'],
+            // The successor's comparative for a quarter the predecessor also reported: the later filing wins.
+            ['2026-01-01', '2026-03-31', 82, '2026-11-02', 2026, 'Q3', '10-Q'],
+          ]),
+        },
+      },
+    };
+    const predecessor: CompanyFactsLike = {
+      facts: {
+        'us-gaap': {
+          Revenues: usd([
+            ['2025-01-01', '2025-12-31', 330, '2026-02-18', 2025, 'FY', '10-K'],
+            ['2024-01-01', '2024-12-31', 340, '2025-02-19', 2024, 'FY', '10-K'],
+            ['2026-01-01', '2026-03-31', 80, '2026-05-01', 2026, 'Q1', '10-Q'],
+          ]),
+        },
+      },
+    };
+    const s = summarizeFundamentals({
+      ticker: 'XOM', cik: '2115436', name: 'ExxonMobil Holdings', asOf: '2026-11-27', facts: successor, submissions: null,
+      predecessor: { cik: '34088', name: 'Exxon Mobil Corporation', facts: predecessor },
+    });
+    expect(s.annual.map((p) => [p.end, p.revenue])).toEqual([['2025-12-31', 330], ['2024-12-31', 340]]);
+    expect(s.quarterly.find((p) => p.end === '2026-03-31')?.revenue).toBe(82);
+    expect(s.predecessor).toEqual({ cik: '34088', name: 'Exxon Mobil Corporation' });
+    expect(s.digest).toContain('Figures before the reorganization come from the predecessor filer Exxon Mobil Corporation (CIK 34088).');
+  });
+
   it('compares a quarter only with the quarter just before it, and a year only with the year before', () => {
     const cf: CompanyFactsLike = {
       facts: {
