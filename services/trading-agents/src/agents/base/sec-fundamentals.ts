@@ -23,6 +23,8 @@ export async function secFundamentalsBlock(ticker: string, tradeDate: string, fe
   const asOf = DATE.test(tradeDate) ? tradeDate : new Date().toISOString().slice(0, 10);
   try {
     const { digest } = await fetcher(ticker, asOf);
+    // The run archive (tools/archive-run.py) reads this line to record that the filings reached the analyst.
+    logger.info('secFundamentalsBlock', 'SEC filings delivered', { ticker, asOf, chars: digest.length });
     return digest;
   } catch (error) {
     const status = (error as { response?: { status?: number } })?.response?.status;

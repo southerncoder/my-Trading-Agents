@@ -124,4 +124,49 @@ describe('summarizeFundamentals', () => {
     expect(s.digest).toContain('Annual figures: none in XBRL filings.');
     expect(s.digest).toContain('Balance sheet: not available');
   });
+
+  it('never treats a trailing-twelve-month figure from a 10-Q as a fiscal year (Amazon reports these)', () => {
+    const cf: CompanyFactsLike = {
+      facts: {
+        'us-gaap': {
+          Revenues: usd([
+            ['2025-01-01', '2025-12-31', 700, '2026-02-06', 2025, 'FY', '10-K'],
+            ['2026-07-01', '2026-09-30', 200, '2026-10-30', 2026, 'Q3', '10-Q'],
+          ]),
+          NetIncomeLoss: usd([
+            ['2025-01-01', '2025-12-31', 70, '2026-02-06', 2025, 'FY', '10-K'],
+            // Trailing twelve months to the end of Q3, reported in the Q3 10-Q.
+            ['2025-10-01', '2026-09-30', 135, '2026-10-30', 2026, 'Q3', '10-Q'],
+            ['2026-07-01', '2026-09-30', 20, '2026-10-30', 2026, 'Q3', '10-Q'],
+          ]),
+        },
+      },
+    };
+    const s = summarizeFundamentals({ ticker: 'AMZN', cik: '1', name: 'A', asOf: '2026-11-27', facts: cf, submissions: null });
+    expect(s.annual.map((p) => [p.end, p.revenue, p.netIncome])).toEqual([['2025-12-31', 700, 70]]);
+    expect(s.digest).not.toContain('Fiscal year ended 2026-09-30');
+  });
+
+  it('compares a quarter only with the quarter just before it, and a year only with the year before', () => {
+    const cf: CompanyFactsLike = {
+      facts: {
+        'us-gaap': {
+          // A new registrant: two 2026 quarters plus the year-ago comparatives, nothing in between.
+          Revenues: usd([
+            ['2026-07-01', '2026-09-30', 113, '2026-11-02', 2026, 'Q3', '10-Q'],
+            ['2026-04-01', '2026-06-30', 116, '2026-08-03', 2026, 'Q2', '10-Q'],
+            ['2025-07-01', '2025-09-30', 85, '2026-11-02', 2026, 'Q3', '10-Q'],
+            ['2025-04-01', '2025-06-30', 81, '2026-08-03', 2026, 'Q2', '10-Q'],
+            ['2021-01-01', '2021-12-31', 400, '2022-02-01', 2021, 'FY', '10-K'],
+            ['2023-01-01', '2023-12-31', 500, '2024-02-01', 2023, 'FY', '10-K'],
+          ]),
+        },
+      },
+    };
+    const d = summarizeFundamentals({ ticker: 'XOM', cik: '1', name: 'X', asOf: '2026-11-27', facts: cf, submissions: null }).digest;
+    expect(d).toContain('- Quarter ended 2026-09-30, filed 2026-11-02: revenue $113 (-2.6% vs prior)');
+    expect(d).toContain('- Quarter ended 2026-06-30, filed 2026-08-03: revenue $116;');
+    expect(d).toContain('- Quarter ended 2025-09-30, filed 2026-11-02: revenue $85 (+4.9% vs prior)');
+    expect(d).toContain('- Fiscal year ended 2023-12-31, filed 2024-02-01: revenue $500;');
+  });
 });
