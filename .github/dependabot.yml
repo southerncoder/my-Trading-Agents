@@ -5,6 +5,13 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
+    ignore:
+      # Services run on Node 24; types for a newer Node than the runtime hide missing APIs. Move to 24.x, not 26.
+      - dependency-name: "@types/node"
+        versions: [">=25.0.0"]
+      # typescript-eslint (shared eslint-config) and ts-jest do not support TypeScript 7 yet; revisit when they do.
+      - dependency-name: "typescript"
+        versions: [">=7.0.0"]
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
@@ -13,6 +20,13 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
+    ignore:
+      # Services run on Node 24; types for a newer Node than the runtime hide missing APIs. Move to 24.x, not 26.
+      - dependency-name: "@types/node"
+        versions: [">=25.0.0"]
+      # typescript-eslint (shared eslint-config) and ts-jest do not support TypeScript 7 yet; revisit when they do.
+      - dependency-name: "typescript"
+        versions: [">=7.0.0"]
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
@@ -21,6 +35,13 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
+    ignore:
+      # Services run on Node 24; types for a newer Node than the runtime hide missing APIs. Move to 24.x, not 26.
+      - dependency-name: "@types/node"
+        versions: [">=25.0.0"]
+      # typescript-eslint (shared eslint-config) and ts-jest do not support TypeScript 7 yet; revisit when they do.
+      - dependency-name: "typescript"
+        versions: [">=7.0.0"]
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
@@ -29,6 +50,13 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
+    ignore:
+      # Services run on Node 24; types for a newer Node than the runtime hide missing APIs. Move to 24.x, not 26.
+      - dependency-name: "@types/node"
+        versions: [">=25.0.0"]
+      # typescript-eslint (shared eslint-config) and ts-jest do not support TypeScript 7 yet; revisit when they do.
+      - dependency-name: "typescript"
+        versions: [">=7.0.0"]
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
@@ -37,6 +65,13 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
+    ignore:
+      # Services run on Node 24; types for a newer Node than the runtime hide missing APIs. Move to 24.x, not 26.
+      - dependency-name: "@types/node"
+        versions: [">=25.0.0"]
+      # typescript-eslint (shared eslint-config) and ts-jest do not support TypeScript 7 yet; revisit when they do.
+      - dependency-name: "typescript"
+        versions: [">=7.0.0"]
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
@@ -45,6 +80,13 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
+    ignore:
+      # Services run on Node 24; types for a newer Node than the runtime hide missing APIs. Move to 24.x, not 26.
+      - dependency-name: "@types/node"
+        versions: [">=25.0.0"]
+      # typescript-eslint (shared eslint-config) and ts-jest do not support TypeScript 7 yet; revisit when they do.
+      - dependency-name: "typescript"
+        versions: [">=7.0.0"]
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
@@ -53,6 +95,13 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
+    ignore:
+      # Services run on Node 24; types for a newer Node than the runtime hide missing APIs. Move to 24.x, not 26.
+      - dependency-name: "@types/node"
+        versions: [">=25.0.0"]
+      # typescript-eslint (shared eslint-config) and ts-jest do not support TypeScript 7 yet; revisit when they do.
+      - dependency-name: "typescript"
+        versions: [">=7.0.0"]
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
@@ -61,6 +110,13 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
+    ignore:
+      # Services run on Node 24; types for a newer Node than the runtime hide missing APIs. Move to 24.x, not 26.
+      - dependency-name: "@types/node"
+        versions: [">=25.0.0"]
+      # typescript-eslint (shared eslint-config) and ts-jest do not support TypeScript 7 yet; revisit when they do.
+      - dependency-name: "typescript"
+        versions: [">=7.0.0"]
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
@@ -69,6 +125,13 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
+    ignore:
+      # Services run on Node 24; types for a newer Node than the runtime hide missing APIs. Move to 24.x, not 26.
+      - dependency-name: "@types/node"
+        versions: [">=25.0.0"]
+      # typescript-eslint (shared eslint-config) and ts-jest do not support TypeScript 7 yet; revisit when they do.
+      - dependency-name: "typescript"
+        versions: [">=7.0.0"]
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
