@@ -22,11 +22,11 @@
     "express": "^5.1.0",
     "helmet": "^8.1.0",
     "node-fetch": "^3.3.2",
-    "rate-limiter-flexible": "^11.4.1",
+    "rate-limiter-flexible": "^11.6.1",
     "winston": "^3.18.3"
   },
   "devDependencies": {
-    "eslint": "^10.14.0",
+    "eslint": "^10.15.0",
     "nodemon": "^3.1.10"
   },
   "engines": {
