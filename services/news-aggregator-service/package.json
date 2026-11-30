@@ -46,7 +46,7 @@
   },
   "devDependencies": {
     "@jest/globals": "^30.5.2",
-    "eslint": "^10.14.0",
+    "eslint": "^10.15.0",
     "jest": "^30.5.2",
     "nodemon": "^3.0.1",
     "supertest": "^7.3.2"
