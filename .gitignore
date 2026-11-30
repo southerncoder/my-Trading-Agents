@@ -113,6 +113,8 @@ junit.xml
 # =====================================
 # Results and exports
 results/
+# Source folders that happen to be named results/ are code, not output
+!services/web-frontend/src/components/results/
 exports/
 **/*export*.html
 **/*export*.json

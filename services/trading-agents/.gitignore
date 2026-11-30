@@ -26,6 +26,8 @@ local-test-config.json
 
 # API keys and secrets (in case they slip into config files)
 *secret*
+# Source code that reads Docker secrets at runtime (no values in it)
+!src/utils/docker-secrets.ts
 *key*
 *token*
 *password*
