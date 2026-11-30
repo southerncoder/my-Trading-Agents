@@ -82,12 +82,13 @@ export interface FundamentalsSummary {
 }
 
 /**
- * Every fact from both filers, per concept and unit. Where both report the same period, the period logic already
- * keeps the most recent filing, which is the successor's restated comparative.
+ * Every fact from both filers, per concept and unit. Where both report the same period, the period logic keeps the
+ * most recent filing (the successor's restated comparative); on an equal filing date the first one listed wins, so
+ * the successor's facts go in first.
  */
 export function mergeCompanyFacts(primary: CompanyFactsLike, older: CompanyFactsLike): CompanyFactsLike {
   const facts: NonNullable<CompanyFactsLike['facts']> = {};
-  for (const source of [older, primary]) {
+  for (const source of [primary, older]) {
     for (const [taxonomy, concepts] of Object.entries(source.facts ?? {})) {
       const t = (facts[taxonomy] ??= {});
       for (const [concept, { units }] of Object.entries(concepts)) {

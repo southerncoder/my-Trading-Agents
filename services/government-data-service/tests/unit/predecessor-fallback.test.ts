@@ -21,6 +21,26 @@ function withStubbedSec() {
   return { gov, fetched };
 }
 
+describe('fundamentals when the SEC cannot be reached', () => {
+  const stub = (sec: Record<string, unknown>) => {
+    const gov = new GovFinancialData();
+    (gov as unknown as { sec: unknown }).sec = { getCompanyByTicker: async () => ({ cik_str: 1018724, ticker: 'AMZN', title: 'AMAZON COM INC' }), ...sec };
+    return gov;
+  };
+  const down = async () => { throw new Error('SEC down'); };
+
+  it('throws, so the run is recorded as unreachable, when every fetch after the ticker lookup fails', async () => {
+    const gov = stub({ getCompanyFacts: down, getCompanySubmissions: down });
+    await expect(gov.getFundamentalsSummary('AMZN', '2026-11-27')).rejects.toThrow(/unavailable/i);
+  });
+
+  it('still returns what it has when only one of the two fetches fails', async () => {
+    const gov = stub({ getCompanyFacts: down, getCompanySubmissions: async () => ({ filings: { recent: { form: [], filingDate: [], accessionNumber: [], primaryDocument: [] } } }) });
+    const s = await gov.getFundamentalsSummary('AMZN', '2026-11-27');
+    expect(s?.ticker).toBe('AMZN');
+  });
+});
+
 describe('predecessor filer fallback', () => {
   it("quotes the predecessor's latest 10-K when the successor has filed none yet", async () => {
     const { gov, fetched } = withStubbedSec();

@@ -135,6 +135,9 @@ export class GovFinancialData {
           })
         : Promise.resolve(null),
     ]);
+    // Nothing came back from the SEC at all: fail (the route answers 502) rather than hand the analyst an empty
+    // digest that the run archive would record as delivered. One of the two is enough to report on.
+    if (!facts && !submissions) throw new Error(`SEC data unavailable for ${ticker}`);
     return summarizeFundamentals({
       ticker, cik, name: company.title, asOf,
       facts: facts as unknown as CompanyFactsLike | null,

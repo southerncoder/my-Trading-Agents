@@ -180,6 +180,17 @@ describe('summarizeFundamentals', () => {
     expect(s.digest).toContain('Figures before the reorganization come from the predecessor filer Exxon Mobil Corporation (CIK 34088).');
   });
 
+  it("keeps the successor's figure when both filers report a period on the same filing date", () => {
+    const row = (val: number) => ['2025-01-01', '2025-12-31', val, '2026-02-18', 2025, 'FY', '10-K'] as const;
+    const successor: CompanyFactsLike = { facts: { 'us-gaap': { Revenues: usd([[...row(335)]]) } } };
+    const predecessor: CompanyFactsLike = { facts: { 'us-gaap': { Revenues: usd([[...row(330)]]) } } };
+    const s = summarizeFundamentals({
+      ticker: 'XOM', cik: '2115436', name: 'ExxonMobil Holdings', asOf: '2026-11-27', facts: successor, submissions: null,
+      predecessor: { cik: '34088', name: 'Exxon Mobil Corporation', facts: predecessor },
+    });
+    expect(s.annual.find((p) => p.end === '2025-12-31')?.revenue).toBe(335);
+  });
+
   it('compares a quarter only with the quarter just before it, and a year only with the year before', () => {
     const cf: CompanyFactsLike = {
       facts: {
