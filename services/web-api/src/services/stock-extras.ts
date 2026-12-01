@@ -51,7 +51,26 @@ export interface MatterOut extends Matter {
   sinceFirst?: { from: string; stockPct: number; spyPct?: number }
 }
 
+/** One thing in the agencies' data an investor may not notice, with the reason it matters. */
+export interface AlertFlag {
+  level: 'alert' | 'watch' | 'info'
+  source: string
+  title: string
+  detail: string
+  why: string
+  date?: string
+}
+
+/** What regulators say about the company in the 90 days up to the night shown (government-data /regulatory). */
+export interface Alerts {
+  level: 'alert' | 'watch' | 'none'
+  flags: AlertFlag[]
+  notes: string[]
+}
+
 export interface StockExtras {
+  /** Alerts and watch items with reasons, or null when that source could not be reached. */
+  alerts: Alerts | null
   profile: CompanyProfile | null
   properties: PropertiesSection | null
   prices: Close[]
@@ -101,13 +120,14 @@ export async function loadStockExtras(
   const bars = (t: string) =>
     d.fetchText(`${d.yahooUrl}/api/historical/${encodeURIComponent(t)}?startDate=${start}&endDate=${end}`).then(parseBars)
 
-  const [own, spy, fund, stages, prof, props] = await Promise.allSettled([
+  const [own, spy, fund, stages, prof, props, alertsRes] = await Promise.allSettled([
     bars(ticker),
     bars('SPY'),
     d.fetchText(`${d.governmentDataUrl}/api/company/${encodeURIComponent(ticker)}/fundamentals?asOf=${date}`).then((t) => JSON.parse(t) as Fundamentals),
     d.stagesFor(date),
     d.fetchText(`${d.yahooUrl}/api/quote-summary/${encodeURIComponent(ticker)}?modules=${PROFILE_MODULES}`).then((t) => pickProfile(JSON.parse(t))),
     d.fetchText(`${d.governmentDataUrl}/api/company/${encodeURIComponent(ticker)}/properties?asOf=${date}`).then((t) => JSON.parse(t) as PropertiesSection),
+    d.fetchText(`${d.governmentDataUrl}/api/company/${encodeURIComponent(ticker)}/regulatory?asOf=${date}`).then((t) => JSON.parse(t) as Alerts),
   ])
 
   const prices = own.status === 'fulfilled' ? own.value.filter((b) => b.close > 0).map((b) => ({ date: b.date, close: b.close })) : []
@@ -160,7 +180,10 @@ export async function loadStockExtras(
   })
 
   const properties = props.status === 'fulfilled' && typeof props.value?.text === 'string' ? props.value : null
+  const a = alertsRes.status === 'fulfilled' ? alertsRes.value : null
+  const alerts = a && Array.isArray(a.flags) ? { level: a.level, flags: a.flags, notes: a.notes ?? [] } : null
   return {
+    alerts,
     profile,
     properties,
     prices,

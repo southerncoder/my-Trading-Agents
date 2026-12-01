@@ -40,6 +40,34 @@ describe('loadStockExtras', () => {
     expect(x.regulatory.nightsChecked).toBe(3)
   })
 
+  const alertReport = {
+    level: 'alert',
+    notes: [],
+    flags: [
+      { level: 'alert', source: 'sec-8k', title: '8-K 2026-11-17: financials non-reliance (restatement)', detail: 'Item 4.02', why: 'Published numbers will be restated.', date: '2026-11-17' },
+      { level: 'info', source: 'sec-form4', title: 'Insiders: 3 open-market sales ($40.0M) by 2 insiders', detail: '', why: 'Sales alone say little.' },
+    ],
+  }
+  const withAlerts: ExtrasDeps = {
+    ...deps,
+    fetchText: async (url) => (url.includes('/regulatory') ? JSON.stringify(alertReport) : deps.fetchText(url)),
+  }
+
+  it('carries the alerts with their reasons, asked as of the night shown', async () => {
+    let asked = ''
+    const x = await loadStockExtras({ ...withAlerts, fetchText: async (u) => { if (u.includes('/regulatory')) asked = u; return withAlerts.fetchText(u) } }, 'KO', '2026-11-23', history)
+    expect(asked).toBe('http://g/api/company/KO/regulatory?asOf=2026-11-23')
+    expect(x.alerts?.level).toBe('alert')
+    expect(x.alerts?.flags[0].why).toBe('Published numbers will be restated.')
+    expect(x.alerts?.flags).toHaveLength(2)
+  })
+
+  it('has no alerts, and no error for the rest of the page, when that source is down', async () => {
+    const x = await loadStockExtras(deps, 'KO', '2026-11-23', history)
+    expect(x.alerts).toBeNull()
+    expect(x.fundamentals?.quarterly).toHaveLength(1)
+  })
+
   it('keeps the other parts when one service fails', async () => {
     const x = await loadStockExtras({ ...deps, fetchText: async () => Promise.reject(new Error('down')) }, 'KO', '2026-11-23', history)
     expect(x.prices).toEqual([])
