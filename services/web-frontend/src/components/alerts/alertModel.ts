@@ -1,0 +1,55 @@
+import { z } from 'zod'
+
+/** Things an everyday investor could easily miss, as the web-api reports them. Every flag carries its own plain-English reason. */
+export const alertFlagSchema = z.object({
+  level: z.enum(['alert', 'watch', 'info']),
+  source: z.string(),
+  title: z.string(),
+  detail: z.string(),
+  why: z.string(),
+  date: z.string().nullish(),
+})
+export type AlertFlag = z.infer<typeof alertFlagSchema>
+export type AlertLevel = AlertFlag['level']
+
+export const alertsSchema = z.object({
+  level: z.enum(['alert', 'watch', 'none']),
+  flags: z.array(alertFlagSchema),
+  notes: z.array(z.string()).default([]),
+})
+export type Alerts = z.infer<typeof alertsSchema>
+
+export type AlertBadge = { level: 'alert' | 'watch'; count: number }
+
+const badgeSchema = z.object({ level: z.enum(['alert', 'watch']), count: z.number().int().min(1) })
+
+/** Keeps the well-formed badges from the `/alerts` reply and drops anything else. */
+export function parseAlertBadges(data: unknown): Record<string, AlertBadge> {
+  if (!data || typeof data !== 'object') return {}
+  const out: Record<string, AlertBadge> = {}
+  for (const [ticker, v] of Object.entries(data)) {
+    const r = badgeSchema.safeParse(v)
+    if (r.success) out[ticker] = r.data
+  }
+  return out
+}
+
+/** Words, not just color: "Alert" or "Watch", with a count when there are several. */
+export function badgeLabel(b: AlertBadge): string {
+  const word = b.level === 'alert' ? 'Alert' : 'Watch'
+  return b.count > 1 ? `${word} ×${b.count}` : word
+}
+
+/** The tooltip: what the badge means and what to do about it. */
+export function badgeHint(b: AlertBadge): string {
+  if (b.level === 'alert') {
+    return `${b.count} serious item${b.count === 1 ? '' : 's'} in the last 90 days that an everyday investor could easily miss. Open the stock page to see what each one is and why it matters.`
+  }
+  return `${b.count} item${b.count === 1 ? '' : 's'} in the last 90 days worth a look. Open the stock page to see what each one is and why it matters.`
+}
+
+const ORDER: AlertLevel[] = ['alert', 'watch', 'info']
+
+export function groupFlags(flags: AlertFlag[]): Array<{ level: AlertLevel; flags: AlertFlag[] }> {
+  return ORDER.map((level) => ({ level, flags: flags.filter((f) => f.level === level) })).filter((g) => g.flags.length > 0)
+}

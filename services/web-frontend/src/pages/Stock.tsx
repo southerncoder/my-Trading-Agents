@@ -15,6 +15,7 @@ import { LevelsBar } from '../components/stock/LevelsBar'
 import { CallTimeline } from '../components/stock/CallTimeline'
 import { FinancialsChart } from '../components/stock/FinancialsChart'
 import { RegulatoryWatch } from '../components/stock/RegulatoryWatch'
+import { AlertsPanel } from '../components/alerts/AlertsPanel'
 import { BrandIcon } from '../components/BrandIcon'
 import { CompanyProfile } from '../components/stock/CompanyProfile'
 
@@ -205,6 +206,8 @@ export function Stock() {
       <SocialDesk media={m} loading={media?.ticker !== ticker} ticker={data.ticker} company={short} social={data.stages?.social} date={data.date} />
 
       <ProfessorPanel review={data.review} history={data.history} date={data.date} label={point.label} />
+
+      <AlertsPanel alerts={x?.alerts} loading={xLoading} />
 
       <div style={{ opacity: xLoading && x ? 0.6 : 1 }}>
         <RegulatoryWatch data={x} date={data.date} loading={xLoading} />

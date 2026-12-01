@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { BrandIcon } from './BrandIcon'
 import { useName } from './brandStore'
+import { TickerAlertBadge } from './alerts/AlertBadge'
 
 /**
  * A ticker that opens its stock page, with the company's icon and short name. Clicks don't bubble, so it can sit
@@ -23,6 +24,7 @@ export function TickerLink({ ticker, className = '', style, icon = true, name = 
           {company}
         </span>
       )}
+      <TickerAlertBadge ticker={ticker} />
     </Link>
   )
 }

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { alertsSchema } from '../components/alerts/alertModel'
 import { educationalReviewSchema } from './portfolio'
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api'
@@ -398,6 +399,7 @@ export const stockExtrasSchema = z.object({
     })
     .nullable(),
   fundamentalsError: z.string().nullish(),
+  alerts: alertsSchema.nullish(),
   regulatory: z.object({
     exposure: z.enum(['none', 'watch', 'elevated', 'high']),
     matters: z.array(matterSchema),
