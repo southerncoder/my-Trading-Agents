@@ -66,7 +66,8 @@ export async function fdaRecalls(
     const key = (r.reason_for_recall ?? '').split(/[:;.]/)[0]!.trim();
     if (key) reasons.set(key, (reasons.get(key) ?? 0) + 1);
   }
-  const top = [...reasons.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const topFull = [...reasons.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const top = topFull && topFull.length > 80 ? `${topFull.slice(0, 80).trimEnd()}…` : topFull;
   const n = list.length;
   const text =
     `${n} FDA ${kind} recall${n === 1 ? '' : 's'} in the last 90 days` +

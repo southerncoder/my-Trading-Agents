@@ -17,6 +17,14 @@ describe('fdaRecalls', () => {
     expect(r?.text).toContain('1 Class I');
   });
 
+  it('shortens a very long recall reason', async () => {
+    const long = 'Product contains tartar sauce, resulting in undeclared ingredients including but not limited to mustard and soybean oil and more';
+    const r = await fdaRecalls('fda-food', 'kraft heinz', '2026-11-30', async () => ({ results: [recall('F-1', 'Class II', '20260923', long)] }));
+    const reason = r!.text.split('most common reason: ')[1]!;
+    expect(reason.length).toBeLessThanOrEqual(81);
+    expect(reason.endsWith('…')).toBe(true);
+  });
+
   it('is undefined when the FDA lists none (its API answers 404 for an empty search)', async () => {
     const getJson = async () => {
       throw Object.assign(new Error('Not Found'), { status: 404 });
