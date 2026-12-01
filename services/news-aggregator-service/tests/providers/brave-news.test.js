@@ -24,6 +24,21 @@ describe('BraveNewsProvider', () => {
     });
   });
 
+  describe('enforceRateLimit', () => {
+    test('spaces out requests that arrive at the same moment', async () => {
+      provider.rateLimitDelay = 60;
+      const stamps = [];
+      await Promise.all([0, 1, 2].map(async () => {
+        await provider.enforceRateLimit();
+        stamps.push(Date.now());
+      }));
+      stamps.sort((a, b) => a - b);
+      // Free plan allows 1 request per second: concurrent callers must queue, not wake together.
+      expect(stamps[1] - stamps[0]).toBeGreaterThanOrEqual(55);
+      expect(stamps[2] - stamps[1]).toBeGreaterThanOrEqual(55);
+    });
+  });
+
   describe('isConfigured', () => {
     test('should return false when API key is not set', () => {
       expect(provider.isConfigured()).toBe(false);

@@ -24,8 +24,9 @@ class BraveNewsProvider {
   constructor() {
     this.apiKey = process.env.BRAVE_NEWS_API_KEY;
     this.baseUrl = 'https://api.search.brave.com/res/v1/news/search';
-    this.rateLimitDelay = 1000; // 1 second between requests
+    this.rateLimitDelay = 1100; // free plan: 1 request per second; a little over so timer jitter cannot cross it
     this.lastRequestTime = 0;
+    this.queue = Promise.resolve();
 
     if (!this.apiKey) {
       logger.warn('Brave News API key not configured - provider will be unavailable');
@@ -43,16 +44,21 @@ class BraveNewsProvider {
    * Implement rate limiting
    */
   async enforceRateLimit() {
-    const now = Date.now();
-    const timeSinceLastRequest = now - this.lastRequestTime;
+    // Callers queue behind each other. Without the queue, several requests arriving together all measured the same
+    // gap, woke together and hit the free plan's 1-request-per-second limit (429s).
+    const turn = this.queue.then(async () => {
+      const timeSinceLastRequest = Date.now() - this.lastRequestTime;
 
-    if (timeSinceLastRequest < this.rateLimitDelay) {
-      const waitTime = this.rateLimitDelay - timeSinceLastRequest;
-      logger.debug(`Rate limiting Brave News API request`, { waitTime });
-      await new Promise(resolve => setTimeout(resolve, waitTime));
-    }
+      if (timeSinceLastRequest < this.rateLimitDelay) {
+        const waitTime = this.rateLimitDelay - timeSinceLastRequest;
+        logger.debug(`Rate limiting Brave News API request`, { waitTime });
+        await new Promise(resolve => setTimeout(resolve, waitTime));
+      }
 
-    this.lastRequestTime = Date.now();
+      this.lastRequestTime = Date.now();
+    });
+    this.queue = turn.catch(() => {});
+    return turn;
   }
 
   /**

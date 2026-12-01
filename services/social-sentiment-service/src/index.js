@@ -111,12 +111,17 @@ const rateLimitMiddleware = async (req, res, next) => {
 };
 
 // API key authentication middleware
+let warnedNoApiKey = false;
 const authenticateAPI = (req, res, next) => {
   const apiKey = req.headers['x-api-key'] || req.query.apiKey;
   const expectedKey = process.env.API_KEY;
 
   if (!expectedKey) {
-    logger.warn('API_KEY not configured');
+    // This is a private service on the docker network; say so once, not on every request.
+    if (!warnedNoApiKey) {
+      warnedNoApiKey = true;
+      logger.warn('API_KEY not configured: inbound requests are not authenticated');
+    }
     return next(); // Skip auth if not configured
   }
 
