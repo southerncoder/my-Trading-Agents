@@ -95,15 +95,31 @@ _REG_OK = 'Regulatory flags delivered'
 _REG_FAIL = 'Regulatory flags unavailable'
 
 
+def _log_metadata(line):
+    """The metadata object of a pipeline log line. JSON-mode lines carry their own top-level "level" (the log
+    severity), so the metadata is read from its own key; human-format lines end with ' | {json}'."""
+    start = line.find('{')
+    if start < 0:
+        return {}
+    for candidate in (line[start:], line[line.rfind(' | ') + 3:] if ' | ' in line else ''):
+        try:
+            data = json.loads(candidate)
+        except ValueError:
+            continue
+        if isinstance(data, dict):
+            inner = data.get('metadata') or data.get('meta')
+            return inner if isinstance(inner, dict) else data
+    return {}
+
 def regulatory_status(text):
     """What the regulatory-flags block told the fundamentals analyst, from the pipeline's own log lines:
     {'status': 'delivered', 'level': 'alert'|'watch'|'none', 'flags': n}, or status 'unreachable' (level and flags
     None, so an outage is never read as "nothing flagged"), or None for transcripts made before the pipeline logged it."""
     for line in reversed(text.splitlines()):
         if _REG_OK in line:
-            level = re.search(r'"level":"(\w+)"', line)
-            flags = re.search(r'"flags":(\d+)', line)
-            return {'status': 'delivered', 'level': level.group(1) if level else None, 'flags': int(flags.group(1)) if flags else None}
+            meta = _log_metadata(line)
+            level, flags = meta.get('level'), meta.get('flags')
+            return {'status': 'delivered', 'level': level if isinstance(level, str) else None, 'flags': flags if isinstance(flags, int) else None}
         if _REG_FAIL in line:
             return {'status': 'unreachable', 'level': None, 'flags': None}
     return None

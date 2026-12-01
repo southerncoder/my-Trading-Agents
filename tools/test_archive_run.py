@@ -74,6 +74,10 @@ class RegulatoryStatus(unittest.TestCase):
     def test_records_the_level_and_count_the_analyst_saw(self):
         self.assertEqual(ar.regulatory_status('x\n' + self.ALERT + '\ny'), {'status': 'delivered', 'level': 'alert', 'flags': 3})
 
+    JSON_ALERT = '{"level":"info","message":"Regulatory flags delivered","metadata":{"ticker":"NVDA","asOf":"2026-11-20","level":"alert","flags":3}}'
+
+    def test_json_log_line_reads_the_metadata_level_not_the_log_level(self):
+        self.assertEqual(ar.regulatory_status(self.JSON_ALERT), {'status': 'delivered', 'level': 'alert', 'flags': 3})
     def test_quiet_company(self):
         self.assertEqual(ar.regulatory_status(self.QUIET), {'status': 'delivered', 'level': 'none', 'flags': 0})
 
