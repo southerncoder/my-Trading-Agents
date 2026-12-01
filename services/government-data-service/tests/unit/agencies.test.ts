@@ -124,6 +124,16 @@ describe('nhtsaRecalls', () => {
     expect(r?.why).toMatch(/fire|injur|crash/i);
   });
 
+  it('asks for a model without NHTSA\'s "(ALL VARIANTS)" suffix, which its recall endpoint rejects', async () => {
+    const asked: string[] = [];
+    const getJson = async (url: string) => {
+      if (url.includes('/products/vehicle/models')) return { results: [{ model: 'MODEL 3 (ALL VARIANTS)' }] };
+      asked.push(decodeURIComponent(/model=([^&]+)/.exec(url)![1]!));
+      return { results: [] };
+    };
+    await nhtsaRecalls(['tesla'], '2026-11-30', getJson);
+    expect(new Set(asked)).toEqual(new Set(['MODEL 3']));
+  });
   it('is undefined when nothing was recalled in the window', async () => {
     expect(await nhtsaRecalls(['tesla'], '2026-11-30', feed({ 'MODEL 3': [rec('24V2', '01/01/2026')] }))).toBeUndefined();
     expect(await nhtsaRecalls([], '2026-11-30', feed({}))).toBeUndefined();

@@ -175,7 +175,8 @@ export async function nhtsaRecalls(makes: string[], asOf: string, getJson: GetJs
   for (const make of makes) {
     for (const y of years) {
       const models = ((await get(`https://api.nhtsa.gov/products/vehicle/models?modelYear=${y}&make=${encodeURIComponent(make)}&issueType=r`)).results ?? []) as Array<{ model?: string }>;
-      for (const model of new Set(models.map((m) => m.model).filter((m): m is string => !!m))) {
+      // NHTSA lists some models as "MODEL 3 (ALL VARIANTS)" but its recall endpoint rejects that spelling.
+      for (const model of new Set(models.map((m) => m.model?.replace(/\s*\(all variants\)\s*$/i, '')).filter((m): m is string => !!m))) {
         jobs.push(`https://api.nhtsa.gov/recalls/recallsByVehicle?make=${encodeURIComponent(make)}&model=${encodeURIComponent(model)}&modelYear=${y}`);
       }
     }
