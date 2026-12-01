@@ -270,8 +270,8 @@ router.get('/alerts', async (req, res) => {
   const wanted = typeof req.query.date === 'string' ? req.query.date : undefined
   if (wanted !== undefined && !isRealDate(wanted)) return fail(res, 400, 'Date must be YYYY-MM-DD')
   try {
-    const data = await loadAlertBadges({ governmentDataUrl: governmentDataUrl(), fetchText }, tickers, wanted ?? new Date().toISOString().slice(0, 10))
-    return res.json({ success: true, data })
+    const { badges, unavailable } = await loadAlertBadges({ governmentDataUrl: governmentDataUrl(), fetchText }, tickers, wanted ?? new Date().toISOString().slice(0, 10))
+    return res.json({ success: true, data: badges, unavailable })
   } catch {
     return fail(res, 500, 'Failed to build the alert badges')
   }

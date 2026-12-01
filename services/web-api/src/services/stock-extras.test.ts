@@ -68,6 +68,18 @@ describe('loadStockExtras', () => {
     expect(x.fundamentals?.quarterly).toHaveLength(1)
   })
 
+  it('does not let a slow regulatory lookup hold up the charts and financials', async () => {
+    const slow: ExtrasDeps = {
+      ...deps,
+      alertsTimeoutMs: 20,
+      fetchText: (u) => (u.includes('/regulatory') ? new Promise<string>(() => {}) : deps.fetchText(u)),
+    }
+    const started = Date.now()
+    const x = await loadStockExtras(slow, 'KO', '2026-11-23', history)
+    expect(Date.now() - started).toBeLessThan(1000)
+    expect(x.alerts).toBeNull()
+    expect(x.fundamentals?.quarterly).toHaveLength(1)
+  })
   it('keeps the other parts when one service fails', async () => {
     const x = await loadStockExtras({ ...deps, fetchText: async () => Promise.reject(new Error('down')) }, 'KO', '2026-11-23', history)
     expect(x.prices).toEqual([])
