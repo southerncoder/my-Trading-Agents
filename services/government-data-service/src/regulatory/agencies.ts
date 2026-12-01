@@ -61,7 +61,11 @@ export async function fdaRecalls(
   const url = `https://api.fda.gov/${kind}/enforcement.json?search=${encodeURIComponent(search)}&limit=100&sort=report_date:desc`;
   let rows: FdaRow[];
   try {
-    rows = ((await getJson(url)).results ?? []) as FdaRow[];
+    const body = await getJson(url);
+    rows = (body.results ?? []) as FdaRow[];
+    // Only the newest 100 rows come back. If more match, an older Class I recall could be missing, so this is not a complete answer.
+    const total = body.meta?.results?.total;
+    if (typeof total === 'number' && total > rows.length) throw new Error(`FDA results truncated: ${rows.length} of ${total}`);
   } catch (error) {
     if ((error as { status?: number }).status === 404) return undefined; // the API's way of saying "no matches"
     throw error;

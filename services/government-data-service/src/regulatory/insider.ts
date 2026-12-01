@@ -97,3 +97,23 @@ export function summarizeInsiders(docs: ParsedForm4[]): InsiderSummary | undefin
   ].filter(Boolean);
   return { buys, sells, buyValue, sellValue, insiders: who.size, text: `${parts.join(', ')} by ${plural(who.size, 'insider')}` };
 }
+
+/** The most Form 4s read per company; a company with more is reported as incomplete rather than quiet. */
+export const FORM4_CAP = 25;
+
+/**
+ * Reads up to FORM4_CAP filings. `complete` is false when any filing could not be read or when more
+ * filings exist than the cap, so the caller can say so instead of presenting a partial check as all-clear.
+ */
+export async function readForm4s(urls: string[], read: (url: string) => Promise<string>): Promise<{ docs: ParsedForm4[]; complete: boolean }> {
+  const docs: ParsedForm4[] = [];
+  let complete = urls.length <= FORM4_CAP;
+  for (const url of urls.slice(0, FORM4_CAP)) {
+    try {
+      docs.push(parseForm4(await read(url)));
+    } catch {
+      complete = false;
+    }
+  }
+  return { docs, complete };
+}

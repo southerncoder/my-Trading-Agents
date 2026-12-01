@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { form4Urls, parseForm4, summarizeInsiders } from '../../src/regulatory/insider';
+import { FORM4_CAP, form4Urls, parseForm4, readForm4s, summarizeInsiders } from '../../src/regulatory/insider';
 
 describe('form4Urls', () => {
   const recent = {
@@ -86,5 +86,29 @@ describe('summarizeInsiders', () => {
   it('is undefined when nothing was bought or sold on the open market', () => {
     expect(summarizeInsiders([doc('A', 'CEO', [['2026-11-10', 'A', 9000, 0, 'A']])])).toBeUndefined();
     expect(summarizeInsiders([])).toBeUndefined();
+  });
+});
+
+describe('readForm4s', () => {
+  const xml = '<ownershipDocument></ownershipDocument>';
+  it('is complete when every filing was read', async () => {
+    const r = await readForm4s(['a', 'b'], async () => xml);
+    expect(r.docs).toHaveLength(2);
+    expect(r.complete).toBe(true);
+  });
+  it('is incomplete when a filing cannot be read, so it is never reported as a clean check', async () => {
+    const r = await readForm4s(['a', 'b'], async (u) => {
+      if (u === 'b') throw new Error('boom');
+      return xml;
+    });
+    expect(r.docs).toHaveLength(1);
+    expect(r.complete).toBe(false);
+  });
+  it('is incomplete when more filings exist than the cap, and reads only the cap', async () => {
+    const urls = Array.from({ length: FORM4_CAP + 1 }, (_, i) => `u${i}`);
+    let reads = 0;
+    const r = await readForm4s(urls, async () => (reads++, xml));
+    expect(reads).toBe(FORM4_CAP);
+    expect(r.complete).toBe(false);
   });
 });

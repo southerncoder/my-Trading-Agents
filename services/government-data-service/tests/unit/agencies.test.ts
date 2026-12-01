@@ -91,3 +91,10 @@ describe('cfpbComplaints', () => {
     expect(await cfpbComplaints('nobody', '2026-11-30', async () => page(0))).toBeUndefined();
   });
 });
+
+describe('fdaRecalls truncation', () => {
+  it('refuses to report when the FDA has more matches than it returned, instead of risking a false "none Class I"', async () => {
+    const getJson = async () => ({ meta: { results: { total: 250 } }, results: [recall('D-1', 'Class II', '20261028')] });
+    await expect(fdaRecalls('fda-drug', 'pfizer', '2026-11-30', getJson)).rejects.toThrow(/truncat/i);
+  });
+});

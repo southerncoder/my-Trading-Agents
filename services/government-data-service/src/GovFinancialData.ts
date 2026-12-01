@@ -14,7 +14,7 @@ import {
 import { logger } from './utils/logger.js';
 import { summarizeFundamentals, type CompanyFactsLike, type FundamentalsSummary, type SubmissionsLike } from './fundamentals.js';
 import { predecessorOf } from './predecessors.js';
-import { form4Urls, parseForm4, summarizeInsiders, type InsiderSummary, type ParsedForm4 } from './regulatory/insider.js';
+import { FORM4_CAP, form4Urls, readForm4s, summarizeInsiders, type InsiderSummary } from './regulatory/insider.js';
 import { cfpbComplaints, fdaRecalls, type RegulatoryFinding } from './regulatory/agencies.js';
 import { flaggedEightKs, regulatoryFlags, regulatoryText, type Flag } from './regulatory/block.js';
 import { searchName, sourcesFor, type RegulatorySource } from './regulatory/routing.js';
@@ -58,7 +58,7 @@ export class GovFinancialData {
   /** Item 2 text per 10-K URL: a filed document never changes. */
   private propertiesCache = new Map<string, PropertiesSection | null>();
   private regulatoryCache = new Map<string, { at: number; data: RegulatoryReport }>();
-  private insiderCache = new Map<string, { at: number; data: { ticker: string; asOf: string; filingsRead: number; summary?: InsiderSummary } }>();
+  private insiderCache = new Map<string, { at: number; data: { ticker: string; asOf: string; filingsRead: number; complete: boolean; summary?: InsiderSummary } }>();
   public sec: SECClient;
   public fred?: FREDClient;
   public bls: BLSClient;
@@ -197,7 +197,7 @@ export class GovFinancialData {
    * Open-market insider buying and selling in the 90 days up to `asOf`, from Form 4 filings (at most 25 read).
    * `summary` is undefined when nobody bought or sold on the open market; null when the company is unknown.
    */
-  async getInsiderActivity(ticker: string, asOf: string): Promise<{ ticker: string; asOf: string; filingsRead: number; summary?: InsiderSummary } | null> {
+  async getInsiderActivity(ticker: string, asOf: string): Promise<{ ticker: string; asOf: string; filingsRead: number; complete: boolean; summary?: InsiderSummary } | null> {
     const key = `${ticker}|${asOf}`;
     const hit = this.insiderCache.get(key);
     if (hit && Date.now() - hit.at < MACRO_TTL_MS) return hit.data;
@@ -205,17 +205,13 @@ export class GovFinancialData {
     if (!company) return null;
     const cik = String(company.cik_str);
     const sub = (await this.sec.getCompanySubmissions(cik)) as { filings?: { recent?: RecentFilingsLike } } | null;
-    const urls = form4Urls(cik, sub?.filings?.recent, asOf, 90, 25);
-    const docs: ParsedForm4[] = [];
-    for (const url of urls) {
-      try {
-        docs.push(parseForm4(await this.sec.getArchiveText(url)));
-      } catch (error) {
-        logger.warn(`Form 4 unreadable for ${ticker}`, { error });
-      }
-    }
+    // One more than the cap, so a company with more filings than we read is reported as incomplete.
+    const urls = form4Urls(cik, sub?.filings?.recent, asOf, 90, FORM4_CAP + 1);
+    const { docs, complete } = await readForm4s(urls, (u) => this.sec.getArchiveText(u));
+    if (!complete) logger.warn(`Form 4 coverage incomplete for ${ticker}`, { read: docs.length, found: urls.length });
     const summary = summarizeInsiders(docs);
-    const data = { ticker, asOf, filingsRead: docs.length, ...(summary ? { summary } : {}) };
+    const data = { ticker, asOf, filingsRead: docs.length, complete, ...(summary ? { summary } : {}) };
+    if (!complete) return data; // never cache a partial check as if it were the whole answer
     this.insiderCache.set(key, { at: Date.now(), data });
     while (this.insiderCache.size > 200) this.insiderCache.delete(this.insiderCache.keys().next().value as string);
     return data;
@@ -248,7 +244,11 @@ export class GovFinancialData {
       if (r.status === 'rejected') {
         notes.push(`${label[i]} unavailable`);
         logger.warn(`Regulatory source ${label[i]} failed for ${ticker}`, { error: r.reason });
-      } else if (i === 0) insider = (r.value as Awaited<ReturnType<GovFinancialData['getInsiderActivity']>>)?.summary;
+      } else if (i === 0) {
+        const ia = r.value as Awaited<ReturnType<GovFinancialData['getInsiderActivity']>>;
+        insider = ia?.summary;
+        if (ia && !ia.complete) notes.push('insiders incomplete');
+      }
       else if (r.value) findings.push(r.value as RegulatoryFinding);
     });
     const eightKs = flaggedEightKs(sub?.filings?.recent, asOf, 90);
