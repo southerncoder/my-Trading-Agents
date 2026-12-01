@@ -283,6 +283,22 @@ app.get('/api/company/:ticker/fundamentals', async (req, res) => {
   }
 });
 
+// Open-market insider buying/selling (Form 4) in the 90 days up to asOf; `summary` is absent when there was none.
+app.get('/api/company/:ticker/insiders', async (req, res) => {
+  const ticker = String(req.params.ticker).toUpperCase();
+  const asOf = typeof req.query.asOf === 'string' ? req.query.asOf : new Date().toISOString().slice(0, 10);
+  if (!/^[A-Z][A-Z0-9.-]{0,9}$/.test(ticker)) return res.status(400).json({ error: 'Invalid ticker' });
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(asOf) || Number.isNaN(Date.parse(asOf))) return res.status(400).json({ error: 'asOf must be YYYY-MM-DD' });
+  try {
+    const out = await govData.getInsiderActivity(ticker, asOf);
+    if (!out) return res.status(404).json({ error: `No SEC filer found for ${ticker}` });
+    return res.json(out);
+  } catch (error) {
+    logger.error('Insider activity failed', { error, ticker });
+    return res.status(502).json({ error: 'SEC data unavailable' });
+  }
+});
+
 // Item 2 (Properties) of the latest 10-K by asOf: plants, offices, data centers and other assets, quoted.
 app.get('/api/company/:ticker/properties', async (req, res) => {
   const ticker = String(req.params.ticker).toUpperCase();

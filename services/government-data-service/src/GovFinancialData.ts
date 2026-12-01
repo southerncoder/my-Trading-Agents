@@ -14,6 +14,7 @@ import {
 import { logger } from './utils/logger.js';
 import { summarizeFundamentals, type CompanyFactsLike, type FundamentalsSummary, type SubmissionsLike } from './fundamentals.js';
 import { predecessorOf } from './predecessors.js';
+import { form4Urls, parseForm4, summarizeInsiders, type InsiderSummary, type ParsedForm4 } from './regulatory/insider.js';
 import { extractProperties, htmlToText, latestAnnualReport, type PropertiesSection, type RecentFilingsLike } from './properties.js';
 import { BLS_SERIES, FRED_SERIES, blsAsOf, blsIndicators, fredIndicators, macroDigest, usDate, type BlsSeriesLike, type FredObs, type MacroIndicator } from './macro.js';
 
@@ -33,6 +34,7 @@ export class GovFinancialData {
   private macroCache = new Map<string, { at: number; data: MacroSummary }>();
   /** Item 2 text per 10-K URL: a filed document never changes. */
   private propertiesCache = new Map<string, PropertiesSection | null>();
+  private insiderCache = new Map<string, { at: number; data: { ticker: string; asOf: string; filingsRead: number; summary?: InsiderSummary } }>();
   public sec: SECClient;
   public fred?: FREDClient;
   public bls: BLSClient;
@@ -165,6 +167,34 @@ export class GovFinancialData {
     this.propertiesCache.set(report.url, out);
     while (this.propertiesCache.size > 200) this.propertiesCache.delete(this.propertiesCache.keys().next().value as string);
     return out;
+  }
+
+  /**
+   * Open-market insider buying and selling in the 90 days up to `asOf`, from Form 4 filings (at most 25 read).
+   * `summary` is undefined when nobody bought or sold on the open market; null when the company is unknown.
+   */
+  async getInsiderActivity(ticker: string, asOf: string): Promise<{ ticker: string; asOf: string; filingsRead: number; summary?: InsiderSummary } | null> {
+    const key = `${ticker}|${asOf}`;
+    const hit = this.insiderCache.get(key);
+    if (hit && Date.now() - hit.at < MACRO_TTL_MS) return hit.data;
+    const company = await this.sec.getCompanyByTicker(ticker);
+    if (!company) return null;
+    const cik = String(company.cik_str);
+    const sub = (await this.sec.getCompanySubmissions(cik)) as { filings?: { recent?: RecentFilingsLike } } | null;
+    const urls = form4Urls(cik, sub?.filings?.recent, asOf, 90, 25);
+    const docs: ParsedForm4[] = [];
+    for (const url of urls) {
+      try {
+        docs.push(parseForm4(await this.sec.getArchiveText(url)));
+      } catch (error) {
+        logger.warn(`Form 4 unreadable for ${ticker}`, { error });
+      }
+    }
+    const summary = summarizeInsiders(docs);
+    const data = { ticker, asOf, filingsRead: docs.length, ...(summary ? { summary } : {}) };
+    this.insiderCache.set(key, { at: Date.now(), data });
+    while (this.insiderCache.size > 200) this.insiderCache.delete(this.insiderCache.keys().next().value as string);
+    return data;
   }
 
   /**
