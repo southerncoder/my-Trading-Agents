@@ -1,3 +1,4 @@
+import { describeItems } from './eightk-items.js';
 import { filingUrl } from './properties.js';
 /**
  * Compact, point-in-time fundamentals from SEC EDGAR data (company facts XBRL + submissions).
@@ -310,7 +311,11 @@ export function digest(s: Omit<FundamentalsSummary, 'digest'>): string {
     );
   } else lines.push('Balance sheet: not available in XBRL filings.');
   if (s.recentFilings.length) {
-    lines.push(`Recent filings: ${s.recentFilings.map((f) => `${f.form} ${f.filed}`).join(', ')}.`);
+    const one = (f: FundamentalsSummary['recentFilings'][number]) => {
+      const what = f.form === '8-K' ? describeItems(f.items) : '';
+      return `${f.form} ${f.filed}${what ? ` (${what})` : ''}`;
+    };
+    lines.push(`Recent filings: ${s.recentFilings.map(one).join(', ')}.`);
   }
   return lines.join('\n');
 }
