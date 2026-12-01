@@ -15,6 +15,27 @@ import { logger } from './utils/logger.js';
 import { summarizeFundamentals, type CompanyFactsLike, type FundamentalsSummary, type SubmissionsLike } from './fundamentals.js';
 import { predecessorOf } from './predecessors.js';
 import { form4Urls, parseForm4, summarizeInsiders, type InsiderSummary, type ParsedForm4 } from './regulatory/insider.js';
+import { cfpbComplaints, fdaRecalls, type RegulatoryFinding } from './regulatory/agencies.js';
+import { flaggedEightKs, regulatoryBlock, type FlaggedEightK } from './regulatory/block.js';
+import { searchName, sourcesFor, type RegulatorySource } from './regulatory/routing.js';
+
+export interface RegulatoryReport {
+  ticker: string;
+  asOf: string;
+  sic?: string | undefined;
+  sources: RegulatorySource[];
+  eightKs: FlaggedEightK[];
+  findings: RegulatoryFinding[];
+  insider?: InsiderSummary;
+  flagged: boolean;
+  /** The block for the analyst prompt; absent when nothing happened. */
+  text?: string;
+  /** Sources that could not be reached this time. */
+  notes: string[];
+}
+
+/** FDA allows 1000 requests a day without a key; one answer per company per half day is plenty. */
+const REGULATORY_TTL_MS = 12 * 60 * 60 * 1000;
 import { extractProperties, htmlToText, latestAnnualReport, type PropertiesSection, type RecentFilingsLike } from './properties.js';
 import { BLS_SERIES, FRED_SERIES, blsAsOf, blsIndicators, fredIndicators, macroDigest, usDate, type BlsSeriesLike, type FredObs, type MacroIndicator } from './macro.js';
 
@@ -34,6 +55,7 @@ export class GovFinancialData {
   private macroCache = new Map<string, { at: number; data: MacroSummary }>();
   /** Item 2 text per 10-K URL: a filed document never changes. */
   private propertiesCache = new Map<string, PropertiesSection | null>();
+  private regulatoryCache = new Map<string, { at: number; data: RegulatoryReport }>();
   private insiderCache = new Map<string, { at: number; data: { ticker: string; asOf: string; filingsRead: number; summary?: InsiderSummary } }>();
   public sec: SECClient;
   public fred?: FREDClient;
@@ -194,6 +216,50 @@ export class GovFinancialData {
     const data = { ticker, asOf, filingsRead: docs.length, ...(summary ? { summary } : {}) };
     this.insiderCache.set(key, { at: Date.now(), data });
     while (this.insiderCache.size > 200) this.insiderCache.delete(this.insiderCache.keys().next().value as string);
+    return data;
+  }
+
+  /**
+   * Everything regulators say about the company in the 90 days up to `asOf`: flagged 8-K items, insider
+   * trading, and FDA recalls or CFPB complaints where the company's industry makes them relevant.
+   * `text` is absent when nothing happened. A source that fails is listed in `notes`, not fatal.
+   */
+  async getRegulatory(ticker: string, asOf: string): Promise<RegulatoryReport | null> {
+    const key = `${ticker}|${asOf}`;
+    const hit = this.regulatoryCache.get(key);
+    if (hit && Date.now() - hit.at < REGULATORY_TTL_MS) return hit.data;
+    const company = await this.sec.getCompanyByTicker(ticker);
+    if (!company) return null;
+    const cik = String(company.cik_str);
+    const sub = (await this.sec.getCompanySubmissions(cik)) as { sic?: string; filings?: { recent?: RecentFilingsLike & { form?: string[]; filingDate?: string[]; items?: string[] } } } | null;
+    const notes: string[] = [];
+    const name = searchName(company.title);
+    const sources = sourcesFor(sub?.sic);
+    const settled = await Promise.allSettled([
+      this.getInsiderActivity(ticker, asOf),
+      ...sources.map((s) => (s === 'cfpb' ? cfpbComplaints(name, asOf) : fdaRecalls(s, name, asOf))),
+    ]);
+    const label = ['insiders', ...sources];
+    const findings: RegulatoryFinding[] = [];
+    let insider: InsiderSummary | undefined;
+    settled.forEach((r, i) => {
+      if (r.status === 'rejected') {
+        notes.push(`${label[i]} unavailable`);
+        logger.warn(`Regulatory source ${label[i]} failed for ${ticker}`, { error: r.reason });
+      } else if (i === 0) insider = (r.value as Awaited<ReturnType<GovFinancialData['getInsiderActivity']>>)?.summary;
+      else if (r.value) findings.push(r.value as RegulatoryFinding);
+    });
+    const eightKs = flaggedEightKs(sub?.filings?.recent, asOf, 90);
+    const block = regulatoryBlock({ eightKs, ...(insider ? { insider } : {}), findings });
+    const data: RegulatoryReport = {
+      ticker, asOf, sic: sub?.sic, sources, eightKs, findings, ...(insider ? { insider } : {}),
+      flagged: block?.flagged ?? false, ...(block ? { text: block.text } : {}), notes,
+    };
+    // Cache only a complete answer, so a failed source is retried on the next call.
+    if (!notes.length) {
+      this.regulatoryCache.set(key, { at: Date.now(), data });
+      while (this.regulatoryCache.size > 200) this.regulatoryCache.delete(this.regulatoryCache.keys().next().value as string);
+    }
     return data;
   }
 
