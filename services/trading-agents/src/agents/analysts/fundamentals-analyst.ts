@@ -5,6 +5,7 @@ import { AbstractAgent } from '../base/index';
 import { VERDICT_LINE } from '../base/evidence';
 import { fetchToolData, fetchError, compactFundamentals } from '../base/tool-data';
 import { secFundamentalsBlock } from '../base/sec-fundamentals';
+import { regulatoryFlagsBlock } from '../base/regulatory-flags';
 import { vendorFundamentalsBlock } from '../base/vendor-blocks';
 import { AgentState } from '../../types/agent-states';
 import { createLogger } from '../../utils/enhanced-logger';
@@ -62,12 +63,16 @@ export class FundamentalsAnalyst extends AbstractAgent {
       }
       // Official figures from SEC filings, point-in-time to the trade date; a note instead when unavailable.
       // Analyst consensus, earnings record and insider trades (Finnhub) and a valuation overview (Alpha Vantage).
-      const [secBlock, vendorBlock] = await Promise.all([
+      // Regulatory flags (8-K events, insider trading, FDA recalls, CFPB complaints) come with the reason each matters.
+      const [secBlock, vendorBlock, regulatoryBlock] = await Promise.all([
         secFundamentalsBlock(state.company_of_interest, state.trade_date),
         vendorFundamentalsBlock(state.company_of_interest, state.trade_date),
+        regulatoryFlagsBlock(state.company_of_interest, state.trade_date),
       ]);
       const baseRequest = this.createAnalysisRequest(state);
-      const humanMessage = new HumanMessage(baseRequest.content.toString() + '\n\n' + dataBlock + '\n\n' + secBlock + '\n\n' + vendorBlock);
+      const humanMessage = new HumanMessage(
+        [baseRequest.content.toString(), dataBlock, secBlock, regulatoryBlock, vendorBlock].filter(Boolean).join('\n\n'),
+      );
       
       this.logger.debug('process', 'Prepared LLM messages for fundamentals analysis', {
         systemPromptLength: systemPrompt.length,

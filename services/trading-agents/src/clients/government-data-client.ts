@@ -16,6 +16,26 @@ export interface CompanyProfile {
   financialFacts: any;
 }
 
+/** One thing a regulator's data says that an investor may not notice, with the reason it matters. */
+export interface RegulatoryFlag {
+  level: 'alert' | 'watch' | 'info';
+  source: string;
+  title: string;
+  detail: string;
+  why: string;
+  date?: string;
+}
+
+export interface RegulatorySummary {
+  /** The most serious level among alert/watch flags; what a badge shows. */
+  level: 'alert' | 'watch' | 'none';
+  flags: RegulatoryFlag[];
+  /** Analyst-prompt block with the reasons; absent when nothing to alert or watch. */
+  text?: string;
+  /** Sources that could not be reached this time. */
+  notes: string[];
+}
+
 /** Compact point-in-time fundamentals from SEC filings (government-data /api/company/:ticker/fundamentals). */
 export interface FundamentalsSummary {
   ticker: string;
@@ -89,6 +109,15 @@ export class GovernmentDataClient {
    */
   async getFundamentalsSummary(ticker: string, asOf: string): Promise<FundamentalsSummary> {
     const response = await this.client.get(`/api/company/${encodeURIComponent(ticker)}/fundamentals`, { params: { asOf } });
+    return response.data;
+  }
+
+  /**
+   * What regulators say about the company in the 90 days up to `asOf`: flagged 8-K items, insider trading, FDA
+   * recalls, CFPB complaints. `text` (with the reasons) is absent when there is nothing to alert or watch.
+   */
+  async getRegulatory(ticker: string, asOf: string): Promise<RegulatorySummary> {
+    const response = await this.client.get(`/api/company/${encodeURIComponent(ticker)}/regulatory`, { params: { asOf } });
     return response.data;
   }
 
