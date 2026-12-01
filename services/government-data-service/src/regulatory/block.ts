@@ -1,7 +1,7 @@
 import { eightKItem, type FlagLevel } from '../eightk-items.js';
 import type { RegulatoryFinding } from './agencies.js';
 import type { InsiderSummary } from './insider.js';
-import { WHY_OFFICER_EXIT, type OfficerExit } from './officer-change';
+import { WHY_OFFICER_EXIT, type OfficerExit } from './officer-change.js';
 
 /** Open-market sales smaller than this are routine diversification, not worth mentioning. */
 const NOTABLE_SELL_USD = 25e6;

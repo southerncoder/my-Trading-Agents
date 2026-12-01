@@ -39,7 +39,7 @@ export interface RegulatoryReport {
 const REGULATORY_TTL_MS = 12 * 60 * 60 * 1000;
 import { extractProperties, htmlToText, latestAnnualReport, type PropertiesSection, type RecentFilingsLike } from './properties.js';
 import { BLS_SERIES, FRED_SERIES, blsAsOf, blsIndicators, fredIndicators, macroDigest, usDate, type BlsSeriesLike, type FredObs, type MacroIndicator } from './macro.js';
-import { item502Text, officerChangeUrls, seniorDeparture, type OfficerExit } from './regulatory/officer-change';
+import { item502Text, officerChangeUrls, seniorDeparture, type OfficerExit } from './regulatory/officer-change.js';
 
 export interface MacroSummary {
   asOf: string;
