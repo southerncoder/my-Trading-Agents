@@ -52,7 +52,7 @@ interface RecentLike {
 
 /**
  * Raw-XML URLs of the Form 4s filed in the `windowDays` up to `asOf`, newest first, at most `max`.
- * EDGAR's primaryDocument points at a rendered page (xsl…/file.xml); the data is the same name without the folder.
+ * EDGAR's primaryDocument points at a rendered page (xslâ€¦/file.xml); the data is the same name without the folder.
  */
 export function form4Urls(cik: string, recent: RecentLike | undefined, asOf: string, windowDays: number, max: number): string[] {
   if (!recent?.form || !recent.filingDate || !recent.accessionNumber || !recent.primaryDocument) return [];
@@ -99,21 +99,27 @@ export function summarizeInsiders(docs: ParsedForm4[]): InsiderSummary | undefin
 }
 
 /** The most Form 4s read per company; a company with more is reported as incomplete rather than quiet. */
-export const FORM4_CAP = 25;
+export const FORM4_CAP = 60;
+const FORM4_AT_ONCE = 4;
 
 /**
- * Reads up to FORM4_CAP filings. `complete` is false when any filing could not be read or when more
+ * Reads up to FORM4_CAP filings, a few at a time. `complete` is false when any filing could not be read or when more
  * filings exist than the cap, so the caller can say so instead of presenting a partial check as all-clear.
  */
 export async function readForm4s(urls: string[], read: (url: string) => Promise<string>): Promise<{ docs: ParsedForm4[]; complete: boolean }> {
-  const docs: ParsedForm4[] = [];
-  let complete = urls.length <= FORM4_CAP;
-  for (const url of urls.slice(0, FORM4_CAP)) {
-    try {
-      docs.push(parseForm4(await read(url)));
-    } catch {
-      complete = false;
+  const wanted = urls.slice(0, FORM4_CAP);
+  const results: Array<ParsedForm4 | undefined> = new Array(wanted.length).fill(undefined);
+  let next = 0;
+  const worker = async () => {
+    for (let i = next++; i < wanted.length; i = next++) {
+      try {
+        results[i] = parseForm4(await read(wanted[i]!));
+      } catch {
+        // left undefined: counted as incomplete below
+      }
     }
-  }
-  return { docs, complete };
+  };
+  await Promise.all(Array.from({ length: Math.min(FORM4_AT_ONCE, wanted.length) }, worker));
+  const docs = results.filter((d): d is ParsedForm4 => d !== undefined);
+  return { docs, complete: urls.length <= FORM4_CAP && docs.length === wanted.length };
 }
