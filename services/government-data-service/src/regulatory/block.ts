@@ -1,6 +1,7 @@
 import { eightKItem, type FlagLevel } from '../eightk-items.js';
 import type { RegulatoryFinding } from './agencies.js';
 import type { InsiderSummary } from './insider.js';
+import { WHY_OFFICER_EXIT, type OfficerExit } from './officer-change';
 
 /** Open-market sales smaller than this are routine diversification, not worth mentioning. */
 const NOTABLE_SELL_USD = 25e6;
@@ -52,13 +53,14 @@ export function flaggedEightKs(recent: RecentLike | undefined, asOf: string, win
 const RANK: Record<FlagLevel, number> = { alert: 0, watch: 1, info: 2 };
 
 /** Every flag for a company, most serious first. Information-level flags are kept for the stock page. */
-export function regulatoryFlags(a: { eightKs: FlaggedEightK[]; insider?: InsiderSummary; findings: RegulatoryFinding[] }): Flag[] {
+export function regulatoryFlags(a: { eightKs: FlaggedEightK[]; insider?: InsiderSummary; findings: RegulatoryFinding[]; officers?: OfficerExit[] }): Flag[] {
   const flags: Flag[] = [];
   for (const e of a.eightKs) {
     const item = eightKItem(e.code);
     if (!item?.why) continue;
     flags.push({ level: item.level, source: 'sec-8k', title: `8-K ${e.filed}: ${item.label}`, detail: `Item ${e.code}`, why: item.why, date: e.filed });
   }
+  for (const o of a.officers ?? []) flags.push({ level: 'watch', source: 'sec-8k', title: `8-K ${o.filed}: ${o.role} leaving`, detail: 'Item 5.02', why: WHY_OFFICER_EXIT, date: o.filed });
   for (const f of a.findings) flags.push({ level: f.level, source: f.source, title: f.text, detail: '', why: f.why });
   const ins = a.insider;
   if (ins && ins.buys > 0) flags.push({ level: 'watch', source: 'sec-form4', title: `Insiders: ${ins.text}`, detail: '', why: WHY_INSIDER_BUY });

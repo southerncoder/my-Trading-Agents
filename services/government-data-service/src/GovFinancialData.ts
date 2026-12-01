@@ -39,6 +39,7 @@ export interface RegulatoryReport {
 const REGULATORY_TTL_MS = 12 * 60 * 60 * 1000;
 import { extractProperties, htmlToText, latestAnnualReport, type PropertiesSection, type RecentFilingsLike } from './properties.js';
 import { BLS_SERIES, FRED_SERIES, blsAsOf, blsIndicators, fredIndicators, macroDigest, usDate, type BlsSeriesLike, type FredObs, type MacroIndicator } from './macro.js';
+import { item502Text, officerChangeUrls, seniorDeparture, type OfficerExit } from './regulatory/officer-change';
 
 export interface MacroSummary {
   asOf: string;
@@ -251,7 +252,18 @@ export class GovFinancialData {
       else if (r.value) findings.push(r.value as RegulatoryFinding);
     });
     const eightKs = flaggedEightKs(sub?.filings?.recent, asOf, 90);
-    const flags = regulatoryFlags({ eightKs, ...(insider ? { insider } : {}), findings });
+    const officers: OfficerExit[] = [];
+    for (const f of officerChangeUrls(cik, sub?.filings?.recent, asOf, 90, 4)) {
+      try {
+        const role = seniorDeparture(item502Text(await this.sec.getArchiveText(f.url)) ?? "");
+        if (role) officers.push({ filed: f.filed, role });
+      } catch (error) {
+        notes.push("officer filings unavailable");
+        logger.warn(`Officer-change filing unreadable for ${ticker}`, { error });
+        break;
+      }
+    }
+    const flags = regulatoryFlags({ eightKs, officers, ...(insider ? { insider } : {}), findings });
     const text = regulatoryText(flags);
     const data: RegulatoryReport = {
       ticker, asOf, sic: sub?.sic, sources, flags, ...(insider ? { insider } : {}),
