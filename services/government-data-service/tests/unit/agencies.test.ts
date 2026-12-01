@@ -134,6 +134,21 @@ describe('nhtsaRecalls', () => {
     await nhtsaRecalls(['tesla'], '2026-11-30', getJson);
     expect(new Set(asked)).toEqual(new Set(['MODEL 3']));
   });
+  it('treats a 400 from the recall endpoint as "no recalls for that model and year", as NHTSA does for a year it has no data for', async () => {
+    const getJson = async (url: string) => {
+      if (url.includes('/products/vehicle/models')) return { results: [{ model: 'MODEL 3' }] };
+      throw Object.assign(new Error('400 Bad Request'), { status: 400 });
+    };
+    expect(await nhtsaRecalls(['tesla'], '2026-11-30', getJson)).toBeUndefined();
+  });
+
+  it('still fails on a server error, so an outage is not an all-clear', async () => {
+    const getJson = async (url: string) => {
+      if (url.includes('/products/vehicle/models')) return { results: [{ model: 'MODEL 3' }] };
+      throw Object.assign(new Error('503'), { status: 503 });
+    };
+    await expect(nhtsaRecalls(['tesla'], '2026-11-30', getJson)).rejects.toThrow();
+  });
   it('is undefined when nothing was recalled in the window', async () => {
     expect(await nhtsaRecalls(['tesla'], '2026-11-30', feed({ 'MODEL 3': [rec('24V2', '01/01/2026')] }))).toBeUndefined();
     expect(await nhtsaRecalls([], '2026-11-30', feed({}))).toBeUndefined();

@@ -185,7 +185,12 @@ export async function nhtsaRecalls(makes: string[], asOf: string, getJson: GetJs
   let next = 0;
   const worker = async () => {
     for (let i = next++; i < jobs.length; i = next++) {
-      const rows = ((await get(jobs[i]!)).results ?? []) as NhtsaRow[];
+      // NHTSA answers 400 (with an empty result) for a model year it has no recall data for yet, such as next year's.
+      const body = await get(jobs[i]!).catch((error) => {
+        if ((error as { status?: number }).status === 400) return { results: [] };
+        throw error;
+      });
+      const rows = (body.results ?? []) as NhtsaRow[];
       for (const r of rows) {
         const date = nhtsaDate(r.ReportReceivedDate);
         if (!r.NHTSACampaignNumber || date < from || date > asOf) continue;
