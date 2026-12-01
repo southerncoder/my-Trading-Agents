@@ -120,3 +120,17 @@ override sets `http://portfolio-service:3008` inside the container) and `/api` t
 portfolio-service and the other services each have `npm test` and `npx tsc --noEmit -p .`. Logic that needs
 testing lives in pure modules (for example `headerFit.ts`, `modePages.ts`, `analysisStages.ts`) so it can be tested
 without a browser. The Python archive step has its own tests: `python -m unittest tools/test_archive_run.py`.
+
+## Things to notice (regulatory flags and badges)
+
+Some events matter to an investor but never show up in a price chart. The system checks public sources for each company and turns what it finds into flags. Every flag carries a plain-English "Why it matters" line, and only alert and watch flags reach the analyst prompt and the badges.
+
+| Level | Meaning | Examples |
+|---|---|---|
+| Alert | Serious event that can change what the company is worth | bankruptcy, restatement of results, delisting notice, FDA Class I recall |
+| Watch | Worth a look, not necessarily bad | auditor change, insider open-market purchase, spike in consumer complaints |
+| Context | Routine alone; shown on the stock page so nothing is hidden | most recalls, large insider sales, routine officer/director changes |
+
+Sources: SEC 8-K items, SEC Form 4 insider trades (open-market buys and sales only), openFDA recalls (drugs, devices, food) and CFPB complaints (banks and lenders), routed by the company's SIC code. A source that cannot be reached is listed as "could not check" and is never read as an all-clear.
+
+Where it shows: the stock page ("Things to notice"), an Alert or Watch pill beside tickers across the app, and the nightly archive (`regulatory` on each history row).
