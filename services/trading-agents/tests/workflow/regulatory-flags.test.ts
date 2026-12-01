@@ -1,9 +1,12 @@
 // The regulatory-flags block given to the fundamentals analyst: alerts with their reasons, silent when quiet, never throws.
-import { regulatoryFlagsBlock } from '../../src/agents/base/regulatory-flags';
+import { deliveredFlagCount, regulatoryFlagsBlock } from '../../src/agents/base/regulatory-flags';
 
 const assert = (ok: boolean, msg: string) => {
   if (!ok) throw new Error(msg);
 };
+
+assert(deliveredFlagCount([{ level: 'info' }, { level: 'watch' }, { level: 'alert' }]) === 2, 'counts only alert and watch flags, the ones the analyst is shown');
+assert(deliveredFlagCount([{ level: 'info' }]) === 0, 'an information-only report delivered nothing to the analyst');
 
 (async () => {
   try {

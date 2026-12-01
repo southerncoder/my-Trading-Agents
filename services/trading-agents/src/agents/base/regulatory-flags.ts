@@ -14,6 +14,9 @@ function defaultFetcher(): Fetcher {
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Flags the analyst is actually shown: information-only items stay on the stock page and are not in the prompt. */
+export const deliveredFlagCount = (flags: Array<{ level: string }>): number => flags.filter((f) => f.level === 'alert' || f.level === 'watch').length;
+
 /**
  * Regulatory flags for the fundamentals analyst: alerts and watch items from the last 90 days, each with the reason
  * it matters. Empty when there is nothing to alert or watch (a quiet company adds nothing to the prompt). Never
@@ -24,7 +27,7 @@ export async function regulatoryFlagsBlock(ticker: string, tradeDate: string, fe
   try {
     const r = await fetcher(ticker, asOf);
     // The run archive (tools/archive-run.py) reads this line to record what was flagged for the analyst.
-    logger.info('regulatoryFlagsBlock', 'Regulatory flags delivered', { ticker, asOf, level: r.level, flags: r.flags.length });
+    logger.info('regulatoryFlagsBlock', 'Regulatory flags delivered', { ticker, asOf, level: r.level, flags: deliveredFlagCount(r.flags) });
     const note = r.notes?.length ? `REGULATORY FLAGS: some sources could not be checked this time (${r.notes.join(', ')}); absence of a flag is not proof of none.` : '';
     return [r.text ?? '', note].filter(Boolean).join('\n');
   } catch (error) {
