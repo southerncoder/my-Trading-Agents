@@ -16,7 +16,7 @@ import { summarizeFundamentals, type CompanyFactsLike, type FundamentalsSummary,
 import { predecessorOf } from './predecessors.js';
 import { form4Urls, parseForm4, summarizeInsiders, type InsiderSummary, type ParsedForm4 } from './regulatory/insider.js';
 import { cfpbComplaints, fdaRecalls, type RegulatoryFinding } from './regulatory/agencies.js';
-import { flaggedEightKs, regulatoryBlock, type FlaggedEightK } from './regulatory/block.js';
+import { flaggedEightKs, regulatoryFlags, regulatoryText, type Flag } from './regulatory/block.js';
 import { searchName, sourcesFor, type RegulatorySource } from './regulatory/routing.js';
 
 export interface RegulatoryReport {
@@ -24,11 +24,12 @@ export interface RegulatoryReport {
   asOf: string;
   sic?: string | undefined;
   sources: RegulatorySource[];
-  eightKs: FlaggedEightK[];
-  findings: RegulatoryFinding[];
+  /** Every flag, most serious first; information-level ones are context for the stock page, not alerts. */
+  flags: Flag[];
   insider?: InsiderSummary;
-  flagged: boolean;
-  /** The block for the analyst prompt; absent when nothing happened. */
+  /** The most serious level among the alert/watch flags, or 'none'. This is what a badge shows. */
+  level: 'alert' | 'watch' | 'none';
+  /** The block for the analyst prompt (reasons included); absent when there is nothing to alert or watch. */
   text?: string;
   /** Sources that could not be reached this time. */
   notes: string[];
@@ -250,10 +251,12 @@ export class GovFinancialData {
       else if (r.value) findings.push(r.value as RegulatoryFinding);
     });
     const eightKs = flaggedEightKs(sub?.filings?.recent, asOf, 90);
-    const block = regulatoryBlock({ eightKs, ...(insider ? { insider } : {}), findings });
+    const flags = regulatoryFlags({ eightKs, ...(insider ? { insider } : {}), findings });
+    const text = regulatoryText(flags);
     const data: RegulatoryReport = {
-      ticker, asOf, sic: sub?.sic, sources, eightKs, findings, ...(insider ? { insider } : {}),
-      flagged: block?.flagged ?? false, ...(block ? { text: block.text } : {}), notes,
+      ticker, asOf, sic: sub?.sic, sources, flags, ...(insider ? { insider } : {}),
+      level: flags.some((f) => f.level === 'alert') ? 'alert' : flags.some((f) => f.level === 'watch') ? 'watch' : 'none',
+      ...(text ? { text } : {}), notes,
     };
     // Cache only a complete answer, so a failed source is retried on the next call.
     if (!notes.length) {

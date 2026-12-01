@@ -9,10 +9,21 @@ export type GetJson = (url: string) => Promise<Json>;
 
 export interface RegulatoryFinding {
   source: 'fda-drug' | 'fda-device' | 'fda-food' | 'cfpb';
-  /** True when it deserves attention on its own. */
+  /** True when it deserves attention on its own (level is alert or watch). */
   flag: boolean;
+  level: 'alert' | 'watch' | 'info';
   text: string;
+  /** Plain-English reason a non-specialist should care, or why it is only context. */
+  why: string;
 }
+
+const WHY_CLASS_I =
+  "Class I is the FDA's most serious recall category: using the product could cause serious injury or death. It can bring lawsuits, lost sales and tighter regulation.";
+const WHY_RECALL_ROUTINE =
+  'Most recalls are lower-risk (Class II or III) and common for large manufacturers. They matter only if they repeat or grow more serious.';
+const WHY_CFPB_SURGE =
+  'Complaints to the CFPB rose sharply. A surge can reveal a product or service failure and often comes before fines, refunds or other enforcement action.';
+const WHY_CFPB_CALM = 'Large banks and lenders always draw many complaints; the count only matters when it jumps.';
 
 export const fetchJson: GetJson = async (url) => {
   const res = await fetch(url, { headers: { 'User-Agent': 'TradingAgents/1.0 (research)', Accept: 'application/json' }, signal: AbortSignal.timeout(20_000) });
@@ -74,7 +85,12 @@ export async function fdaRecalls(
     (classI ? `, ${classI} Class I (most serious)` : ', none Class I') +
     `; latest ${latest}` +
     (top ? `; most common reason: ${top}` : '');
-  return { source, count: n, classI, latest, flag: classI > 0, text };
+  return {
+    source, count: n, classI, latest, text,
+    flag: classI > 0,
+    level: classI > 0 ? 'alert' : 'info',
+    why: classI > 0 ? WHY_CLASS_I : WHY_RECALL_ROUTINE,
+  };
 }
 
 /** A surge: at least 1.5x the previous 90 days, with enough complaints that it is not small-number noise. */
@@ -103,5 +119,11 @@ export async function cfpbComplaints(name: string, asOf: string, getJson: GetJso
   const issue = first?.aggregations?.issue?.issue?.buckets?.[0]?.key as string | undefined;
   const change = prior > 0 ? ` (${top.doc_count >= prior ? '+' : ''}${Math.round(((top.doc_count - prior) / prior) * 100)}% vs the 90 days before)` : '';
   const text = `${top.doc_count} CFPB complaints in the last 90 days${change}${issue ? `; most common: ${issue}` : ''}`;
-  return { source: 'cfpb', company: top.key, current: top.doc_count, prior, flag: cfpbFlag(top.doc_count, prior), text };
+  const surge = cfpbFlag(top.doc_count, prior);
+  return {
+    source: 'cfpb', company: top.key, current: top.doc_count, prior, text,
+    flag: surge,
+    level: surge ? 'watch' : 'info',
+    why: surge ? WHY_CFPB_SURGE : WHY_CFPB_CALM,
+  };
 }

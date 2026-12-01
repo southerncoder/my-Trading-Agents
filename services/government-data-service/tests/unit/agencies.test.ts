@@ -17,6 +17,15 @@ describe('fdaRecalls', () => {
     expect(r?.text).toContain('1 Class I');
   });
 
+  it('alerts on a Class I recall and says why; lower classes are information only', async () => {
+    const serious = await fdaRecalls('fda-drug', 'pfizer', '2026-11-30', async () => ({ results: [recall('D-9', 'Class I', '20261015', 'Contamination')] }));
+    expect(serious).toMatchObject({ level: 'alert' });
+    expect(serious?.why).toMatch(/serious injury or death/);
+    const mild = await fdaRecalls('fda-drug', 'pfizer', '2026-11-30', async () => ({ results: [recall('D-8', 'Class II', '20261015')] }));
+    expect(mild).toMatchObject({ level: 'info', flag: false });
+    expect(mild?.why).toMatch(/repeat/i);
+  });
+
   it('shortens a very long recall reason', async () => {
     const long = 'Product contains tartar sauce, resulting in undeclared ingredients including but not limited to mustard and soybean oil and more';
     const r = await fdaRecalls('fda-food', 'kraft heinz', '2026-11-30', async () => ({ results: [recall('F-1', 'Class II', '20260923', long)] }));
@@ -66,6 +75,16 @@ describe('cfpbComplaints', () => {
     expect(r).toMatchObject({ source: 'cfpb', current: 300, prior: 100, flag: true, company: 'JPMORGAN CHASE & CO.' });
     expect(r?.text).toContain('300 CFPB complaints');
     expect(r?.text).toContain('Managing an account');
+  });
+
+  it('is a watch item with a reason on a surge, and information only otherwise', async () => {
+    const answers = [page(300), page(100)];
+    const surge = await cfpbComplaints('jpmorgan chase', '2026-11-30', async () => answers.shift());
+    expect(surge).toMatchObject({ level: 'watch' });
+    expect(surge?.why).toMatch(/fines|enforcement|action/i);
+    const calm = [page(6018), page(5800)];
+    const quiet = await cfpbComplaints('jpmorgan chase', '2026-11-30', async () => calm.shift());
+    expect(quiet).toMatchObject({ level: 'info', flag: false });
   });
 
   it('is undefined when the company has no complaints on file', async () => {

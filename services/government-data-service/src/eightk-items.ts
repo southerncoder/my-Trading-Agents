@@ -1,47 +1,58 @@
 /**
  * Form 8-K item codes, decoded. The SEC publishes the codes with each filing; what they mean is fixed by
- * Form 8-K's general instructions. `flag` marks items that usually move a stock or change the risk picture
- * (distress, delisting, restatement, cyber incident, leadership change, control change, impairment).
+ * Form 8-K's general instructions.
+ *
+ * `level` says how much attention an item deserves by itself: 'alert' (can threaten the investment or the
+ * trustworthiness of the numbers), 'watch' (worth reading what happened) or 'info' (routine). `why` is the
+ * plain-English reason a non-specialist should care, written for people who do not read filings.
  */
+export type FlagLevel = 'alert' | 'watch' | 'info';
+
 export interface EightKItem {
   /** Short phrase for an analyst prompt. */
   label: string;
-  /** True when the item deserves attention on its own. */
+  /** True when the item deserves attention on its own (level is alert or watch). */
   flag: boolean;
+  level: FlagLevel;
+  /** Why a non-specialist should care. Present on every flagged item. */
+  why?: string;
 }
 
+const info = (label: string): EightKItem => ({ label, flag: false, level: 'info' });
+const flagged = (label: string, level: 'alert' | 'watch', why: string): EightKItem => ({ label, flag: true, level, why });
+
 const ITEMS: Record<string, EightKItem> = {
-  '1.01': { label: 'material agreement entered', flag: false },
-  '1.02': { label: 'material agreement terminated', flag: true },
-  '1.03': { label: 'bankruptcy or receivership', flag: true },
-  '1.04': { label: 'mine safety shutdown', flag: true },
-  '1.05': { label: 'material cybersecurity incident', flag: true },
-  '2.01': { label: 'acquisition or disposition completed', flag: false },
-  '2.02': { label: 'earnings release', flag: false },
-  '2.03': { label: 'new direct financial obligation', flag: false },
-  '2.04': { label: 'debt acceleration triggered', flag: true },
-  '2.05': { label: 'exit or restructuring costs', flag: true },
-  '2.06': { label: 'material impairment', flag: true },
-  '3.01': { label: 'delisting notice or listing-standard failure', flag: true },
-  '3.02': { label: 'unregistered equity sale', flag: false },
-  '3.03': { label: 'change to shareholder rights', flag: false },
-  '4.01': { label: 'auditor change', flag: true },
-  '4.02': { label: 'financials non-reliance (restatement)', flag: true },
-  '5.01': { label: 'change in control', flag: true },
-  '5.02': { label: 'officer/director change', flag: true },
-  '5.03': { label: 'bylaw or charter amendment', flag: false },
-  '5.04': { label: 'trading blackout on employee plans', flag: false },
-  '5.05': { label: 'ethics code amendment or waiver', flag: false },
-  '5.06': { label: 'change in shell company status', flag: false },
-  '5.07': { label: 'shareholder vote results', flag: false },
-  '5.08': { label: 'shareholder director nominations', flag: false },
-  '6.01': { label: 'asset-backed securities report', flag: false },
-  '7.01': { label: 'Regulation FD disclosure', flag: false },
-  '8.01': { label: 'other events', flag: false },
-  '9.01': { label: 'financial statements and exhibits', flag: false },
+  '1.01': info('material agreement entered'),
+  '1.02': flagged('material agreement terminated', 'watch', 'A contract the company itself called material has ended. That can mean lost revenue or a lost partner; check which contract and whether it was replaced.'),
+  '1.03': flagged('bankruptcy or receivership', 'alert', 'The company has filed for bankruptcy protection or entered receivership. Shareholders rank last in line for repayment and often lose most or all of their investment.'),
+  '1.04': flagged('mine safety shutdown', 'watch', 'Regulators ordered a mine to stop operating for safety reasons, which halts production and can lead to fines.'),
+  '1.05': flagged('material cybersecurity incident', 'alert', 'The company says a cyberattack was serious enough to matter to investors. Costs, lawsuits and lost customers often follow, and the full damage is usually unknown at first.'),
+  '2.01': info('acquisition or disposition completed'),
+  '2.02': info('earnings release'),
+  '2.03': info('new direct financial obligation'),
+  '2.04': flagged('debt acceleration triggered', 'alert', 'A lender can now demand repayment early, or an agreement was breached. That can strain cash quickly and is often an early step toward distress.'),
+  '2.05': flagged('exit or restructuring costs', 'watch', 'The company is closing or shrinking part of the business, often with layoffs. It costs money now and can signal trouble in that line of business, or a turnaround.'),
+  '2.06': flagged('material impairment', 'watch', 'The company is writing an asset down because it is worth less than the books said. It is an admission that an earlier purchase or investment underperformed, and it lowers reported profit.'),
+  '3.01': flagged('delisting notice or listing-standard failure', 'alert', 'The stock exchange has warned the company that it no longer meets listing rules. Delisting makes shares harder to sell and usually hurts the price.'),
+  '3.02': info('unregistered equity sale'),
+  '3.03': info('change to shareholder rights'),
+  '4.01': flagged('auditor change', 'watch', 'The company switched accounting firms. Most switches are routine, but a firm that quits or is dismissed after a disagreement is a warning about the numbers, so the stated reason matters.'),
+  '4.02': flagged('financials non-reliance (restatement)', 'alert', 'The company is saying that financial statements it already published should not be relied on and will be restated. It is one of the most serious accounting warnings and often comes before investigations and a falling stock price.'),
+  '5.01': flagged('change in control', 'watch', 'Ownership or control of the company changed hands. Strategy, management and shareholder terms can change with it.'),
+  '5.02': flagged('officer/director change', 'watch', 'A director or senior executive joined, left or changed pay. Planned handovers are routine, but an unexpected exit of the CEO or CFO, or a sudden resignation with no successor, can signal trouble; read who left and whether it was planned.'),
+  '5.03': info('bylaw or charter amendment'),
+  '5.04': info('trading blackout on employee plans'),
+  '5.05': info('ethics code amendment or waiver'),
+  '5.06': info('change in shell company status'),
+  '5.07': info('shareholder vote results'),
+  '5.08': info('shareholder director nominations'),
+  '6.01': info('asset-backed securities report'),
+  '7.01': info('Regulation FD disclosure'),
+  '8.01': info('other events'),
+  '9.01': info('financial statements and exhibits'),
 };
 
-// The code 2.02 reads as "results of operations" in the form; the shorter phrases above are for prompts.
+// Longer labels for the two items whose short phrase is not enough on its own.
 const FULL_LABELS: Record<string, string> = {
   '2.02': 'Results of operations (earnings release)',
   '4.02': 'Non-reliance on previously issued financial statements (non-reliance)',

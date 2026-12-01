@@ -11,6 +11,23 @@ describe('eightKItem', () => {
     expect(eightKItem('1.05')).toMatchObject({ flag: true });
   });
 
+  it('ranks the serious items as alerts and explains each flagged item in plain words', () => {
+    expect(eightKItem('4.02')).toMatchObject({ level: 'alert' });
+    expect(eightKItem('4.02')?.why).toMatch(/restate/i);
+    expect(eightKItem('1.03')).toMatchObject({ level: 'alert' });
+    expect(eightKItem('5.02')).toMatchObject({ level: 'watch' });
+    expect(eightKItem('5.02')?.why).toMatch(/CEO|CFO/);
+    expect(eightKItem('2.02')).toMatchObject({ level: 'info' });
+  });
+
+  it('gives every flagged item a reason, so no alert is shown without one', () => {
+    for (const code of ['1.02', '1.03', '1.04', '1.05', '2.04', '2.05', '2.06', '3.01', '4.01', '4.02', '5.01', '5.02']) {
+      const item = eightKItem(code);
+      expect(item?.flag, code).toBe(true);
+      expect(item?.why?.length, code).toBeGreaterThan(30);
+    }
+  });
+
   it('returns undefined for a code it does not know', () => {
     expect(eightKItem('9.99')).toBeUndefined();
   });
