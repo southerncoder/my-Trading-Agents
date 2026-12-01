@@ -127,10 +127,10 @@ Some events matter to an investor but never show up in a price chart. The system
 
 | Level | Meaning | Examples |
 |---|---|---|
-| Alert | Serious event that can change what the company is worth | bankruptcy, restatement of results, delisting notice, FDA Class I recall |
+| Alert | Serious event that can change what the company is worth | bankruptcy, restatement of results, delisting notice, FDA Class I recall, a vehicle recall telling owners to park outside |
 | Watch | Worth a look, not necessarily bad | a CEO, CFO, COO or president leaving (read from the filing text), auditor change, insider open-market purchase, spike in consumer complaints |
 | Context | Routine alone; shown on the stock page so nothing is hidden | most recalls, large insider sales, routine officer/director changes |
 
-Sources: SEC 8-K items, SEC Form 4 insider trades (open-market buys and sales only), openFDA recalls (drugs, devices, food) and CFPB complaints (banks and lenders), routed by the company's SIC code. A source that cannot be reached is listed as "could not check" and is never read as an all-clear.
+Sources: SEC 8-K items, SEC Form 4 insider trades (open-market buys and sales only), openFDA recalls (drugs, devices, food), CFPB complaints (banks and lenders) and NHTSA vehicle recalls (Ford, GM, Tesla, Rivian, Lucid), routed by the company's SIC code. Vehicle recalls cover the current and two nearest model years, and a recall that tells owners to stop driving or park outside is an alert. A source that cannot be reached is listed as "could not check" and is never read as an all-clear.
 
 Where it shows: the stock page ("Things to notice"), an Alert or Watch pill beside tickers across the app, and the nightly archive (`regulatory` on each history row).
