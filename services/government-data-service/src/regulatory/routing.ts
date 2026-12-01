@@ -3,7 +3,7 @@
  * Routing by industry keeps the call count low (a software company never asks the FDA) and covers whatever
  * the screens add to the watchlist, with no per-ticker table to maintain.
  */
-export type RegulatorySource = 'fda-drug' | 'fda-device' | 'fda-food' | 'cfpb';
+export type RegulatorySource = 'fda-drug' | 'fda-device' | 'fda-food' | 'cfpb' | 'nhtsa';
 
 const inRange = (n: number, ranges: Array<[number, number]>) => ranges.some(([a, b]) => n >= a && n <= b);
 
@@ -18,7 +18,22 @@ export function sourcesFor(sic: string | undefined): RegulatorySource[] {
   if (inRange(n, [[2000, 2099]])) return ['fda-food'];
   // 6020-6036 banks and savings institutions, 6111 federal credit, 6141-6163 consumer and mortgage lenders, 6199 other finance.
   if (inRange(n, [[6020, 6036], [6111, 6111], [6141, 6163], [6199, 6199]])) return ['cfpb'];
+  // 3711 motor vehicles and passenger car bodies.
+  if (inRange(n, [[3711, 3711]])) return ['nhtsa'];
   return [];
+}
+
+/** The brands NHTSA files a carmaker's recalls under, by search name. Empty when unknown, so nothing is guessed. */
+const MAKES: Array<[RegExp, string[]]> = [
+  [/^ford\b/, ['ford', 'lincoln']],
+  [/^general motors\b/, ['chevrolet', 'gmc', 'buick', 'cadillac']],
+  [/^tesla\b/, ['tesla']],
+  [/^rivian\b/, ['rivian']],
+  [/^lucid\b/, ['lucid']],
+];
+
+export function vehicleMakes(name: string): string[] {
+  return MAKES.find(([re]) => re.test(name))?.[1] ?? [];
 }
 
 const SUFFIXES = new Set(['inc', 'incorporated', 'corp', 'corporation', 'co', 'company', 'ltd', 'limited', 'plc', 'llc', 'lp', 'sa', 'nv', 'ag', 'holdings', 'holding', 'group', 'de', 'the']);

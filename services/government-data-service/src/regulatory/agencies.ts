@@ -8,7 +8,7 @@ export type Json = any;
 export type GetJson = (url: string) => Promise<Json>;
 
 export interface RegulatoryFinding {
-  source: 'fda-drug' | 'fda-device' | 'fda-food' | 'cfpb';
+  source: 'fda-drug' | 'fda-device' | 'fda-food' | 'cfpb' | 'nhtsa';
   /** True when it deserves attention on its own (level is alert or watch). */
   flag: boolean;
   level: 'alert' | 'watch' | 'info';
@@ -82,7 +82,7 @@ export async function fdaRecalls(
     if (key) reasons.set(key, (reasons.get(key) ?? 0) + 1);
   }
   const topFull = [...reasons.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
-  const top = topFull && topFull.length > 80 ? `${topFull.slice(0, 80).trimEnd()}…` : topFull;
+  const top = topFull && topFull.length > 80 ? `${topFull.slice(0, 80).trimEnd()}\u2026` : topFull;
   const n = list.length;
   const text =
     `${n} FDA ${kind} recall${n === 1 ? '' : 's'} in the last 90 days` +
@@ -130,4 +130,79 @@ export async function cfpbComplaints(name: string, asOf: string, getJson: GetJso
     level: surge ? 'watch' : 'info',
     why: surge ? WHY_CFPB_SURGE : WHY_CFPB_CALM,
   };
+}
+
+const WHY_NHTSA_PARK =
+  'The manufacturer told owners to stop driving the vehicle or park it outside, which regulators reserve for a risk of fire or crash. That can mean costly repairs, lost sales, lawsuits and tighter oversight.';
+const WHY_NHTSA_ROUTINE =
+  'Vehicle recalls are common and many are fixed with a software update or a small part. They matter more when they repeat, cover many vehicles, or involve fire or crash risk.';
+
+export interface NhtsaFinding extends RegulatoryFinding {
+  count: number;
+  parkIt: number;
+  latest: string;
+}
+
+interface NhtsaRow {
+  NHTSACampaignNumber?: string;
+  ReportReceivedDate?: string;
+  parkIt?: boolean;
+  parkOutSide?: boolean;
+}
+
+/** NHTSA writes dates as dd/mm/yyyy. */
+const nhtsaDate = (d: string | undefined) => {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(d ?? '');
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : '';
+};
+
+/**
+ * Vehicle recalls for a carmaker's brands in the 90 days up to `asOf`. NHTSA only answers per make, model and model
+ * year, so this lists the models with recalls for the current and two prior model years, then reads each one. It
+ * gives up (throws) past `maxCalls` rather than report a partial check as all-clear.
+ */
+export async function nhtsaRecalls(makes: string[], asOf: string, getJson: GetJson = fetchJson, maxCalls = 150): Promise<NhtsaFinding | undefined> {
+  if (!makes.length) return undefined;
+  const year = Number(asOf.slice(0, 4));
+  const years = [year + 1, year, year - 1];
+  const from = shift(asOf, -90);
+  let calls = 0;
+  const get = async (url: string) => {
+    if (++calls > maxCalls) throw new Error('NHTSA lookup exceeded its call budget');
+    return getJson(url);
+  };
+  const jobs: string[] = [];
+  for (const make of makes) {
+    for (const y of years) {
+      const models = ((await get(`https://api.nhtsa.gov/products/vehicle/models?modelYear=${y}&make=${encodeURIComponent(make)}&issueType=r`)).results ?? []) as Array<{ model?: string }>;
+      for (const model of new Set(models.map((m) => m.model).filter((m): m is string => !!m))) {
+        jobs.push(`https://api.nhtsa.gov/recalls/recallsByVehicle?make=${encodeURIComponent(make)}&model=${encodeURIComponent(model)}&modelYear=${y}`);
+      }
+    }
+  }
+  const campaigns = new Map<string, { date: string; park: boolean }>();
+  let next = 0;
+  const worker = async () => {
+    for (let i = next++; i < jobs.length; i = next++) {
+      const rows = ((await get(jobs[i]!)).results ?? []) as NhtsaRow[];
+      for (const r of rows) {
+        const date = nhtsaDate(r.ReportReceivedDate);
+        if (!r.NHTSACampaignNumber || date < from || date > asOf) continue;
+        const park = !!(r.parkIt || r.parkOutSide);
+        const prev = campaigns.get(r.NHTSACampaignNumber);
+        campaigns.set(r.NHTSACampaignNumber, { date, park: park || !!prev?.park });
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(4, jobs.length) }, worker));
+  if (!campaigns.size) return undefined;
+  const list = [...campaigns.values()];
+  const parkIt = list.filter((c) => c.park).length;
+  const latest = list.map((c) => c.date).sort().pop() ?? '';
+  const n = list.length;
+  const text =
+    `${n} vehicle recall${n === 1 ? '' : 's'} in the last 90 days (${makes.join(', ')})` +
+    (parkIt ? `, ${parkIt} telling owners to stop driving or park outside` : '') +
+    `; latest ${latest}`;
+  return { source: 'nhtsa', flag: parkIt > 0, level: parkIt > 0 ? 'alert' : 'info', text, why: parkIt > 0 ? WHY_NHTSA_PARK : WHY_NHTSA_ROUTINE, count: n, parkIt, latest };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { searchName, sourcesFor } from '../../src/regulatory/routing';
+import { searchName, sourcesFor, vehicleMakes } from '../../src/regulatory/routing';
 
 describe('sourcesFor', () => {
   it('sends drug makers to openFDA drugs and device makers to devices', () => {
@@ -12,6 +12,10 @@ describe('sourcesFor', () => {
     expect(sourcesFor('2060')).toEqual(['fda-food']);
     expect(sourcesFor('6022')).toEqual(['cfpb']);
     expect(sourcesFor('6141')).toEqual(['cfpb']);
+  });
+
+  it('sends motor vehicle makers to NHTSA', () => {
+    expect(sourcesFor('3711')).toEqual(['nhtsa']);
   });
 
   it('has nothing for an industry no source covers, or an unknown code', () => {
@@ -29,5 +33,17 @@ describe('searchName', () => {
     expect(searchName('Abbott Laboratories')).toBe('abbott laboratories');
     expect(searchName('Kraft Heinz Co')).toBe('kraft heinz');
     expect(searchName('Alphabet Inc.')).toBe('alphabet');
+  });
+});
+
+describe('vehicleMakes', () => {
+  it('maps a carmaker to the brands NHTSA records recalls under', () => {
+    expect(vehicleMakes('ford motor')).toEqual(['ford', 'lincoln']);
+    expect(vehicleMakes('general motors')).toEqual(['chevrolet', 'gmc', 'buick', 'cadillac']);
+    expect(vehicleMakes('tesla')).toEqual(['tesla']);
+    expect(vehicleMakes('rivian automotive')).toEqual(['rivian']);
+  });
+  it('is empty for a company it has no brands for, rather than guessing', () => {
+    expect(vehicleMakes('some truck body maker')).toEqual([]);
   });
 });

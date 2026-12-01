@@ -15,9 +15,9 @@ import { logger } from './utils/logger.js';
 import { summarizeFundamentals, type CompanyFactsLike, type FundamentalsSummary, type SubmissionsLike } from './fundamentals.js';
 import { predecessorOf } from './predecessors.js';
 import { FORM4_CAP, form4Urls, readForm4s, summarizeInsiders, type InsiderSummary } from './regulatory/insider.js';
-import { cfpbComplaints, fdaRecalls, type RegulatoryFinding } from './regulatory/agencies.js';
+import { cfpbComplaints, fdaRecalls, nhtsaRecalls, type RegulatoryFinding } from './regulatory/agencies.js';
 import { flaggedEightKs, regulatoryFlags, regulatoryText, type Flag } from './regulatory/block.js';
-import { searchName, sourcesFor, type RegulatorySource } from './regulatory/routing.js';
+import { searchName, sourcesFor, vehicleMakes, type RegulatorySource } from './regulatory/routing.js';
 
 export interface RegulatoryReport {
   ticker: string;
@@ -235,7 +235,7 @@ export class GovFinancialData {
     const sources = sourcesFor(sub?.sic);
     const settled = await Promise.allSettled([
       this.getInsiderActivity(ticker, asOf),
-      ...sources.map((s) => (s === 'cfpb' ? cfpbComplaints(name, asOf) : fdaRecalls(s, name, asOf))),
+      ...sources.map((s) => (s === 'cfpb' ? cfpbComplaints(name, asOf) : s === 'nhtsa' ? nhtsaRecalls(vehicleMakes(name), asOf) : fdaRecalls(s, name, asOf))),
     ]);
     const label = ['insiders', ...sources];
     const findings: RegulatoryFinding[] = [];

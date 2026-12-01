@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cfpbFlag, fdaRecalls, cfpbComplaints } from '../../src/regulatory/agencies';
+import { cfpbFlag, fdaRecalls, cfpbComplaints, nhtsaRecalls } from '../../src/regulatory/agencies';
 
 const recall = (n: string, cls: string, date: string, reason = 'Subpotent Drug', status = 'Ongoing') => ({
   recall_number: n, classification: cls, report_date: date, status, reason_for_recall: reason, recalling_firm: 'Pfizer', product_description: `Product ${n}`,
@@ -31,7 +31,7 @@ describe('fdaRecalls', () => {
     const r = await fdaRecalls('fda-food', 'kraft heinz', '2026-11-30', async () => ({ results: [recall('F-1', 'Class II', '20260923', long)] }));
     const reason = r!.text.split('most common reason: ')[1]!;
     expect(reason.length).toBeLessThanOrEqual(81);
-    expect(reason.endsWith('…')).toBe(true);
+    expect(reason.endsWith('\u2026')).toBe(true);
   });
 
   it('is undefined when the FDA lists none (its API answers 404 for an empty search)', async () => {
@@ -96,5 +96,40 @@ describe('fdaRecalls truncation', () => {
   it('refuses to report when the FDA has more matches than it returned, instead of risking a false "none Class I"', async () => {
     const getJson = async () => ({ meta: { results: { total: 250 } }, results: [recall('D-1', 'Class II', '20261028')] });
     await expect(fdaRecalls('fda-drug', 'pfizer', '2026-11-30', getJson)).rejects.toThrow(/truncat/i);
+  });
+});
+
+describe('nhtsaRecalls', () => {
+  const rec = (id: string, received: string, extra: Record<string, unknown> = {}) => ({ NHTSACampaignNumber: id, ReportReceivedDate: received, Component: 'TIRES', parkIt: false, parkOutSide: false, ...extra });
+  const feed = (recalls: Record<string, unknown[]>, models = ['MODEL 3', 'MODEL Y']) => async (url: string) => {
+    if (url.includes('/products/vehicle/models')) return { results: models.map((m) => ({ model: m })) };
+    const model = decodeURIComponent(/model=([^&]+)/.exec(url)![1]!).toUpperCase();
+    return { Count: 0, results: recalls[model] ?? [] };
+  };
+
+  it('counts distinct campaigns from the last 90 days across models and years, and ignores older ones', async () => {
+    const getJson = feed({ 'MODEL 3': [rec('24V1', '20/11/2026'), rec('24V2', '01/01/2026')], 'MODEL Y': [rec('24V1', '20/11/2026'), rec('24V3', '10/10/2026')] });
+    const r = await nhtsaRecalls(['tesla'], '2026-11-30', getJson);
+    expect(r?.count).toBe(2);
+    expect(r?.level).toBe('info');
+    expect(r?.latest).toBe('2026-11-20');
+    expect(r?.text).toMatch(/2 vehicle recalls/);
+  });
+
+  it('alerts, and says why, when a recall tells owners to stop driving or park outside', async () => {
+    const getJson = feed({ 'MODEL 3': [rec('24V9', '20/11/2026', { parkOutSide: true })] });
+    const r = await nhtsaRecalls(['tesla'], '2026-11-30', getJson);
+    expect(r?.level).toBe('alert');
+    expect(r?.text).toMatch(/park outside|stop driving/i);
+    expect(r?.why).toMatch(/fire|injur|crash/i);
+  });
+
+  it('is undefined when nothing was recalled in the window', async () => {
+    expect(await nhtsaRecalls(['tesla'], '2026-11-30', feed({ 'MODEL 3': [rec('24V2', '01/01/2026')] }))).toBeUndefined();
+    expect(await nhtsaRecalls([], '2026-11-30', feed({}))).toBeUndefined();
+  });
+
+  it('refuses to answer when the lookup is larger than its call budget, instead of reporting a partial check', async () => {
+    await expect(nhtsaRecalls(['ford'], '2026-11-30', feed({}, Array.from({ length: 30 }, (_, i) => `M${i}`)), 20)).rejects.toThrow(/budget/i);
   });
 });
