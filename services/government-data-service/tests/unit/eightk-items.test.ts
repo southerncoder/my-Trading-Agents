@@ -15,13 +15,13 @@ describe('eightKItem', () => {
     expect(eightKItem('4.02')).toMatchObject({ level: 'alert' });
     expect(eightKItem('4.02')?.why).toMatch(/restate/i);
     expect(eightKItem('1.03')).toMatchObject({ level: 'alert' });
-    expect(eightKItem('5.02')).toMatchObject({ level: 'watch' });
-    expect(eightKItem('5.02')?.why).toMatch(/CEO|CFO/);
+    expect(eightKItem('5.02')).toMatchObject({ level: 'info', flag: false });
+    expect(eightKItem('4.01')).toMatchObject({ level: 'watch', flag: true });
     expect(eightKItem('2.02')).toMatchObject({ level: 'info' });
   });
 
   it('gives every flagged item a reason, so no alert is shown without one', () => {
-    for (const code of ['1.02', '1.03', '1.04', '1.05', '2.04', '2.05', '2.06', '3.01', '4.01', '4.02', '5.01', '5.02']) {
+    for (const code of ['1.02', '1.03', '1.04', '1.05', '2.04', '2.05', '2.06', '3.01', '4.01', '4.02', '5.01']) {
       const item = eightKItem(code);
       expect(item?.flag, code).toBe(true);
       expect(item?.why?.length, code).toBeGreaterThan(30);
@@ -35,7 +35,7 @@ describe('eightKItem', () => {
 
 describe('describeItems', () => {
   it('lists flagged items first and drops pure exhibit lines', () => {
-    expect(describeItems(['9.01', '5.02', '2.02'])).toBe('5.02 officer/director change [flag]; 2.02 earnings release');
+    expect(describeItems(['9.01', '4.01', '5.02', '2.02'])).toBe('4.01 auditor change [flag]; 5.02 officer/director change; 2.02 earnings release');
   });
 
   it('keeps unknown codes verbatim and returns empty text for nothing', () => {
@@ -55,12 +55,12 @@ describe('digest', () => {
           accessionNumber: ['0000000000-26-000001', '0000000000-26-000002'],
           primaryDocument: ['a.htm', 'b.htm'],
           reportDate: ['2026-11-03', '2026-09-30'],
-          items: ['5.02,9.01', ''],
+          items: ['4.01,9.01', ''],
         },
       },
     } as SubmissionsLike;
     const s = summarizeFundamentals({ ticker: 'ACME', cik: '1', name: 'Acme', asOf: '2026-11-30', facts: null, submissions: sub });
-    expect(digest(s)).toContain('8-K 2026-11-03 (5.02 officer/director change [flag])');
+    expect(digest(s)).toContain('8-K 2026-11-03 (4.01 auditor change [flag])');
     expect(digest(s)).toContain('10-Q 2026-10-30');
   });
 });

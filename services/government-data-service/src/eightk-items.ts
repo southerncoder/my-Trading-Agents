@@ -39,7 +39,9 @@ const ITEMS: Record<string, EightKItem> = {
   '4.01': flagged('auditor change', 'watch', 'The company switched accounting firms. Most switches are routine, but a firm that quits or is dismissed after a disagreement is a warning about the numbers, so the stated reason matters.'),
   '4.02': flagged('financials non-reliance (restatement)', 'alert', 'The company is saying that financial statements it already published should not be relied on and will be restated. It is one of the most serious accounting warnings and often comes before investigations and a falling stock price.'),
   '5.01': flagged('change in control', 'watch', 'Ownership or control of the company changed hands. Strategy, management and shareholder terms can change with it.'),
-  '5.02': flagged('officer/director change', 'watch', 'A director or senior executive joined, left or changed pay. Planned handovers are routine, but an unexpected exit of the CEO or CFO, or a sudden resignation with no successor, can signal trouble; read who left and whether it was planned.'),
+  // Not flagged: nearly every large company files one each quarter, so a badge would fire on almost everything.
+  // Telling a CEO/CFO exit from routine board changes needs the filing text; until then it is decoded but not alerted.
+  '5.02': info('officer/director change'),
   '5.03': info('bylaw or charter amendment'),
   '5.04': info('trading blackout on employee plans'),
   '5.05': info('ethics code amendment or waiver'),

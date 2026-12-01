@@ -5,16 +5,16 @@ describe('flaggedEightKs', () => {
   const recent = {
     form: ['8-K', '8-K', '10-Q', '8-K', '8-K'],
     filingDate: ['2026-11-23', '2026-11-17', '2026-11-10', '2026-06-01', '2026-11-28'],
-    items: ['5.02,9.01', '2.02', '4.02', '1.03', '2.06'],
+    items: ['4.01,9.01', '2.02', '4.02', '1.03', '2.06'],
   };
 
   it('keeps one entry per flagged item in 8-Ks of the last 90 days', () => {
-    expect(flaggedEightKs(recent, '2026-11-25', 90)).toEqual([{ filed: '2026-11-23', code: '5.02' }]);
+    expect(flaggedEightKs(recent, '2026-11-25', 90)).toEqual([{ filed: '2026-11-23', code: '4.01' }]);
   });
 
   it('splits a filing with several flagged items', () => {
-    const r = { form: ['8-K'], filingDate: ['2026-11-20'], items: ['2.06,5.02,2.02'] };
-    expect(flaggedEightKs(r, '2026-11-25', 90).map((e) => e.code)).toEqual(['2.06', '5.02']);
+    const r = { form: ['8-K'], filingDate: ['2026-11-20'], items: ['2.06,4.01,2.02'] };
+    expect(flaggedEightKs(r, '2026-11-25', 90).map((e) => e.code)).toEqual(['2.06', '4.01']);
   });
 
   it('is empty without a filing list', () => {
@@ -35,7 +35,7 @@ describe('regulatoryFlags', () => {
 
   it('sorts alerts before watch before info', () => {
     const flags = regulatoryFlags({
-      eightKs: [{ filed: '2026-11-23', code: '5.02' }, { filed: '2026-11-17', code: '1.03' }],
+      eightKs: [{ filed: '2026-11-23', code: '4.01' }, { filed: '2026-11-17', code: '1.03' }],
       findings: [{ source: 'cfpb', level: 'info', flag: false, text: 'calm', why: 'context' }],
     });
     expect(flags.map((f) => f.level)).toEqual(['alert', 'watch', 'info']);
