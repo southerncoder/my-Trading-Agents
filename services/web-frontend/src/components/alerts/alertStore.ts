@@ -3,7 +3,8 @@ import { parseAlertBadges, type AlertBadge } from './alertModel'
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api'
 
-// Badges are asked for in one batch per tick (the API takes up to 100 tickers) and kept for 10 minutes.
+// Badges are asked for in small batches (a cold lookup is ~1.5s per ticker and the API gives up at 30s) and kept for 10 minutes.
+const BATCH = 8
 const TTL_MS = 10 * 60 * 1000
 const known = new Map<string, { badge: AlertBadge | null; at: number }>()
 const waiting = new Map<string, Array<(b: AlertBadge | null) => void>>()
@@ -11,7 +12,7 @@ let timer: ReturnType<typeof setTimeout> | null = null
 
 function flush() {
   timer = null
-  const tickers = [...waiting.keys()].slice(0, 60)
+  const tickers = [...waiting.keys()].slice(0, BATCH)
   if (!tickers.length) return
   const done = (badges: Record<string, AlertBadge>, ok: boolean) => {
     for (const t of tickers) {
