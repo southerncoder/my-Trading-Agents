@@ -37,7 +37,7 @@ export function parseAlertBadges(data: unknown): Record<string, AlertBadge> {
 /** Words, not just color: "Alert" or "Watch", with a count when there are several. */
 export function badgeLabel(b: AlertBadge): string {
   const word = b.level === 'alert' ? 'Alert' : 'Watch'
-  return b.count > 1 ? `${word} ×${b.count}` : word
+  return b.count > 1 ? `${word} Ã—${b.count}` : word
 }
 
 /** The tooltip: what the badge means and what to do about it. */
@@ -52,4 +52,20 @@ const ORDER: AlertLevel[] = ['alert', 'watch', 'info']
 
 export function groupFlags(flags: AlertFlag[]): Array<{ level: AlertLevel; flags: AlertFlag[] }> {
   return ORDER.map((level) => ({ level, flags: flags.filter((f) => f.level === level) })).filter((g) => g.flags.length > 0)
+}
+
+/** Whether the panel has a report, is waiting for one, or has none because the lookup failed (which is not "all clear"). */
+export function panelState(alerts: Alerts | null | undefined, loading: boolean): 'loading' | 'unavailable' | 'ok' {
+  if (alerts) return 'ok'
+  return loading ? 'loading' : 'unavailable'
+}
+
+/** True only when every source was checked and nothing needs noticing. A skipped source is never an all-clear. */
+export function isAllClear(a: Alerts): boolean {
+  return a.level === 'none' && a.notes.length === 0
+}
+
+/** Tickers the `/alerts` reply says it could not fully check. */
+export function parseUnavailable(data: unknown): string[] {
+  return Array.isArray(data) ? data.filter((t): t is string => typeof t === 'string') : []
 }

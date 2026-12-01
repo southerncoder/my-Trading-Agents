@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { alertsSchema, badgeLabel, badgeHint, groupFlags, parseAlertBadges, type AlertFlag } from './alertModel'
+import { alertsSchema, badgeLabel, badgeHint, groupFlags, isAllClear, panelState, parseAlertBadges, parseUnavailable, type AlertFlag } from './alertModel'
 
 const flag = (level: AlertFlag['level'], title: string): AlertFlag => ({ level, source: 'SEC 8-K', title, detail: 'd', why: `why ${title}` })
 
 describe('badgeLabel', () => {
   it('says the level in words, with the count when there is more than one', () => {
     expect(badgeLabel({ level: 'alert', count: 1 })).toBe('Alert')
-    expect(badgeLabel({ level: 'alert', count: 3 })).toBe('Alert ×3')
-    expect(badgeLabel({ level: 'watch', count: 2 })).toBe('Watch ×2')
+    expect(badgeLabel({ level: 'alert', count: 3 })).toBe('Alert Ã—3')
+    expect(badgeLabel({ level: 'watch', count: 2 })).toBe('Watch Ã—2')
   })
 })
 
@@ -44,5 +44,27 @@ describe('alertsSchema', () => {
   it('accepts the web-api shape and defaults missing notes', () => {
     const a = alertsSchema.parse({ level: 'watch', flags: [flag('watch', 'x')] })
     expect(a.notes).toEqual([])
+  })
+})
+
+describe('panelState and isAllClear', () => {
+  const a = (level: 'alert' | 'watch' | 'none', notes: string[] = []) => alertsSchema.parse({ level, flags: [], notes })
+  it('shows an explicit unavailable state when no report came back, not nothing', () => {
+    expect(panelState(null, false)).toBe('unavailable')
+    expect(panelState(undefined, false)).toBe('unavailable')
+    expect(panelState(undefined, true)).toBe('loading')
+    expect(panelState(a('none'), false)).toBe('ok')
+  })
+  it('only a complete, empty report is an all-clear', () => {
+    expect(isAllClear(a('none'))).toBe(true)
+    expect(isAllClear(a('none', ['insiders unavailable']))).toBe(false)
+    expect(isAllClear(a('watch'))).toBe(false)
+  })
+})
+
+describe('parseUnavailable', () => {
+  it('keeps only ticker strings', () => {
+    expect(parseUnavailable(['AAPL', 3, null, 'MSFT'])).toEqual(['AAPL', 'MSFT'])
+    expect(parseUnavailable(undefined)).toEqual([])
   })
 })

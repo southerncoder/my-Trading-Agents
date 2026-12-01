@@ -1,6 +1,6 @@
-import { AlertOctagon, Eye, Info, ShieldCheck } from 'lucide-react'
+import { AlertOctagon, Eye, Info, ShieldAlert, ShieldCheck, ShieldQuestion } from 'lucide-react'
 import { card, muted } from '../today/format'
-import { groupFlags, type Alerts, type AlertLevel } from './alertModel'
+import { groupFlags, isAllClear, panelState, type Alerts, type AlertLevel } from './alertModel'
 
 const META: Record<AlertLevel, { title: string; blurb: string; color: string; Icon: typeof Info }> = {
   alert: { title: 'Alert', blurb: 'Serious events that can change what the company is worth.', color: '#B91C1C', Icon: AlertOctagon },
@@ -10,18 +10,31 @@ const META: Record<AlertLevel, { title: string; blurb: string; color: string; Ic
 
 /** Everything an everyday investor could miss, each with the plain reason it matters. */
 export function AlertsPanel({ alerts, loading }: { alerts?: Alerts | null; loading: boolean }) {
+  const state = panelState(alerts, loading)
+  if (state === 'loading') return <div className="h-24 animate-pulse rounded-2xl" style={card} />
   if (!alerts) {
-    return loading ? <div className="h-24 animate-pulse rounded-2xl" style={card} /> : null
+    return (
+      <section aria-labelledby="notice-heading" className="space-y-4">
+        <h2 id="notice-heading" className="flex items-center gap-2 text-2xl font-bold">
+          <ShieldQuestion className="h-6 w-6" style={{ color: '#64748b' }} aria-hidden="true" /> Things to notice
+        </h2>
+        <div className="rounded-2xl p-5 text-base" style={card}>
+          The regulatory and insider check could not be completed this time, so this page cannot say whether anything needs noticing. That is not an all-clear; try again in a few minutes.
+        </div>
+      </section>
+    )
   }
   const groups = groupFlags(alerts.flags)
-  const quiet = alerts.level === 'none'
+  const clear = isAllClear(alerts)
   return (
     <section aria-labelledby="notice-heading" className="space-y-4">
       <h2 id="notice-heading" className="flex items-center gap-2 text-2xl font-bold">
-        <ShieldCheck className="h-6 w-6" style={{ color: quiet ? '#0A8F80' : '#B45309' }} aria-hidden="true" /> Things to notice
+        {clear ? <ShieldCheck className="h-6 w-6" style={{ color: '#0A8F80' }} aria-hidden="true" /> : <ShieldAlert className="h-6 w-6" style={{ color: '#B45309' }} aria-hidden="true" />} Things to notice
       </h2>
-      {quiet && <div className="rounded-2xl p-5 text-base" style={card}>Nothing in the last 90 days that an everyday investor would be likely to miss.</div>}
-      {groups.map((g) => {
+      {clear && <div className="rounded-2xl p-5 text-base" style={card}>Nothing in the last 90 days that an everyday investor would be likely to miss.</div>}
+      {!clear && alerts.level === 'none' && groups.length === 0 && (
+        <div className="rounded-2xl p-5 text-base" style={card}>Nothing was found, but not every source could be checked (see below), so this is not an all-clear.</div>
+      )}      {groups.map((g) => {
         const m = META[g.level]
         return (
           <div key={g.level} className="space-y-2">
@@ -32,7 +45,7 @@ export function AlertsPanel({ alerts, loading }: { alerts?: Alerts | null; loadi
               {g.flags.map((f, i) => (
                 <li key={`${f.source}-${f.title}-${i}`} className="rounded-2xl p-4" style={{ ...card, borderLeft: `4px solid ${m.color}` }}>
                   <div className="font-semibold">{f.title}</div>
-                  <div className="text-sm" style={muted}>{f.source}{f.date ? ` · ${f.date}` : ''} · {f.detail}</div>
+                  <div className="text-sm" style={muted}>{f.source}{f.date ? ` Â· ${f.date}` : ''} Â· {f.detail}</div>
                   <p className="mt-2 text-base"><strong>Why it matters:</strong> {f.why}</p>
                 </li>
               ))}
