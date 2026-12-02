@@ -65,7 +65,7 @@ describe('random draw source', () => {
 
 describe('portfolioIntro (each kind says what it really does)', () => {
   it('describes the random control as chance picks with a fixed hold, not as the system shadow', () => {
-    const t = portfolioIntro('random', { max_hold_days: 10, position_size: 2000 })
+    const t = portfolioIntro('random', { max_hold_days: 10 })
     expect(t).toMatch(/random/i)
     expect(t).toContain('10 trading days')
     expect(t).not.toMatch(/every pick/i)
