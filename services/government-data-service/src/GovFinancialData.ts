@@ -232,7 +232,7 @@ export class GovFinancialData {
     const sub = (await this.sec.getCompanySubmissions(cik)) as { sic?: string; filings?: { recent?: RecentFilingsLike & { form?: string[]; filingDate?: string[]; items?: string[] } } } | null;
     const notes: string[] = [];
     const name = searchName(company.title);
-    const sources = sourcesFor(sub?.sic);
+    const sources = sourcesFor(sub?.sic, name);
     const settled = await Promise.allSettled([
       this.getInsiderActivity(ticker, asOf),
       ...sources.map((s) => (s === 'cfpb' ? cfpbComplaints(name, asOf) : s === 'nhtsa' ? nhtsaRecalls(vehicleMakes(name), asOf) : fdaRecalls(s, name, asOf))),

@@ -47,3 +47,16 @@ describe('vehicleMakes', () => {
     expect(vehicleMakes('some truck body maker')).toEqual([]);
   });
 });
+describe('sourcesFor with a company name', () => {
+  it('adds device recalls for drug-classified companies that also make devices', () => {
+    expect(sourcesFor('2834', 'abbott laboratories')).toEqual(['fda-drug', 'fda-device']);
+    expect(sourcesFor('2834', 'johnson johnson')).toEqual(['fda-drug', 'fda-device']);
+  });
+  it('changes nothing for other companies, or when no name is given', () => {
+    expect(sourcesFor('2834', 'pfizer')).toEqual(['fda-drug']);
+    expect(sourcesFor('2834')).toEqual(['fda-drug']);
+  });
+  it('does not duplicate a source the industry already gives', () => {
+    expect(sourcesFor('3841', 'abbott laboratories')).toEqual(['fda-device']);
+  });
+});

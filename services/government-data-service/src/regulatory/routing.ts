@@ -7,7 +7,20 @@ export type RegulatorySource = 'fda-drug' | 'fda-device' | 'fda-food' | 'cfpb' |
 
 const inRange = (n: number, ranges: Array<[number, number]>) => ranges.some(([a, b]) => n >= a && n <= b);
 
-export function sourcesFor(sic: string | undefined): RegulatorySource[] {
+/** Companies whose SIC code covers only part of what they make. */
+const EXTRA_SOURCES: Array<[RegExp, RegulatorySource[]]> = [
+  [/^abbott\b/, ['fda-device']],
+  [/^johnson johnson\b/, ['fda-device']],
+];
+
+/** The sources for an industry code, plus any a known multi-line company adds by its search name. */
+export function sourcesFor(sic: string | undefined, name?: string): RegulatorySource[] {
+  const base = industrySources(sic);
+  const extra = name ? (EXTRA_SOURCES.find(([re]) => re.test(name))?.[1] ?? []) : [];
+  return [...base, ...extra.filter((s) => !base.includes(s))];
+}
+
+function industrySources(sic: string | undefined): RegulatorySource[] {
   const n = Number(sic);
   if (!sic || !Number.isInteger(n)) return [];
   // 2833-2836 drugs and biologics, 5122 drug wholesalers, 5912 drug stores.
