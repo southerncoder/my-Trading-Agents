@@ -8,7 +8,7 @@ export type Json = any;
 export type GetJson = (url: string) => Promise<Json>;
 
 export interface RegulatoryFinding {
-  source: 'fda-drug' | 'fda-device' | 'fda-food' | 'cfpb' | 'nhtsa';
+  source: 'fda-drug' | 'fda-device' | 'fda-food' | 'cfpb' | 'nhtsa' | 'sec-enforcement';
   /** True when it deserves attention on its own (level is alert or watch). */
   flag: boolean;
   level: 'alert' | 'watch' | 'info';

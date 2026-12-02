@@ -16,6 +16,7 @@ import { summarizeFundamentals, type CompanyFactsLike, type FundamentalsSummary,
 import { predecessorOf } from './predecessors.js';
 import { FORM4_CAP, form4Urls, readForm4s, summarizeInsiders, type InsiderSummary } from './regulatory/insider.js';
 import { cfpbComplaints, fdaRecalls, nhtsaRecalls, type RegulatoryFinding } from './regulatory/agencies.js';
+import { secEnforcement } from './regulatory/enforcement.js';
 import { flaggedEightKs, regulatoryFlags, regulatoryText, type Flag } from './regulatory/block.js';
 import { searchName, sourcesFor, vehicleMakes, type RegulatorySource } from './regulatory/routing.js';
 
@@ -236,8 +237,9 @@ export class GovFinancialData {
     const settled = await Promise.allSettled([
       this.getInsiderActivity(ticker, asOf),
       ...sources.map((s) => (s === 'cfpb' ? cfpbComplaints(name, asOf) : s === 'nhtsa' ? nhtsaRecalls(vehicleMakes(name), asOf) : fdaRecalls(s, name, asOf))),
+      secEnforcement(name, asOf),
     ]);
-    const label = ['insiders', ...sources];
+    const label = ['insiders', ...sources, 'sec-enforcement'];
     const findings: RegulatoryFinding[] = [];
     let insider: InsiderSummary | undefined;
     settled.forEach((r, i) => {
