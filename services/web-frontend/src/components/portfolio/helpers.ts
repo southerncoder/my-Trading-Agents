@@ -141,6 +141,22 @@ const KIND_INFO: Record<string, { tag: string | null; label: string }> = {
 
 export const kindInfo = (kind: string) => KIND_INFO[kind] ?? { tag: kind, label: `${kind} portfolio (runs by itself)` }
 
+/** The one-paragraph "what is this portfolio" text for each kind, so a control never reads like the thing it controls. */
+export function portfolioIntro(kind: string, rules: { follow_shares?: number; max_hold_days?: number }): string {
+  switch (kind) {
+    case 'owner':
+      return 'Your paper portfolio. You record trades; the nightly run checks each exit plan and the limits and raises alerts.'
+    case 'baseline': {
+      const n = rules.follow_shares ?? 1
+      return `Baseline: follows every call by itself, buying ${n} share${n === 1 ? '' : 's'} on a buy call (now, or at the trigger) and selling the same on a sell call. No stops or targets, so each position's trades show exactly what following the advice did.`
+    }
+    case 'random':
+      return `Random control: each night it buys a few stocks drawn at random from the S&P 500 list (never one on the watchlist), all the same size, and sells each after ${rules.max_hold_days ?? 10} trading days. It reads no analysis and has no stops or targets, so it shows what chance alone earns. The system's picks have to beat it.`
+    default:
+      return 'Shadow portfolio: takes every pick at the same size and exits by the rules, so it shows what the system would do on its own.'
+  }
+}
+
 /** Closed trades needed on each side before a gap between the system and chance means much. */
 export const CHANCE_MIN_TRADES = 20
 

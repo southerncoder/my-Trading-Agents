@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chanceVerdict, chartGeometry, groupPicks, mdBlocks, pickAction, SOURCE_LABEL } from './helpers'
+import { chanceVerdict, chartGeometry, groupPicks, mdBlocks, pickAction, portfolioIntro, SOURCE_LABEL } from './helpers'
 
 describe('mdBlocks (the small Markdown subset reviews use)', () => {
   it('reads headings, paragraphs, bullets and tables; bold is marked for the renderer', () => {
@@ -60,6 +60,20 @@ describe('random draw source', () => {
     expect(SOURCE_LABEL.random_draw).toBe('Random draw')
     const g = groupPicks([{ source: 'random_draw' }, { source: 'on_demand' }, { source: 'watchlist' }] as never)
     expect(g.map((x) => x.source)).toEqual(['watchlist', 'on_demand', 'random_draw'])
+  })
+})
+
+describe('portfolioIntro (each kind says what it really does)', () => {
+  it('describes the random control as chance picks with a fixed hold, not as the system shadow', () => {
+    const t = portfolioIntro('random', { max_hold_days: 10, position_size: 2000 })
+    expect(t).toMatch(/random/i)
+    expect(t).toContain('10 trading days')
+    expect(t).not.toMatch(/every pick/i)
+  })
+  it('keeps the shadow, baseline and owner texts distinct', () => {
+    const texts = (['owner', 'shadow', 'baseline', 'random'] as const).map((k) => portfolioIntro(k, { follow_shares: 1, max_hold_days: 10 }))
+    expect(new Set(texts).size).toBe(4)
+    expect(portfolioIntro('baseline', { follow_shares: 2 })).toContain('2 shares')
   })
 })
 

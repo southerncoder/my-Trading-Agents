@@ -8,7 +8,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { IndexChart } from '../components/portfolio/IndexChart'
 import { OpenPositions } from '../components/portfolio/OpenPositions'
-import { ALERT_LABEL, SOURCE_LABEL } from '../components/portfolio/helpers'
+import { ALERT_LABEL, portfolioIntro, SOURCE_LABEL } from '../components/portfolio/helpers'
 import { groupOrders } from '../components/portfolio/orderGroups'
 import { Term } from '../components/learn/Learn'
 import { IntroNote } from '../components/learn/IntroNote'
@@ -268,11 +268,7 @@ export function Portfolio() {
         <Link to="/portfolios" className="text-base underline">&larr; Portfolios</Link>
         <h1>{p.name}</h1>
         <IntroNote id={`portfolio-${p.kind}`}>
-          {owner
-            ? 'Your paper portfolio. You record trades; the nightly run checks each exit plan and the limits and raises alerts.'
-            : p.kind === 'baseline'
-              ? `Baseline: follows every call by itself, buying ${p.rules.follow_shares ?? 1} share${(p.rules.follow_shares ?? 1) === 1 ? '' : 's'} on a buy call (now, or at the trigger) and selling the same on a sell call. No stops or targets, so each position's trades show exactly what following the advice did.`
-              : 'Shadow portfolio: takes every pick at the same size and exits by the rules, so it shows what the system would do on its own.'}
+          {portfolioIntro(owner ? 'owner' : p.kind, p.rules)}
           {' '}Started {p.created_on} with {money(p.starting_cash, 0)}.
         </IntroNote>
       </header>
