@@ -1,17 +1,17 @@
-﻿import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { MODE_PAGES, modeAffectsPath } from './modePages'
 
 describe('modeAffectsPath: where the Learning / Detailed switch is shown', () => {
-  it.each(['/', '/dashboard', '/stocks', '/picks', '/picks/12', '/portfolios', '/portfolios/3', '/results', '/scorecard', '/platform', '/backtesting'])('shown on %s', (p) => {
+  it.each(['/', '/dashboard', '/stocks', '/stock/KO', '/picks', '/picks/12', '/portfolios', '/portfolios/3', '/results', '/scorecard', '/platform', '/backtesting'])('shown on %s', (p) => {
     expect(modeAffectsPath(p)).toBe(true)
   })
 
-  it.each(['/stock/KO', '/analysis', '/analysis/KO', '/history', '/reviews', '/reviews/2026-W47', '/glossary', '/nope'])('hidden on %s', (p) => {
+  it.each(['/analysis', '/analysis/KO', '/history', '/reviews', '/reviews/2026-W47', '/glossary', '/nope'])('hidden on %s', (p) => {
     expect(modeAffectsPath(p)).toBe(false)
   })
 
-  it('a stock page is not the Stocks list, and a trailing slash does not matter', () => {
-    expect(modeAffectsPath('/stock/KO')).toBe(false)
+  it('a stock page and the Stocks list both show it, and a trailing slash does not matter', () => {
+    expect(modeAffectsPath('/stock/KO')).toBe(true)
     expect(modeAffectsPath('/stocks/')).toBe(true)
     expect(modeAffectsPath('/')).toBe(true)
   })
