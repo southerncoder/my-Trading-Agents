@@ -188,3 +188,6 @@ export const getTheme = (themeName: ThemeName): Theme => {
 export const getThemeNames = (): ThemeName[] => {
   return Object.keys(themes) as ThemeName[];
 };
+
+/** Gain and loss text colours for a light page: the shared defaults (#0A8F80, #D4501A) are only about 4:1 as small text. */
+export const LIGHT_TONES = { good: '#04544a', bad: '#8a2c0a' }

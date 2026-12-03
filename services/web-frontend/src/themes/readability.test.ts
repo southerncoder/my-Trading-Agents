@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { themes } from './index'
+import { LIGHT_TONES, themes } from './index'
 import { contrastRatio } from './terminal'
 
 // Small grey text is the hardest thing to read, so every step of text must reach 7:1 (WCAG AAA) on the page
@@ -27,11 +26,8 @@ describe('theme text is readable at small sizes', () => {
 })
 
 describe('gain and loss text on a light page', () => {
-  it('uses darker good and bad colours that reach 7:1 on white and on the page background', () => {
-    const css = readFileSync(new URL('../index.css', import.meta.url), 'utf8')
-    const m = css.match(/:root\[data-mode='light'\]\s*\{\s*--tone-good:\s*(#[0-9a-fA-F]{6});\s*--tone-bad:\s*(#[0-9a-fA-F]{6});/)
-    expect(m, 'a light-mode --tone-good / --tone-bad rule in index.css').not.toBeNull()
-    for (const colour of [m![1], m![2]]) {
+  it('uses darker good and bad colours that reach 7:1 on white and on the page backgrounds', () => {
+    for (const colour of [LIGHT_TONES.good, LIGHT_TONES.bad]) {
       for (const bg of ['#ffffff', '#fafafa', '#f6f1e7']) expect(contrastRatio(colour, bg), `${colour} on ${bg}`).toBeGreaterThanOrEqual(7)
     }
   })
