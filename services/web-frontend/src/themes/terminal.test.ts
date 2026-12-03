@@ -98,9 +98,9 @@ describe('terminalTheme faded text', () => {
       const t = terminalTheme({ ...DEFAULT_SETTINGS, preset: id as never, colors: p.colors })
       // Cards sit on a slightly lighter surface than the page, so both backgrounds must pass.
       for (const bg of [p.colors.background, t.colors.surface]) {
-        expect(contrastRatio(t.colors.text.secondary, bg), id + ' secondary on ' + bg).toBeGreaterThanOrEqual(9)
-        expect(contrastRatio(t.colors.text.muted, bg), id + ' muted on ' + bg).toBeGreaterThanOrEqual(7)
-        expect(contrastRatio(t.colors.neutral, bg), id + ' neutral on ' + bg).toBeGreaterThanOrEqual(7)
+        expect(contrastRatio(t.colors.text.secondary, bg), id + ' secondary on ' + bg).toBeGreaterThanOrEqual(Math.min(12, contrastRatio(t.colors.text.primary, bg) - 0.5))
+        expect(contrastRatio(t.colors.text.muted, bg), id + ' muted on ' + bg).toBeGreaterThanOrEqual(Math.min(11, contrastRatio(t.colors.text.primary, bg) - 0.5))
+        expect(contrastRatio(t.colors.neutral, bg), id + ' neutral on ' + bg).toBeGreaterThanOrEqual(Math.min(11, contrastRatio(t.colors.text.primary, bg) - 0.5))
       }
     }
   })

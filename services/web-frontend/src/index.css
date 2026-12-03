@@ -16,6 +16,9 @@
 
 /* Theme tokens (moved from tailwind.config.js). Each --color-*, --font-*, --shadow-* and --animate-* name becomes a utility. */
 @theme {
+  /* Smallest text step: 13px, so notes and descriptions stay readable. Tailwind's default is 12px. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.25rem;
   --font-press-start: "Press Start 2P", monospace;
   --font-fira-code: "Fira Code", monospace;
   --font-inter: Inter, sans-serif;

@@ -45,7 +45,7 @@ export function AlertsPanel({ alerts, loading }: { alerts?: Alerts | null; loadi
               {g.flags.map((f, i) => (
                 <li key={`${f.source}-${f.title}-${i}`} className="rounded-2xl p-4" style={{ ...card, borderLeft: `4px solid ${m.color}` }}>
                   <div className="font-semibold">{f.title}</div>
-                  <div className="text-sm" style={muted}>{f.source}{f.date ? ` Â· ${f.date}` : ''} Â· {f.detail}</div>
+                  <div className="text-sm" style={muted}>{f.source}{f.date ? ` · ${f.date}` : ''} · {f.detail}</div>
                   <p className="mt-2 text-base"><strong>Why it matters:</strong> {f.why}</p>
                 </li>
               ))}
