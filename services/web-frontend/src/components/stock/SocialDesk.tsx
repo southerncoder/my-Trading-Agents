@@ -86,6 +86,9 @@ export function SocialDesk({ media, loading, ticker, company, social, date }: { 
   const articles = media?.articles ?? []
   const docs = media?.social?.docs ?? []
   const { readable: readableDocs, unreadable: unreadableDocs } = splitDocs(docs)
+  const stories = media?.social?.stories ?? []
+  const traders = media?.traders ?? null
+  const tagged = traders ? traders.bullish + traders.bearish : 0
   const days = media?.social?.days ?? []
   const latest = days[days.length - 1]
   const leadText = lead(social)
@@ -132,6 +135,45 @@ export function SocialDesk({ media, loading, ticker, company, social, date }: { 
               </div>
             )}
 
+            {(traders || media?.tradersError) && (
+              <div className="np-rule border-b pb-4">
+                <div className="np-sans np-muted text-xs font-semibold uppercase tracking-widest">From the traders · StockTwits</div>
+                {traders ? (
+                  <>
+                    {tagged > 0 && (
+                      <div className="mt-2">
+                        <div className="flex h-3 overflow-hidden rounded-full" role="img" aria-label={`${traders.bullish} bullish and ${traders.bearish} bearish of the last ${traders.posts.length} posts`} style={{ gap: 2 }}>
+                          <div style={{ width: `${(traders.bullish / tagged) * 100}%`, background: 'var(--viz-1, #2a78d6)' }} />
+                          <div style={{ width: `${(traders.bearish / tagged) * 100}%`, background: '#e34948' }} />
+                        </div>
+                        <div className="np-sans np-muted mt-1 flex justify-between text-xs">
+                          <span>{traders.bullish} bullish</span>
+                          <span>{traders.untagged} untagged</span>
+                          <span>{traders.bearish} bearish</span>
+                        </div>
+                      </div>
+                    )}
+                    <ul className="mt-3 space-y-3">
+                      {traders.posts.slice(0, 8).map((p) => (
+                        <li key={p.id} className="text-base leading-snug">
+                          {p.stance && <span className="np-sans mr-2 text-xs font-bold uppercase" style={{ color: p.stance === 'Bullish' ? 'var(--viz-1, #2a78d6)' : '#e34948' }}>{p.stance}</span>}
+                          <GlossedText text={p.body} gloss={gloss} />
+                          <div className="np-sans np-muted text-xs">
+                            <a href={p.url} target="_blank" rel="noopener noreferrer">@{p.user}{p.published ? ` · ${fmtDay(p.published)}` : ''}</a>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="np-sans np-muted mt-2 text-xs">
+                      The latest {traders.posts.length} public posts{traders.watchers ? `; ${traders.watchers.toLocaleString('en-US')} people follow ${ticker} on StockTwits` : ''}. The bar counts only posts where the author tagged bullish or bearish; most posts carry no tag. These are individuals&rsquo; opinions, not research.
+                    </p>
+                  </>
+                ) : (
+                  <p className="np-muted mt-2 italic">{media?.tradersError}</p>
+                )}
+              </div>
+            )}
+
             {rest.length > 0 && (
               <div>
                 <div className="np-sans np-muted mb-2 text-xs font-semibold uppercase tracking-widest">More stories</div>
@@ -158,6 +200,21 @@ export function SocialDesk({ media, loading, ticker, company, social, date }: { 
               {days.length ? <MoodChart days={days} /> : <p className="np-muted italic">{media.socialError ?? 'No mood readings.'}</p>}
               <p className="np-sans np-muted text-xs">SentiSense score: bullish minus bearish mentions, −100 to +100.{media.social?.avg7d != null ? ` 7-day average ${media.social.avg7d.toFixed(1)}.` : ''}</p>
             </div>
+
+            {stories.length > 0 && (
+              <div>
+                <div className="np-sans np-muted np-rule mb-1 border-b pb-1 text-xs font-semibold uppercase tracking-widest">SentiSense stories</div>
+                <ul className="space-y-2">
+                  {stories.slice(0, 6).map((s) => (
+                    <li key={s.url} className="text-sm leading-snug">
+                      <a href={s.url} target="_blank" rel="noopener noreferrer">{s.title}</a>
+                      {s.published && <span className="np-sans np-muted text-xs"> · {fmtDay(s.published)}</span>}
+                    </li>
+                  ))}
+                </ul>
+                <p className="np-sans np-muted mt-1 text-xs">Titles are written by SentiSense&rsquo;s AI over groups of articles, not by the publishers.</p>
+              </div>
+            )}
 
             {docs.length > 0 && (
               <div>
@@ -215,7 +272,7 @@ export function SocialDesk({ media, loading, ticker, company, social, date }: { 
         </div>
       )}
       <p className="np-sans np-muted np-rule mt-5 border-t pt-2 text-xs">
-        Stories from the news aggregator (Brave, Google News, NewsAPI, Tavily) and SentiSense, gathered {media ? new Date(media.fetchedAt).toLocaleString() : 'now'}; refreshed every few hours. Links open the original sites.
+        Stories from the news aggregator (Brave, Google News, NewsAPI, Tavily), SentiSense and StockTwits, gathered {media ? new Date(media.fetchedAt).toLocaleString() : 'now'}; refreshed every few hours. Links open the original sites.
       </p>
     </section>
   )

@@ -31,17 +31,48 @@ export interface SentimentDay {
   bear: number
 }
 
+/** A story SentiSense wrote about a stock: its own title over clustered coverage, never a publisher headline. */
+export interface SocialStory {
+  title: string
+  url: string
+  published?: string
+  impact?: number
+}
+
+/** One StockTwits post: a trader's own words, with the mood they tagged it (if any). */
+export interface TraderPost {
+  id: number
+  user: string
+  body: string
+  published: string
+  stance?: 'Bullish' | 'Bearish'
+  url: string
+}
+
+export interface Traders {
+  posts: TraderPost[]
+  /** Counted over the whole page StockTwits returned, not only the posts shown. */
+  bullish: number
+  bearish: number
+  untagged: number
+  watchers?: number
+}
+
 export interface StockMedia {
   articles: Article[]
   articlesError?: string
-  social: { days: SentimentDay[]; avg7d?: number; docs: SocialDoc[] } | null
+  social: { days: SentimentDay[]; avg7d?: number; docs: SocialDoc[]; stories: SocialStory[] } | null
   socialError?: string
+  traders: Traders | null
+  tradersError?: string
   fetchedAt: string
 }
 
 export interface MediaDeps {
   newsUrl: string
   socialUrl: string
+  /** StockTwits' public stream; no key needed. */
+  stocktwitsUrl?: string
   fetchText: (url: string) => Promise<string>
 }
 
@@ -157,8 +188,60 @@ export function pickSocial(body: unknown): StockMedia['social'] {
       stance: str(x.tickerSentiment),
     })
   }
-  if (!days.length && !docs.length) return null
-  return { days, avg7d: num(score.avg7d), docs }
+  const stories = arr(d.stories)
+    .map(obj)
+    .map((s): (SocialStory & { at: number }) | null => {
+      const id = str(s.id) ?? str(obj(s.cluster).id)
+      const title = str(obj(s.cluster).title) ?? str(s.title)
+      if (!id || !title) return null
+      const raw = s.brokeAt
+      const ms = typeof raw === 'number' ? (raw < 1e12 ? raw * 1000 : raw) : typeof raw === 'string' ? Date.parse(raw) : NaN
+      return {
+        title,
+        url: `https://app.sentisense.ai/stories/${encodeURIComponent(id)}`,
+        published: Number.isFinite(ms) ? new Date(ms).toISOString() : undefined,
+        impact: num(s.impactScore),
+        at: Number.isFinite(ms) ? ms : 0,
+      }
+    })
+    .filter((s): s is SocialStory & { at: number } => s !== null)
+    .sort((a, b) => b.at - a.at)
+    .map(({ at: _at, ...s }) => s)
+  if (!days.length && !docs.length && !stories.length) return null
+  return { days, avg7d: num(score.avg7d), docs, stories }
+}
+
+const ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&apos;': "'" }
+const POST_LIMIT = 400
+
+/** StockTwits posts for a stock: readable ones with a link each, plus the tagged mood across the whole page. */
+export function pickTraders(body: unknown): Traders | null {
+  const b = obj(body)
+  const out: TraderPost[] = []
+  let bullish = 0
+  let bearish = 0
+  let untagged = 0
+  for (const m of arr(b.messages).map(obj)) {
+    const id = num(m.id)
+    const user = str(obj(m.user).username)
+    const text = str(m.body)?.replace(/&(?:amp|lt|gt|quot|#39|apos);/g, (e) => ENTITIES[e]).replace(/\s+/g, ' ').trim()
+    const basic = str(obj(obj(m.entities).sentiment).basic)
+    const stance = basic === 'Bullish' || basic === 'Bearish' ? basic : undefined
+    if (id === undefined || !user || !text) continue
+    if (stance === 'Bullish') bullish++
+    else if (stance === 'Bearish') bearish++
+    else untagged++
+    out.push({
+      id,
+      user,
+      body: text.length > POST_LIMIT ? `${text.slice(0, POST_LIMIT).trimEnd()}…` : text,
+      published: str(m.created_at) ?? '',
+      stance,
+      url: `https://stocktwits.com/${encodeURIComponent(user)}/message/${id}`,
+    })
+  }
+  if (!out.length) return null
+  return { posts: out, bullish, bearish, untagged, watchers: num(obj(b.symbol).watchlist_count) }
 }
 
 const TTL_MS = 3 * 60 * 60 * 1000
@@ -167,18 +250,25 @@ const cache = new Map<string, { at: number; data: StockMedia }>()
 export async function loadStockMedia(d: MediaDeps, ticker: string, now = Date.now()): Promise<StockMedia> {
   const hit = cache.get(ticker)
   if (hit && now - hit.at < TTL_MS) return hit.data
-  const [news, social] = await Promise.allSettled([
+  const [news, social, traders] = await Promise.allSettled([
     d.fetchText(`${d.newsUrl}/api/financial-news/${encodeURIComponent(ticker)}?lookBackDays=14&pageSize=30`).then((t) => pickArticles(JSON.parse(t))),
     d.fetchText(`${d.socialUrl}/api/sentisense/${encodeURIComponent(ticker)}`).then((t) => pickSocial(JSON.parse(t))),
+    d
+      .fetchText(`${(d.stocktwitsUrl ?? 'https://api.stocktwits.com').replace(/\/$/, '')}/api/2/streams/symbol/${encodeURIComponent(ticker)}.json`)
+      .then((t) => pickTraders(JSON.parse(t))),
   ])
   const data: StockMedia = {
     articles: news.status === 'fulfilled' ? news.value : [],
     articlesError: news.status === 'rejected' ? 'News could not be loaded' : undefined,
     social: social.status === 'fulfilled' ? social.value : null,
     socialError: social.status === 'rejected' ? 'Social sentiment could not be loaded' : undefined,
+    traders: traders.status === 'fulfilled' ? traders.value : null,
+    tradersError: traders.status === 'rejected' ? 'StockTwits could not be loaded' : undefined,
     fetchedAt: new Date(now).toISOString(),
   }
-  // Only a complete answer is kept, so a provider outage is retried on the next view.
+  // News and SentiSense are kept only when complete, so an outage is retried on the next view. StockTwits is
+  // left out of that test: it is a free public stream with a request cap, so one that stays down must not
+  // make every page view re-run the quota-limited news providers.
   if (news.status === 'fulfilled' && social.status === 'fulfilled') {
     cache.set(ticker, { at: now, data })
     while (cache.size > 200) cache.delete(cache.keys().next().value as string)

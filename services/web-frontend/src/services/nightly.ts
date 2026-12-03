@@ -428,9 +428,22 @@ export const stockMediaSchema = z.object({
       docs: z.array(
         z.object({ url: z.string(), domain: z.string(), title: z.string(), kind: z.string(), published: strOpt, sentiment: numOpt, stance: strOpt }),
       ),
+      stories: z.array(z.object({ title: z.string(), url: z.string(), published: strOpt, impact: numOpt })).default([]),
     })
     .nullable(),
   socialError: strOpt,
+  traders: z
+    .object({
+      posts: z.array(
+        z.object({ id: z.number(), user: z.string(), body: z.string(), published: z.string(), stance: z.enum(['Bullish', 'Bearish']).nullish(), url: z.string() }),
+      ),
+      bullish: z.number(),
+      bearish: z.number(),
+      untagged: z.number(),
+      watchers: numOpt,
+    })
+    .nullish(),
+  tradersError: strOpt,
   fetchedAt: z.string(),
 })
 

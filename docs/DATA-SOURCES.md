@@ -1,0 +1,78 @@
+# Where the data comes from (all of it free)
+
+This repo is a learning example. The point is that **everything on a stock page comes from a free source** — you only have to know where to look and how to stitch it together. This page is that map.
+
+"Free" here means no paid plan. Some sources want a free key, and every one has a rate limit, which is why the services cache. Keys live in the secrets setup described in [DEPLOYMENT-GUIDE.md](DEPLOYMENT-GUIDE.md), never in code.
+
+## The picture
+
+```mermaid
+flowchart LR
+  subgraph free[Free sources]
+    Y[Yahoo Finance<br/>prices, quotes]
+    S[SEC EDGAR<br/>filings, financials, insider trades]
+    F[FRED / BLS / Census<br/>macro and economy]
+    G[FDA, NHTSA, other agencies<br/>regulatory matters]
+    N[Brave, Google News, NewsAPI,<br/>SerpAPI, Tavily<br/>headlines]
+    SS[SentiSense<br/>mood score, stories]
+    ST[StockTwits<br/>trader posts]
+  end
+  Y --> yfs[yahoo-finance-service]
+  S & F & G --> gov[government-data-service]
+  N --> news[news-aggregator-service]
+  SS --> soc[social-sentiment-service]
+  yfs & gov & news & soc --> api[web-api<br/>merges, caches, trims]
+  ST --> api
+  api --> ui[web-frontend<br/>tabs, glossary, charts]
+  yfs & gov & news & soc --> agents[trading-agents<br/>nightly analysts]
+  agents --> api
+```
+
+Two consumers read the same sources: the **nightly analysts** (which write the opinions you read on each stock) and the **web page** (which shows the evidence beside them). One set of connectors, two uses.
+
+## Source by source
+
+| Source | What it gives | Key? | Where in the repo | Shown on |
+|---|---|---|---|---|
+| Yahoo Finance (unofficial) | Daily prices, quotes, company name and website | No | `yahoo-finance-service` (`/api/historical`, `/api/quote`, `/api/quote-summary`) | Price chart, header, brand icons |
+| SEC EDGAR | Filings, quarterly financials (XBRL facts), Form 4 insider trades, properties | No (asks for a descriptive User-Agent; keep under the published fair-access rate) | `government-data-service` (`/api/sec/*`, `/api/company/:ticker/fundamentals`, `/insiders`, `/properties`) | Financials, Notices, Company |
+| FRED, BLS, Census | Rates, inflation, unemployment, population | FRED needs a free key | `government-data-service` (`/api/fred/*`, `/api/bls/*`, `/api/census/*`, `/api/macro`) | Analyst context |
+| Regulators (FDA, NHTSA and others) | Recalls and enforcement tied to a company | No | `government-data-service/src/regulatory` | Notices (regulatory watch) |
+| News providers | Headlines, blurbs, links, images | Free keys for Brave, NewsAPI, SerpAPI, Tavily; Google News needs none | `news-aggregator-service` (merges, de-duplicates, tracks provider health) | Street tab stories |
+| SentiSense | Daily mood score (bullish minus bearish), the documents counted, and its own story titles | Free key: 1,000 requests a month, 30 a minute | `social-sentiment-service/src/sentisense-client.js` | Street tab: mood chart, SentiSense stories, Around the web |
+| StockTwits | Recent public posts for a ticker, with the mood the author tagged | No | `web-api/src/services/stock-media.ts` (`pickTraders`) | Street tab: From the traders |
+
+## What each source does *not* give you
+
+Knowing the gaps is half of the lesson.
+
+- **SentiSense documents carry no headline or text** — only a link, a publisher and a sentiment number. We read a title off the link address when it has a real slug, and say plainly when it doesn't. Its **stories** have titles written by its own AI, with no summary in the list; full story detail is limited to 20 views a month on the free plan, so we don't use it.
+- **StockTwits is individuals' opinions.** Most posts carry no bullish/bearish tag, so the bar counts only tagged posts and says how many were untagged.
+- **Reddit's API is not usable here**, so the Street tab links to Reddit searches instead of showing posts. SentiSense can list Reddit documents, but without their text.
+- **Yahoo Finance has no official API.** It works today without a key, but it is the source most likely to change underneath you.
+
+## How they combine on one page
+
+The web-api is where separate sources become one page. Each route loads several sources side by side, tolerates any one of them failing, and caches so free quotas last:
+
+- `GET /api/nightly/stock/:ticker/media` loads news, SentiSense and StockTwits **in parallel**. A failure in one shows a plain message for that block and leaves the others alone. The result is cached for 3 hours; a news or SentiSense outage is retried on the next view, but StockTwits staying down doesn't re-run the quota-limited news providers.
+- `GET /api/nightly/stock/:ticker/extras` joins prices (Yahoo) with SEC quarters and regulatory matters (government-data) for the same night the analysts judged.
+
+The pattern to copy: a small **pure function per source** that turns the raw response into just the fields the page needs (`pickArticles`, `pickSocial`, `pickTraders`), each with its own tests, so a source changing shape breaks one test rather than the page.
+
+## Adding another source
+
+1. Find the free endpoint and note its limits. Try it with `curl` before writing code.
+2. Write the pure `pickX(raw)` function and its tests first, using a trimmed real response.
+3. Fetch it in the matching service (or in `stock-media.ts` if it needs no key), with a timeout and a cache.
+4. Add the field to the zod schema in `web-frontend/src/services/nightly.ts`, then show it.
+5. Say on the page what the source is and what it can't tell you.
+
+## Ideas not built yet (each free, each worth checking terms before use)
+
+- **SEC 13F filings** — what large funds bought and sold, from the same EDGAR the repo already reads.
+- **FINRA short interest** and **CFTC commitments of traders** — published as free data files on a schedule.
+- **US Treasury yield data** — alongside FRED for the rates picture.
+- **Wikipedia page views and Google Trends** — attention as a signal.
+
+None of this is investment advice; the point is where the information lives and how to pull it together.
