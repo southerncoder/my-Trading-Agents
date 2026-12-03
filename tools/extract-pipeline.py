@@ -10,7 +10,7 @@ import re
 import sys
 
 ANSI = re.compile(r'\x1b\[[0-9;]*m')
-RULE = re.compile(r'^[═─�\-= \t]+$')
+RULE = re.compile(r'^[\u2550\u2500\-= \t]+$')
 STAGES = {
     'Market Analyst:': 'market',
     'Social Analyst:': 'social',
