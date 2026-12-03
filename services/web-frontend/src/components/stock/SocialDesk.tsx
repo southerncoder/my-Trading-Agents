@@ -121,7 +121,7 @@ export function SocialDesk({ media, loading, ticker, company, social, date }: { 
                   {top.title}
                 </a>
                 <div className="np-sans np-muted mt-1 text-xs uppercase tracking-wide">{top.source}{top.published ? ` · ${fmtDay(top.published)}` : ''}</div>
-                {top.description && <p className="mt-2 text-lg leading-relaxed first-letter:float-left first-letter:mr-2 first-letter:text-5xl first-letter:font-bold first-letter:leading-none">{top.description}</p>}
+                {top.description && <p className="mt-2 text-lg leading-relaxed first-letter:float-left first-letter:mr-2 first-letter:text-5xl first-letter:font-bold first-letter:leading-none"><GlossedText text={top.description} gloss={gloss} /></p>}
               </article>
             )}
 
@@ -140,7 +140,7 @@ export function SocialDesk({ media, loading, ticker, company, social, date }: { 
                     <article key={a.url} className="np-rule mb-4 break-inside-avoid border-b pb-3">
                       <a href={a.url} target="_blank" rel="noopener noreferrer" className="text-lg font-semibold leading-snug" style={{ textDecoration: 'none' }}>{a.title}</a>
                       <div className="np-sans np-muted mt-0.5 text-xs uppercase tracking-wide">{a.source}{a.published ? ` · ${fmtDay(a.published)}` : ''}</div>
-                      {a.description && <p className="mt-1 text-sm leading-relaxed">{a.description.slice(0, 180)}{a.description.length > 180 ? '…' : ''}</p>}
+                      {a.description && <p className="mt-1 text-sm leading-relaxed"><GlossedText text={a.description.slice(0, 180)} gloss={gloss} />{a.description.length > 180 ? '…' : ''}</p>}
                     </article>
                   ))}
                 </div>
