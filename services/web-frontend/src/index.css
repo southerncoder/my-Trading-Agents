@@ -852,6 +852,8 @@ tr.clickable-row:hover { background: color-mix(in srgb, var(--color-primary, #25
 
 /* Gain and loss colors every layout shares; the Terminal layout replaces them with its own. */
 :root { --tone-good: #0A8F80; --tone-bad: #D4501A; }
+/* On a light page the default tones are only 4:1 as small text; these darker steps reach 7:1. */
+:root[data-mode='light'] { --tone-good: #066358; --tone-bad: #9a310c; }
 
 /* Portfolio page: two columns on wide screens when chosen. Wide sections span both. */
 @media (min-width: 1280px) {
