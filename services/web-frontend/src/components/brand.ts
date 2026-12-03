@@ -17,6 +17,39 @@ export function simpleIconSlug(name: string): string {
     .replace(/[^a-z0-9]/g, '')
 }
 
+/**
+ * Simple Icons slugs checked to exist (December 2026). A guessed slug that does not exist answers 404, which the
+ * browser logs as a network error every time, so only slugs on this list are ever requested; every other company
+ * goes straight to its site icon or a lettered badge. Many large brands are absent on purpose (Microsoft, Amazon,
+ * Walmart, Exxon, Pfizer...). Add a slug here only after confirming https://cdn.simpleicons.org/<slug> loads.
+ */
+export const KNOWN_SLUGS: ReadonlySet<string> = new Set(
+  (
+    'apple nvidia tesla cocacola caterpillar atandt nike netflix spotify intel amd paypal visa mastercard americanexpress ' +
+    'bankofamerica goldmansachs wellsfargo target starbucks mcdonalds boeing ford generalmotors uber airbnb shopify ' +
+    'snapchat pinterest reddit meta qualcomm cisco dell hp broadcom ups fedex delta unitedairlines americanairlines ' +
+    'southwestairlines shell merck abbvie 3m generalelectric johndeere robinhood coinbase square palantir snowflake ' +
+    'datadog zoom roku etsy ebay lucid macys google anthropic verizon samsung sony toyota honda volkswagen bmw porsche ' +
+    'ferrari kfc burgerking marriott hilton expedia tripadvisor lyft doordash instacart peloton fitbit garmin ea ' +
+    'activision epicgames roblox unity okta cloudflare fastly akamai splunk intuit autodesk ansys seagate netapp ' +
+    'vmware redhat suse docker'
+  ).split(' '),
+)
+
+/** Names that guess to a slug with no page, though the brand is there under another word. */
+export const SLUG_ALIASES: Readonly<Record<string, string>> = {
+  alphabet: 'google',
+  metaplatforms: 'meta',
+  att: 'atandt',
+  squareinc: 'square',
+}
+
+/** The Simple Icons slug for a company name, or null when no logo is known to exist. */
+export function knownIconSlug(name: string): string | null {
+  const guess = simpleIconSlug(name)
+  const slug = SLUG_ALIASES[guess] ?? guess
+  return KNOWN_SLUGS.has(slug) ? slug : null
+}
 export const simpleIconUrl = (slug: string) => `https://cdn.simpleicons.org/${encodeURIComponent(slug)}`
 
 /** The site's icon through DuckDuckGo's icon service (the browser asks it, not the company, for the image). */
