@@ -91,6 +91,40 @@ def sec_status(text):
     return None
 
 
+_REG_OK = 'Regulatory flags delivered'
+_REG_FAIL = 'Regulatory flags unavailable'
+
+
+def _log_metadata(line):
+    """The metadata object of a pipeline log line. JSON-mode lines carry their own top-level "level" (the log
+    severity), so the metadata is read from its own key; human-format lines end with ' | {json}'."""
+    start = line.find('{')
+    if start < 0:
+        return {}
+    for candidate in (line[start:], line[line.rfind(' | ') + 3:] if ' | ' in line else ''):
+        try:
+            data = json.loads(candidate)
+        except ValueError:
+            continue
+        if isinstance(data, dict):
+            inner = data.get('metadata') or data.get('meta')
+            return inner if isinstance(inner, dict) else data
+    return {}
+
+def regulatory_status(text):
+    """What the regulatory-flags block told the fundamentals analyst, from the pipeline's own log lines:
+    {'status': 'delivered', 'level': 'alert'|'watch'|'none', 'flags': n}, or status 'unreachable' (level and flags
+    None, so an outage is never read as "nothing flagged"), or None for transcripts made before the pipeline logged it."""
+    for line in reversed(text.splitlines()):
+        if _REG_OK in line:
+            meta = _log_metadata(line)
+            level, flags = meta.get('level'), meta.get('flags')
+            return {'status': 'delivered', 'level': level if isinstance(level, str) else None, 'flags': flags if isinstance(flags, int) else None}
+        if _REG_FAIL in line:
+            return {'status': 'unreachable', 'level': None, 'flags': None}
+    return None
+
+
 def _git_sha():
     try:
         return subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=_here, capture_output=True, text=True, timeout=10).stdout.strip() or None
@@ -122,17 +156,18 @@ def archive(eval_dir, ledger_dir, date, kind, run_id, rows, meta, extract=None):
             rejected.append(t)
             continue
         log = next(iter(sorted(eval_dir.glob(f'{t}-*.log'))), None)
-        layers, sec = {}, None
+        layers, sec, reg = {}, None, None
         if log:
             raw = log.read_bytes()
             (run / f'{t}.log.gz').write_bytes(gzip.compress(raw))
             layers = extract(log) or {}
-            sec = sec_status(raw.decode('utf-8-sig', 'replace'))
+            text = raw.decode('utf-8-sig', 'replace')
+            sec, reg = sec_status(text), regulatory_status(text)
         verdicts = layer_verdicts(layers) if layers else {k: None for k in LAYERS}
         (ok if layers else failed).append(t)
         (run / f'{t}.json').write_text(json.dumps({'ticker': t, 'row': row, 'layers': layers, 'layer_verdicts': verdicts,
-                                                   'sources': {'sec_filings': sec}}, ensure_ascii=False), encoding='utf-8')
-        history.append({**row, 'date': date, 'run_id': run.name, 'kind': kind, 'layer_verdicts': verdicts, 'sec_filings': sec,
+                                                   'sources': {'sec_filings': sec, 'regulatory': reg}}, ensure_ascii=False), encoding='utf-8')
+        history.append({**row, 'date': date, 'run_id': run.name, 'kind': kind, 'layer_verdicts': verdicts, 'sec_filings': sec, 'regulatory': reg,
                         'archived': bool(layers), **{k: v for k, v in meta.items() if k not in row}})
     manifest = {'run_id': run.name, 'kind': kind, 'date': date, 'archived_at': datetime.datetime.now().isoformat(timespec='seconds'),
                 'git_sha': _git_sha(), 'tickers_ok': ok, 'tickers_failed': failed, 'tickers_rejected': rejected, 'meta': meta}

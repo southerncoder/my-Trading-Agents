@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { Theme, ThemeName, getTheme } from '../themes';
+import { LIGHT_TONES, Theme, ThemeName, getTheme } from '../themes';
 import { TerminalSettings, contrastRatio, parseSettings, terminalTheme } from '../themes/terminal';
 
 interface ThemeContextType {
@@ -71,8 +71,14 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
       root.style.setProperty('--viz-surface', theme.colors.background);
       root.style.setProperty('--viz-grid', theme.colors.border);
     } else {
-      root.style.removeProperty('--tone-good');
-      root.style.removeProperty('--tone-bad');
+      // Light pages get darker gain and loss colours; dark ones keep the shared defaults from index.css.
+      if (dark) {
+        root.style.removeProperty('--tone-good');
+        root.style.removeProperty('--tone-bad');
+      } else {
+        root.style.setProperty('--tone-good', LIGHT_TONES.good);
+        root.style.setProperty('--tone-bad', LIGHT_TONES.bad);
+      }
       root.style.removeProperty('--terminal-font-size');
       delete root.dataset.density;
       for (const v of ['--viz-1', '--viz-2', '--viz-3', '--viz-4', '--viz-surface', '--viz-grid']) root.style.removeProperty(v);

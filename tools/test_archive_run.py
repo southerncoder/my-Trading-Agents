@@ -66,6 +66,28 @@ class SecStatus(unittest.TestCase):
         self.assertIsNone(ar.sec_status('raw transcript text'))
 
 
+class RegulatoryStatus(unittest.TestCase):
+    ALERT = '2026-11-30 22:56:01.100 [\x1b[32mINFO\x1b[39m] agent:RegulatoryFlags:regulatoryFlagsBlock - \x1b[32mRegulatory flags delivered\x1b[39m | {"ticker":"NVDA","asOf":"2026-11-20","level":"alert","flags":3}'
+    QUIET = '[\x1b[32mINFO\x1b[39m] agent:RegulatoryFlags:regulatoryFlagsBlock - Regulatory flags delivered | {"ticker":"KO","level":"none","flags":0}'
+    DOWN = '[\x1b[33mWARN\x1b[39m] agent:RegulatoryFlags:regulatoryFlagsBlock - Regulatory flags unavailable | {"ticker":"NVDA","reason":"ECONNREFUSED"}'
+
+    def test_records_the_level_and_count_the_analyst_saw(self):
+        self.assertEqual(ar.regulatory_status('x\n' + self.ALERT + '\ny'), {'status': 'delivered', 'level': 'alert', 'flags': 3})
+
+    JSON_ALERT = '{"level":"info","message":"Regulatory flags delivered","metadata":{"ticker":"NVDA","asOf":"2026-11-20","level":"alert","flags":3}}'
+
+    def test_json_log_line_reads_the_metadata_level_not_the_log_level(self):
+        self.assertEqual(ar.regulatory_status(self.JSON_ALERT), {'status': 'delivered', 'level': 'alert', 'flags': 3})
+    def test_quiet_company(self):
+        self.assertEqual(ar.regulatory_status(self.QUIET), {'status': 'delivered', 'level': 'none', 'flags': 0})
+
+    def test_an_outage_is_recorded_not_read_as_all_clear(self):
+        self.assertEqual(ar.regulatory_status(self.DOWN), {'status': 'unreachable', 'level': None, 'flags': None})
+
+    def test_older_transcript_without_markers_is_unknown(self):
+        self.assertIsNone(ar.regulatory_status('raw transcript text'))
+
+
 class Archive(unittest.TestCase):
     def setUp(self):
         self.tmp = pathlib.Path(tempfile.mkdtemp())
@@ -90,13 +112,22 @@ class Archive(unittest.TestCase):
         self.assertEqual(hist[0]['run_id'], 'r1')
         self.assertEqual(hist[0]['pe'], 15.2)
         self.assertEqual(hist[0]['layer_verdicts']['market']['confidence'], 8)
-        self.assertEqual(t['sources'], {'sec_filings': None})
+        self.assertEqual(t['sources'], {'sec_filings': None, 'regulatory': None})
         self.assertIsNone(hist[0]['sec_filings'])
+        self.assertIsNone(hist[0]['regulatory'])
+
+    def test_records_what_regulatory_flags_the_analyst_was_shown(self):
+        (self.eval / 'AAA-1.log').write_text('start\n' + RegulatoryStatus.ALERT + '\nend', encoding='utf-8')
+        run = self.run_it('r1')
+        want = {'status': 'delivered', 'level': 'alert', 'flags': 3}
+        self.assertEqual(json.loads((run / 'AAA.json').read_text(encoding='utf-8'))['sources']['regulatory'], want)
+        hist = [json.loads(l) for l in (self.ledger / 'history.jsonl').read_text(encoding='utf-8').splitlines()]
+        self.assertEqual(hist[0]['regulatory'], want)
 
     def test_records_whether_sec_filings_reached_the_analyst(self):
         (self.eval / 'AAA-1.log').write_text('start\n' + SecStatus.OK + '\nend', encoding='utf-8')
         run = self.run_it('r1')
-        self.assertEqual(json.loads((run / 'AAA.json').read_text(encoding='utf-8'))['sources'], {'sec_filings': 'delivered'})
+        self.assertEqual(json.loads((run / 'AAA.json').read_text(encoding='utf-8'))['sources']['sec_filings'], 'delivered')
         hist = [json.loads(l) for l in (self.ledger / 'history.jsonl').read_text(encoding='utf-8').splitlines()]
         self.assertEqual(hist[0]['sec_filings'], 'delivered')
 

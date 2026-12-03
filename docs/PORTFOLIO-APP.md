@@ -120,3 +120,27 @@ override sets `http://portfolio-service:3008` inside the container) and `/api` t
 portfolio-service and the other services each have `npm test` and `npx tsc --noEmit -p .`. Logic that needs
 testing lives in pure modules (for example `headerFit.ts`, `modePages.ts`, `analysisStages.ts`) so it can be tested
 without a browser. The Python archive step has its own tests: `python -m unittest tools/test_archive_run.py`.
+
+## Where each automatic portfolio's stocks come from
+
+| Portfolio | Stocks it considers | Exits |
+|---|---|---|
+| System picks (shadow) | Tonight's picks: the watchlist, the rule-based screen (`SCREEN_PICKS`, default 4) and news (`NEWS_PICKS`, default 3) | The exit rules |
+| Follows every call (baseline) | The same picks | Each buy and sell call, no stops |
+| Random picks (control) | A random draw from the universe plus the watchlist, as many as the system picked that night (at least 5) | A fixed 10-trading-day hold, no stops |
+
+The universe is `tools/universe.json`: the S&P 500 plus the S&P MidCap 400, about 900 stocks. The screen and the random control both use it, so they choose from one pool. News matching still uses the hand-tuned list in `services/portfolio-service/src/sources/universe.json` (company names in headlines need care), so news picks are always large companies. To change the pool, edit the watchlist (`tools/watchlist.json`), rebuild the universe with `.\tools\refresh-universe.ps1`, or change the screen rules in `sources/screen.ts`. Changing the pool changes what the control is compared against, so the comparison is only meaningful from the date of the change.
+
+## Things to notice (regulatory flags and badges)
+
+Some events matter to an investor but never show up in a price chart. The system checks public sources for each company and turns what it finds into flags. Every flag carries a plain-English "Why it matters" line, and only alert and watch flags reach the analyst prompt and the badges.
+
+| Level | Meaning | Examples |
+|---|---|---|
+| Alert | Serious event that can change what the company is worth | bankruptcy, restatement of results, delisting notice, FDA Class I recall, a vehicle recall telling owners to park outside |
+| Watch | Worth a look, not necessarily bad | a CEO, CFO, COO or president leaving (read from the filing text), auditor change, insider open-market purchase, spike in consumer complaints |
+| Context | Routine alone; shown on the stock page so nothing is hidden | most recalls, large insider sales, routine officer/director changes |
+
+Sources: SEC 8-K items, SEC Form 4 insider trades (open-market buys and sales only), openFDA recalls (drugs, devices, food; Abbott and Johnson & Johnson get both drugs and devices), CFPB complaints (banks and lenders) and NHTSA vehicle recalls (Ford, GM, Tesla, Rivian, Lucid), routed by the company's SIC code. Vehicle recalls cover the current and two nearest model years, and a recall that tells owners to stop driving or park outside is an alert. SEC enforcement actions (litigation releases and administrative proceedings) are a watch flag when a party's name matches the company exactly, or a subsidiary of a multi-word name. The SEC feeds carry only the last few weeks, so the service accumulates them in memory and the cache resets on restart: for the first weeks after a restart, "none" is not a full 90-day guarantee. A source that cannot be reached is listed as "could not check" and is never read as an all-clear.
+
+Where it shows: the stock page ("Things to notice"), an Alert or Watch pill beside tickers across the app, and the nightly archive (`regulatory` on each history row).

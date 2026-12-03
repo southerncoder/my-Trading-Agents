@@ -107,8 +107,10 @@ export function fontStack(s: Pick<TerminalSettings, 'font' | 'customFont'>): str
 
 /** The Theme the rest of the app already understands, built from the Terminal settings. */
 /** Mixes text toward the background, but never past minContrast so dim text stays legible. */
-function fade(text: string, bg: string, t: number, minContrast: number): string {
-  for (let x = t; x > 0; x -= 0.05) {
+function fade(text: string, bg: string, t: number, wanted: number): string {
+  // Always leave the step a little dimmer than the text itself, even when the text only just clears the target.
+  const minContrast = Math.min(wanted, contrastRatio(text, bg) - 0.4)
+  for (let x = t; x > 0; x -= 0.01) {
   const c = mixHex(text, bg, x)
   if (contrastRatio(c, bg) >= minContrast) return c
   }
@@ -118,6 +120,8 @@ function fade(text: string, bg: string, t: number, minContrast: number): string 
 export function terminalTheme(s: TerminalSettings): Theme {
   const { background: bg, text, accent, gain, loss, border } = s.colors
   const stack = fontStack(s)
+  // Cards sit on this lighter surface, which is the harder background for dim text, so fade against it.
+  const surface = mixHex(bg, text, 0.06)
   return {
     name: 'terminal',
     displayName: 'Terminal',
@@ -126,11 +130,11 @@ export function terminalTheme(s: TerminalSettings): Theme {
       secondary: text,
       accent,
       background: bg,
-      surface: mixHex(bg, text, 0.06),
-      text: { primary: text, secondary: fade(text, bg, 0.25, 7), muted: fade(text, bg, 0.45, 4.5) },
+      surface,
+      text: { primary: text, secondary: fade(text, surface, 0.25, 12), muted: fade(text, surface, 0.45, 11) },
       bull: gain,
       bear: loss,
-      neutral: fade(text, bg, 0.45, 4.5),
+      neutral: fade(text, surface, 0.45, 11),
       border,
       shadow: 'transparent',
     },

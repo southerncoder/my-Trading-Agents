@@ -14,6 +14,14 @@ export function loadUniverse(): UniverseStock[] {
   return raw.stocks
 }
 
+/**
+ * Every ticker the screen looks at: the curated list plus the wider universe (tools/universe.json), each once.
+ * The random control draws from that same wider universe, so both portfolios choose from one pool.
+ */
+export function screenTickers(curated: UniverseStock[], wider: string[]): string[] {
+  return [...new Set([...curated.map((u) => u.ticker), ...wider])]
+}
+
 export interface ScreenPick {
   ticker: string
   score: number

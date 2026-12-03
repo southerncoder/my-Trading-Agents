@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { scale, useWidth, viz } from '../stock/charts'
 import { clip, useNames } from '../brandStore'
@@ -165,8 +165,8 @@ export function SegmentBar({ parts, unit = '' }: { parts: Part[]; unit?: string 
         {shown.map((p) => (
           <div
             key={p.label}
-            className="flex items-center overflow-hidden px-2 text-xs font-semibold text-white first:rounded-l-md last:rounded-r-md"
-            style={{ width: `${(p.value / total) * 100}%`, background: p.color }}
+            className="seg-label flex items-center overflow-hidden px-2 text-xs font-semibold first:rounded-l-md last:rounded-r-md"
+            style={{ width: `${(p.value / total) * 100}%`, background: p.color, '--seg': p.color } as CSSProperties}
             title={`${p.label}: ${p.value}${unit} (${Math.round((p.value / total) * 100)}%)`}
           >
             {(p.value / total) * 100 >= 8 ? p.value : ''}

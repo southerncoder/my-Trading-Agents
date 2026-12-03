@@ -14,8 +14,33 @@ import {
 import { logger } from './utils/logger.js';
 import { summarizeFundamentals, type CompanyFactsLike, type FundamentalsSummary, type SubmissionsLike } from './fundamentals.js';
 import { predecessorOf } from './predecessors.js';
+import { FORM4_CAP, form4Urls, readForm4s, summarizeInsiders, type InsiderSummary } from './regulatory/insider.js';
+import { cfpbComplaints, fdaRecalls, nhtsaRecalls, type RegulatoryFinding } from './regulatory/agencies.js';
+import { secEnforcement } from './regulatory/enforcement.js';
+import { flaggedEightKs, regulatoryFlags, regulatoryText, type Flag } from './regulatory/block.js';
+import { searchName, sourcesFor, vehicleMakes, type RegulatorySource } from './regulatory/routing.js';
+
+export interface RegulatoryReport {
+  ticker: string;
+  asOf: string;
+  sic?: string | undefined;
+  sources: RegulatorySource[];
+  /** Every flag, most serious first; information-level ones are context for the stock page, not alerts. */
+  flags: Flag[];
+  insider?: InsiderSummary;
+  /** The most serious level among the alert/watch flags, or 'none'. This is what a badge shows. */
+  level: 'alert' | 'watch' | 'none';
+  /** The block for the analyst prompt (reasons included); absent when there is nothing to alert or watch. */
+  text?: string;
+  /** Sources that could not be reached this time. */
+  notes: string[];
+}
+
+/** FDA allows 1000 requests a day without a key; one answer per company per half day is plenty. */
+const REGULATORY_TTL_MS = 12 * 60 * 60 * 1000;
 import { extractProperties, htmlToText, latestAnnualReport, type PropertiesSection, type RecentFilingsLike } from './properties.js';
 import { BLS_SERIES, FRED_SERIES, blsAsOf, blsIndicators, fredIndicators, macroDigest, usDate, type BlsSeriesLike, type FredObs, type MacroIndicator } from './macro.js';
+import { item502Text, officerChangeUrls, seniorDeparture, type OfficerExit } from './regulatory/officer-change.js';
 
 export interface MacroSummary {
   asOf: string;
@@ -33,6 +58,8 @@ export class GovFinancialData {
   private macroCache = new Map<string, { at: number; data: MacroSummary }>();
   /** Item 2 text per 10-K URL: a filed document never changes. */
   private propertiesCache = new Map<string, PropertiesSection | null>();
+  private regulatoryCache = new Map<string, { at: number; data: RegulatoryReport }>();
+  private insiderCache = new Map<string, { at: number; data: { ticker: string; asOf: string; filingsRead: number; complete: boolean; summary?: InsiderSummary } }>();
   public sec: SECClient;
   public fred?: FREDClient;
   public bls: BLSClient;
@@ -165,6 +192,92 @@ export class GovFinancialData {
     this.propertiesCache.set(report.url, out);
     while (this.propertiesCache.size > 200) this.propertiesCache.delete(this.propertiesCache.keys().next().value as string);
     return out;
+  }
+
+  /**
+   * Open-market insider buying and selling in the 90 days up to `asOf`, from Form 4 filings (at most 25 read).
+   * `summary` is undefined when nobody bought or sold on the open market; null when the company is unknown.
+   */
+  async getInsiderActivity(ticker: string, asOf: string): Promise<{ ticker: string; asOf: string; filingsRead: number; complete: boolean; summary?: InsiderSummary } | null> {
+    const key = `${ticker}|${asOf}`;
+    const hit = this.insiderCache.get(key);
+    if (hit && Date.now() - hit.at < MACRO_TTL_MS) return hit.data;
+    const company = await this.sec.getCompanyByTicker(ticker);
+    if (!company) return null;
+    const cik = String(company.cik_str);
+    const sub = (await this.sec.getCompanySubmissions(cik)) as { filings?: { recent?: RecentFilingsLike } } | null;
+    // One more than the cap, so a company with more filings than we read is reported as incomplete.
+    const urls = form4Urls(cik, sub?.filings?.recent, asOf, 90, FORM4_CAP + 1);
+    const { docs, complete } = await readForm4s(urls, (u) => this.sec.getArchiveText(u));
+    if (!complete) logger.warn(`Form 4 coverage incomplete for ${ticker}`, { read: docs.length, found: urls.length });
+    const summary = summarizeInsiders(docs);
+    const data = { ticker, asOf, filingsRead: docs.length, complete, ...(summary ? { summary } : {}) };
+    if (!complete) return data; // never cache a partial check as if it were the whole answer
+    this.insiderCache.set(key, { at: Date.now(), data });
+    while (this.insiderCache.size > 200) this.insiderCache.delete(this.insiderCache.keys().next().value as string);
+    return data;
+  }
+
+  /**
+   * Everything regulators say about the company in the 90 days up to `asOf`: flagged 8-K items, insider
+   * trading, and FDA recalls or CFPB complaints where the company's industry makes them relevant.
+   * `text` is absent when nothing happened. A source that fails is listed in `notes`, not fatal.
+   */
+  async getRegulatory(ticker: string, asOf: string): Promise<RegulatoryReport | null> {
+    const key = `${ticker}|${asOf}`;
+    const hit = this.regulatoryCache.get(key);
+    if (hit && Date.now() - hit.at < REGULATORY_TTL_MS) return hit.data;
+    const company = await this.sec.getCompanyByTicker(ticker);
+    if (!company) return null;
+    const cik = String(company.cik_str);
+    const sub = (await this.sec.getCompanySubmissions(cik)) as { sic?: string; filings?: { recent?: RecentFilingsLike & { form?: string[]; filingDate?: string[]; items?: string[] } } } | null;
+    const notes: string[] = [];
+    const name = searchName(company.title);
+    const sources = sourcesFor(sub?.sic, name);
+    const settled = await Promise.allSettled([
+      this.getInsiderActivity(ticker, asOf),
+      ...sources.map((s) => (s === 'cfpb' ? cfpbComplaints(name, asOf) : s === 'nhtsa' ? nhtsaRecalls(vehicleMakes(name), asOf) : fdaRecalls(s, name, asOf))),
+      secEnforcement(name, asOf),
+    ]);
+    const label = ['insiders', ...sources, 'sec-enforcement'];
+    const findings: RegulatoryFinding[] = [];
+    let insider: InsiderSummary | undefined;
+    settled.forEach((r, i) => {
+      if (r.status === 'rejected') {
+        notes.push(`${label[i]} unavailable`);
+        logger.warn(`Regulatory source ${label[i]} failed for ${ticker}`, { error: r.reason });
+      } else if (i === 0) {
+        const ia = r.value as Awaited<ReturnType<GovFinancialData['getInsiderActivity']>>;
+        insider = ia?.summary;
+        if (ia && !ia.complete) notes.push('insiders incomplete');
+      }
+      else if (r.value) findings.push(r.value as RegulatoryFinding);
+    });
+    const eightKs = flaggedEightKs(sub?.filings?.recent, asOf, 90);
+    const officers: OfficerExit[] = [];
+    for (const f of officerChangeUrls(cik, sub?.filings?.recent, asOf, 90, 4)) {
+      try {
+        const role = seniorDeparture(item502Text(await this.sec.getArchiveText(f.url)) ?? "");
+        if (role) officers.push({ filed: f.filed, role });
+      } catch (error) {
+        notes.push("officer filings unavailable");
+        logger.warn(`Officer-change filing unreadable for ${ticker}`, { error });
+        break;
+      }
+    }
+    const flags = regulatoryFlags({ eightKs, officers, ...(insider ? { insider } : {}), findings });
+    const text = regulatoryText(flags);
+    const data: RegulatoryReport = {
+      ticker, asOf, sic: sub?.sic, sources, flags, ...(insider ? { insider } : {}),
+      level: flags.some((f) => f.level === 'alert') ? 'alert' : flags.some((f) => f.level === 'watch') ? 'watch' : 'none',
+      ...(text ? { text } : {}), notes,
+    };
+    // Cache only a complete answer, so a failed source is retried on the next call.
+    if (!notes.length) {
+      this.regulatoryCache.set(key, { at: Date.now(), data });
+      while (this.regulatoryCache.size > 200) this.regulatoryCache.delete(this.regulatoryCache.keys().next().value as string);
+    }
+    return data;
   }
 
   /**

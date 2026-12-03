@@ -6,6 +6,7 @@ import { deriveRows, summarize, expectedNightDate } from '../services/nightly-de
 import { stockHistory, loadStages, pickReview, stockRow } from '../services/stock-detail.js'
 import { loadRunStatus } from '../services/run-status.js'
 import { loadStockExtras } from '../services/stock-extras.js'
+import { loadAlertBadges } from '../services/alert-badges.js'
 import { loadStockMedia } from '../services/stock-media.js'
 import { loadBrands } from '../services/brands.js'
 import { loadSparks } from '../services/sparks.js'
@@ -255,6 +256,24 @@ router.get('/stock/:ticker/extras', async (req, res) => {
     return res.json({ success: true, data })
   } catch {
     return fail(res, 500, 'Failed to build the stock extras')
+  }
+})
+
+/**
+ * Badges for the stock lists: the regulatory level (alert or watch) per ticker, only for tickers that have one.
+ * `?tickers=KO,PFE&date=YYYY-MM-DD` (date defaults to today). The reasons are on the stock page, not here.
+ */
+router.get('/alerts', async (req, res) => {
+  const raw = typeof req.query.tickers === 'string' ? req.query.tickers : ''
+  const tickers = [...new Set(raw.split(',').map((t) => t.trim().toUpperCase()).filter(Boolean))]
+  if (tickers.length === 0 || tickers.length > 100 || !tickers.every((t) => TICKER_RE.test(t))) return fail(res, 400, 'Give 1 to 100 valid tickers')
+  const wanted = typeof req.query.date === 'string' ? req.query.date : undefined
+  if (wanted !== undefined && !isRealDate(wanted)) return fail(res, 400, 'Date must be YYYY-MM-DD')
+  try {
+    const { badges, unavailable } = await loadAlertBadges({ governmentDataUrl: governmentDataUrl(), fetchText }, tickers, wanted ?? new Date().toISOString().slice(0, 10))
+    return res.json({ success: true, data: badges, unavailable })
+  } catch {
+    return fail(res, 500, 'Failed to build the alert badges')
   }
 })
 

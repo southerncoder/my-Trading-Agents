@@ -51,7 +51,26 @@ export interface MatterOut extends Matter {
   sinceFirst?: { from: string; stockPct: number; spyPct?: number }
 }
 
+/** One thing in the agencies' data an investor may not notice, with the reason it matters. */
+export interface AlertFlag {
+  level: 'alert' | 'watch' | 'info'
+  source: string
+  title: string
+  detail: string
+  why: string
+  date?: string
+}
+
+/** What regulators say about the company in the 90 days up to the night shown (government-data /regulatory). */
+export interface Alerts {
+  level: 'alert' | 'watch' | 'none'
+  flags: AlertFlag[]
+  notes: string[]
+}
+
 export interface StockExtras {
+  /** Alerts and watch items with reasons, or null when that source could not be reached. */
+  alerts: Alerts | null
   profile: CompanyProfile | null
   properties: PropertiesSection | null
   prices: Close[]
@@ -67,6 +86,8 @@ export interface ExtrasDeps {
   fetchText: (url: string) => Promise<string>
   /** Stage write-ups for a night, or null. */
   stagesFor: (date: string) => Promise<Record<string, string> | null>
+  /** How long the optional regulatory lookup may take (default 12s), so a slow one cannot hold up the whole page. */
+  alertsTimeoutMs?: number
 }
 
 /** Themes found per ticker and past night: a past night's write-ups do not change, and each file is ~1 MB. */
@@ -80,6 +101,15 @@ function closeOn(bars: Bar[], date: string): number | undefined {
   let v: number | undefined
   for (const b of bars) if (b.date <= date) v = b.close
   return v
+}
+
+/** Rejects when p takes longer than ms; the late answer is dropped. */
+function within<T>(p: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('regulatory lookup timed out')), ms)
+  })
+  return Promise.race([p, late]).finally(() => clearTimeout(timer))
 }
 
 const pct = (a: number, b: number) => Math.round((b / a - 1) * 1000) / 10
@@ -101,13 +131,14 @@ export async function loadStockExtras(
   const bars = (t: string) =>
     d.fetchText(`${d.yahooUrl}/api/historical/${encodeURIComponent(t)}?startDate=${start}&endDate=${end}`).then(parseBars)
 
-  const [own, spy, fund, stages, prof, props] = await Promise.allSettled([
+  const [own, spy, fund, stages, prof, props, alertsRes] = await Promise.allSettled([
     bars(ticker),
     bars('SPY'),
     d.fetchText(`${d.governmentDataUrl}/api/company/${encodeURIComponent(ticker)}/fundamentals?asOf=${date}`).then((t) => JSON.parse(t) as Fundamentals),
     d.stagesFor(date),
     d.fetchText(`${d.yahooUrl}/api/quote-summary/${encodeURIComponent(ticker)}?modules=${PROFILE_MODULES}`).then((t) => pickProfile(JSON.parse(t))),
     d.fetchText(`${d.governmentDataUrl}/api/company/${encodeURIComponent(ticker)}/properties?asOf=${date}`).then((t) => JSON.parse(t) as PropertiesSection),
+    within(d.fetchText(`${d.governmentDataUrl}/api/company/${encodeURIComponent(ticker)}/regulatory?asOf=${date}`), d.alertsTimeoutMs ?? 12_000).then((t) => JSON.parse(t) as Alerts),
   ])
 
   const prices = own.status === 'fulfilled' ? own.value.filter((b) => b.close > 0).map((b) => ({ date: b.date, close: b.close })) : []
@@ -160,7 +191,10 @@ export async function loadStockExtras(
   })
 
   const properties = props.status === 'fulfilled' && typeof props.value?.text === 'string' ? props.value : null
+  const a = alertsRes.status === 'fulfilled' ? alertsRes.value : null
+  const alerts = a && Array.isArray(a.flags) ? { level: a.level, flags: a.flags, notes: a.notes ?? [] } : null
   return {
+    alerts,
     profile,
     properties,
     prices,

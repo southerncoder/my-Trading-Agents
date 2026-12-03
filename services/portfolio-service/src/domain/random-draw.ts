@@ -37,6 +37,15 @@ export function drawRandom(universe: string[], count: number, seed: string, excl
   return pool.slice(0, n)
 }
 
+/**
+ * How many stocks the control draws tonight: an explicit setting wins; otherwise as many as the system picked
+ * (so the two portfolios put the same number of positions to work), never fewer than `floor`.
+ */
+export function randomCount(configured: number | undefined, systemPicks: number, floor: number): number {
+  if (configured !== undefined) return configured
+  return Math.max(floor, systemPicks)
+}
+
 /** Tickers from the parsed contents of tools/universe.json ({ stocks: [{ ticker }] }); empty for anything else. */
 export function parseUniverse(json: unknown): string[] {
   const stocks = (json as { stocks?: unknown } | null)?.stocks

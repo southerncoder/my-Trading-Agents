@@ -1,6 +1,29 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useBrand } from './brandStore'
 import { badgeColor, faviconUrl, simpleIconSlug, simpleIconUrl } from './brand'
+
+/**
+ * Logo addresses that already failed to load. Many company names have no Simple Icons page, so the guessed
+ * address answers 404; remembering it for the browser session means every later icon skips straight to the
+ * next source instead of asking again (and logging another network error for each one).
+ */
+const MISSES = new Set<string>(
+  (() => {
+    try {
+      return JSON.parse(sessionStorage.getItem('brand-misses') ?? '[]') as string[]
+    } catch {
+      return []
+    }
+  })(),
+)
+function remember(url: string) {
+  MISSES.add(url)
+  try {
+    sessionStorage.setItem('brand-misses', JSON.stringify([...MISSES].slice(-500)))
+  } catch {
+    // Storage unavailable (private mode): the in-memory set still works for this page.
+  }
+}
 
 /**
  * The company's mark, best source first: its Simple Icons logo, its own site icon, then a lettered badge.
@@ -13,10 +36,13 @@ export function BrandIcon({ ticker, size = 20, className = '' }: { ticker: strin
   const sources = !remote ? [] : [
     ...(brand?.name ? [simpleIconUrl(simpleIconSlug(brand.name))] : []),
     ...(brand?.domain ? [faviconUrl(brand.domain)] : []),
-  ]
-  const [failed, setFailed] = useState(0)
-  useEffect(() => setFailed(0), [brand?.name, brand?.domain])
-  const src = sources[failed]
+  ].filter((u) => !MISSES.has(u))
+  const [, redraw] = useState(0)
+  const src = sources[0]
+  const miss = (url: string) => {
+    remember(url)
+    redraw((n) => n + 1)
+  }
   const box: React.CSSProperties = { width: size, height: size, borderRadius: Math.max(4, size / 5), flexShrink: 0 }
 
   if (src) {
@@ -29,9 +55,9 @@ export function BrandIcon({ ticker, size = 20, className = '' }: { ticker: strin
           height={Math.round(size * 0.72)}
           loading="lazy"
           referrerPolicy="no-referrer"
-          onError={() => setFailed((f) => f + 1)}
+          onError={() => miss(src)}
           // The favicon service answers a missing icon with a tiny placeholder; treat it as missing.
-          onLoad={(e) => e.currentTarget.naturalWidth <= 1 && setFailed((f) => f + 1)}
+          onLoad={(e) => e.currentTarget.naturalWidth <= 1 && miss(src)}
         />
       </span>
     )

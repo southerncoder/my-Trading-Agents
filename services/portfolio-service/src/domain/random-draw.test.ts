@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { drawRandom, parseUniverse } from './random-draw.js'
+import { drawRandom, parseUniverse, randomCount } from './random-draw.js'
 
 const universe = Array.from({ length: 50 }, (_, i) => `T${String(i).padStart(2, '0')}`)
 
@@ -48,5 +48,16 @@ describe('parseUniverse', () => {
   it('gives an empty list for anything else', () => {
     expect(parseUniverse(null)).toEqual([])
     expect(parseUniverse({ stocks: 'x' })).toEqual([])
+  })
+})
+
+describe('randomCount (the control draws as many stocks as the system picked)', () => {
+  it('matches tonight\'s system picks when there are more than the floor, otherwise uses the floor', () => {
+    expect(randomCount(undefined, 12, 5)).toBe(12)
+    expect(randomCount(undefined, 2, 5)).toBe(5)
+    expect(randomCount(undefined, 0, 5)).toBe(5)
+  })
+  it('an explicit setting wins', () => {
+    expect(randomCount(3, 12, 5)).toBe(3)
   })
 })

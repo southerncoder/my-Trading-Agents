@@ -16,6 +16,9 @@
 
 /* Theme tokens (moved from tailwind.config.js). Each --color-*, --font-*, --shadow-* and --animate-* name becomes a utility. */
 @theme {
+  /* Smallest text step: 13px, so notes and descriptions stay readable. Tailwind's default is 12px. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.25rem;
   --font-press-start: "Press Start 2P", monospace;
   --font-fira-code: "Fira Code", monospace;
   --font-inter: Inter, sans-serif;
@@ -117,10 +120,10 @@
   --color-surface: rgba(15, 23, 42, 0.9);
   --color-text-primary: #f1f5f9;
   --color-text-secondary: #e2e8f0;
-  --color-text-muted: #94a3b8;
+  --color-text-muted: #b8c4d6;
   --color-bull: #00ff88;
   --color-bear: #ff0080;
-  --color-neutral: #94a3b8;
+  --color-neutral: #b8c4d6;
   --color-border: #334155;
   --color-shadow: rgba(125, 211, 252, 0.15);
   
@@ -833,8 +836,8 @@ tr.clickable-row:hover { background: color-mix(in srgb, var(--color-primary, #25
 .stock-page h3 { font-size: 1.375rem !important; font-weight: 600 !important; line-height: 1.3 !important; margin: 0 !important; }
 
 /* Newsprint panel on the stock page (social desk). */
-:root { --paper: #1d1c18; --paper-ink: #ece6d6; --paper-muted: #b3ab98; --paper-rule: #4a463c; --paper-accent: #e0a15a; }
-:root[data-mode='light'] { --paper: #faf6ec; --paper-ink: #1b1a17; --paper-muted: #5f5a4e; --paper-rule: #cfc6b0; --paper-accent: #9a3412; }
+:root { --paper: #1d1c18; --paper-ink: #ece6d6; --paper-muted: #cbc3af; --paper-rule: #4a463c; --paper-accent: #e0a15a; }
+:root[data-mode='light'] { --paper: #faf6ec; --paper-ink: #1b1a17; --paper-muted: #4a463c; --paper-rule: #cfc6b0; --paper-accent: #9a3412; }
 .newsprint { background: var(--paper); color: var(--paper-ink); font-family: Georgia, 'Times New Roman', Times, serif; }
 .newsprint a { color: var(--paper-ink); text-decoration: underline; text-decoration-color: var(--paper-rule); text-underline-offset: 3px; }
 .newsprint a:hover { color: var(--paper-accent); text-decoration-color: var(--paper-accent); }
@@ -864,4 +867,10 @@ tr.clickable-row:hover { background: color-mix(in srgb, var(--color-primary, #25
    Unlayered CSS wins over any layer, so wide screens get the room the data tables need. */
 .container {
   max-width: 1800px;
+}
+
+/* Counts inside a coloured bar: black on a light colour, white on a dark one (white fallback for older browsers). */
+.seg-label { color: #fff; }
+@supports (color: oklch(from red l c h)) {
+  .seg-label { color: oklch(from var(--seg) clamp(0, (0.56 - l) * 1000, 1) 0 0); }
 }

@@ -2,7 +2,7 @@ import type { Db } from '../db/pool.js'
 import { addTradingDays, isTradingDay } from '../domain/calendar.js'
 import type { ServiceDeps } from '../routes/deps.js'
 import { articlesFrom, countMentions } from './news.js'
-import { loadUniverse, screen } from './screen.js'
+import { loadUniverse, screen, screenTickers } from './screen.js'
 
 export const SCREEN_LIMIT = Number(process.env.SCREEN_PICKS ?? 4)
 export const NEWS_LIMIT = Number(process.env.NEWS_PICKS ?? 3)
@@ -50,7 +50,7 @@ export async function computeSources(deps: ServiceDeps, date: string) {
 
   let screened: ReturnType<typeof screen> = []
   try {
-    const quotes = await deps.market.quotes(universe.map((u) => u.ticker))
+    const quotes = await deps.market.quotes(screenTickers(universe, deps.universe?.() ?? []))
     screened = screen(quotes, { exclude: new Set([...watch, ...(await recent('screen'))]), limit: SCREEN_LIMIT })
   } catch (e) {
     notes.push(`screen skipped: ${(e as Error).message}`)

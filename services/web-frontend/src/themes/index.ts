@@ -59,11 +59,11 @@ export const themes: Record<ThemeName, Theme> = {
       text: {
         primary: '#f1f5f9',
         secondary: '#e2e8f0',
-        muted: '#94a3b8',
+        muted: '#b8c4d6',
       },
       bull: '#00ff88',
       bear: '#ff0080',
-      neutral: '#94a3b8',
+      neutral: '#b8c4d6',
       border: '#334155',
       shadow: 'rgba(125, 211, 252, 0.15)',
     },
@@ -103,11 +103,11 @@ export const themes: Record<ThemeName, Theme> = {
       text: {
         primary: '#212121',
         secondary: '#424242',
-        muted: '#757575',
+        muted: '#4d4944',
       },
       bull: '#4caf50',
       bear: '#f44336',
-      neutral: '#9e9e9e',
+      neutral: '#4d4944',
       border: '#e0e0e0',
       shadow: 'rgba(0, 0, 0, 0.1)',
     },
@@ -145,13 +145,13 @@ export const themes: Record<ThemeName, Theme> = {
       background: '#fafafa',
       surface: '#ffffff',
       text: {
-        primary: 'rgba(0, 0, 0, 0.87)',
-        secondary: 'rgba(0, 0, 0, 0.6)',
-        muted: 'rgba(0, 0, 0, 0.38)',
+        primary: '#212121',
+        secondary: '#3d3d3d',
+        muted: '#545454',
       },
       bull: '#4caf50',
       bear: '#f44336',
-      neutral: '#9e9e9e',
+      neutral: '#545454',
       border: 'rgba(0, 0, 0, 0.12)',
       shadow: 'rgba(0, 0, 0, 0.2)',
     },
@@ -188,3 +188,6 @@ export const getTheme = (themeName: ThemeName): Theme => {
 export const getThemeNames = (): ThemeName[] => {
   return Object.keys(themes) as ThemeName[];
 };
+
+/** Gain and loss text colours for a light page: the shared defaults (#0A8F80, #D4501A) are only about 4:1 as small text. */
+export const LIGHT_TONES = { good: '#04544a', bad: '#8a2c0a' }
