@@ -1,5 +1,8 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { StockMedia } from '../../services/nightly'
+import { GlossedText } from '../learn/Learn'
+import { createGlosser } from '../learn/glossLinks'
+import { useViewMode } from '../learn/viewModeContext'
 import { redditSearches, socialSearches } from './research'
 import { scale, useWidth } from './charts'
 import { splitDocs } from './socialDocs'
@@ -86,6 +89,8 @@ export function SocialDesk({ media, loading, ticker, company, social, date }: { 
   const days = media?.social?.days ?? []
   const latest = days[days.length - 1]
   const leadText = lead(social)
+  const mode = useViewMode().mode
+  const gloss = useMemo(() => (mode === 'learning' ? createGlosser() : undefined), [mode])
   const [top, ...rest] = articles
   const shownRest = more ? rest : rest.slice(0, 6)
   const dateline = new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
@@ -123,7 +128,7 @@ export function SocialDesk({ media, loading, ticker, company, social, date }: { 
             {leadText.length > 0 && (
               <div className="np-rule border-b pb-4">
                 <div className="np-sans np-muted text-xs font-semibold uppercase tracking-widest">From the social analyst · night of {date}</div>
-                <p className="mt-2 text-base italic leading-relaxed">{leadText.join(' ')}</p>
+                <p className="mt-2 text-base italic leading-relaxed"><GlossedText text={leadText.join(' ')} gloss={gloss} /></p>
               </div>
             )}
 

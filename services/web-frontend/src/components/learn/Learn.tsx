@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { GraduationCap } from 'lucide-react'
 import { ENTRY } from './glossary'
+import type { GlossSegment } from './glossLinks'
 import { useViewMode } from './viewModeContext'
 
 const accent = 'var(--color-primary, #2563eb)'
@@ -15,6 +16,16 @@ export function Term({ id, children }: { id: string; children?: React.ReactNode 
     <Link to={`/glossary#${id}`} title={`${e.short} Click for the full meaning${e.sources?.length ? ' and where to learn more' : ''}.`} className="underline decoration-dotted underline-offset-2">
       {children ?? e.term}
     </Link>
+  )
+}
+
+/** Plain text with its glossary words linked. With no `gloss` (Detailed mode) the text is shown as it is. */
+export function GlossedText({ text, gloss }: { text: string; gloss?: (text: string) => GlossSegment[] }) {
+  if (!gloss) return <>{text}</>
+  return (
+    <>
+      {gloss(text).map((g, i) => (g.id ? <Term key={i} id={g.id}>{g.text}</Term> : <span key={i}>{g.text}</span>))}
+    </>
   )
 }
 

@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import type { HistoryPoint } from '../../services/nightly'
+import { HISTORY_LIMIT, visibleCount } from './historyRows'
 import { arrow, card, fmtPct, fmtPrice, moveColor, muted } from '../today/format'
 
 interface Props {
@@ -8,11 +10,22 @@ interface Props {
 }
 
 export function HistoryTable({ history, selected, onSelect }: Props) {
-  const rows = [...history].reverse()
+  const [expanded, setExpanded] = useState(false)
+  const all = [...history].reverse()
+  const count = visibleCount(all.length, all.findIndex((h) => h.date === selected), expanded)
+  // The price change compares with the next older night, so it is worked out on the full list.
   const changeAt = (i: number) => {
-    const prev = rows[i + 1]
-    return prev ? (rows[i].price / prev.price - 1) * 100 : null
+    const prev = all[i + 1]
+    return prev ? (all[i].price / prev.price - 1) * 100 : null
   }
+  const rows = all.slice(0, count)
+  const hidden = all.length - rows.length
+  const toggle =
+    all.length > HISTORY_LIMIT ? (
+      <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className="mt-2 text-sm underline">
+        {expanded ? `Show only the latest ${HISTORY_LIMIT} nights` : `Show all ${all.length} nights (${hidden} older)`}
+      </button>
+    ) : null
 
   return (
     <>
@@ -107,6 +120,7 @@ export function HistoryTable({ history, selected, onSelect }: Props) {
           </tbody>
         </table>
       </div>
+      {toggle}
     </>
   )
 }
