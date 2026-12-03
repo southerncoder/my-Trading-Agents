@@ -53,12 +53,21 @@ interface Context {
 }
 
 /** A write-up that carries a JSON decision shows it as a card, with any prose around it below. */
-function StageBody({ text, onCite }: { text: string; onCite: (s: string) => void }) {
+function StageBody({ text, onCite, onFinalCall }: { text: string; onCite: (s: string) => void; onFinalCall?: () => void }) {
   const found = extractDecision(text)
   if (!found) return <MarkdownView text={text} onCite={onCite} />
   return (
     <div className="space-y-4">
-      <DecisionCard d={found.decision} />
+      {onFinalCall ? (
+        <p style={muted}>
+          The decision card is on the{' '}
+          <button type="button" onClick={onFinalCall} className="font-semibold underline underline-offset-2" style={{ color: 'var(--color-primary, #2563eb)' }}>
+            Overview tab
+          </button>.
+        </p>
+      ) : (
+        <DecisionCard d={found.decision} />
+      )}
       {found.rest && <MarkdownView text={found.rest} onCite={onCite} />}
     </div>
   )
@@ -264,7 +273,7 @@ function EvidenceChart({ stages, onPick, active }: { stages: Record<string, stri
  * The opinion trail: the pipeline of voices as a clickable map, what each leaned on, and the selected
  * write-up with its figures, gauges and links to the original sources.
  */
-export function StageTabs({ stages, stance = {}, ctx }: { stages: Record<string, string>; stance?: Record<string, string>; ctx?: Context }) {
+export function StageTabs({ stages, stance = {}, ctx, onFinalCall }: { stages: Record<string, string>; stance?: Record<string, string>; ctx?: Context; onFinalCall?: () => void }) {
   const available = STAGES.filter((s) => stages[s.key])
   const [selected, setSelected] = useState<string | null>(null)
   const active = available.find((s) => s.key === selected) ?? available[available.length - 1]
@@ -354,7 +363,7 @@ export function StageTabs({ stages, stance = {}, ctx }: { stages: Record<string,
         </div>
         {active.key === 'market' && <MarketGauges text={stages.market} />}
         {active.key === 'social' && <SocialGauge text={stages.social} />}
-        <StageBody text={stages[active.key]} onCite={pick} />
+        <StageBody text={stages[active.key]} onCite={pick} onFinalCall={active.key === 'pm' ? onFinalCall : undefined} />
         {ctx && <SourceLinks stage={active.key} text={stages[active.key]} ctx={ctx} />}
       </div>
     </div>
