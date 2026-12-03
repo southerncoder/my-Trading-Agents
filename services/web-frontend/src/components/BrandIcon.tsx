@@ -1,11 +1,10 @@
 import { useState } from 'react'
 import { useBrand } from './brandStore'
-import { badgeColor, faviconUrl, simpleIconSlug, simpleIconUrl } from './brand'
+import { badgeColor, faviconUrl, knownIconSlug, simpleIconUrl } from './brand'
 
 /**
- * Logo addresses that already failed to load. Many company names have no Simple Icons page, so the guessed
- * address answers 404; remembering it for the browser session means every later icon skips straight to the
- * next source instead of asking again (and logging another network error for each one).
+ * Logo addresses that already failed to load (a site icon can still be missing). Remembering one for the browser
+ * session means every later icon skips straight to the next source instead of asking again.
  */
 const MISSES = new Set<string>(
   (() => {
@@ -34,7 +33,7 @@ export function BrandIcon({ ticker, size = 20, className = '' }: { ticker: strin
   // Logos come from third-party sites, which see which tickers you view. Build with VITE_REMOTE_LOGOS=off to use lettered badges only.
   const remote = import.meta.env.VITE_REMOTE_LOGOS !== 'off'
   const sources = !remote ? [] : [
-    ...(brand?.name ? [simpleIconUrl(simpleIconSlug(brand.name))] : []),
+    ...(brand?.name && knownIconSlug(brand.name) ? [simpleIconUrl(knownIconSlug(brand.name) as string)] : []),
     ...(brand?.domain ? [faviconUrl(brand.domain)] : []),
   ].filter((u) => !MISSES.has(u))
   const [, redraw] = useState(0)
