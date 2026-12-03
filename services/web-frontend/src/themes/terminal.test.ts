@@ -97,9 +97,9 @@ describe('terminalTheme faded text', () => {
     for (const [id, p] of Object.entries(PRESETS)) {
       const t = terminalTheme({ ...DEFAULT_SETTINGS, preset: id as never, colors: p.colors })
       const bg = p.colors.background
-      expect(contrastRatio(t.colors.text.secondary, bg), id + ' secondary').toBeGreaterThanOrEqual(7)
-      expect(contrastRatio(t.colors.text.muted, bg), id + ' muted').toBeGreaterThanOrEqual(4.5)
-      expect(contrastRatio(t.colors.neutral, bg), id + ' neutral').toBeGreaterThanOrEqual(4.5)
+      expect(contrastRatio(t.colors.text.secondary, bg), id + ' secondary').toBeGreaterThanOrEqual(9)
+      expect(contrastRatio(t.colors.text.muted, bg), id + ' muted').toBeGreaterThanOrEqual(7)
+      expect(contrastRatio(t.colors.neutral, bg), id + ' neutral').toBeGreaterThanOrEqual(7)
     }
   })
 })

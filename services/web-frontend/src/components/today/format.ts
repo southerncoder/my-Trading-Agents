@@ -21,7 +21,7 @@ export function moveColor(n: number | null | undefined): string | undefined {
   return n > 0 ? UP : DOWN
 }
 
-export const muted = { color: 'var(--color-text-muted, #64748b)' }
+export const muted = { color: 'var(--color-text-muted, #4b5563)' }
 export const card = {
   background: 'var(--color-surface, #fff)',
   border: '1px solid var(--color-border, #e2e8f0)',
