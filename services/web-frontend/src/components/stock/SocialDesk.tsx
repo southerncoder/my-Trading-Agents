@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { StockMedia } from '../../services/nightly'
 import { redditSearches, socialSearches } from './research'
 import { scale, useWidth } from './charts'
+import { splitDocs } from './socialDocs'
 
 const fmtDay = (iso?: string | null) => {
   if (!iso) return ''
@@ -81,6 +82,7 @@ export function SocialDesk({ media, loading, ticker, company, social, date }: { 
   const [more, setMore] = useState(false)
   const articles = media?.articles ?? []
   const docs = media?.social?.docs ?? []
+  const { readable: readableDocs, unreadable: unreadableDocs } = splitDocs(docs)
   const days = media?.social?.days ?? []
   const latest = days[days.length - 1]
   const leadText = lead(social)
@@ -156,7 +158,7 @@ export function SocialDesk({ media, loading, ticker, company, social, date }: { 
               <div>
                 <div className="np-sans np-muted np-rule mb-1 border-b pb-1 text-xs font-semibold uppercase tracking-widest">Around the web ({docs.length})</div>
                 <ul className="space-y-2">
-                  {docs.map((x) => {
+                  {readableDocs.map((x) => {
                     const st = STANCE[x.stance ?? ''] ?? STANCE.NEUTRAL
                     return (
                       <li key={x.url} className="text-sm leading-snug">
@@ -167,6 +169,18 @@ export function SocialDesk({ media, loading, ticker, company, social, date }: { 
                     )
                   })}
                 </ul>
+                {unreadableDocs.length > 0 && (
+                  <details className="np-sans np-muted mt-2 text-xs">
+                    <summary className="cursor-pointer">+ {unreadableDocs.length} more posts SentiSense counted, with no readable text</summary>
+                    <ul className="mt-1 space-y-1">
+                      {unreadableDocs.map((x) => (
+                        <li key={x.url}>
+                          <a href={x.url} target="_blank" rel="noopener noreferrer">{x.domain}{x.published ? `, ${fmtDay(x.published)}` : ''}</a>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
                 <p className="np-sans np-muted mt-1 text-xs">▲ upbeat ▼ downbeat ● neutral for {ticker}, as SentiSense read it. SentiSense sends no headlines, so each title is read from the link address; links with no readable address (Google News, posts, videos) get a plain label and still open the original.</p>
               </div>
             )}
