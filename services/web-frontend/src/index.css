@@ -865,3 +865,9 @@ tr.clickable-row:hover { background: color-mix(in srgb, var(--color-primary, #25
 .container {
   max-width: 1800px;
 }
+
+/* Counts inside a coloured bar: black on a light colour, white on a dark one (white fallback for older browsers). */
+.seg-label { color: #fff; }
+@supports (color: oklch(from red l c h)) {
+  .seg-label { color: oklch(from var(--seg) clamp(0, (0.56 - l) * 1000, 1) 0 0); }
+}
