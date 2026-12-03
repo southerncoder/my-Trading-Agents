@@ -121,6 +121,16 @@ portfolio-service and the other services each have `npm test` and `npx tsc --noE
 testing lives in pure modules (for example `headerFit.ts`, `modePages.ts`, `analysisStages.ts`) so it can be tested
 without a browser. The Python archive step has its own tests: `python -m unittest tools/test_archive_run.py`.
 
+## Where each automatic portfolio's stocks come from
+
+| Portfolio | Stocks it considers | Exits |
+|---|---|---|
+| System picks (shadow) | Tonight's picks: the watchlist, the rule-based screen (`SCREEN_PICKS`, default 4) and news (`NEWS_PICKS`, default 3) | The exit rules |
+| Follows every call (baseline) | The same picks | Each buy and sell call, no stops |
+| Random picks (control) | A random draw from the universe plus the watchlist, as many as the system picked that night (at least 5) | A fixed 10-trading-day hold, no stops |
+
+The universe is `tools/universe.json`: the S&P 500 plus the S&P MidCap 400, about 900 stocks. The screen and the random control both use it, so they choose from one pool. News matching still uses the hand-tuned list in `services/portfolio-service/src/sources/universe.json` (company names in headlines need care), so news picks are always large companies. To change the pool, edit the watchlist (`tools/watchlist.json`), rebuild the universe with `.\tools\refresh-universe.ps1`, or change the screen rules in `sources/screen.ts`. Changing the pool changes what the control is compared against, so the comparison is only meaningful from the date of the change.
+
 ## Things to notice (regulatory flags and badges)
 
 Some events matter to an investor but never show up in a price chart. The system checks public sources for each company and turns what it finds into flags. Every flag carries a plain-English "Why it matters" line, and only alert and watch flags reach the analyst prompt and the badges.

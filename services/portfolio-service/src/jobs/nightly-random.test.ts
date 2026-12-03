@@ -42,12 +42,12 @@ describe('nightly job: random control portfolio', () => {
   })
   afterAll(async () => db.drop())
 
-  it('first night: draws two stocks from the universe, never a watchlist stock, $2,000 each as market orders', async () => {
+  it('first night: draws two stocks from the universe and watchlist, $2,000 each as market orders', async () => {
     expect((await run('2026-11-20')).status).toBe('ok')
     const rows = await orders('2026-11-20')
     expect(rows).toHaveLength(2)
     for (const r of rows) {
-      expect(['AAA', 'BBB', 'CCC']).toContain(r.ticker)
+      expect(['AAA', 'BBB', 'CCC', 'WWW']).toContain(r.ticker)
       expect(r).toMatchObject({ intent: 'open', kind: 'market', amount: 2000, status: 'pending', source: 'random' })
     }
     expect((await db.pool.query(`SELECT rules FROM portfolios WHERE kind = 'random'`)).rows[0].rules).toMatchObject({ position_size: 2000, max_hold_days: 1 })
@@ -66,8 +66,9 @@ describe('nightly job: random control portfolio', () => {
     expect(held.map((r) => r.ticker)).toEqual([...first].sort())
     for (const r of held) expect(r.quantity * r.avg_cost).toBeLessThanOrEqual(2000.01)
     const fresh = await orders('2026-11-23')
-    expect(fresh).toHaveLength(1)
-    expect(first).not.toContain(fresh[0].ticker)
+    // Four stocks in the pool (three universe + one watchlist), two held: the two left are drawn, never a held one.
+    expect(fresh).toHaveLength(2)
+    for (const r of fresh) expect(first).not.toContain(r.ticker)
   })
 
   it('after the hold period the positions are sold by the rule alone, with no alerts', async () => {
@@ -87,5 +88,21 @@ describe('nightly job: random control portfolio', () => {
     } finally {
       await other.drop()
     }
+  })
+})
+
+describe('nightly job: the random control draws from the same pool as the system', () => {
+  let db: Awaited<ReturnType<typeof testDb>>
+  const ledgerPath = join(mkdtempSync(join(tmpdir(), 'random-pool-')), 'none.jsonl')
+  beforeAll(async () => {
+    db = await testDb()
+  })
+  afterAll(async () => db.drop())
+
+  it('a watchlist stock can be drawn (the system analyses those stocks, so the control must be able to hold them)', async () => {
+    const deps = { pool: db.pool, market, ledgerPath, universe: () => ['AAA'], watchlist: () => ['WWW'], randomPerNight: 5, randomHoldDays: 1 }
+    expect((await runNightly(deps, '2026-11-20')).status).toBe('ok')
+    const rows = (await db.pool.query<{ ticker: string }>("SELECT o.ticker FROM orders o JOIN portfolios p ON p.id = o.portfolio_id WHERE p.kind = 'random' ORDER BY o.ticker")).rows
+    expect(rows.map((r) => r.ticker)).toEqual(['AAA', 'WWW'])
   })
 })

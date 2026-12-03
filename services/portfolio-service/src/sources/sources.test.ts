@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { loadUniverse, screen } from './screen.js'
+import { loadUniverse, screen, screenTickers } from './screen.js'
 import { articlesFrom, countMentions } from './news.js'
 
 const q = (symbol: string, o: Record<string, unknown> = {}) => ({
@@ -37,6 +37,15 @@ describe('screen', () => {
     const u = loadUniverse()
     expect(u.length).toBeGreaterThan(80)
     expect(new Set(u.map((x) => x.ticker)).size).toBe(u.length)
+  })
+})
+
+describe('screenTickers (the screen looks at the same stocks the random control draws from)', () => {
+  it('is the curated list plus the wider universe, each ticker once', () => {
+    expect(screenTickers([{ ticker: 'AAA', match: [] }, { ticker: 'BBB', match: [] }], ['BBB', 'CCC'])).toEqual(['AAA', 'BBB', 'CCC'])
+  })
+  it('is just the curated list when there is no wider universe', () => {
+    expect(screenTickers([{ ticker: 'AAA', match: [] }], [])).toEqual(['AAA'])
   })
 })
 

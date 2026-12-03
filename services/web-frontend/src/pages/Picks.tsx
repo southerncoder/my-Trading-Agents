@@ -300,7 +300,7 @@ export function Picks() {
             <input value={ticker} onChange={(e) => setTicker(e.target.value)} maxLength={10} placeholder="AAPL" autoCapitalize="characters" spellCheck={false} className={`${field} w-28 uppercase`} style={card} />
           </label>
           <button type="submit" disabled={!ticker.trim()} className={button} style={card}>Ask for an analysis</button>
-          <button type="button" onClick={surprise} className={button} style={card} title="Draws one S&P 500 stock at random and runs the full analysis on it">Surprise me</button>
+          <button type="button" onClick={surprise} className={button} style={card} title="Draws one S&P 500 or MidCap 400 stock at random and runs the full analysis on it">Surprise me</button>
         </form>
         {askMsg && <p role={askMsg.ok ? 'status' : 'alert'} className="text-sm" style={askMsg.ok ? good : bad}>{askMsg.text}</p>}
         <ul className="space-y-1 text-sm">

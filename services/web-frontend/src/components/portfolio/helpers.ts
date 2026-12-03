@@ -98,7 +98,7 @@ export const SOURCE_HELP: Record<string, string> = {
   news: 'Large companies that showed up in several market headlines today.',
   on_demand: 'Analyses you asked for from this page.',
   reanalysis: 'Fresh looks at positions you hold, asked for by the exit and move rules.',
-  random_draw: 'A stock drawn at random from the S&P 500 with the Surprise me button. It is not a system pick, so it shows how the analysis does on a stock nobody chose.',
+  random_draw: 'A stock drawn at random from the S&P 500 and MidCap 400 list with the Surprise me button. It is not a system pick, so it shows how the analysis does on a stock nobody chose.',
 }
 const ORDER = ['watchlist', 'screen', 'news', 'on_demand', 'reanalysis', 'random_draw']
 
@@ -151,7 +151,7 @@ export function portfolioIntro(kind: string, rules: { follow_shares?: number; ma
       return `Baseline: follows every call by itself, buying ${n} share${n === 1 ? '' : 's'} on a buy call (now, or at the trigger) and selling the same on a sell call. No stops or targets, so each position's trades show exactly what following the advice did.`
     }
     case 'random':
-      return `Random control: each night it buys a few stocks drawn at random from the S&P 500 list (never one on the watchlist), all the same size, and sells each after ${rules.max_hold_days ?? 10} trading days. It reads no analysis and has no stops or targets, so it shows what chance alone earns. The system's picks have to beat it.`
+      return `Random control: each night it buys as many stocks as the system picked (at least five), drawn at random from the same list the system chooses from (the S&P 500 and S&P MidCap 400, plus the watchlist), all the same size, and sells each after ${rules.max_hold_days ?? 10} trading days. It reads no analysis and has no stops or targets, so it shows what chance alone earns. The system's picks have to beat it.`
     default:
       return 'Shadow portfolio: takes every pick at the same size and exits by the rules, so it shows what the system would do on its own.'
   }

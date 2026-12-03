@@ -38,7 +38,7 @@ function Chance({ portfolios }: { portfolios: PortfolioSummary[] }) {
   ]
   return (
     <Card className="space-y-4">
-      <SectionTitle id="chance" icon={FlaskConical} title="Do the picks beat chance?" sub="A control portfolio draws 5 random S&P 500 stocks a night and holds each 10 trading days, with no analysis at all. If the system cannot beat it, the analysis adds nothing beyond luck." />
+      <SectionTitle id="chance" icon={FlaskConical} title="Do the picks beat chance?" sub="A control portfolio draws as many random stocks a night as the system picked (at least 5), from the same S&P 500 and MidCap 400 list plus the watchlist, and holds each 10 trading days, with no analysis at all. If the system cannot beat it, the analysis adds nothing beyond luck." />
       <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3 md:grid-cols-[repeat(4,minmax(0,1fr))]">
         {tiles.filter((t) => t.p).map((t) => (
           <StatTile key={t.label} icon={Briefcase} label={t.label} value={fmtPct(t.p!.returnPct, 2)} hint={`SPY ${t.p!.spyReturnPct === null ? 'n/a' : fmtPct(t.p!.spyReturnPct, 2)}`} />

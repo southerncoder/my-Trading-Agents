@@ -4,7 +4,7 @@ import { valuation } from '../domain/accounting.js'
 import { addDays, addTradingDays, tradingDaysBetween } from '../domain/calendar.js'
 import { callSaysExit, checkExit, isBigMove } from '../domain/exits.js'
 import { triggerFill } from '../domain/fills.js'
-import { drawRandom } from '../domain/random-draw.js'
+import { drawRandom, randomCount } from '../domain/random-draw.js'
 import { atr } from '../domain/indicators.js'
 import { riskAlerts, type Rules } from '../domain/risk.js'
 import { round, type Bar } from '../domain/types.js'
@@ -59,15 +59,18 @@ export async function ensureRandom(pool: pg.Pool, date: string, spyClose: number
   return createPortfolio(pool, { name: RANDOM_NAME, kind: 'random', startingCash: 100000, createdOn: date, rules, spyClose })
 }
 
-/** Tonight's random draw as market orders, drawn once per night (seeded by the date) and never for a stock already held, ordered or on the watchlist. */
+/** Tonight's random draw as market orders, drawn once per night (seeded by the date) from the universe and the watchlist, never for a stock already held or ordered. */
 async function randomOpens(db: Db, p: PortfolioRow, date: string, deps: NightlyDeps, summary: Summary) {
   const done = (await db.query(`SELECT 1 FROM orders WHERE portfolio_id = $1 AND created_on = $2 LIMIT 1`, [p.id, date])).rows[0]
   if (done) return
   const busy = (await db.query<{ ticker: string }>(
     `SELECT ticker FROM positions WHERE portfolio_id = $1 AND status = 'open' UNION SELECT ticker FROM orders WHERE portfolio_id = $1 AND status = 'pending'`, [p.id],
   )).rows.map((r) => r.ticker)
-  const exclude = new Set([...busy, ...(deps.watchlist?.() ?? []).map((t) => t.toUpperCase()), 'SPY'])
-  for (const ticker of drawRandom(deps.universe?.() ?? [], deps.randomPerNight ?? RANDOM_PER_NIGHT, date, exclude)) {
+  // The same pool the system chooses from: the universe plus the watchlist (which the system analyses every night).
+  const pool = [...(deps.universe?.() ?? []), ...(deps.watchlist?.() ?? []).map((t) => t.toUpperCase())]
+  const picks = Number((await db.query<{ n: string }>(`SELECT count(DISTINCT ticker) AS n FROM candidates WHERE run_date = $1 AND source = ANY($2)`, [date, PICK_SOURCES])).rows[0]?.n ?? 0)
+  const exclude = new Set([...busy, 'SPY'])
+  for (const ticker of drawRandom(pool, randomCount(deps.randomPerNight, picks, RANDOM_PER_NIGHT), date, exclude)) {
     await db.query(
       `INSERT INTO orders (portfolio_id, ticker, direction, intent, kind, amount, status, created_on, expires_on, source, note)
        VALUES ($1,$2,'long','open','market',$3,'pending',$4,$5,'random','random: control draw')`,

@@ -108,7 +108,7 @@ export const GLOSSARY: Entry[] = [
     id: 'random-control',
     term: 'Random control',
     short: 'A paper portfolio that picks stocks by chance, to show what luck alone would earn.',
-    long: 'Each night it draws 5 stocks at random from the S&P 500, buys $2,000 of each at the next open, and sells after 10 trading days with no stops, no targets and no alerts. If the system\'s picks cannot beat it over many trades, the analysis is not adding anything beyond luck.',
+    long: 'Each night it draws as many stocks as the system picked (at least 5) at random from the same list the system chooses from (S&P 500, S&P MidCap 400 and the watchlist), buys $2,000 of each at the next open, and sells after 10 trading days with no stops, no targets and no alerts. If the system\'s picks cannot beat it over many trades, the analysis is not adding anything beyond luck.',
     seeAlso: ['shadow', 'sample'],
     appWord: true,
   },
