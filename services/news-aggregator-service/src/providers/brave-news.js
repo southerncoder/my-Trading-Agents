@@ -24,8 +24,14 @@ class BraveNewsProvider {
   constructor() {
     this.apiKey = process.env.BRAVE_NEWS_API_KEY;
     this.baseUrl = 'https://api.search.brave.com/res/v1/news/search';
-    this.rateLimitDelay = 1000; // 1 second between requests
-    this.lastRequestTime = 0;
+    this.http = axios;
+    // Free plan: 1 request per second and 2000 a month. Brave's one-second window runs from the END of the previous
+    // response (its headers say "remaining: 0, reset: 1" after every request), so the gap is counted from there.
+    this.minGapMs = 1100;
+    this.nextAllowedAt = 0;
+    this.queue = Promise.resolve();
+    this.quota = null;
+    this.quotaExhaustedUntil = 0;
 
     if (!this.apiKey) {
       logger.warn('Brave News API key not configured - provider will be unavailable');
@@ -40,19 +46,77 @@ class BraveNewsProvider {
   }
 
   /**
-   * Implement rate limiting
+   * Run `task` alone: callers queue, and each waits until the previous request has finished AND the window Brave
+   * reported has passed. Measuring from when a request started (the old way) let a slow response leave the next
+   * request inside the window.
    */
-  async enforceRateLimit() {
-    const now = Date.now();
-    const timeSinceLastRequest = now - this.lastRequestTime;
+  schedule(task) {
+    const turn = this.queue.then(async () => {
+      const wait = this.nextAllowedAt - Date.now();
+      if (wait > 0) {
+        logger.debug('Waiting for the Brave News rate-limit window', { waitMs: wait });
+        await new Promise((resolve) => setTimeout(resolve, wait));
+      }
+      try {
+        return await task();
+      } finally {
+        this.nextAllowedAt = Math.max(this.nextAllowedAt, Date.now() + this.minGapMs);
+      }
+    });
+    this.queue = turn.catch(() => {});
+    return turn;
+  }
 
-    if (timeSinceLastRequest < this.rateLimitDelay) {
-      const waitTime = this.rateLimitDelay - timeSinceLastRequest;
-      logger.debug(`Rate limiting Brave News API request`, { waitTime });
-      await new Promise(resolve => setTimeout(resolve, waitTime));
+  /** Read Brave's rate-limit headers ("1, 2000" = per second, per month) after any response. */
+  noteRateLimit(headers = {}) {
+    const nums = (name) => String(headers[name] ?? '').split(',').map((s) => Number(s.trim()));
+    const [remainingSec, remainingMonth] = nums('x-ratelimit-remaining');
+    const [resetSec, resetMonth] = nums('x-ratelimit-reset');
+    const [, limitMonth] = nums('x-ratelimit-limit');
+    if (Number.isFinite(remainingSec) && remainingSec <= 0 && Number.isFinite(resetSec)) {
+      this.nextAllowedAt = Math.max(this.nextAllowedAt, Date.now() + Math.ceil(resetSec * 1000) + 50);
     }
+    if (Number.isFinite(remainingMonth)) {
+      this.quota = { remaining: remainingMonth, limit: Number.isFinite(limitMonth) ? limitMonth : this.quota?.limit ?? null, at: new Date().toISOString() };
+      if (remainingMonth <= 0) {
+        // Look again at the reset, but no later than six hours from now.
+        this.quotaExhaustedUntil = Date.now() + Math.min(Number.isFinite(resetMonth) ? resetMonth * 1000 : 6 * 3600_000, 6 * 3600_000);
+      } else if (this.quota.limit && remainingMonth <= this.quota.limit * 0.1) {
+        logger.warn('Brave News monthly quota is nearly used up', this.quota);
+      }
+    }
+  }
 
-    this.lastRequestTime = Date.now();
+  /** Monthly quota as last reported by Brave, or null before the first answer. */
+  getQuota() {
+    return this.quota;
+  }
+
+  quotaError() {
+    return Object.assign(new Error('Brave News API monthly quota exhausted'), { hard: true });
+  }
+
+  /** One HTTP call, alone in the queue; a per-second 429 is retried once after the window, a spent quota never. */
+  async request(config) {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await this.schedule(async () => {
+          if (Date.now() < this.quotaExhaustedUntil) throw this.quotaError();
+          try {
+            const response = await this.http.get(this.baseUrl, config);
+            this.noteRateLimit(response.headers);
+            return response;
+          } catch (error) {
+            if (error.response) this.noteRateLimit(error.response.headers);
+            if (error.response?.status === 429 && Date.now() < this.quotaExhaustedUntil) throw this.quotaError();
+            throw error;
+          }
+        });
+      } catch (error) {
+        if (error.response?.status === 429 && attempt === 1) continue;
+        throw error;
+      }
+    }
   }
 
   /**
@@ -62,8 +126,6 @@ class BraveNewsProvider {
     if (!this.isConfigured()) {
       throw new Error('Brave News API key not configured');
     }
-
-    await this.enforceRateLimit();
 
     try {
       const {
@@ -108,7 +170,7 @@ class BraveNewsProvider {
 
       logger.info('Searching Brave News', { query, count, offset, country, language });
 
-      const response = await axios.get(this.baseUrl, {
+      const response = await this.request({
         headers: {
           'X-Subscription-Token': this.apiKey,
           'Accept': 'application/json',
@@ -168,6 +230,10 @@ class BraveNewsProvider {
       return result;
 
     } catch (error) {
+      if (error.hard) {
+        logger.warn('Brave News search skipped', { query: params.query, reason: error.message });
+        throw error;
+      }
       logger.error('Brave News search failed', {
         query: params.query,
         error: error.message,
@@ -176,11 +242,11 @@ class BraveNewsProvider {
       });
 
       if (error.response?.status === 401) {
-        throw new Error('Brave News API authentication failed - check API key');
+        throw Object.assign(new Error('Brave News API authentication failed - check API key'), { hard: true });
       } else if (error.response?.status === 429) {
-        throw new Error('Brave News API rate limit exceeded');
+        throw Object.assign(new Error('Brave News API rate limit exceeded'), { rateLimited: true });
       } else if (error.response?.status === 403) {
-        throw new Error('Brave News API access forbidden - check subscription');
+        throw Object.assign(new Error('Brave News API access forbidden - check subscription'), { hard: true });
       }
 
       throw new Error(`Brave News API error: ${error.message}`);
@@ -306,12 +372,15 @@ class BraveNewsProvider {
         return { healthy: false, message: 'API key not configured' };
       }
 
-      // Simple test query
-      await this.searchNews({ query: 'test', count: 1 });
+      // No test search: every call spends monthly quota. Report what real requests have shown.
+      if (Date.now() < this.quotaExhaustedUntil) {
+        return { healthy: false, message: 'Brave News monthly quota exhausted', quota: this.quota, timestamp: new Date().toISOString() };
+      }
 
       return {
         healthy: true,
-        message: 'Brave News API is responding',
+        message: 'Brave News API key configured',
+        quota: this.quota,
         timestamp: new Date().toISOString()
       };
 

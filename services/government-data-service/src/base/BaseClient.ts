@@ -60,7 +60,8 @@ export abstract class BaseClient {
         if (this.rateLimiter) {
           const remainingTokens = await this.rateLimiter.removeTokens(1);
           if (remainingTokens < 0) {
-            logger.warn(`Rate limit exceeded for ${config.url}`, {
+            // removeTokens() has already waited its turn, so this is a queued request, not a failure.
+            logger.debug(`Request queued behind the rate limiter for ${config.url}`, {
               baseURL: this.baseURL,
               remainingTokens
             });

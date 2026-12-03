@@ -22,6 +22,7 @@ loadSecrets();
 import { mergeArticles } from "./utils/merge-articles.js";
 import { filterRelevant, financialQuery, lookupCompanyName } from "./utils/relevance.js";
 import { gatherUntilEnough, newsCacheTtl } from "./utils/gather.js";
+import { createHealthTracker } from "./utils/provider-health.js";
 
 // Dynamically import provider modules AFTER environment and secrets are loaded
 const { default: BraveNewsProvider } = await import("./providers/brave-news.js");
@@ -108,6 +109,9 @@ const providers = {
   "google-news": new GoogleNewsProvider(),
 };
 
+// Health comes from what real requests did; nothing here ever spends a search on a "test" query.
+const health = createHealthTracker({ providers });
+
 // Initialize resilient news aggregator with enterprise resilience patterns
 const newsAggregator = new ResilientNewsAggregator(providers);
 
@@ -131,51 +135,26 @@ app.use((req, res, next) => {
   next();
 });
 
-// Provider health check function
-async function checkProviderHealth(providerName) {
-  try {
-    const now = Date.now();
-    const lastChecked = providerStatus[providerName].lastChecked;
-
-    // Skip check if done recently (within 30 seconds)
-    if (lastChecked && now - lastChecked < 30000) {
-      return providerStatus[providerName].healthy;
-    }
-
-    providerStatus[providerName].lastChecked = now;
-
-    const provider = providers[providerName];
-    if (!provider) {
-      providerStatus[providerName].healthy = false;
-      return false;
-    }
-
-    // Use provider's built-in health check
-    const healthResult = await provider.healthCheck();
-    providerStatus[providerName].healthy = healthResult.healthy;
-
-    if (healthResult.healthy) {
-      providerStatus[providerName].consecutiveFailures = 0;
-    } else {
-      providerStatus[providerName].consecutiveFailures++;
-    }
-
-    logger.info(`Provider ${providerName} health check`, {
-      healthy: healthResult.healthy,
-      message: healthResult.message,
-      consecutiveFailures: providerStatus[providerName].consecutiveFailures,
-    });
-  } catch (error) {
-    providerStatus[providerName].healthy = false;
-    providerStatus[providerName].consecutiveFailures++;
-
-    logger.warn(`Provider ${providerName} health check failed`, {
-      error: error.message,
-      consecutiveFailures: providerStatus[providerName].consecutiveFailures,
+// Mirror the tracker into the legacy providerStatus object that /health and the status routes report.
+function syncProviderStatus() {
+  const snapshot = health.snapshot();
+  for (const name of Object.keys(providerStatus)) {
+    if (!snapshot[name]) continue;
+    Object.assign(providerStatus[name], {
+      healthy: snapshot[name].healthy,
+      lastChecked: Date.now(),
+      consecutiveFailures: snapshot[name].consecutiveFailures,
+      lastError: snapshot[name].lastError,
+      coolingUntil: snapshot[name].coolingUntil,
     });
   }
+}
 
-  return providerStatus[providerName].healthy;
+// Is this provider usable right now? Answered from configuration and recent real outcomes, with no request sent.
+async function checkProviderHealth(providerName) {
+  const healthy = health.isHealthy(providerName);
+  syncProviderStatus();
+  return healthy;
 }
 
 // Get best available provider for a given operation
@@ -199,7 +178,8 @@ async function getBestProvider(operation) {
 
 // Health check endpoint
 app.get("/health", (req, res) => {
-  const health = {
+  syncProviderStatus();
+  const body = {
     status: "healthy",
     service: "news-aggregator-service",
     timestamp: new Date().toISOString(),
@@ -212,14 +192,15 @@ app.get("/health", (req, res) => {
     (p) => p.healthy
   );
   if (!hasHealthyProvider) {
-    health.status = "degraded";
+    body.status = "degraded";
   }
 
-  res.json(health);
+  res.json(body);
 });
 
 // Provider status endpoint
 app.get("/api/providers/status", (req, res) => {
+  syncProviderStatus();
   const status = {
     status: "success",
     timestamp: new Date().toISOString(),
@@ -519,17 +500,9 @@ app.get("/api/financial-news/:symbol", async (req, res) => {
       async (provider) => {
         try {
           if (!(await checkProviderHealth(provider))) return { provider, skipped: "unhealthy" };
-          let attempt;
-          try {
-            attempt = await fetchFromProvider(provider, "financial-news", params);
-          } catch (error) {
-            if (/rate limit/i.test(error.message)) {
-              await new Promise((r) => setTimeout(r, 1300));
-              attempt = await fetchFromProvider(provider, "financial-news", params);
-            } else {
-              throw error;
-            }
-          }
+          // One call. A provider that is rate limited paces and retries inside itself (Brave waits out the window
+          // from its own headers); retrying here too would spend a second metered search.
+          const attempt = await fetchFromProvider(provider, "financial-news", params);
           return { provider, articles: attempt?.articles ?? [] };
         } catch (error) {
           logger.warn(`Provider ${provider} failed for financial news`, { symbol, error: error.message });
@@ -609,6 +582,17 @@ app.get("/api/quote/:symbol", (req, res) => {
 
 // Provider-specific fetch function
 async function fetchFromProvider(providerName, operation, params) {
+  try {
+    const result = await callProvider(providerName, operation, params);
+    health.recordSuccess(providerName);
+    return result;
+  } catch (error) {
+    health.recordFailure(providerName, error);
+    throw error;
+  }
+}
+
+async function callProvider(providerName, operation, params) {
   const provider = providers[providerName];
   if (!provider) {
     throw new Error(`Unknown provider: ${providerName}`);
