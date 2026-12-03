@@ -118,6 +118,8 @@ function fade(text: string, bg: string, t: number, minContrast: number): string 
 export function terminalTheme(s: TerminalSettings): Theme {
   const { background: bg, text, accent, gain, loss, border } = s.colors
   const stack = fontStack(s)
+  // Cards sit on this lighter surface, which is the harder background for dim text, so fade against it.
+  const surface = mixHex(bg, text, 0.06)
   return {
     name: 'terminal',
     displayName: 'Terminal',
@@ -126,11 +128,11 @@ export function terminalTheme(s: TerminalSettings): Theme {
       secondary: text,
       accent,
       background: bg,
-      surface: mixHex(bg, text, 0.06),
-      text: { primary: text, secondary: fade(text, bg, 0.25, 9), muted: fade(text, bg, 0.45, 7) },
+      surface,
+      text: { primary: text, secondary: fade(text, surface, 0.25, 9), muted: fade(text, surface, 0.45, 7) },
       bull: gain,
       bear: loss,
-      neutral: fade(text, bg, 0.45, 7),
+      neutral: fade(text, surface, 0.45, 7),
       border,
       shadow: 'transparent',
     },
