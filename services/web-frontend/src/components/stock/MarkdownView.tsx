@@ -1,5 +1,9 @@
+import { useMemo } from 'react'
 import { parseMarkdown, type Inline } from './markdown'
 import { tokenize } from './trail'
+import { Term } from '../learn/Learn'
+import { createGlosser, type GlossSegment } from '../learn/glossLinks'
+import { useViewMode } from '../learn/viewModeContext'
 
 export const SOURCE_COLOR: Record<string, string> = {
   market: 'var(--viz-1, #2a78d6)',
@@ -9,7 +13,7 @@ export const SOURCE_COLOR: Record<string, string> = {
 }
 
 /** Plain text with money and percentages set off, and citation tags as chips that open the cited report. */
-function Rich({ text, onCite }: { text: string; onCite?: (source: string) => void }) {
+function Rich({ text, onCite, gloss }: { text: string; onCite?: (source: string) => void; gloss?: (text: string) => GlossSegment[] }) {
   return (
     <>
       {tokenize(text).map((t, i) => {
@@ -48,16 +52,21 @@ function Rich({ text, onCite }: { text: string; onCite?: (source: string) => voi
             </span>
           )
         }
-        return <span key={i}>{t.text}</span>
+        if (!gloss) return <span key={i}>{t.text}</span>
+        return (
+          <span key={i}>
+            {gloss(t.text).map((g, j) => (g.id ? <Term key={j} id={g.id}>{g.text}</Term> : <span key={j}>{g.text}</span>))}
+          </span>
+        )
       })}
     </>
   )
 }
 
-function Inlines({ parts, onCite }: { parts: Inline[]; onCite?: (s: string) => void }) {
+function Inlines({ parts, onCite, gloss }: { parts: Inline[]; onCite?: (s: string) => void; gloss?: (text: string) => GlossSegment[] }) {
   return (
     <>
-      {parts.map((p, i) => (p.bold ? <strong key={i}><Rich text={p.text} onCite={onCite} /></strong> : <Rich key={i} text={p.text} onCite={onCite} />))}
+      {parts.map((p, i) => (p.bold ? <strong key={i}><Rich text={p.text} onCite={onCite} gloss={gloss} /></strong> : <Rich key={i} text={p.text} onCite={onCite} gloss={gloss} />))}
     </>
   )
 }
@@ -75,6 +84,11 @@ function labelValue(item: Inline[]): { label: string; value: Inline[] } | null {
  * lines become a figures grid; citation tags become chips that open the cited report.
  */
 export function MarkdownView({ text, onCite }: { text: string; onCite?: (source: string) => void }) {
+  // Learning mode underlines the first mention of each glossary word; Detailed keeps the text clean.
+  const mode = useViewMode().mode
+  // A new write-up (new `text`) starts a fresh glosser, so its first mentions link again.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const gloss = useMemo(() => (mode === 'learning' ? createGlosser() : undefined), [mode, text])
   return (
     <div className="space-y-4 text-base leading-relaxed">
       {parseMarkdown(text).map((b, i) => {
@@ -82,7 +96,7 @@ export function MarkdownView({ text, onCite }: { text: string; onCite?: (source:
           return (
             <h3 key={i} className={`flex items-center gap-2 ${b.level === 1 ? 'text-xl' : 'text-lg'} font-semibold`} style={{ borderBottom: '1px solid var(--color-border, #e2e8f0)', paddingBottom: '0.25rem' }}>
               <span className="inline-block h-4 w-1 rounded-full" style={{ background: 'var(--color-primary, #2563eb)' }} aria-hidden="true" />
-              <Inlines parts={b.inline} onCite={onCite} />
+              <Inlines parts={b.inline} onCite={onCite} gloss={gloss} />
             </h3>
           )
         }
@@ -106,10 +120,10 @@ export function MarkdownView({ text, onCite }: { text: string; onCite?: (source:
                       {lv ? (
                         <>
                           <div className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--color-text-muted, #64748b)' }}>{lv.label}</div>
-                          <div className="mt-0.5"><Inlines parts={lv.value} onCite={onCite} /></div>
+                          <div className="mt-0.5"><Inlines parts={lv.value} onCite={onCite} gloss={gloss} /></div>
                         </>
                       ) : (
-                        <Inlines parts={item} onCite={onCite} />
+                        <Inlines parts={item} onCite={onCite} gloss={gloss} />
                       )}
                     </div>
                   )
@@ -123,7 +137,7 @@ export function MarkdownView({ text, onCite }: { text: string; onCite?: (source:
               {b.items.map((item, j) => (
                 <li key={j} className={b.ordered ? '' : 'flex gap-2'}>
                   {!b.ordered && <span className="mt-2.5 inline-block h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: 'var(--color-primary, #2563eb)' }} aria-hidden="true" />}
-                  <span><Inlines parts={item} onCite={onCite} /></span>
+                  <span><Inlines parts={item} onCite={onCite} gloss={gloss} /></span>
                 </li>
               ))}
             </ListTag>
@@ -138,7 +152,7 @@ export function MarkdownView({ text, onCite }: { text: string; onCite?: (source:
         }
         return (
           <p key={i}>
-            <Inlines parts={b.inline} onCite={onCite} />
+            <Inlines parts={b.inline} onCite={onCite} gloss={gloss} />
           </p>
         )
       })}
