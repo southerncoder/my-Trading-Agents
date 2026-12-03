@@ -52,7 +52,7 @@ interface RecentLike {
 
 /**
  * Raw-XML URLs of the Form 4s filed in the `windowDays` up to `asOf`, newest first, at most `max`.
- * EDGAR's primaryDocument points at a rendered page (xslâ€¦/file.xml); the data is the same name without the folder.
+ * EDGAR's primaryDocument points at a rendered page (xslF345X05/file.xml); the data is the same name without the folder.
  */
 export function form4Urls(cik: string, recent: RecentLike | undefined, asOf: string, windowDays: number, max: number): string[] {
   if (!recent?.form || !recent.filingDate || !recent.accessionNumber || !recent.primaryDocument) return [];
