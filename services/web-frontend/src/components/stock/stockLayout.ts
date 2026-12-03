@@ -63,3 +63,16 @@ export function writeLayout(store: KeyValueStore | null, layout: StockLayout | n
 export function resolveLayout(mode: ViewMode, saved: StockLayout | null): StockLayout {
   return saved ?? defaultLayout(mode)
 }
+
+/** Room left beside a tab that is scrolled into view, so its neighbour hints that the bar scrolls. */
+const REVEAL_GAP = 16
+
+/**
+ * Where a sideways-scrolling tab bar should scroll so the given tab is fully visible. 	ab.left is measured
+ * from the start of the bar's content. Returns the bar's current scrollLeft when nothing needs to move.
+ */
+export function revealOffset(bar: { scrollLeft: number; width: number }, tab: { left: number; width: number }): number {
+  if (tab.left < bar.scrollLeft) return Math.max(0, tab.left - REVEAL_GAP)
+  if (tab.left + tab.width > bar.scrollLeft + bar.width) return tab.left + tab.width - bar.width + REVEAL_GAP
+  return bar.scrollLeft
+}

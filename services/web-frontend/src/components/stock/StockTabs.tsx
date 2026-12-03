@@ -1,5 +1,5 @@
-import { useRef } from 'react'
-import { STOCK_TABS, nextTab, type StockLayout, type StockTab } from './stockLayout'
+import { useEffect, useRef } from 'react'
+import { STOCK_TABS, nextTab, revealOffset, type StockLayout, type StockTab } from './stockLayout'
 
 const accent = 'var(--color-primary, #2563eb)'
 const border = 'var(--color-border, #e2e8f0)'
@@ -17,6 +17,17 @@ export function StockTabBar({
   counts?: Partial<Record<StockTab, number>>
 }) {
   const refs = useRef<Partial<Record<StockTab, HTMLButtonElement | null>>>({})
+  const bar = useRef<HTMLDivElement | null>(null)
+  // A count arriving late widens its tab, so the scroll position is worked out again when counts change.
+  const countKey = STOCK_TABS.map((t) => counts[t.id] ?? 0).join(',')
+  // On a phone the bar scrolls sideways; keep the chosen tab (or one from a ?tab= link) in view.
+  useEffect(() => {
+    const el = bar.current
+    const btn = refs.current[tab]
+    if (!el || !btn) return
+    const left = revealOffset({ scrollLeft: el.scrollLeft, width: el.clientWidth }, { left: btn.offsetLeft, width: btn.offsetWidth })
+    if (left !== el.scrollLeft) el.scrollLeft = left
+  }, [tab, countKey])
   const onKey = (e: React.KeyboardEvent) => {
     const next = nextTab(tab, e.key)
     if (!next) return
@@ -25,7 +36,7 @@ export function StockTabBar({
     refs.current[next]?.focus()
   }
   return (
-    <div role="tablist" aria-label="Sections of this stock page" onKeyDown={onKey} className="flex gap-1 overflow-x-auto" style={{ borderBottom: `1px solid ${border}` }}>
+    <div ref={bar} role="tablist" aria-label="Sections of this stock page" onKeyDown={onKey} className="relative flex gap-1 overflow-x-auto" style={{ borderBottom: `1px solid ${border}` }}>
       {STOCK_TABS.map((t) => {
         const on = t.id === tab
         const n = counts[t.id]

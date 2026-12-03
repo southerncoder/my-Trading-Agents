@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { STOCK_TABS, defaultLayout, nextTab, readLayout, resolveLayout, tabFromParam, writeLayout } from './stockLayout'
+import { STOCK_TABS, defaultLayout, nextTab, readLayout, resolveLayout, revealOffset, tabFromParam, writeLayout } from './stockLayout'
 import type { KeyValueStore } from '../learn/introSeen'
 
 const memory = (): KeyValueStore => {
@@ -64,5 +64,21 @@ describe('stock page layout', () => {
     expect(readLayout(blocked)).toBeNull()
     expect(() => writeLayout(blocked, 'tabs')).not.toThrow()
     expect(readLayout(null)).toBeNull()
+  })
+})
+
+describe('revealOffset', () => {
+  const bar = { scrollLeft: 0, width: 320 }
+  it('leaves the bar alone when the tab is already fully visible', () => {
+    expect(revealOffset(bar, { left: 20, width: 90 })).toBe(0)
+  })
+  it('scrolls right just enough to show a tab past the right edge, with a little room', () => {
+    expect(revealOffset(bar, { left: 564, width: 70 })).toBe(564 + 70 - 320 + 16)
+  })
+  it('scrolls left to show a tab hidden on the left', () => {
+    expect(revealOffset({ scrollLeft: 300, width: 320 }, { left: 120, width: 90 })).toBe(120 - 16)
+  })
+  it('never asks for a negative scroll', () => {
+    expect(revealOffset({ scrollLeft: 40, width: 320 }, { left: 4, width: 90 })).toBe(0)
   })
 })
