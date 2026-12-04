@@ -64,6 +64,15 @@ The web-api is where separate sources become one page. Each route loads several 
 
 The pattern to copy: a small **pure function per source** that turns the raw response into just the fields the page needs (`pickArticles`, `pickSocial`, `pickTraders`), each with its own tests, so a source changing shape breaks one test rather than the page.
 
+## Every claim links back to where it came from
+
+A page that says "risk" without a way to check it is just an opinion. Each flag carries the address of its evidence:
+
+- **8-K and officer changes** link to the filing itself: `sec.gov/Archives/edgar/data/{cik}/{accession}/{document}`.
+- **Form 4 (insider trades)** links to the company's insider list on EDGAR.
+- **FDA / CFPB / NHTSA / SEC enforcement** link to that agency's search page. The open data gives counts, not a stable per-record address.
+- **Regulatory matters** are topics the analyst spotted, so they link to news searches rather than one page.
+
 ## Adding another source
 
 1. Find the free endpoint and note its limits. Try it with `curl` before writing code.
