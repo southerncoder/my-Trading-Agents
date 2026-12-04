@@ -6,6 +6,14 @@ import { useViewMode } from '../learn/viewModeContext'
 import { redditSearches, socialSearches } from './research'
 import { scale, useWidth } from './charts'
 import { splitDocs } from './socialDocs'
+import { newestLabel } from './freshness'
+
+/** A small "newest item 2 days ago" tag for a block heading, counted from when the page was gathered. */
+function Stamp({ dates, at }: { dates: Array<string | null | undefined>; at?: string }) {
+  if (!at) return null // counted from when the page was gathered, never from the reader's clock
+  const label = newestLabel(dates, at)
+  return label ? <span className="font-normal normal-case tracking-normal"> {'\u00B7'} {label}</span> : null
+}
 
 const fmtDay = (iso?: string | null) => {
   if (!iso) return ''
@@ -180,7 +188,7 @@ export function SocialDesk({ media, loading, ticker, company, social, date }: { 
 
             {(traders || media?.tradersError) && (
               <div className="np-rule border-b pb-4">
-                <div className="np-sans np-muted text-xs font-semibold uppercase tracking-widest">From the traders · StockTwits</div>
+                <div className="np-sans np-muted text-xs font-semibold uppercase tracking-widest">From the traders {'\u00B7'} StockTwits<Stamp dates={traders?.posts.map((p) => p.published) ?? []} at={media?.fetchedAt} /></div>
                 {traders ? (
                   <>
                     {tagged > 0 && (
@@ -239,14 +247,14 @@ export function SocialDesk({ media, loading, ticker, company, social, date }: { 
 
           <aside className="np-rule space-y-5 lg:border-l lg:pl-6">
             <div>
-              <div className="np-sans np-muted text-xs font-semibold uppercase tracking-widest">The mood, day by day</div>
+              <div className="np-sans np-muted text-xs font-semibold uppercase tracking-widest">The mood, day by day<Stamp dates={days.map((d) => d.date)} at={media?.fetchedAt} /></div>
               {days.length ? <MoodChart days={days} /> : <p className="np-muted italic">{media.socialError ?? 'No mood readings.'}</p>}
               <p className="np-sans np-muted text-xs">SentiSense score: bullish minus bearish mentions, −100 to +100.{media.social?.avg7d != null ? ` 7-day average ${media.social.avg7d.toFixed(1)}.` : ''}</p>
             </div>
 
             {shorts.length > 0 && (
               <div>
-                <div className="np-sans np-muted text-xs font-semibold uppercase tracking-widest">Short selling, day by day</div>
+                <div className="np-sans np-muted text-xs font-semibold uppercase tracking-widest">Short selling, day by day<Stamp dates={shorts.map((d) => d.date)} at={media?.fetchedAt} /></div>
                 <ShortVolumeChart days={shorts} />
                 <p className="np-sans np-muted text-xs">
                   Latest {shorts[shorts.length - 1].pct.toFixed(0)}% of shares traded were sold short; the {shorts.length}-day average is {shortAvg.toFixed(0)}% (dashed). This counts trades, including market makers hedging, so it is not shares currently owed (short interest). Compare it with {ticker}&rsquo;s own usual level, not with zero. Source: FINRA daily short sale volume.
@@ -256,7 +264,7 @@ export function SocialDesk({ media, loading, ticker, company, social, date }: { 
 
             {stories.length > 0 && (
               <div>
-                <div className="np-sans np-muted np-rule mb-1 border-b pb-1 text-xs font-semibold uppercase tracking-widest">SentiSense stories</div>
+                <div className="np-sans np-muted np-rule mb-1 border-b pb-1 text-xs font-semibold uppercase tracking-widest">SentiSense stories<Stamp dates={stories.map((s) => s.published)} at={media?.fetchedAt} /></div>
                 <ul className="space-y-2">
                   {stories.slice(0, 6).map((s) => (
                     <li key={s.url} className="text-sm leading-snug">

@@ -80,7 +80,7 @@ export function regulatoryFlags(a: { eightKs: FlaggedEightK[]; insider?: Insider
     flags.push({ level: item.level, source: 'sec-8k', title: `8-K ${e.filed}: ${item.label}`, detail: `Item ${e.code}`, why: item.why, date: e.filed, ...(e.url ? { url: e.url } : {}) });
   }
   for (const o of a.officers ?? []) flags.push({ level: 'watch', source: 'sec-8k', title: `8-K ${o.filed}: ${o.role} leaving`, detail: 'Item 5.02', why: WHY_OFFICER_EXIT, date: o.filed, ...(o.url ? { url: o.url } : {}) });
-  for (const f of a.findings) flags.push({ level: f.level, source: f.source, title: f.text, detail: '', why: f.why, url: AGENCY_URL[f.source] });
+  for (const f of a.findings) flags.push({ level: f.level, source: f.source, title: f.text, detail: '', why: f.why, url: f.url ?? AGENCY_URL[f.source] });
   const ins = a.insider;
   const form4 = a.cik ? { url: `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${Number(a.cik)}&type=4&owner=include&count=40` } : {};
   if (ins && ins.buys > 0) flags.push({ level: 'watch', source: 'sec-form4', title: `Insiders: ${ins.text}`, detail: '', why: WHY_INSIDER_BUY, ...form4 });

@@ -84,4 +84,10 @@ describe('flag links', () => {
     expect(sourceLinkLabel('nhtsa')).toBe('Look it up at NHTSA')
     expect(sourceLinkLabel('something-new')).toBe('Open the source')
   })
+  it('names the record behind the finding when the link goes into an agency data service', () => {
+    expect(sourceLinkLabel('nhtsa', 'https://api.nhtsa.gov/recalls/campaignNumber?campaignNumber=26V1')).toBe('See the recall record at NHTSA')
+    expect(sourceLinkLabel('fda-drug', 'https://api.fda.gov/drug/enforcement.json?search=x')).toBe('See the FDA records behind this')
+    expect(sourceLinkLabel('cfpb', 'https://www.consumerfinance.gov/data-research/consumer-complaints/search/api/v1/?company=X')).toBe('See the CFPB complaints behind this')
+    expect(sourceLinkLabel('cfpb', 'https://www.consumerfinance.gov/data-research/consumer-complaints/')).toBe('Look it up at the CFPB')
+  })
 })

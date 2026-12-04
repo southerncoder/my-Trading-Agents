@@ -55,7 +55,7 @@ export function AlertsPanel({ alerts, loading }: { alerts?: Alerts | null; loadi
                   <p className="mt-2 text-base"><strong>Why it matters:</strong> {f.why}</p>
                   {f.url && (
                     <a href={f.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-sm underline" style={{ color: 'var(--color-primary, #2563eb)' }}>
-                      {sourceLinkLabel(f.source)} <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                      {sourceLinkLabel(f.source, f.url)} <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                     </a>
                   )}
                 </li>

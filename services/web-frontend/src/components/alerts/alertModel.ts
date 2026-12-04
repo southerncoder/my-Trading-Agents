@@ -51,7 +51,12 @@ export function badgeHint(b: AlertBadge): string {
 }
 
 /** What the link on a flag leads to, in words, so nobody has to guess before they click. */
-export function sourceLinkLabel(source: string): string {
+export function sourceLinkLabel(source: string, url?: string | null): string {
+  // A link into the agency's data service is the record behind the finding, not just its search page.
+  const records = !!url && /^https:\/\/api\.(fda|nhtsa)\.gov\/|\/search\/api\//.test(url)
+  if (records && source === 'nhtsa') return 'See the recall record at NHTSA'
+  if (records && source.startsWith('fda')) return 'See the FDA records behind this'
+  if (records && source === 'cfpb') return 'See the CFPB complaints behind this'
   if (source === 'sec-8k') return 'Read the filing at the SEC'
   if (source === 'sec-form4') return 'See the insider filings at the SEC'
   if (source === 'sec-enforcement') return 'Look it up at the SEC'
