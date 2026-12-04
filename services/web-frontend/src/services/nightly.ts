@@ -444,6 +444,7 @@ export const stockMediaSchema = z.object({
     })
     .nullish(),
   tradersError: strOpt,
+  shortVolume: z.array(z.object({ date: z.string(), short: z.number(), total: z.number(), pct: z.number() })).nullish(),
   fetchedAt: z.string(),
 })
 

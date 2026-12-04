@@ -4,6 +4,10 @@
  * Cached per ticker, because the news providers have daily quotas.
  */
 
+import { loadShortVolume, type ShortDay } from './short-volume.js'
+
+export type { ShortDay }
+
 export interface Article {
   title: string
   url: string
@@ -65,6 +69,8 @@ export interface StockMedia {
   socialError?: string
   traders: Traders | null
   tradersError?: string
+  /** Share of each day's trading sold short, last 20 trading days (FINRA). Trade volume, not short interest. */
+  shortVolume: ShortDay[] | null
   fetchedAt: string
 }
 
@@ -73,6 +79,8 @@ export interface MediaDeps {
   socialUrl: string
   /** StockTwits' public stream; no key needed. */
   stocktwitsUrl?: string
+  /** FINRA's file host. Short volume is skipped when this is not given. */
+  finraUrl?: string
   fetchText: (url: string) => Promise<string>
 }
 
@@ -250,12 +258,13 @@ const cache = new Map<string, { at: number; data: StockMedia }>()
 export async function loadStockMedia(d: MediaDeps, ticker: string, now = Date.now()): Promise<StockMedia> {
   const hit = cache.get(ticker)
   if (hit && now - hit.at < TTL_MS) return hit.data
-  const [news, social, traders] = await Promise.allSettled([
+  const [news, social, traders, shorts] = await Promise.allSettled([
     d.fetchText(`${d.newsUrl}/api/financial-news/${encodeURIComponent(ticker)}?lookBackDays=14&pageSize=30`).then((t) => pickArticles(JSON.parse(t))),
     d.fetchText(`${d.socialUrl}/api/sentisense/${encodeURIComponent(ticker)}`).then((t) => pickSocial(JSON.parse(t))),
     d
       .fetchText(`${(d.stocktwitsUrl ?? 'https://api.stocktwits.com').replace(/\/$/, '')}/api/2/streams/symbol/${encodeURIComponent(ticker)}.json`)
       .then((t) => pickTraders(JSON.parse(t))),
+    d.finraUrl ? loadShortVolume(d.fetchText, d.finraUrl, ticker, 20, now) : Promise.resolve(null),
   ])
   const data: StockMedia = {
     articles: news.status === 'fulfilled' ? news.value : [],
@@ -264,6 +273,7 @@ export async function loadStockMedia(d: MediaDeps, ticker: string, now = Date.no
     socialError: social.status === 'rejected' ? 'Social sentiment could not be loaded' : undefined,
     traders: traders.status === 'fulfilled' ? traders.value : null,
     tradersError: traders.status === 'rejected' ? 'StockTwits could not be loaded' : undefined,
+    shortVolume: shorts.status === 'fulfilled' ? shorts.value : null,
     fetchedAt: new Date(now).toISOString(),
   }
   // News and SentiSense are kept only when complete, so an outage is retried on the next view. StockTwits is

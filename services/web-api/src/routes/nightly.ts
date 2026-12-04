@@ -286,6 +286,7 @@ router.get('/stock/:ticker/media', async (req, res) => {
       {
         newsUrl: (process.env.NEWS_URL || 'http://news-aggregator:3004').replace(/\/$/, ''),
         socialUrl: (process.env.SOCIAL_URL || 'http://social-sentiment:3007').replace(/\/$/, ''),
+        finraUrl: (process.env.FINRA_URL || 'https://cdn.finra.org').replace(/\/$/, ''),
         // News providers are queried in parallel and can take a while on a cold cache.
         fetchText: async (url) => {
           const r = await fetch(url, { signal: AbortSignal.timeout(60_000) })

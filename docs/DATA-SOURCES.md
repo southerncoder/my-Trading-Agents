@@ -16,6 +16,7 @@ flowchart LR
     N[Brave, Google News, NewsAPI,<br/>SerpAPI, Tavily<br/>headlines]
     SS[SentiSense<br/>mood score, stories]
     ST[StockTwits<br/>trader posts]
+    FI[FINRA<br/>daily short sale volume]
   end
   Y --> yfs[yahoo-finance-service]
   S & F & G --> gov[government-data-service]
@@ -23,6 +24,7 @@ flowchart LR
   SS --> soc[social-sentiment-service]
   yfs & gov & news & soc --> api[web-api<br/>merges, caches, trims]
   ST --> api
+  FI --> api
   api --> ui[web-frontend<br/>tabs, glossary, charts]
   yfs & gov & news & soc --> agents[trading-agents<br/>nightly analysts]
   agents --> api
@@ -41,6 +43,7 @@ Two consumers read the same sources: the **nightly analysts** (which write the o
 | News providers | Headlines, blurbs, links, images | Free keys for Brave, NewsAPI, SerpAPI, Tavily; Google News needs none | `news-aggregator-service` (merges, de-duplicates, tracks provider health) | Street tab stories |
 | SentiSense | Daily mood score (bullish minus bearish), the documents counted, and its own story titles | Free key: 1,000 requests a month, 30 a minute | `social-sentiment-service/src/sentisense-client.js` | Street tab: mood chart, SentiSense stories, Around the web |
 | StockTwits | Recent public posts for a ticker, with the mood the author tagged | No | `web-api/src/services/stock-media.ts` (`pickTraders`) | Street tab: From the traders |
+| FINRA | Daily short sale volume: of the shares traded each day, how many were sold short, for every listed stock | No | `web-api/src/services/short-volume.ts` (one text file per trading day, kept permanently once downloaded) | Street tab: Short selling, day by day |
 
 ## What each source does *not* give you
 
@@ -49,6 +52,7 @@ Knowing the gaps is half of the lesson.
 - **SentiSense documents carry no headline or text** — only a link, a publisher and a sentiment number. We read a title off the link address when it has a real slug, and say plainly when it doesn't. Its **stories** have titles written by its own AI, with no summary in the list; full story detail is limited to 20 views a month on the free plan, so we don't use it.
 - **StockTwits is individuals' opinions.** Most posts carry no bullish/bearish tag, so the bar counts only tagged posts and says how many were untagged.
 - **Reddit's API is not usable here**, so the Street tab links to Reddit searches instead of showing posts. SentiSense can list Reddit documents, but without their text.
+- **FINRA short sale volume is not short interest.** It counts trades, including market makers hedging, so a typical stock sits around 40 to 50 percent. The panel shows the trend against the stock's own 20-day average and says so. Short interest (shares currently owed) is published separately on a slower schedule and is not used.
 - **Yahoo Finance has no official API.** It works today without a key, but it is the source most likely to change underneath you.
 
 ## How they combine on one page
@@ -71,7 +75,7 @@ The pattern to copy: a small **pure function per source** that turns the raw res
 ## Ideas not built yet (each free, each worth checking terms before use)
 
 - **SEC 13F filings** — what large funds bought and sold, from the same EDGAR the repo already reads.
-- **FINRA short interest** and **CFTC commitments of traders** — published as free data files on a schedule.
+- **FINRA short interest** (shares currently owed, twice a month) and **CFTC commitments of traders** — published as free data on a schedule.
 - **US Treasury yield data** — alongside FRED for the rates picture.
 - **Wikipedia page views and Google Trends** — attention as a signal.
 

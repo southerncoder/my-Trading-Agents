@@ -77,6 +77,47 @@ function MoodChart({ days }: { days: { date: string; score: number; bull: number
   )
 }
 
+/** Share of each day's trading sold short, as columns. Trade volume, not shares owed, so only the trend means much. */
+function ShortVolumeChart({ days }: { days: { date: string; pct: number; short: number; total: number }[] }) {
+  const [box, W] = useWidth<HTMLDivElement>(260, 640, 420)
+  const [hover, setHover] = useState<number | null>(null)
+  if (!days.length) return null
+  const H = 130
+  const pad = { t: 14, b: 22, l: 30, r: 6 }
+  const max = Math.max(60, ...days.map((d) => d.pct))
+  const y = scale(0, max, H - pad.b, pad.t)
+  const band = (W - pad.l - pad.r) / days.length
+  const bw = Math.max(3, Math.min(20, band - 3))
+  const avg = days.reduce((s, d) => s + d.pct, 0) / days.length
+  const h = hover === null ? null : days[hover]
+  const last = days[days.length - 1]
+  return (
+    <div ref={box} className="relative">
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`Share of volume sold short over ${days.length} trading days, latest ${last.pct.toFixed(0)} percent, average ${avg.toFixed(0)} percent`}>
+        <line x1={pad.l} x2={W - pad.r} y1={y(0)} y2={y(0)} stroke="var(--paper-ink)" strokeOpacity="0.5" />
+        <text x={pad.l - 4} y={y(max) + 4} fontSize="11" textAnchor="end" fill="var(--paper-muted)">{Math.round(max)}%</text>
+        <text x={pad.l - 4} y={y(0) + 4} fontSize="11" textAnchor="end" fill="var(--paper-muted)">0</text>
+        <line x1={pad.l} x2={W - pad.r} y1={y(avg)} y2={y(avg)} stroke="var(--paper-ink)" strokeOpacity="0.5" strokeDasharray="4 3" />
+        {days.map((d, i) => {
+          const cx = pad.l + band * i + band / 2
+          return (
+            <g key={d.date} onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover(null)} tabIndex={0} onFocus={() => setHover(i)} onBlur={() => setHover(null)} aria-label={`${d.date}: ${d.pct.toFixed(1)} percent of volume sold short`}>
+              <rect x={cx - band / 2} y={pad.t} width={band} height={H - pad.t - pad.b} fill="transparent" />
+              <rect x={cx - bw / 2} y={y(d.pct)} width={bw} height={Math.max(2, y(0) - y(d.pct))} rx="2" fill="var(--viz-1, #2a78d6)" opacity={hover === null || hover === i ? 1 : 0.55} />
+              {(i === 0 || i === days.length - 1) && <text x={cx} y={H - 6} fontSize="11" textAnchor={i === 0 ? 'start' : 'end'} fill="var(--paper-muted)">{d.date.slice(5)}</text>}
+            </g>
+          )
+        })}
+      </svg>
+      {h && (
+        <div className="np-sans pointer-events-none absolute right-0 top-0 rounded px-2 py-1 text-xs shadow" style={{ background: 'var(--paper)', border: '1px solid var(--paper-rule)' }}>
+          <strong>{h.date}</strong> &middot; {h.pct.toFixed(1)}% of {Math.round(h.total / 1e6).toLocaleString('en-US')}M shares traded
+        </div>
+      )}
+    </div>
+  )
+}
+
 /**
  * The stock's social desk, laid out like a newspaper page: the mood chart, the social analyst's read, the top
  * stories with links, everything SentiSense counted, and where to join the conversation.
@@ -88,6 +129,8 @@ export function SocialDesk({ media, loading, ticker, company, social, date }: { 
   const { readable: readableDocs, unreadable: unreadableDocs } = splitDocs(docs)
   const stories = media?.social?.stories ?? []
   const traders = media?.traders ?? null
+  const shorts = media?.shortVolume ?? []
+  const shortAvg = shorts.length ? shorts.reduce((s, d) => s + d.pct, 0) / shorts.length : 0
   const tagged = traders ? traders.bullish + traders.bearish : 0
   const days = media?.social?.days ?? []
   const latest = days[days.length - 1]
@@ -200,6 +243,16 @@ export function SocialDesk({ media, loading, ticker, company, social, date }: { 
               {days.length ? <MoodChart days={days} /> : <p className="np-muted italic">{media.socialError ?? 'No mood readings.'}</p>}
               <p className="np-sans np-muted text-xs">SentiSense score: bullish minus bearish mentions, −100 to +100.{media.social?.avg7d != null ? ` 7-day average ${media.social.avg7d.toFixed(1)}.` : ''}</p>
             </div>
+
+            {shorts.length > 0 && (
+              <div>
+                <div className="np-sans np-muted text-xs font-semibold uppercase tracking-widest">Short selling, day by day</div>
+                <ShortVolumeChart days={shorts} />
+                <p className="np-sans np-muted text-xs">
+                  Latest {shorts[shorts.length - 1].pct.toFixed(0)}% of shares traded were sold short; the {shorts.length}-day average is {shortAvg.toFixed(0)}% (dashed). This counts trades, including market makers hedging, so it is not shares currently owed (short interest). Compare it with {ticker}&rsquo;s own usual level, not with zero. Source: FINRA daily short sale volume.
+                </p>
+              </div>
+            )}
 
             {stories.length > 0 && (
               <div>
