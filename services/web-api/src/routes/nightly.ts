@@ -2,6 +2,7 @@ import { Router, type Response } from 'express'
 import { readFile } from 'fs/promises'
 import { join } from 'path'
 import { loadLedger } from '../services/ledger-reader.js'
+import { partFor } from '../services/snapshots.js'
 import { deriveRows, summarize, expectedNightDate } from '../services/nightly-derive.js'
 import { stockHistory, loadStages, pickReview, stockRow } from '../services/stock-detail.js'
 import { loadRunStatus } from '../services/run-status.js'
@@ -247,11 +248,14 @@ router.get('/stock/:ticker/extras', async (req, res) => {
     const history = stockHistory(ledger.byDate, ticker)
     if (history.length === 0) return fail(res, 404, `No history for ${ticker}`)
     const date = wanted ?? history[history.length - 1].date
-    const data = await loadStockExtras(
-      { yahooUrl: yahooUrl(), governmentDataUrl: governmentDataUrl(), fetchText, stagesFor: (d) => loadStages(logsPath(), d, ticker) },
-      ticker,
-      date,
-      history,
+    // A past night that was snapshotted shows what was known then; anything else is fetched now.
+    const data = await partFor('extras', logsPath(), wanted, ticker, () =>
+      loadStockExtras(
+        { yahooUrl: yahooUrl(), governmentDataUrl: governmentDataUrl(), fetchText, stagesFor: (d) => loadStages(logsPath(), d, ticker) },
+        ticker,
+        date,
+        history,
+      ),
     )
     return res.json({ success: true, data })
   } catch {
@@ -281,8 +285,10 @@ router.get('/alerts', async (req, res) => {
 router.get('/stock/:ticker/media', async (req, res) => {
   const { ticker } = req.params
   if (!TICKER_RE.test(ticker)) return fail(res, 400, 'Invalid ticker')
+  const wanted = typeof req.query.date === 'string' ? req.query.date : undefined
+  if (wanted !== undefined && !isRealDate(wanted)) return fail(res, 400, 'Date must be YYYY-MM-DD')
   try {
-    const data = await loadStockMedia(
+    const data = await partFor('media', logsPath(), wanted, ticker, () => loadStockMedia(
       {
         newsUrl: (process.env.NEWS_URL || 'http://news-aggregator:3004').replace(/\/$/, ''),
         socialUrl: (process.env.SOCIAL_URL || 'http://social-sentiment:3007').replace(/\/$/, ''),
@@ -295,7 +301,7 @@ router.get('/stock/:ticker/media', async (req, res) => {
         },
       },
       ticker,
-    )
+    ))
     return res.json({ success: true, data })
   } catch {
     return fail(res, 500, 'Failed to load news and social data')

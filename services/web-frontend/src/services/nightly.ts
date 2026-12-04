@@ -371,6 +371,8 @@ export const companyProfileSchema = z.object({
 export type CompanyProfile = z.infer<typeof companyProfileSchema>
 
 export const stockExtrasSchema = z.object({
+  /** Set when this night was snapshotted: when the copy shown was saved. */
+  snapshotAt: strOpt,
   profile: companyProfileSchema.nullish(),
   properties: z.object({ form: z.string(), filed: z.string(), url: z.string(), text: z.string(), truncated: z.boolean() }).nullish(),
   prices: z.array(z.object({ date: z.string(), close: z.number() })),
@@ -446,13 +448,16 @@ export const stockMediaSchema = z.object({
   tradersError: strOpt,
   shortVolume: z.array(z.object({ date: z.string(), short: z.number(), total: z.number(), pct: z.number() })).nullish(),
   fetchedAt: z.string(),
+  /** Set when this is a saved copy of a past night: when it was saved. */
+  snapshotAt: strOpt,
 })
 
 export type StockMedia = z.infer<typeof stockMediaSchema>
 
 /** News articles and social sentiment with links (cached a few hours on the server). */
-export async function fetchStockMedia(ticker: string): Promise<StockMedia> {
-  return stockMediaSchema.parse(await getJson(`stock/${encodeURIComponent(ticker)}/media`))
+export async function fetchStockMedia(ticker: string, date?: string): Promise<StockMedia> {
+  const q = date ? `?date=${encodeURIComponent(date)}` : ''
+  return stockMediaSchema.parse(await getJson(`stock/${encodeURIComponent(ticker)}/media${q}`))
 }
 
 const historyRowSchema = z.object({

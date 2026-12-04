@@ -56,7 +56,7 @@ function Section({ id, title, icon: Icon, sub, children }: { id: string; title: 
 
 type Result = { key: string; data?: StockDetail; error?: string }
 type Extras = { key: string; data?: StockExtras; error?: string }
-type Media = { ticker: string; data?: StockMedia; error?: string }
+type Media = { key: string; data?: StockMedia; error?: string }
 
 export function Stock() {
   const { ticker = '' } = useParams()
@@ -105,16 +105,16 @@ export function Stock() {
     }
   }, [ticker, date, key])
 
-  // News and social links depend on the stock, not the night, so changing nights does not refetch them.
+  // News and social links are live, unless the night asked for was snapshotted: then it is that night's copy.
   useEffect(() => {
     let cancelled = false
-    fetchStockMedia(ticker)
-      .then((data) => !cancelled && setMedia({ ticker, data }))
-      .catch((e: unknown) => !cancelled && setMedia({ ticker, error: e instanceof Error ? e.message : 'Could not load news' }))
+    fetchStockMedia(ticker, date)
+      .then((data) => !cancelled && setMedia({ key, data }))
+      .catch((e: unknown) => !cancelled && setMedia({ key, error: e instanceof Error ? e.message : 'Could not load news' }))
     return () => {
       cancelled = true
     }
-  }, [ticker])
+  }, [ticker, date, key])
 
   const back = (
     <nav className="flex flex-wrap gap-x-4 text-base" aria-label="Related pages">
@@ -154,7 +154,7 @@ export function Stock() {
   const decision = data.stages?.pm ? extractDecision(data.stages.pm) : null
   const color = decisionColor(point.decision.toUpperCase())
   const company = x?.profile?.name ?? x?.fundamentals?.name
-  const m = media?.ticker === ticker ? media.data : undefined
+  const m = media?.key === key ? media.data : undefined
   const short = shortName(x?.profile?.name ?? x?.fundamentals?.name, data.ticker)
   const research = {
     company: short,
@@ -178,6 +178,11 @@ export function Stock() {
             <div className="text-base" style={muted}>
               {company ? `${company}${industry ? ` · ${industry}` : ''} · ` : ''}night of {data.date} · models: {point.profile}
             </div>
+            {(x?.snapshotAt ?? m?.snapshotAt) && (
+              <div className="text-sm" style={muted}>
+                News, social, short-volume and regulator data below are the copy saved on {new Date((x?.snapshotAt ?? m?.snapshotAt)!).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}, as that night stood, not today&apos;s.
+              </div>
+            )}
           </div>
           <div className="text-right">
             <div className="text-5xl font-bold">{fmtPrice(point.price)}</div>
@@ -248,7 +253,7 @@ export function Stock() {
       </StockPanel>
 
       <StockPanel id="street" scroll={scroll} show={scroll || tab === 'street'}>
-        <SocialDesk media={m} loading={media?.ticker !== ticker} ticker={data.ticker} company={short} social={data.stages?.social} date={data.date} />
+        <SocialDesk media={m} loading={media?.key !== key} ticker={data.ticker} company={short} social={data.stages?.social} date={data.date} />
       </StockPanel>
 
       <StockPanel id="company" scroll={scroll} show={scroll || tab === 'company'}>

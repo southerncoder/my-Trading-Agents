@@ -28,7 +28,8 @@ function CallLabel($d, $a) {
 }
 
 # The Portfolio Manager's decision from a log: the last JSON block with a "decision" field, else the
-# "Final trading decision" line, else HOLD at 0.3.
+# "Final trading decision" line, else HOLD at 0.3 marked 'Needs review' (Unreadable), so a parsing failure is never
+# shown as a real Wait.
 function Read-PmDecision([string]$Text) {
   $json = $null
   $ms = [regex]::Matches($Text, '\{[^{}]*"decision"[^{}]*\}')
@@ -38,7 +39,9 @@ function Read-PmDecision([string]$Text) {
   $d = if ($json) { ([string]$json.decision).ToUpper() } elseif ($fin.Success) { $fin.Groups[1].Value } else { 'HOLD' }
   $c = if ($json -and $json.confidence) { [double]$json.confidence } elseif ($fin.Success) { [double]$fin.Groups[2].Value } else { 0.3 }
   $a = if ($json) { NormAction $json.action_now } else { '' }
-  [pscustomobject]@{ Json = $json; Decision = $d; Confidence = $c; Action = $a; Label = (CallLabel $d $a) }
+  $unreadable = -not $json -and -not $fin.Success
+  $label = if ($unreadable) { 'Needs review' } else { CallLabel $d $a }
+  [pscustomobject]@{ Json = $json; Decision = $d; Confidence = $c; Action = $a; Label = $label; Unreadable = $unreadable }
 }
 
 # The Professor's beginner-friendly review from a log: the last fenced JSON block (or plain JSON object)
