@@ -59,6 +59,8 @@ export interface AlertFlag {
   detail: string
   why: string
   date?: string
+  /** Where to read the original (the filing, or the agency's search page). */
+  url?: string
 }
 
 /** What regulators say about the company in the 90 days up to the night shown (government-data /regulatory). */

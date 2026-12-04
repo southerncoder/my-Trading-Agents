@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { alertsSchema, badgeLabel, badgeHint, groupFlags, isAllClear, panelState, parseAlertBadges, parseUnavailable, type AlertFlag } from './alertModel'
+import { alertsSchema, badgeLabel, badgeHint, groupFlags, isAllClear, panelState, parseAlertBadges, parseUnavailable, sourceLinkLabel, type AlertFlag } from './alertModel'
 
 const flag = (level: AlertFlag['level'], title: string): AlertFlag => ({ level, source: 'SEC 8-K', title, detail: 'd', why: `why ${title}` })
 
@@ -66,5 +66,22 @@ describe('parseUnavailable', () => {
   it('keeps only ticker strings', () => {
     expect(parseUnavailable(['AAPL', 3, null, 'MSFT'])).toEqual(['AAPL', 'MSFT'])
     expect(parseUnavailable(undefined)).toEqual([])
+  })
+})
+
+describe('flag links', () => {
+  it('keeps the address a flag points to, and does not require one', () => {
+    const base = { level: 'watch', source: 'sec-8k', title: 't', detail: '', why: 'w' }
+    const out = alertsSchema.parse({ level: 'watch', flags: [{ ...base, url: 'https://www.sec.gov/Archives/edgar/data/1/2/x.htm' }, base], notes: [] })
+    expect(out.flags[0].url).toBe('https://www.sec.gov/Archives/edgar/data/1/2/x.htm')
+    expect(out.flags[1].url).toBeUndefined()
+  })
+  it('says in words where each kind of flag leads', () => {
+    expect(sourceLinkLabel('sec-8k')).toBe('Read the filing at the SEC')
+    expect(sourceLinkLabel('sec-form4')).toBe('See the insider filings at the SEC')
+    expect(sourceLinkLabel('fda-device')).toBe('Look it up at the FDA')
+    expect(sourceLinkLabel('cfpb')).toBe('Look it up at the CFPB')
+    expect(sourceLinkLabel('nhtsa')).toBe('Look it up at NHTSA')
+    expect(sourceLinkLabel('something-new')).toBe('Open the source')
   })
 })

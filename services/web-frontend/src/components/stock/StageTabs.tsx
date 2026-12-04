@@ -15,7 +15,7 @@ import {
   ThumbsUp,
 } from 'lucide-react'
 import { MarkdownView, SOURCE_COLOR } from './MarkdownView'
-import { DecisionCard } from './DecisionCard'
+import { DecisionCard, type Research } from './DecisionCard'
 import { extractDecision } from './decision'
 import { card, muted } from '../today/format'
 import { SOURCES, citations, marketFigures, sentimentScore } from './trail'
@@ -53,7 +53,7 @@ interface Context {
 }
 
 /** A write-up that carries a JSON decision shows it as a card, with any prose around it below. */
-function StageBody({ text, onCite, onFinalCall }: { text: string; onCite: (s: string) => void; onFinalCall?: () => void }) {
+function StageBody({ text, onCite, onFinalCall, research }: { text: string; onCite: (s: string) => void; onFinalCall?: () => void; research?: Research }) {
   const found = extractDecision(text)
   if (!found) return <MarkdownView text={text} onCite={onCite} />
   return (
@@ -66,7 +66,7 @@ function StageBody({ text, onCite, onFinalCall }: { text: string; onCite: (s: st
           </button>.
         </p>
       ) : (
-        <DecisionCard d={found.decision} />
+        <DecisionCard d={found.decision} research={research} />
       )}
       {found.rest && <MarkdownView text={found.rest} onCite={onCite} />}
     </div>
@@ -274,6 +274,10 @@ function EvidenceChart({ stages, onPick, active }: { stages: Record<string, stri
  * write-up with its figures, gauges and links to the original sources.
  */
 export function StageTabs({ stages, stance = {}, ctx, onFinalCall }: { stages: Record<string, string>; stance?: Record<string, string>; ctx?: Context; onFinalCall?: () => void }) {
+  // The articles and posts already on the page, so each risk on the decision card can point at matching reading.
+  const research: Research | undefined = ctx
+    ? { company: ctx.company, items: [...(ctx.media?.articles ?? []), ...(ctx.media?.social?.docs ?? []).map((d) => ({ title: d.title, url: d.url, source: d.domain }))] }
+    : undefined
   const available = STAGES.filter((s) => stages[s.key])
   const [selected, setSelected] = useState<string | null>(null)
   const active = available.find((s) => s.key === selected) ?? available[available.length - 1]
@@ -363,7 +367,7 @@ export function StageTabs({ stages, stance = {}, ctx, onFinalCall }: { stages: R
         </div>
         {active.key === 'market' && <MarketGauges text={stages.market} />}
         {active.key === 'social' && <SocialGauge text={stages.social} />}
-        <StageBody text={stages[active.key]} onCite={pick} onFinalCall={active.key === 'pm' ? onFinalCall : undefined} />
+        <StageBody text={stages[active.key]} onCite={pick} onFinalCall={active.key === 'pm' ? onFinalCall : undefined} research={research} />
         {ctx && <SourceLinks stage={active.key} text={stages[active.key]} ctx={ctx} />}
       </div>
     </div>

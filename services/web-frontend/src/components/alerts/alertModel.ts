@@ -8,6 +8,8 @@ export const alertFlagSchema = z.object({
   detail: z.string(),
   why: z.string(),
   date: z.string().nullish(),
+  /** Where to read it at the source: the SEC filing, or the agency's own search page. */
+  url: z.string().nullish(),
 })
 export type AlertFlag = z.infer<typeof alertFlagSchema>
 export type AlertLevel = AlertFlag['level']
@@ -46,6 +48,17 @@ export function badgeHint(b: AlertBadge): string {
     return `${b.count} serious item${b.count === 1 ? '' : 's'} in the last 90 days that an everyday investor could easily miss. Open the stock page to see what each one is and why it matters.`
   }
   return `${b.count} item${b.count === 1 ? '' : 's'} in the last 90 days worth a look. Open the stock page to see what each one is and why it matters.`
+}
+
+/** What the link on a flag leads to, in words, so nobody has to guess before they click. */
+export function sourceLinkLabel(source: string): string {
+  if (source === 'sec-8k') return 'Read the filing at the SEC'
+  if (source === 'sec-form4') return 'See the insider filings at the SEC'
+  if (source === 'sec-enforcement') return 'Look it up at the SEC'
+  if (source === 'cfpb') return 'Look it up at the CFPB'
+  if (source === 'nhtsa') return 'Look it up at NHTSA'
+  if (source.startsWith('fda')) return 'Look it up at the FDA'
+  return 'Open the source'
 }
 
 const ORDER: AlertLevel[] = ['alert', 'watch', 'info']

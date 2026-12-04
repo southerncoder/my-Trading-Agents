@@ -75,3 +75,50 @@ describe('regulatoryText', () => {
     expect(text).not.toContain('ignored');
   });
 });
+
+describe('flags link to their source', () => {
+  const recent = {
+    form: ['8-K', '10-Q'],
+    filingDate: ['2026-11-17', '2026-11-10'],
+    items: ['4.02', ''],
+    accessionNumber: ['0001045810-26-000123', '0001045810-26-000100'],
+    primaryDocument: ['xslF345X05/nvda-20261117.htm', 'nvda-20261110.htm'],
+  };
+  const filing = 'https://www.sec.gov/Archives/edgar/data/1045810/000104581026000123/nvda-20261117.htm';
+
+  it('gives each flagged 8-K the address of the filing itself', () => {
+    expect(flaggedEightKs(recent, '2026-11-25', 90, '0001045810')).toEqual([{ filed: '2026-11-17', code: '4.02', url: filing }]);
+  });
+
+  it('leaves the address out when the filing list or company number is missing', () => {
+    expect(flaggedEightKs(recent, '2026-11-25', 90)[0]).not.toHaveProperty('url');
+    const bare = { form: ['8-K'], filingDate: ['2026-11-17'], items: ['4.02'] };
+    expect(flaggedEightKs(bare, '2026-11-25', 90, '1045810')[0]).not.toHaveProperty('url');
+  });
+
+  it('carries the filing address onto the 8-K flag and onto a leaving-executive flag', () => {
+    const flags = regulatoryFlags({
+      eightKs: [{ filed: '2026-11-17', code: '4.02', url: filing }],
+      officers: [{ filed: '2026-11-12', role: 'chief executive officer', url: 'https://www.sec.gov/Archives/edgar/data/1/2/x.htm' }],
+      findings: [],
+    });
+    expect(flags.find((f) => f.title.includes('non-reliance'))?.url).toBe(filing);
+    expect(flags.find((f) => f.title.includes('leaving'))?.url).toBe('https://www.sec.gov/Archives/edgar/data/1/2/x.htm');
+  });
+
+  it('links insider flags to the company\'s Form 4 list at the SEC, when the company number is known', () => {
+    const insider = { buys: 0, sells: 3, buyValue: 0, sellValue: 40e6, insiders: 2, text: 'x' };
+    const [withCik] = regulatoryFlags({ eightKs: [], findings: [], insider, cik: '1045810' });
+    expect(withCik!.url).toBe('https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=1045810&type=4&owner=include&count=40');
+    const [without] = regulatoryFlags({ eightKs: [], findings: [], insider });
+    expect(without).not.toHaveProperty('url');
+  });
+
+  it('sends agency findings to the agency\'s own public search page', () => {
+    const f = (source: 'cfpb' | 'nhtsa' | 'fda-drug' | 'sec-enforcement') => regulatoryFlags({ eightKs: [], findings: [{ source, level: 'watch', flag: true, text: 't', why: 'w' }] })[0]!.url;
+    expect(f('cfpb')).toMatch(/^https:\/\/www\.consumerfinance\.gov\//);
+    expect(f('nhtsa')).toMatch(/^https:\/\/www\.nhtsa\.gov\//);
+    expect(f('fda-drug')).toMatch(/^https:\/\/www\.accessdata\.fda\.gov\//);
+    expect(f('sec-enforcement')).toMatch(/^https:\/\/www\.sec\.gov\//);
+  });
+});

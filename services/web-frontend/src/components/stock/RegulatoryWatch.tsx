@@ -1,7 +1,8 @@
-import { Gavel, Info, Landmark, Newspaper, Scale } from 'lucide-react'
+import { ExternalLink, Gavel, Info, Landmark, Newspaper, Scale } from 'lucide-react'
 import type { Matter, StockExtras } from '../../services/nightly'
 import { card, fmtPct, muted } from '../today/format'
 import { compactMoney } from './charts'
+import { newsSearches, riskQuery } from './research'
 
 type Exposure = StockExtras['regulatory']['exposure']
 
@@ -85,7 +86,7 @@ function Tile({ label, value, hint }: { label: string; value: string; hint: stri
   )
 }
 
-function MatterCard({ m, date, revenue }: { m: Matter; date: string; revenue?: { value: number; year: string } }) {
+function MatterCard({ m, date, revenue, company }: { m: Matter; date: string; revenue?: { value: number; year: string }; company: string }) {
   const Icon = m.kind === 'policy' ? Landmark : Gavel
   const tiles: React.ReactNode[] = []
   if (m.fineCapPct && revenue) {
@@ -149,6 +150,15 @@ function MatterCard({ m, date, revenue }: { m: Matter; date: string; revenue?: {
 
       <div className="grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">{tiles}</div>
 
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" style={muted}>
+        <span>Read up on it:</span>
+        {newsSearches(riskQuery(company, m.title)).map((l) => (
+          <a key={l.label} href={l.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 underline" style={{ color: 'var(--color-primary, #2563eb)' }}>
+            {l.label} <ExternalLink className="h-3 w-3" aria-hidden="true" />
+          </a>
+        ))}
+      </div>
+
       {(m.usedBy.length > 0 || m.callText.length > 0) && (
         <div className="space-y-3 rounded-xl p-4" style={{ background: 'color-mix(in srgb, var(--color-primary, #2563eb) 7%, transparent)' }}>
           <div className="flex items-center gap-2 font-semibold"><Scale className="h-4 w-4" aria-hidden="true" /> How the call used it</div>
@@ -190,7 +200,7 @@ function MatterCard({ m, date, revenue }: { m: Matter; date: string; revenue?: {
  * Regulatory matters for the night shown: each one with its stage, what is at stake and how the call used it.
  * Found by fixed terms in that night's write-ups, with every sentence shown, so nothing here is a hidden score.
  */
-export function RegulatoryWatch({ data, date, loading }: { data?: StockExtras; date: string; loading: boolean }) {
+export function RegulatoryWatch({ data, date, loading, company = '' }: { data?: StockExtras; date: string; loading: boolean; company?: string }) {
   const reg = data?.regulatory
   const annual = data?.fundamentals?.annual.filter((a) => a.revenue).sort((a, b) => b.end.localeCompare(a.end))[0]
   const revenue = annual?.revenue ? { value: annual.revenue, year: annual.end.slice(0, 4) } : undefined
@@ -216,11 +226,11 @@ export function RegulatoryWatch({ data, date, loading }: { data?: StockExtras; d
       {reg && reg.matters.length === 0 && (
         <div className="rounded-2xl p-5 text-base" style={card}>No regulatory or legal matters came up in this night&apos;s write-ups.</div>
       )}
-      {main.map((m) => <MatterCard key={m.key} m={m} date={date} revenue={revenue} />)}
+      {main.map((m) => <MatterCard key={m.key} m={m} date={date} revenue={revenue} company={company} />)}
       {maybe.length > 0 && (
         <details className="rounded-2xl p-4" style={card}>
           <summary className="cursor-pointer text-base font-semibold">Also mentioned, not active ({maybe.length})</summary>
-          <div className="mt-4 space-y-4">{maybe.map((m) => <MatterCard key={m.key} m={m} date={date} revenue={revenue} />)}</div>
+          <div className="mt-4 space-y-4">{maybe.map((m) => <MatterCard key={m.key} m={m} date={date} revenue={revenue} company={company} />)}</div>
         </details>
       )}
       {reg && reg.matters.length > 0 && (

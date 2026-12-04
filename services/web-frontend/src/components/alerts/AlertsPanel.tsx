@@ -1,6 +1,6 @@
-import { AlertOctagon, Eye, Info, ShieldAlert, ShieldCheck, ShieldQuestion } from 'lucide-react'
+import { AlertOctagon, ExternalLink, Eye, Info, ShieldAlert, ShieldCheck, ShieldQuestion } from 'lucide-react'
 import { card, muted } from '../today/format'
-import { groupFlags, isAllClear, panelState, type Alerts, type AlertLevel } from './alertModel'
+import { groupFlags, isAllClear, panelState, sourceLinkLabel, type Alerts, type AlertLevel } from './alertModel'
 
 const META: Record<AlertLevel, { title: string; blurb: string; color: string; Icon: typeof Info }> = {
   alert: { title: 'Alert', blurb: 'Serious events that can change what the company is worth.', color: '#B91C1C', Icon: AlertOctagon },
@@ -44,9 +44,20 @@ export function AlertsPanel({ alerts, loading }: { alerts?: Alerts | null; loadi
             <ul className="space-y-3">
               {g.flags.map((f, i) => (
                 <li key={`${f.source}-${f.title}-${i}`} className="rounded-2xl p-4" style={{ ...card, borderLeft: `4px solid ${m.color}` }}>
-                  <div className="font-semibold">{f.title}</div>
+                  <div className="font-semibold">
+                    {f.url ? (
+                      <a href={f.url} target="_blank" rel="noopener noreferrer" className="underline decoration-dotted underline-offset-2">{f.title}</a>
+                    ) : (
+                      f.title
+                    )}
+                  </div>
                   <div className="text-sm" style={muted}>{f.source}{f.date ? ` · ${f.date}` : ''} · {f.detail}</div>
                   <p className="mt-2 text-base"><strong>Why it matters:</strong> {f.why}</p>
+                  {f.url && (
+                    <a href={f.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-sm underline" style={{ color: 'var(--color-primary, #2563eb)' }}>
+                      {sourceLinkLabel(f.source)} <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  )}
                 </li>
               ))}
             </ul>

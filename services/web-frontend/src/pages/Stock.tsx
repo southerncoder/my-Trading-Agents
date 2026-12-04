@@ -243,7 +243,7 @@ export function Stock() {
       <StockPanel id="notices" scroll={scroll} show={scroll || tab === 'notices'}>
         <AlertsPanel alerts={x?.alerts} loading={xLoading} />
         <div style={{ opacity: xLoading && x ? 0.6 : 1 }}>
-          <RegulatoryWatch data={x} date={data.date} loading={xLoading} />
+          <RegulatoryWatch data={x} date={data.date} loading={xLoading} company={short} />
         </div>
       </StockPanel>
 
