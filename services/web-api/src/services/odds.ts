@@ -117,3 +117,27 @@ export async function loadOdds(deps: OddsDeps, now: Date = new Date()): Promise<
   )
   return { fetchedAt: now.toISOString(), topics }
 }
+const LEGAL = /\b(incorporated|inc|corporation|corp|company|co|holdings|group|ltd|limited|plc|llc|class [a-c]|the)\b\.?,?/gi
+
+/** "Apple Inc." -> "Apple": what people actually write in a market question. */
+export function searchName(legal: string): string {
+  return legal.replace(LEGAL, ' ').replace(/[\s,.]+/g, ' ').trim()
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** Open markets whose question names the company as a whole word. Short names match too much to trust. */
+export function companyMarkets(data: unknown, name: string): OddsMarket[] {
+  const n = searchName(name)
+  if (n.length < 3) return []
+  const re = new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRe(n)}($|[^\\p{L}\\p{N}])`, 'iu')
+  return pickMarkets(data, { perEvent: 4 }).filter((m) => re.test(m.question)).slice(0, 6)
+}
+
+export async function loadCompanyOdds(deps: OddsDeps, name: string): Promise<OddsMarket[]> {
+  const n = searchName(name)
+  if (n.length < 3) return []
+  const base = deps.base ?? 'https://gamma-api.polymarket.com'
+  const url = `${base}/public-search?q=${encodeURIComponent(n)}&events_status=active&limit_per_type=8`
+  return companyMarkets(JSON.parse(await deps.fetchText(url)) as unknown, n)
+}

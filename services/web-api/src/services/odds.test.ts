@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { loadOdds, pickMarkets, TOPICS } from './odds.js'
+import { companyMarkets, loadOdds, pickMarkets, searchName, TOPICS } from './odds.js'
 
 const market = (o: Record<string, unknown> = {}) => ({
   question: 'Will the Fed cut rates in December?',
@@ -72,5 +72,26 @@ describe('loadOdds', () => {
     expect(r.topics[1]).toMatchObject({ markets: [], error: expect.stringMatching(/boom/) })
     expect(seen[0]).toContain('https://g.test/public-search?q=')
     expect(seen[0]).toContain('events_status=active')
+  })
+})
+describe('company markets', () => {
+  it('searches by the everyday name, not the legal one', () => {
+    expect(searchName('Apple Inc.')).toBe('Apple')
+    expect(searchName('The Coca-Cola Company')).toBe('Coca-Cola')
+    expect(searchName('NVIDIA Corporation')).toBe('NVIDIA')
+    expect(searchName('Alphabet Inc. Class A')).toBe('Alphabet')
+  })
+
+  it('keeps only markets that actually name the company, as a whole word', () => {
+    const e = event({ title: 'Tech' }, [
+      market({ question: 'Will Apple release a foldable iPhone in 2027?' }),
+      market({ question: 'Will pineapple prices rise?' }),
+      market({ question: 'Will the Fed cut rates?' }),
+    ])
+    expect(companyMarkets({ events: [e] }, 'Apple').map((m) => m.question)).toEqual(['Will Apple release a foldable iPhone in 2027?'])
+  })
+
+  it('finds nothing for a company too short or common to match safely', () => {
+    expect(companyMarkets({ events: [event()] }, 'A')).toEqual([])
   })
 })

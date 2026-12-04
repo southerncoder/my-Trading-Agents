@@ -567,3 +567,8 @@ export async function fetchOdds(date?: string): Promise<Odds> {
   const q = date ? `?date=${encodeURIComponent(date)}` : ''
   return oddsSchema.parse(await getJson(`odds${q}`))
 }
+/** Polymarket questions that name this company (usually none). */
+export async function fetchStockOdds(ticker: string): Promise<Odds['topics'][number]['markets']> {
+  const body = z.object({ markets: oddsSchema.shape.topics.element.shape.markets }).parse(await getJson(`stock/${encodeURIComponent(ticker)}/odds`))
+  return body.markets
+}

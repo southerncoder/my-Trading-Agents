@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { BarChart3, Building2, CandlestickChart, Crosshair, Gavel, Landmark, ListChecks, MessagesSquare } from 'lucide-react'
 import { fetchStock, fetchStockExtras, fetchStockMedia, type StockDetail, type StockExtras, type StockMedia } from '../services/nightly'
 import { SocialDesk } from '../components/stock/SocialDesk'
+import { CompanyOdds } from '../components/stock/CompanyOdds'
 import { shortName } from '../components/stock/research'
 import { HistoryTable } from '../components/stock/HistoryTable'
 import { StageTabs } from '../components/stock/StageTabs'
@@ -254,6 +255,7 @@ export function Stock() {
 
       <StockPanel id="street" scroll={scroll} show={scroll || tab === 'street'}>
         <SocialDesk media={m} loading={media?.key !== key} ticker={data.ticker} company={short} social={data.stages?.social} date={data.date} />
+<CompanyOdds ticker={data.ticker} />
       </StockPanel>
 
       <StockPanel id="company" scroll={scroll} show={scroll || tab === 'company'}>

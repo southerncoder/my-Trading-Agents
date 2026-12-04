@@ -10,7 +10,7 @@ import { loadStockExtras } from '../services/stock-extras.js'
 import { loadAlertBadges } from '../services/alert-badges.js'
 import { loadStockMedia } from '../services/stock-media.js'
 import { loadBrands } from '../services/brands.js'
-import { loadOdds, type OddsResult } from '../services/odds.js'
+import { loadCompanyOdds, loadOdds, type OddsMarket, type OddsResult } from '../services/odds.js'
 import { loadSparks } from '../services/sparks.js'
 import { checkServices, nightStats, runMinutes } from '../services/platform.js'
 import { DEFAULT_RULES, loadBars, runBacktest, type BacktestCall, type BacktestRules } from '../services/backtest.js'
@@ -329,6 +329,24 @@ router.get('/odds', async (req, res) => {
       oddsCache = { at: Date.now(), data: await loadOdds({ fetchText }) }
     }
     return res.json({ success: true, data: oddsCache.data })
+  } catch {
+    return fail(res, 500, 'Failed to load odds')
+  }
+})
+
+const companyOddsCache = new Map<string, { at: number; markets: OddsMarket[] }>()
+
+/** Polymarket questions that name this company. Often none: most companies have no market. Cached three hours. */
+router.get('/stock/:ticker/odds', async (req, res) => {
+  const ticker = req.params.ticker.toUpperCase()
+  if (!TICKER_RE.test(ticker)) return fail(res, 400, 'Bad ticker')
+  try {
+    const hit = companyOddsCache.get(ticker)
+    if (hit && Date.now() - hit.at < 3 * 3600_000) return res.json({ success: true, data: { markets: hit.markets } })
+    const name = (await loadBrands({ yahooUrl: yahooUrl(), fetchText }, [ticker]))[ticker]?.name
+    const markets = name ? await loadCompanyOdds({ fetchText }, name) : []
+    companyOddsCache.set(ticker, { at: Date.now(), markets })
+    return res.json({ success: true, data: { markets } })
   } catch {
     return fail(res, 500, 'Failed to load odds')
   }
