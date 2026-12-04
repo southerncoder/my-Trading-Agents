@@ -1,4 +1,4 @@
-import { Activity, BarChart3, BookMarked, BookOpen, Briefcase, History, List, Server, Sparkles, Sun, Target, TrendingUp, Trophy, type LucideIcon } from 'lucide-react'
+import { Activity, BarChart3, BookMarked, BookOpen, Briefcase, History, List, Percent, Server, Sparkles, Sun, Target, TrendingUp, Trophy, type LucideIcon } from 'lucide-react'
 
 export interface NavItem {
   name: string
@@ -12,6 +12,7 @@ export const PRIMARY: NavItem[] = [
   { name: 'Picks', href: '/picks', icon: Sparkles },
   { name: 'Portfolios', href: '/portfolios', icon: Briefcase },
   { name: 'Stocks', href: '/stocks', icon: List },
+  { name: 'Odds', href: '/odds', icon: Percent },
 ]
 
 /** Results, reviews and system pages, then older pages from the original app. Tucked under "More". */

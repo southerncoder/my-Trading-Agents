@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest'
+import { loadOdds, pickMarkets, TOPICS } from './odds.js'
+
+const market = (o: Record<string, unknown> = {}) => ({
+  question: 'Will the Fed cut rates in December?',
+  outcomes: '["Yes", "No"]',
+  outcomePrices: '["0.935", "0.065"]',
+  oneDayPriceChange: -0.02,
+  oneWeekPriceChange: 0.1,
+  volume: '18403484.6',
+  volume24hr: 1946767,
+  liquidity: '722510.6',
+  endDate: '2026-12-09T23:59:00Z',
+  ...o,
+})
+const event = (o: Record<string, unknown> = {}, markets = [market()]) => ({ title: 'Fed decision in December?', slug: 'fed-decision-in-december', volume: 18403484, markets, ...o })
+
+describe('pickMarkets', () => {
+  it('reads the yes probability out of the JSON-in-a-string prices and links to the event', () => {
+    const [m] = pickMarkets({ events: [event()] })
+    expect(m).toMatchObject({
+      question: 'Will the Fed cut rates in December?',
+      leading: 'Yes',
+      probability: 0.935,
+      change1d: -0.02,
+      change1w: 0.1,
+      volume: 18403484.6,
+      liquidity: 722510.6,
+      ends: '2026-12-09',
+      url: 'https://polymarket.com/event/fed-decision-in-december',
+      thin: false,
+    })
+  })
+
+  it('leads with the likelier side when the market is not yes/no', () => {
+    const [m] = pickMarkets({ events: [event({}, [market({ question: 'Raptors vs. Rockets', outcomes: '["Raptors", "Rockets"]', outcomePrices: '["0.2", "0.8"]' })])] })
+    expect(m).toMatchObject({ leading: 'Rockets', probability: 0.8 })
+  })
+
+  it('flags a thin market (little money behind it) instead of hiding it', () => {
+    const [m] = pickMarkets({ events: [event({}, [market({ liquidity: '958', volume: '4125' })])] })
+    expect(m?.thin).toBe(true)
+  })
+
+  it('skips closed markets, unreadable prices, and keeps the biggest events first, a few markets each', () => {
+    const big = event({ title: 'Big', slug: 'big', volume: 9e6 }, [market({ question: 'a', volume: '5' }), market({ question: 'b', volume: '50' }), market({ question: 'c', volume: '500' }), market({ question: 'd', volume: '5000' })])
+    const small = event({ title: 'Small', slug: 'small', volume: 10 }, [market({ question: 's' })])
+    const closed = event({ slug: 'closed' }, [market({ question: 'x', closed: true })])
+    const broken = event({ slug: 'broken' }, [market({ question: 'y', outcomePrices: 'nope' })])
+    const out = pickMarkets({ events: [small, closed, broken, big] }, { perEvent: 2 })
+    expect(out.map((m) => m.question)).toEqual(['d', 'c', 's'])
+  })
+
+  it('returns nothing for an answer with no events', () => {
+    expect(pickMarkets({})).toEqual([])
+    expect(pickMarkets(null)).toEqual([])
+  })
+})
+
+describe('loadOdds', () => {
+  it('searches each topic, and one failing topic does not take the others down', async () => {
+    const seen: string[] = []
+    const fetchText = async (url: string) => {
+      seen.push(decodeURIComponent(url))
+      if (url.includes('q=' + encodeURIComponent(TOPICS[1].query))) throw new Error('boom')
+      return JSON.stringify({ events: [event()] })
+    }
+    const r = await loadOdds({ fetchText, base: 'https://g.test' }, new Date('2026-12-04T18:00:00Z'))
+    expect(r.fetchedAt).toBe('2026-12-04T18:00:00.000Z')
+    expect(r.topics).toHaveLength(TOPICS.length)
+    expect(r.topics[0].markets.length).toBeGreaterThan(0)
+    expect(r.topics[1]).toMatchObject({ markets: [], error: expect.stringMatching(/boom/) })
+    expect(seen[0]).toContain('https://g.test/public-search?q=')
+    expect(seen[0]).toContain('events_status=active')
+  })
+})

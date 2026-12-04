@@ -10,6 +10,7 @@ import { loadStockExtras } from '../services/stock-extras.js'
 import { loadAlertBadges } from '../services/alert-badges.js'
 import { loadStockMedia } from '../services/stock-media.js'
 import { loadBrands } from '../services/brands.js'
+import { loadOdds, type OddsResult } from '../services/odds.js'
 import { loadSparks } from '../services/sparks.js'
 import { checkServices, nightStats, runMinutes } from '../services/platform.js'
 import { DEFAULT_RULES, loadBars, runBacktest, type BacktestCall, type BacktestRules } from '../services/backtest.js'
@@ -305,6 +306,31 @@ router.get('/stock/:ticker/media', async (req, res) => {
     return res.json({ success: true, data })
   } catch {
     return fail(res, 500, 'Failed to load news and social data')
+  }
+})
+
+let oddsCache: { at: number; data: OddsResult } | null = null
+
+/**
+ * Polymarket crowd odds on macro topics, a reading of the world separate from stock prices.
+ * Live is cached three hours; ?date= serves the copy the nightly run saved for that night.
+ */
+router.get('/odds', async (req, res) => {
+  const date = typeof req.query.date === 'string' ? req.query.date : undefined
+  if (date !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return fail(res, 400, 'Bad date')
+  try {
+    if (date) {
+      try {
+        const saved = JSON.parse(await readFile(join(logsPath(), date, 'odds.json'), 'utf8')) as OddsResult
+        return res.json({ success: true, data: { ...saved, snapshotAt: saved.fetchedAt } })
+      } catch { /* no saved copy for that night: fall through to live */ }
+    }
+    if (!oddsCache || Date.now() - oddsCache.at > 3 * 3600_000) {
+      oddsCache = { at: Date.now(), data: await loadOdds({ fetchText }) }
+    }
+    return res.json({ success: true, data: oddsCache.data })
+  } catch {
+    return fail(res, 500, 'Failed to load odds')
   }
 })
 

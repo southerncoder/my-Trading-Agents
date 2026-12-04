@@ -1,6 +1,7 @@
 // Host-side entry: npm run snapshot [YYYY-MM-DD] (from services/web-api). Called by tools/nightly-run.ps1 after the scorecard.
 // Saves what the stock pages know tonight (news, social, short volume, regulators) so an old night can be reopened
 // as it was. Reads the running web-api, so the caches are shared and nothing is fetched twice.
+import { mkdir, rename, writeFile } from 'fs/promises'
 import { join, resolve } from 'path'
 import { loadLedger } from '../services/ledger-reader.js'
 import { saveSnapshot } from '../services/snapshots.js'
@@ -42,6 +43,20 @@ try {
     }
   }
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, tickers.length) }, worker))
+  // Crowd odds as they stood tonight, so an old night shows the odds of that night.
+  try {
+    const r = await fetch(`${api}/api/nightly/odds`, { signal: AbortSignal.timeout(120_000) })
+    if (!r.ok) throw new Error(`odds answered ${r.status}`)
+    const odds = ((await r.json()) as { data?: unknown }).data
+    if (odds) {
+      const file = join(logsDir, date, 'odds.json')
+      await mkdir(join(logsDir, date), { recursive: true })
+      await writeFile(`${file}.tmp`, JSON.stringify(odds), 'utf8')
+      await rename(`${file}.tmp`, file)
+    }
+  } catch (e) {
+    failed.push(`odds (${e instanceof Error ? e.message : e})`)
+  }
   console.log(`Snapshots for ${date} written to ${join(logsDir, date, 'inputs')}: ${saved} of ${tickers.length} tickers`)
   if (failed.length) {
     console.error(`Incomplete: ${failed.join(', ')}`)

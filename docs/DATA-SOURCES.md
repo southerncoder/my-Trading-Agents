@@ -89,3 +89,15 @@ A page that says "risk" without a way to check it is just an opinion. Each flag 
 - **Wikipedia page views and Google Trends** — attention as a signal.
 
 None of this is investment advice; the point is where the information lives and how to pull it together.
+## Polymarket odds (Odds page)
+
+- Source: Polymarket Gamma API, `https://gamma-api.polymarket.com/public-search`. Read-only, public, no key, no account.
+- Seven topics are searched (rates, recession, inflation, tariffs, oil, crypto, elections); each keeps its biggest events and their eight busiest open markets. Topic list and queries live in `services/web-api/src/services/odds.ts`.
+- Shown per market: probability of the leading side, 1-day and 1-week change in percentage points, total traded, liquidity ("backing it"), settle date, and a link to the market. Markets with under $10K behind them are flagged "Thin".
+- Cached three hours on the server (`GET /api/nightly/odds`). The nightly run saves a copy to `logs/nightly/<date>/odds.json`; `?date=` serves it.
+- These are crowd bets, not forecasts this project vouches for. No Polymarket SDK is used: one search URL and a small parser, so there is nothing to keep patched.
+
+## Point-in-time snapshots
+
+- Step 3b2 of `tools/nightly-run.ps1` (`npm run snapshot` in `services/web-api`) saves each ticker's news, social, short-volume and regulator data to `logs/nightly/<date>/inputs/<TICKER>.json`.
+- Opening an old night on the stock page serves that saved copy and says so in a banner, instead of today's data. The live view is unchanged.

@@ -541,3 +541,29 @@ export type PriceCheck = z.infer<typeof priceCheckSchema>
 export async function fetchPriceCheck(): Promise<PriceCheck[]> {
   return z.object({ checks: z.array(priceCheckSchema) }).parse(await getJson('price-check')).checks
 }
+
+const oddsMarketSchema = z.object({
+  question: z.string(),
+  leading: z.string(),
+  probability: z.number(),
+  change1d: z.number().nullable(),
+  change1w: z.number().nullable(),
+  volume: z.number(),
+  volume24h: z.number().nullable(),
+  liquidity: z.number(),
+  ends: z.string().nullable(),
+  url: z.string(),
+  thin: z.boolean(),
+})
+export const oddsSchema = z.object({
+  fetchedAt: z.string(),
+  snapshotAt: z.string().nullish(),
+  topics: z.array(z.object({ id: z.string(), title: z.string(), blurb: z.string(), markets: z.array(oddsMarketSchema), error: z.string().nullish() })),
+})
+export type Odds = z.infer<typeof oddsSchema>
+
+/** Polymarket crowd odds on macro topics (cached a few hours; ?date= gives that night's saved copy). */
+export async function fetchOdds(date?: string): Promise<Odds> {
+  const q = date ? `?date=${encodeURIComponent(date)}` : ''
+  return oddsSchema.parse(await getJson(`odds${q}`))
+}
