@@ -1,7 +1,9 @@
 // SentiSense client: end-of-day sentiment score + the news/social documents behind it.
 // Free tier: 30 req/min, 1000/month -> every symbol result is cached in memory.
+// One symbol costs 3 requests (score, documents, stories). The score is end-of-day data, so 12 hours keeps a
+// ticker to at most 2 fetches (6 requests) a day; at 30 minutes a single busy ticker could use the whole month.
 const BASE = process.env.SENTISENSE_BASE_URL || 'https://app.sentisense.ai';
-const TTL_MS = 30 * 60 * 1000;
+const TTL_MS = 12 * 60 * 60 * 1000;
 const cache = new Map();
 
 async function get(path, key) {
