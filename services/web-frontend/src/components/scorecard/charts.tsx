@@ -11,11 +11,13 @@ export const FAMILIES = [
   { key: 'trigger', name: 'Buy at a trigger', color: 'var(--viz-2, #eb6834)' },
   { key: 'wait', name: 'Wait or keep', color: 'var(--viz-3, #1baf7a)' },
   { key: 'exit', name: 'Exit, trim or sell', color: 'var(--viz-4, #eda100)' },
+  { key: 'review', name: 'Needs review', color: 'var(--paper-muted, #6B7280)' },
 ] as const
 export type Family = (typeof FAMILIES)[number]['key']
 
 export function familyOf(label: string): Family {
   const l = label.toLowerCase()
+  if (l.includes('review')) return 'review'
   if (l.includes('exit') || l.includes('trim') || l.includes('sell') || l.includes('short')) return 'exit'
   if (l.includes('buy') && (l.includes('trigger') || l.includes('if'))) return 'trigger'
   if (l.includes('buy')) return 'buy_now'
