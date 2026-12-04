@@ -56,3 +56,32 @@ describe('extractProperties heading variants', () => {
     expect(extractProperties(text)?.text).toBe('Our corporate headquarters are located in Redmond, Washington, on owned land.');
   });
 });
+
+describe('htmlToText tables', () => {
+  const table = '<table><tr><td>Description of Use</td><td>Leased Square Footage (1)</td><td>Owned Square Footage</td><td>Location</td></tr>' +
+    '<tr><td>Office space</td><td>31,028</td><td>9,160</td><td>North America</td></tr>' +
+    '<tr><td>Physical stores (2)</td><td>148</td><td>&#8212;</td><td>International</td></tr>' +
+    '<tr><td>Total</td><td>$</td><td>741,545</td><td></td><td>78,131</td></tr></table>';
+
+  it('keeps each row on one line with its cells told apart', () => {
+    expect(htmlToText(table).split('\n')).toEqual([
+      'Description of Use | Leased Square Footage (1) | Owned Square Footage | Location',
+      'Office space | 31,028 | 9,160 | North America',
+      'Physical stores (2) | 148 | \u2014 | International',
+      'Total | 741,545 | 78,131',
+    ]);
+  });
+
+  it('leaves ordinary paragraphs alone', () => {
+    expect(htmlToText('<p>We own  the plants.</p><p>Second.</p>')).toBe('We own the plants.\nSecond.');
+  });
+});
+
+describe('extractProperties with the heading in a table row', () => {
+  it('still finds Item 2 when "Item 2." and "Properties" are separate cells', () => {
+    const html = '<table><tr><td>Item 2.</td><td>Properties</td></tr></table><p>As of December 31, we operated the following facilities.</p>' +
+      '<table><tr><td>Office space</td><td>31,028</td><td>9,160</td></tr></table><table><tr><td>Item 3.</td><td>Legal Proceedings</td></tr></table>';
+    const r = extractProperties(htmlToText(html))!;
+    expect(r.text).toBe('As of December 31, we operated the following facilities.\nOffice space | 31,028 | 9,160');
+  });
+});
