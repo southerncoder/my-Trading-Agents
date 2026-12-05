@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { z } from 'zod'
-import { dateSchema, type ServiceDeps } from './deps.js'
+import { dateSchema, tickerSchema, type ServiceDeps } from './deps.js'
 import { h, ok, UserError } from './http.js'
 
 const num = z.number().finite()
@@ -26,6 +26,7 @@ const marketSchema = z.object({
   spread: num.nullish(),
   source: z.string().nullish(),
 })
+const companySchema = z.object({ ticker: tickerSchema, markets: z.array(marketSchema).max(20) })
 const snapshotSchema = z.object({
   night: dateSchema,
   fetchedAt: z.string().datetime(),
@@ -36,6 +37,8 @@ const snapshotSchema = z.object({
     markets: z.array(marketSchema),
     error: z.string().nullish(),
   })).max(50),
+  // Bets that name a listed company, saved with the night under topic co:TICKER (not shown as a macro topic).
+  companies: z.array(companySchema).max(300).optional(),
 })
 
 export function oddsRouter(deps: ServiceDeps): Router {
@@ -52,7 +55,11 @@ export function oddsRouter(deps: ServiceDeps): Router {
       const meta = s.topics.map((t) => ({ id: t.id, title: t.title, blurb: t.blurb, ...(t.error ? { error: t.error } : {}) }))
       await client.query('INSERT INTO odds_nights (night, fetched_at, topics) VALUES ($1, $2, $3)', [s.night, s.fetchedAt, JSON.stringify(meta)])
       let saved = 0
-      for (const t of s.topics) {
+      const groups = [
+        ...s.topics.map((t) => ({ id: t.id, markets: t.markets })),
+        ...(s.companies ?? []).map((c) => ({ id: 'co:' + c.ticker, markets: c.markets })),
+      ]
+      for (const t of groups) {
         for (const [i, m] of t.markets.entries()) {
           const done = await client.query(
             `INSERT INTO odds_markets (night, topic, rank, question, leading_side, probability, change_1d, change_1w, volume, volume_24h, liquidity, ends, url, thin,
@@ -72,6 +79,29 @@ export function oddsRouter(deps: ServiceDeps): Router {
     } finally {
       client.release()
     }
+  }))
+
+  /** Bets that name a company, from the newest saved night (or ?date=), grouped by ticker. */
+  r.get('/odds/companies', h(async (req, res) => {
+    const { date } = z.object({ date: dateSchema.optional() }).parse(req.query)
+    const night = date ?? (await pool.query<{ night: string }>(`SELECT to_char(max(night), 'YYYY-MM-DD') AS night FROM odds_nights`)).rows[0]?.night
+    if (!night) throw new UserError('No odds saved yet', 404)
+    const rows = (await pool.query(
+      `SELECT topic, question, leading_side, probability, change_1d, change_1w, volume, volume_24h, liquidity, to_char(ends, 'YYYY-MM-DD') AS ends, url, thin,
+              event_title, event_volume, open_interest, contested, exclusive, label, change_1m, spread, source
+       FROM odds_markets WHERE night = $1 AND topic LIKE 'co:%' ORDER BY topic, rank`, [night])).rows
+    if (rows.length === 0 && !(await pool.query('SELECT 1 FROM odds_nights WHERE night = $1', [night])).rowCount) throw new UserError('No odds saved for that night', 404)
+    const by = new Map<string, unknown[]>()
+    for (const m of rows) {
+      const t = (m.topic as string).slice(3)
+      by.set(t, [...(by.get(t) ?? []), {
+        question: m.question, leading: m.leading_side, probability: m.probability, change1d: m.change_1d, change1w: m.change_1w,
+        volume: m.volume, volume24h: m.volume_24h, liquidity: m.liquidity, ends: m.ends, url: m.url, thin: m.thin,
+        eventTitle: m.event_title, eventVolume: m.event_volume, openInterest: m.open_interest, contested: m.contested,
+        exclusive: m.exclusive, label: m.label, change1m: m.change_1m, spread: m.spread, source: m.source,
+      }])
+    }
+    ok(res, { night, companies: [...by.entries()].map(([ticker, markets]) => ({ ticker, markets })) })
   }))
 
   r.get('/odds/nights', h(async (_req, res) => {

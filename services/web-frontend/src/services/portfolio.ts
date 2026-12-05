@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { oddsMarketSchema } from './oddsSchema'
 
 const BASE = `${import.meta.env.VITE_API_URL || '/api'}/portfolio`
 const n = z.number()
@@ -283,4 +284,9 @@ const trendsSchema = z.array(z.object({
 /** Each market's probability on the nights the nightly run saved it (Postgres, via the portfolio service). */
 export async function fetchOddsTrends(days = 30): Promise<z.infer<typeof trendsSchema>> {
   return trendsSchema.parse(await get(`/odds/trends?days=${days}`))
+}
+/** Polymarket bets that name a listed company, from the newest night saved. Empty when none have been saved yet. */
+type OddsMarketRow = z.infer<typeof oddsMarketSchema>
+export async function fetchOddsCompanies(): Promise<{ night: string; companies: { ticker: string; markets: OddsMarketRow[] }[] }> {
+  return z.object({ night: z.string(), companies: z.array(z.object({ ticker: z.string(), markets: z.array(oddsMarketSchema) })) }).parse(await get('/odds/companies'))
 }

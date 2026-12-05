@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { oddsMarketSchema } from './oddsSchema'
 import { alertsSchema } from '../components/alerts/alertModel'
 import { educationalReviewSchema } from './portfolio'
 
@@ -542,29 +543,6 @@ export async function fetchPriceCheck(): Promise<PriceCheck[]> {
   return z.object({ checks: z.array(priceCheckSchema) }).parse(await getJson('price-check')).checks
 }
 
-const oddsMarketSchema = z.object({
-  question: z.string(),
-  leading: z.string(),
-  probability: z.number(),
-  change1d: z.number().nullable(),
-  change1w: z.number().nullable(),
-  volume: z.number(),
-  volume24h: z.number().nullable(),
-  liquidity: z.number(),
-  ends: z.string().nullable(),
-  url: z.string(),
-  thin: z.boolean(),
-  // Event grouping and extra figures; absent on nights saved before they were captured.
-  eventTitle: z.string().nullish(),
-  eventVolume: z.number().nullish(),
-  openInterest: z.number().nullish(),
-  contested: z.number().nullish(),
-  exclusive: z.boolean().nullish(),
-  label: z.string().nullish(),
-  change1m: z.number().nullish(),
-  spread: z.number().nullish(),
-  source: z.string().nullish(),
-})
 export const oddsSchema = z.object({
   fetchedAt: z.string(),
   snapshotAt: z.string().nullish(),

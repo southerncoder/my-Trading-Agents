@@ -17,6 +17,13 @@ async function part(ticker: string, kind: 'media' | 'extras'): Promise<unknown> 
   return ((await res.json()) as { data?: unknown }).data
 }
 
+/** Polymarket questions naming this company: usually none, and a miss must not cost the night its other parts. */
+async function companyBets(ticker: string): Promise<unknown[]> {
+  const res = await fetch(`${api}/api/nightly/stock/${encodeURIComponent(ticker)}/odds`, { signal: AbortSignal.timeout(120_000) })
+  if (!res.ok) throw new Error(`company odds answered ${res.status}`)
+  return ((await res.json()) as { data?: { markets?: unknown[] } }).data?.markets ?? []
+}
+
 try {
   const ledger = await loadLedger(ledgerPath)
   const dates = [...ledger.byDate.keys()].sort()
@@ -26,12 +33,15 @@ try {
 
   let saved = 0
   const failed: string[] = []
+  const companies: { ticker: string; markets: unknown[] }[] = []
   let next = 0
   const worker = async () => {
     for (let i = next++; i < tickers.length; i = next++) {
       const t = tickers[i]
       // Either part may fail on its own; keep whichever came back rather than lose the night's other half.
-      const [media, extras] = await Promise.allSettled([part(t, 'media'), part(t, 'extras')])
+      const [media, extras, bets] = await Promise.allSettled([part(t, 'media'), part(t, 'extras'), companyBets(t)])
+      if (bets.status === 'fulfilled' && bets.value.length > 0) companies.push({ ticker: t, markets: bets.value })
+      else if (bets.status === 'rejected') failed.push(`${t} (company odds)`)
       const parts = {
         ...(media.status === 'fulfilled' && media.value ? { media: media.value } : {}),
         ...(extras.status === 'fulfilled' && extras.value ? { extras: extras.value } : {}),
@@ -52,7 +62,7 @@ try {
       const save = await fetch(`${portfolioApi}/odds/snapshot`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ night: date, fetchedAt: odds.fetchedAt, topics: odds.topics }),
+        body: JSON.stringify({ night: date, fetchedAt: odds.fetchedAt, topics: odds.topics, companies }),
         signal: AbortSignal.timeout(30_000),
       })
       if (!save.ok) throw new Error(`saving odds answered ${save.status}`)

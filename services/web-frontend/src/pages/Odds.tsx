@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Percent } from 'lucide-react'
 import { fetchOdds, type Odds } from '../services/nightly'
-import { fetchOddsTrends } from '../services/portfolio'
+import { Link } from 'react-router-dom'
+import { fetchOddsCompanies, fetchOddsTrends } from '../services/portfolio'
 import {
   filterTopics, fmtMoney, fmtOddsPct, fmtPoints, groupMarkets, pointsMove, summarizeOdds, trendIndex, trendKey, trendSummary, type TrendPoint,
 } from '../components/odds/oddsModel'
@@ -126,6 +127,7 @@ function Stat({ title, m, value }: { title: string; m: Market | null; value: str
 export function Odds() {
   const [state, setState] = useState<State>({ kind: 'loading' })
   const [trends, setTrends] = useState<Map<string, TrendPoint[]>>(new Map())
+  const [companies, setCompanies] = useState<{ ticker: string; markets: Market[] }[]>([])
   const [topic, setTopic] = useState('all')
   const [hideThin, setHideThin] = useState(false)
   useEffect(() => {
@@ -135,6 +137,8 @@ export function Odds() {
       .catch((e: unknown) => live && setState({ kind: 'error', message: e instanceof Error ? e.message : 'Could not load odds' }))
     // Trend lines are a bonus: when the portfolio service has no history yet the cards simply show none.
     fetchOddsTrends().then((t) => live && setTrends(trendIndex(t))).catch(() => undefined)
+    // Company bets are saved by the nightly run; until a night is saved there are none to show.
+    fetchOddsCompanies().then((c) => live && setCompanies(c.companies)).catch(() => undefined)
     return () => { live = false }
   }, [])
 
@@ -198,6 +202,21 @@ export function Odds() {
               )}
             </section>
           ))}
+          {topic === 'all' && companies.length > 0 && (
+            <section aria-labelledby="odds-companies" className="rounded-lg" style={card}>
+              <SectionTitle id="odds-companies" title="Bets that name a company" sub="Questions on Polymarket that mention a company we cover, from the last nightly run." />
+              {companies.map((c) => {
+                const rows = hideThin ? c.markets.filter((m) => !m.thin) : c.markets
+                if (rows.length === 0) return null
+                return (
+                  <div key={c.ticker} className="pt-3">
+                    <Link to={'/stock/' + c.ticker} className="text-sm font-semibold underline-offset-2 hover:underline">{c.ticker}</Link>
+                    <ul>{rows.map((m) => <Single key={m.url + m.question} m={m} points={trends.get(trendKey(m.url, m.question))} />)}</ul>
+                  </div>
+                )
+              })}
+            </section>
+          )}
         </>
       )}
     </div>

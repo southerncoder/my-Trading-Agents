@@ -84,6 +84,25 @@ describe('odds in Postgres', () => {
     await db.pool.query("DELETE FROM odds_nights WHERE night = '2026-12-02'")
   })
 
+  it('saves bets that name a company with the night and returns them by ticker, newest night by default', async () => {
+    const co = { question: 'Will NVDA close above $200?', leading: 'Yes', probability: 0.4, change1d: null, change1w: 0.03, volume: 50000, volume24h: null, liquidity: 9000, ends: '2026-12-31', url: 'https://polymarket.com/event/nvda', thin: false }
+    const r = await api.post('/odds/snapshot', { night: '2026-12-10', ...night('2026-12-11T01:00:00.000Z', 0.7), companies: [{ ticker: 'NVDA', markets: [co] }, { ticker: 'AAPL', markets: [] }] })
+    expect(r.status).toBe(200)
+    const got = (await api.get('/odds/companies')).data as { night: string; companies: { ticker: string; markets: { question: string; probability: number }[] }[] }
+    expect(got.night).toBe('2026-12-10')
+    expect(got.companies).toHaveLength(1)
+    expect(got.companies[0]).toMatchObject({ ticker: 'NVDA' })
+    expect(got.companies[0].markets[0]).toMatchObject({ question: 'Will NVDA close above $200?', probability: 0.4 })
+    // company rows must not leak into the macro topics of that night
+    const macro = (await api.get('/odds?date=2026-12-10')).data as { topics: { id: string }[] }
+    expect(macro.topics.map((t) => t.id)).toEqual(['fed', 'oil'])
+    await db.pool.query("DELETE FROM odds_nights WHERE night = '2026-12-10'")
+  })
+
+  it('answers 404 for company bets on a night that is not saved', async () => {
+    expect((await api.get('/odds/companies?date=2099-01-01')).status).toBe(404)
+  })
+
   it('lists the nights it has, newest first, and says so plainly when a night is missing', async () => {
     expect((await api.get('/odds/nights')).data).toEqual(['2026-12-04', '2026-12-03'])
     const r = await api.get('/odds?date=2026-01-01')
