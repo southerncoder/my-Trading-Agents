@@ -29,6 +29,21 @@ export interface OddsMarket {
   ends: string | null
   url: string
   thin: boolean
+  /** The event this market belongs to, with its totals. */
+  eventTitle: string
+  eventVolume: number | null
+  openInterest: number | null
+  /** 0 to 1: how evenly split the crowd is (Polymarket's own score). */
+  contested: number | null
+  /** True when the event's outcomes are mutually exclusive, so their probabilities add to 100%. */
+  exclusive: boolean
+  /** Short outcome name inside its event, such as "50+ bps decrease". */
+  label: string | null
+  change1m: number | null
+  /** Gap between best buy and sell price, as a probability. Wide means thin trading. */
+  spread: number | null
+  /** Who decides the outcome (host name), when stated. */
+  source: string | null
 }
 
 export interface OddsTopic { id: string; title: string; blurb: string; markets: OddsMarket[]; error?: string }
@@ -54,7 +69,17 @@ const jsonArray = (v: unknown): unknown[] | null => {
   }
 }
 
-function readMarket(raw: Record<string, unknown>, slug: string): OddsMarket | null {
+const host = (v: unknown): string | null => {
+  if (typeof v !== 'string' || !v) return null
+  try {
+    return new URL(v).hostname.replace(/^www\./, '')
+  } catch {
+    return null
+  }
+}
+
+function readMarket(raw: Record<string, unknown>, ev: Record<string, unknown>): OddsMarket | null {
+  const slug = ev.slug as string
   if (raw.closed === true || typeof raw.question !== 'string') return null
   const names = jsonArray(raw.outcomes)
   const prices = jsonArray(raw.outcomePrices)?.map(num)
@@ -77,6 +102,15 @@ function readMarket(raw: Record<string, unknown>, slug: string): OddsMarket | nu
     ends: end && /^\d{4}-\d{2}-\d{2}$/.test(end) ? end : null,
     url: `https://polymarket.com/event/${slug}`,
     thin: (liquidity ?? volume) < THIN_BELOW,
+    eventTitle: typeof ev.title === 'string' ? ev.title : raw.question,
+    eventVolume: num(ev.volume),
+    openInterest: num(ev.openInterest),
+    contested: num(ev.competitive),
+    exclusive: ev.negRisk === true,
+    label: typeof raw.groupItemTitle === 'string' && raw.groupItemTitle ? raw.groupItemTitle : null,
+    change1m: num(raw.oneMonthPriceChange),
+    spread: num(raw.spread),
+    source: host(raw.resolutionSource),
   }
 }
 
@@ -91,7 +125,7 @@ export function pickMarkets(data: unknown, opts: { perEvent?: number } = {}): Od
   const out: OddsMarket[] = []
   for (const e of ranked) {
     const read = (e.markets as Record<string, unknown>[])
-      .map((m) => readMarket(m, e.slug as string))
+      .map((m) => readMarket(m, e))
       .filter((m): m is OddsMarket => m !== null)
       .sort((a, b) => b.volume - a.volume)
     out.push(...read.slice(0, perEvent))

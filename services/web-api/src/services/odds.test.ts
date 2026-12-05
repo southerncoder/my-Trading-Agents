@@ -32,6 +32,22 @@ describe('pickMarkets', () => {
     })
   })
 
+  it('keeps the event it belongs to and the fuller picture: label, month change, spread, resolution source', () => {
+    const e = event({ title: 'Fed Decision in December?', volume: 105502037.4, openInterest: 16981809.9, competitive: 0.82, negRisk: true }, [
+      market({ groupItemTitle: '50+ bps decrease', oneMonthPriceChange: -0.002, spread: 0.001, resolutionSource: 'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm' }),
+    ])
+    const [m] = pickMarkets({ events: [e] })
+    expect(m).toMatchObject({
+      eventTitle: 'Fed Decision in December?', eventVolume: 105502037.4, openInterest: 16981809.9, contested: 0.82, exclusive: true,
+      label: '50+ bps decrease', change1m: -0.002, spread: 0.001, source: 'federalreserve.gov',
+    })
+  })
+
+  it('leaves the extras empty rather than inventing them when the API does not send them', () => {
+    const [m] = pickMarkets({ events: [event()] })
+    expect(m).toMatchObject({ eventTitle: 'Fed decision in December?', exclusive: false, label: null, change1m: null, spread: null, source: null, openInterest: null, contested: null })
+  })
+
   it('leads with the likelier side when the market is not yes/no', () => {
     const [m] = pickMarkets({ events: [event({}, [market({ question: 'Raptors vs. Rockets', outcomes: '["Raptors", "Rockets"]', outcomePrices: '["0.2", "0.8"]' })])] })
     expect(m).toMatchObject({ leading: 'Rockets', probability: 0.8 })

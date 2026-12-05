@@ -9,7 +9,9 @@ const market: Market = { async bars() { return [] }, async quotes() { return [] 
 
 const m = (question: string, probability: number, extra: Record<string, unknown> = {}) => ({
   question, leading: 'Yes', probability, change1d: 0.01, change1w: null, volume: 1000, volume24h: null, liquidity: 500,
-  ends: '2026-12-09', url: 'https://polymarket.com/event/fed', thin: true, ...extra,
+  ends: '2026-12-09', url: 'https://polymarket.com/event/fed', thin: true,
+  eventTitle: 'Fed decision', eventVolume: 105502037, openInterest: 16981809, contested: 0.82, exclusive: true,
+  label: '25 bps hike', change1m: -0.02, spread: 0.001, source: 'federalreserve.gov', ...extra,
 })
 const night = (fetchedAt: string, p: number) => ({
   fetchedAt,
@@ -40,6 +42,10 @@ describe('odds in Postgres', () => {
     expect(got.topics.map((t) => t.id)).toEqual(['fed', 'oil'])
     expect(got.topics[0].markets.map((x) => x.question)).toEqual(['Will the Fed hike?', 'Will the Fed hold?'])
     expect(got.topics[0].markets[0]).toMatchObject({ probability: 0.9, thin: true, ends: '2026-12-09' })
+    expect(got.topics[0].markets[0]).toMatchObject({
+      eventTitle: 'Fed decision', eventVolume: 105502037, openInterest: 16981809, contested: 0.82, exclusive: true,
+      label: '25 bps hike', change1m: -0.02, spread: 0.001, source: 'federalreserve.gov',
+    })
     expect(got.topics[1]).toMatchObject({ markets: [], error: 'boom' })
   })
 
@@ -67,6 +73,15 @@ describe('odds in Postgres', () => {
     const oneDay = (await api.get('/odds/trends?days=1')).data as { points: unknown[] }[]
     expect(oneDay.every((x) => x.points.length === 1)).toBe(true)
     expect((await api.get('/odds/trends?days=0')).status).toBe(400)
+  })
+
+  it('still takes a night saved before these fields existed, and returns them empty', async () => {
+    const plain = { question: 'Old?', leading: 'Yes', probability: 0.5, change1d: null, change1w: null, volume: 1, volume24h: null, liquidity: 1, ends: null, url: 'https://polymarket.com/event/old', thin: true }
+    const r = await api.post('/odds/snapshot', { night: '2026-12-02', fetchedAt: '2026-12-03T01:00:00.000Z', topics: [{ id: 'old', title: 'Old', blurb: '', markets: [plain] }] })
+    expect(r.status).toBe(200)
+    const got = (await api.get('/odds?date=2026-12-02')).data as { topics: { markets: Record<string, unknown>[] }[] }
+    expect(got.topics[0].markets[0]).toMatchObject({ eventTitle: null, exclusive: false, label: null, change1m: null, spread: null, source: null })
+    await db.pool.query("DELETE FROM odds_nights WHERE night = '2026-12-02'")
   })
 
   it('lists the nights it has, newest first, and says so plainly when a night is missing', async () => {

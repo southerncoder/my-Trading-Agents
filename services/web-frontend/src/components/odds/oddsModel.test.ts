@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fmtMoney, fmtOddsPct, fmtPoints, trendIndex, trendSummary, pointsMove } from './oddsModel'
+import { fmtMoney, fmtOddsPct, fmtPoints, trendIndex, trendSummary, pointsMove, groupMarkets, summarizeOdds, filterTopics, type OddsMarketLike, type OddsTopicLike } from './oddsModel'
 
 describe('odds formatting', () => {
   it('shows a probability as a whole percent, with the rare ends not rounded to certainty', () => {
@@ -52,5 +52,60 @@ describe('pointsMove', () => {
     expect(pointsMove(-0.004)).toBeNull()
     expect(pointsMove(null)).toBeNull()
     expect(pointsMove(0.02)).toBe(0.02)
+  })
+})
+
+const mk = (o: Partial<OddsMarketLike>): OddsMarketLike => ({ question: 'Q?', leading: 'Yes', probability: 0.5, volume: 100_000, ends: null, url: 'https://polymarket.com/event/a', thin: false, ...o })
+
+describe('grouping markets into events', () => {
+  it('stacks mutually exclusive outcomes of one event into a ladder, biggest first, and leaves others single', () => {
+    const rows = [
+      mk({ question: 'Fed hike?', url: 'u1', exclusive: true, eventTitle: 'Fed decision', label: '25 bps hike', probability: 0.1 }),
+      mk({ question: 'Fed hold?', url: 'u1', exclusive: true, eventTitle: 'Fed decision', label: 'No change', probability: 0.85 }),
+      mk({ question: 'Recession?', url: 'u2' }),
+    ]
+    const got = groupMarkets(rows)
+    expect(got).toHaveLength(2)
+    expect(got[0]).toMatchObject({ kind: 'ladder', title: 'Fed decision', url: 'u1' })
+    expect(got[0].kind === 'ladder' && got[0].items.map((m) => m.label)).toEqual(['No change', '25 bps hike'])
+    expect(got[1]).toMatchObject({ kind: 'single' })
+  })
+
+  it('does not stack a lone market, or markets that are not mutually exclusive', () => {
+    expect(groupMarkets([mk({ url: 'u1', exclusive: true })])[0].kind).toBe('single')
+    expect(groupMarkets([mk({ url: 'u1', exclusive: false }), mk({ url: 'u1', exclusive: false, question: 'Other?' })]).map((g) => g.kind)).toEqual(['single', 'single'])
+  })
+})
+
+describe('summary cards', () => {
+  const topics: OddsTopicLike[] = [
+    { id: 'a', title: 'A', markets: [mk({ question: 'Big', volume: 5_000_000, probability: 0.9 }), mk({ question: 'Toss', volume: 200_000, probability: 0.52, ends: '2026-12-20' })] },
+    { id: 'b', title: 'B', markets: [mk({ question: 'Thin coin', volume: 900, probability: 0.5, thin: true, ends: '2026-12-06' }), mk({ question: 'Past', probability: 0.95, ends: '2026-11-01' })] },
+  ]
+  it('finds the most traded, the closest to a toss-up among solid markets, the next to settle, and the thin count', () => {
+    const s = summarizeOdds(topics, '2026-12-04')
+    expect(s.mostTraded?.question).toBe('Big')
+    expect(s.tossUp?.question).toBe('Toss')
+    expect(s.settlesNext?.question).toBe('Thin coin')
+    expect(s.thinCount).toBe(1)
+    expect(s.total).toBe(4)
+  })
+  it('copes with nothing to summarise', () => {
+    expect(summarizeOdds([], '2026-12-04')).toMatchObject({ mostTraded: null, tossUp: null, settlesNext: null, thinCount: 0, total: 0 })
+  })
+})
+
+describe('filters', () => {
+  const topics: OddsTopicLike[] = [
+    { id: 'a', title: 'A', markets: [mk({ question: 'Solid' }), mk({ question: 'Thin', thin: true })] },
+    { id: 'b', title: 'B', markets: [mk({ question: 'Other' })] },
+  ]
+  it('keeps one topic, or all', () => {
+    expect(filterTopics(topics, { topic: 'b', hideThin: false }).map((t) => t.id)).toEqual(['b'])
+    expect(filterTopics(topics, { topic: 'all', hideThin: false })).toHaveLength(2)
+  })
+  it('hides thin markets when asked, without dropping the topic', () => {
+    const got = filterTopics(topics, { topic: 'all', hideThin: true })
+    expect(got[0].markets.map((m) => m.question)).toEqual(['Solid'])
   })
 })

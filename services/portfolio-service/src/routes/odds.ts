@@ -16,6 +16,15 @@ const marketSchema = z.object({
   ends: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
   url: z.string().min(1),
   thin: z.boolean(),
+  eventTitle: z.string().nullish(),
+  eventVolume: num.nullish(),
+  openInterest: num.nullish(),
+  contested: num.nullish(),
+  exclusive: z.boolean().nullish(),
+  label: z.string().nullish(),
+  change1m: num.nullish(),
+  spread: num.nullish(),
+  source: z.string().nullish(),
 })
 const snapshotSchema = z.object({
   night: dateSchema,
@@ -46,9 +55,11 @@ export function oddsRouter(deps: ServiceDeps): Router {
       for (const t of s.topics) {
         for (const [i, m] of t.markets.entries()) {
           const done = await client.query(
-            `INSERT INTO odds_markets (night, topic, rank, question, leading_side, probability, change_1d, change_1w, volume, volume_24h, liquidity, ends, url, thin)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT DO NOTHING`,
-            [s.night, t.id, i, m.question, m.leading, m.probability, m.change1d, m.change1w, m.volume, m.volume24h, m.liquidity, m.ends, m.url, m.thin],
+            `INSERT INTO odds_markets (night, topic, rank, question, leading_side, probability, change_1d, change_1w, volume, volume_24h, liquidity, ends, url, thin,
+               event_title, event_volume, open_interest, contested, exclusive, label, change_1m, spread, source)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23) ON CONFLICT DO NOTHING`,
+            [s.night, t.id, i, m.question, m.leading, m.probability, m.change1d, m.change1w, m.volume, m.volume24h, m.liquidity, m.ends, m.url, m.thin,
+              m.eventTitle ?? null, m.eventVolume ?? null, m.openInterest ?? null, m.contested ?? null, m.exclusive ?? false, m.label ?? null, m.change1m ?? null, m.spread ?? null, m.source ?? null],
           )
           saved += done.rowCount ?? 0
         }
@@ -102,7 +113,8 @@ export function oddsRouter(deps: ServiceDeps): Router {
       'SELECT fetched_at, topics FROM odds_nights WHERE night = $1', [date])).rows[0]
     if (!night) throw new UserError('No odds saved for that night', 404)
     const markets = (await pool.query(
-      `SELECT topic, question, leading_side, probability, change_1d, change_1w, volume, volume_24h, liquidity, to_char(ends, 'YYYY-MM-DD') AS ends, url, thin
+      `SELECT topic, question, leading_side, probability, change_1d, change_1w, volume, volume_24h, liquidity, to_char(ends, 'YYYY-MM-DD') AS ends, url, thin,
+              event_title, event_volume, open_interest, contested, exclusive, label, change_1m, spread, source
        FROM odds_markets WHERE night = $1 ORDER BY topic, rank`, [date])).rows
     const iso = night.fetched_at.toISOString()
     ok(res, {
@@ -113,6 +125,8 @@ export function oddsRouter(deps: ServiceDeps): Router {
         markets: markets.filter((m) => m.topic === t.id).map((m) => ({
           question: m.question, leading: m.leading_side, probability: m.probability, change1d: m.change_1d, change1w: m.change_1w,
           volume: m.volume, volume24h: m.volume_24h, liquidity: m.liquidity, ends: m.ends, url: m.url, thin: m.thin,
+          eventTitle: m.event_title, eventVolume: m.event_volume, openInterest: m.open_interest, contested: m.contested,
+          exclusive: m.exclusive, label: m.label, change1m: m.change_1m, spread: m.spread, source: m.source,
         })),
       })),
     })

@@ -554,6 +554,16 @@ const oddsMarketSchema = z.object({
   ends: z.string().nullable(),
   url: z.string(),
   thin: z.boolean(),
+  // Event grouping and extra figures; absent on nights saved before they were captured.
+  eventTitle: z.string().nullish(),
+  eventVolume: z.number().nullish(),
+  openInterest: z.number().nullish(),
+  contested: z.number().nullish(),
+  exclusive: z.boolean().nullish(),
+  label: z.string().nullish(),
+  change1m: z.number().nullish(),
+  spread: z.number().nullish(),
+  source: z.string().nullish(),
 })
 export const oddsSchema = z.object({
   fetchedAt: z.string(),
