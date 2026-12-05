@@ -1,10 +1,11 @@
-import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CheckCircle2, Clock, XCircle } from 'lucide-react'
 import type { Results } from '../../services/portfolio'
 import { niceTicks, scale, useWidth, viz } from '../stock/charts'
 import { fmtPct } from '../today/format'
 import { muted } from '../viz'
+import { useCursorTip } from '../viz/cursorTip'
+import { CursorTip } from '../viz/tipBox'
 import { useNames } from '../brandStore'
 import { SOURCE_LABEL } from '../portfolio/helpers'
 import { excessOf } from './excess'
@@ -19,7 +20,8 @@ export function SourceDots({ positions }: { positions: Pos[] }) {
   const go = useNavigate()
   const names = useNames(positions.map((p) => p.ticker))
   const [box, W] = useWidth<HTMLDivElement>(300, 1100, 900)
-  const [hover, setHover] = useState<Pos | null>(null)
+  const tip = useCursorTip<Pos>()
+  const hover = tip.state?.data ?? null
   const pts = positions.map((p) => ({ p, v: excessOf(p) })).filter((e): e is { p: Pos; v: number } => e.v !== null)
   if (!pts.length) return <p style={muted}>No positions to plot yet.</p>
   const sources = [...new Set(pts.map((e) => e.p.source))].sort()
@@ -35,8 +37,8 @@ export function SourceDots({ positions }: { positions: Pos[] }) {
         <span className="flex items-center gap-1.5"><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill={viz.s1} /></svg>closed</span>
         <span className="flex items-center gap-1.5"><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="none" stroke={viz.s1} strokeWidth="2" /></svg>still open (at the last close)</span>
       </div>
-      <div className="relative">
-        <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`${pts.length} shadow positions by source, return minus SPY`} onPointerLeave={() => setHover(null)}>
+      <div className="relative" data-tip-root>
+        <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`${pts.length} shadow positions by source, return minus SPY`} onPointerLeave={tip.hide}>
           {ticks.map((t) => (
             <g key={t}>
               <line x1={x(t)} x2={x(t)} y1={6} y2={H - 24} stroke={t === 0 ? viz.ink : viz.grid} strokeOpacity={t === 0 ? 0.5 : 1} />
@@ -64,7 +66,8 @@ export function SourceDots({ positions }: { positions: Pos[] }) {
                       stroke={v >= 0 ? viz.s1 : '#e34948'}
                       strokeWidth="2"
                       className="cursor-pointer"
-                      onPointerEnter={() => setHover(p)}
+                      onPointerEnter={tip.show(p)}
+                      onPointerMove={tip.show(p)}
                       onClick={() => go(`/stock/${p.ticker}`)}
                     >
                       <title>{`${p.ticker}${names[p.ticker] ? ` (${names[p.ticker]})` : ''}: ${fmtPct(p.returnPct)} against SPY ${fmtPct(p.spyReturnPct)} → ${fmtPct(v)}${p.closed ? '' : ', still open'}`}</title>
@@ -77,12 +80,14 @@ export function SourceDots({ positions }: { positions: Pos[] }) {
           <text x={x(-lim)} y={12} fontSize="11" fill={viz.muted}>← lagged SPY</text>
           <text x={x(lim)} y={12} fontSize="11" textAnchor="end" fill={viz.muted}>beat SPY →</text>
         </svg>
-        {hover && (
-          <div className="pointer-events-none absolute right-2 top-6 rounded px-2 py-1 text-xs shadow" style={{ background: 'var(--color-surface, #fff)', border: '1px solid var(--color-border, #e2e8f0)' }}>
+        <CursorTip tip={tip.state}>
+          {(hover) => (
+          <div>
             <div className="font-semibold">{hover.ticker}{names[hover.ticker] ? ` · ${names[hover.ticker]}` : ''}</div>
             <div>{fmtPct(hover.returnPct)} vs SPY {fmtPct(hover.spyReturnPct)}{hover.closed ? ' · closed' : ' · still open'}</div>
           </div>
-        )}
+          )}
+        </CursorTip>
       </div>
     </div>
   )

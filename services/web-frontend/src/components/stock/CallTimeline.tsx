@@ -1,8 +1,9 @@
-import { useState } from 'react'
 import type { HistoryPoint } from '../../services/nightly'
 import { decisionColor } from './DecisionCard'
 import { fmtPrice } from '../today/format'
 import { scale, useWidth, viz } from './charts'
+import { useCursorTip } from '../viz/cursorTip'
+import { CursorTip } from '../viz/tipBox'
 
 const H = 180
 const PAD = { top: 22, bottom: 34, left: 36, right: 8 }
@@ -12,7 +13,8 @@ const letter = (d: string) => (d.toUpperCase().includes('BUY') ? 'B' : d.toUpper
 /** One column per night: height is how sure the system was, color and letter are the call. Click to load a night. */
 export function CallTimeline({ history, selected, onSelect }: { history: HistoryPoint[]; selected: string; onSelect: (d: string) => void }) {
   const [box, W] = useWidth<HTMLDivElement>(280, 720, 520)
-  const [hover, setHover] = useState<string | null>(null)
+  const tip = useCursorTip<string>()
+  const hover = tip.state?.data ?? null
   const rows = history.slice(-30)
   const band = (W - PAD.left - PAD.right) / Math.max(rows.length, 1)
   const bw = Math.max(6, Math.min(24, band - 4))
@@ -20,7 +22,7 @@ export function CallTimeline({ history, selected, onSelect }: { history: History
   const h = rows.find((r) => r.date === hover)
 
   return (
-    <div className="relative space-y-2" ref={box}>
+    <div className="relative space-y-2" ref={box} data-tip-root>
       <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`Confidence of each nightly call over ${rows.length} nights`}>
         {[0, 0.5, 1].map((t) => (
           <g key={t}>
@@ -46,10 +48,11 @@ export function CallTimeline({ history, selected, onSelect }: { history: History
               className="cursor-pointer outline-none"
               onClick={() => onSelect(r.date)}
               onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onSelect(r.date))}
-              onPointerEnter={() => setHover(r.date)}
-              onPointerLeave={() => setHover(null)}
-              onFocus={() => setHover(r.date)}
-              onBlur={() => setHover(null)}
+              onPointerEnter={tip.show(r.date)}
+              onPointerMove={tip.show(r.date)}
+              onPointerLeave={tip.hide}
+              onFocus={tip.show(r.date)}
+              onBlur={tip.hide}
             >
               <rect x={cx - band / 2} y={PAD.top} width={band} height={base - PAD.top + 24} fill="transparent" />
               <path d={d} fill={decisionColor(r.decision.toUpperCase())} fillOpacity={on || hover === r.date ? 1 : 0.7} />
@@ -69,11 +72,15 @@ export function CallTimeline({ history, selected, onSelect }: { history: History
         )}
       </svg>
       {h && (
-        <div className="pointer-events-none absolute right-2 top-0 rounded-lg px-3 py-2 text-sm shadow-lg" style={{ background: viz.surface, border: '1px solid var(--color-border, #e2e8f0)' }}>
+        <CursorTip tip={tip.state} className="min-w-36 rounded-lg px-3 py-2 text-sm shadow-lg" style={{ background: viz.surface }}>
+          {() => (
+        <div>
           <div className="text-xs" style={{ color: viz.muted }}>{h.date}</div>
           <div><strong>{Math.round(h.confidence * 100)}%</strong> <span style={{ color: viz.muted }}>sure</span></div>
           <div>{h.label} <span style={{ color: viz.muted }}>at {fmtPrice(h.price)}</span></div>
         </div>
+          )}
+        </CursorTip>
       )}
       <div className="flex flex-wrap gap-x-4 text-sm" style={{ color: viz.ink }}>
         {(['BUY', 'HOLD', 'SELL'] as const).map((k) => (

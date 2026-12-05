@@ -1,9 +1,10 @@
-import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { ScoreCell, ScoreDetail } from '../../services/nightly'
 import { niceTicks, scale, useWidth, viz } from '../stock/charts'
 import { fmtPct, muted } from '../today/format'
 import { clip, useNames } from '../brandStore'
+import { useCursorTip } from '../viz/cursorTip'
+import { CursorTip } from '../viz/tipBox'
 
 /** Four call families in a fixed color order, so a color always means the same kind of call. */
 export const FAMILIES = [
@@ -46,7 +47,8 @@ function Legend({ items }: { items: { name: string; color: string; n?: number }[
 export function ConfidenceScatter({ detail, benchmark }: { detail: ScoreDetail[]; benchmark: string }) {
   const go = useNavigate()
   const [box, W] = useWidth<HTMLDivElement>(300, 900, 700)
-  const [hover, setHover] = useState<ScoreDetail | null>(null)
+  const tip = useCursorTip<ScoreDetail>()
+  const hover = tip.state?.data ?? null
   if (detail.length < 3) return <p style={muted}>Too few finished calls to plot yet.</p>
   const H = 300
   const L = 48
@@ -66,8 +68,8 @@ export function ConfidenceScatter({ detail, benchmark }: { detail: ScoreDetail[]
   return (
     <div ref={box} className="space-y-2">
       <Legend items={counts.map((c) => ({ name: c.name, color: c.color, n: c.n }))} />
-      <div className="relative">
-        <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`${detail.length} calls: confidence against return versus ${benchmark}`} onPointerLeave={() => setHover(null)}>
+      <div className="relative" data-tip-root>
+        <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`${detail.length} calls: confidence against return versus ${benchmark}`} onPointerLeave={tip.hide}>
           {yt.map((t) => (
             <g key={t}>
               <line x1={L} x2={W - 12} y1={y(t)} y2={y(t)} stroke={t === 0 ? viz.ink : viz.grid} strokeOpacity={t === 0 ? 0.5 : 1} />
@@ -93,7 +95,8 @@ export function ConfidenceScatter({ detail, benchmark }: { detail: ScoreDetail[]
                 stroke={viz.surface}
                 strokeWidth="1.5"
                 className="cursor-pointer"
-                onPointerEnter={() => setHover(d)}
+                onPointerEnter={tip.show(d)}
+                onPointerMove={tip.show(d)}
                 onClick={() => go(`/stock/${d.ticker}`)}
               >
                 <title>{`${d.ticker} ${d.date}: ${d.label}, ${Math.round(d.confidence * 100)}% sure, ${fmtPct(d.excess_pct)} against ${benchmark}`}</title>
@@ -101,13 +104,15 @@ export function ConfidenceScatter({ detail, benchmark }: { detail: ScoreDetail[]
             )
           })}
         </svg>
-        {hover && (
-          <div className="pointer-events-none absolute right-2 top-2 rounded px-2 py-1 text-xs shadow" style={{ background: 'var(--color-surface, #fff)', border: '1px solid var(--color-border, #e2e8f0)' }}>
+        <CursorTip tip={tip.state}>
+          {(hover) => (
+          <div>
             <div className="font-semibold">{hover.ticker} · {hover.date}</div>
             <div>{hover.label}, {Math.round(hover.confidence * 100)}% sure</div>
             <div>{fmtPct(hover.excess_pct)} against {benchmark} ({fmtPct(hover.ret_pct)} on its own)</div>
           </div>
-        )}
+          )}
+        </CursorTip>
       </div>
     </div>
   )
