@@ -87,7 +87,7 @@ function EquityChart({ bt }: { bt: Backtest }) {
   )
 }
 
-export function Backtesting() {
+export function Backtesting({ embedded = false }: { embedded?: boolean } = {}) {
   const navigate = useNavigate()
   const [calls, setCalls] = useState<'both' | 'now' | 'trigger'>('both')
   const [source, setSource] = useState<'all' | 'watchlist' | 'screen' | 'news'>('all')
@@ -113,8 +113,8 @@ export function Backtesting() {
 
   const taken = bt?.trades.filter((t) => t.entryDate) ?? []
   return (
-    <div className="app-page mx-auto max-w-[1700px] space-y-8 p-3 sm:p-4 md:p-8">
-      <PageHeader icon={FlaskConical} title="Backtesting" sub="What following the past calls would have done, replayed on real daily prices with the simple rules you pick. $1,000 per trade, no fees, one position per stock at a time." />
+    <div className={embedded ? 'space-y-8' : 'app-page mx-auto max-w-[1700px] space-y-8 p-3 sm:p-4 md:p-8'}>
+      {!embedded && <PageHeader icon={FlaskConical} title="Backtesting" sub="What following the past calls would have done, replayed on real daily prices with the simple rules you pick. $1,000 per trade, no fees, one position per stock at a time." />}
 
       <Card className="space-y-4">
         <SectionTitle icon={Activity} title="Rules" sub="Change any rule and the replay runs again." />

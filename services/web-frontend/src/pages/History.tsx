@@ -76,7 +76,7 @@ function CallMatrix({ rows, dates }: { rows: HistoryRow[]; dates: string[] }) {
 
 const resultCell = (v: number | undefined) => (v === undefined ? <span style={muted}>—</span> : <span className="tabular-nums" style={{ color: moveColor(v) }}>{fmtPct(v)}</span>)
 
-export function History() {
+export function History({ embedded = false }: { embedded?: boolean } = {}) {
   const [data, setData] = useState<{ rows: HistoryRow[]; dates: string[] } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
@@ -104,8 +104,8 @@ export function History() {
   const beat = scored.filter((r) => (r.vs_spy['1'] ?? 0) > 0).length
 
   return (
-    <div className="app-page mx-auto max-w-[1700px] space-y-8 p-3 sm:p-4 md:p-8">
-      <PageHeader icon={HistoryIcon} title="Call history" sub="Every call the nightly analysis has made, newest first, with how the stock did against SPY afterwards." />
+    <div className={embedded ? 'space-y-8' : 'app-page mx-auto max-w-[1700px] space-y-8 p-3 sm:p-4 md:p-8'}>
+      {!embedded && <PageHeader icon={HistoryIcon} title="Call history" sub="Every call the nightly analysis has made, newest first, with how the stock did against SPY afterwards." />}
 
       <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3 md:grid-cols-[repeat(4,minmax(0,1fr))]">
         <StatTile icon={ListChecks} label="Calls" value={data.rows.length} hint={`${data.dates.length} nights`} />
