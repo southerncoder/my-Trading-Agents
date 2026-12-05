@@ -190,7 +190,7 @@ graph TB
 
 ### Infrastructure
 - **Multi-Provider Data**: Yahoo Finance, Alpha Vantage, MarketStack (automatic failover)
-- **Enterprise Memory**: Zep Graphiti client-based integration with Neo4j knowledge graphs
+- **Memory**: Zep Graphiti client-based integration with Neo4j knowledge graphs
 - **LLM Providers**: OpenAI, Anthropic, Google (configurable per agent)
 - **Containerized Deployment**: Docker Compose with health monitoring and secrets management
 
@@ -277,7 +277,7 @@ This repository follows strict security practices:
 
 **TradingAgents** was originally developed by **Tauric Research** (Yijia Xiao, Edward Sun, Di Luo, Wei Wang).
 
-This TypeScript implementation is a complete rewrite by **[SouthernCoder](https://github.com/southerncoder)** with enterprise memory, multi-provider data, and production features.
+This TypeScript implementation is a complete rewrite by **[SouthernCoder](https://github.com/southerncoder)** with graph memory, multi-provider data and a local web app.
 
 **Full Attribution**: See [docs/ATTRIBUTION.md](docs/ATTRIBUTION.md) for complete project history, enhancements, and citation information.
 

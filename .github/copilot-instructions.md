@@ -331,7 +331,7 @@ npm run build; if ($?) { npm test }
 - **Health Monitoring**: All containers include health checks
 
 ## Project Overview
-- **TradingAgents**: TypeScript multi-agent LLM trading framework (In Active Development)
+- **TradingAgents**: TypeScript multi-agent LLM stock-analysis pipeline: sources data and writes up calls; it places no orders (In Active Development)
 - **Status**: 🚧 Core Infrastructure Complete - Production Features in Development
 - **Build System**: Modern Vite-based TypeScript with extensionless imports and ES modules
 - **Core**: TypeScript in `js/` with LangGraph workflows and enhanced memory system
