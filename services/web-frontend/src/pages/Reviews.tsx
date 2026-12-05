@@ -13,7 +13,7 @@ export function Reviews() {
   const review = useLoad(() => (current ? fetchReview(current) : Promise.resolve(null)), current ?? 'none')
 
   return (
-    <div className="app-page mx-auto max-w-6xl space-y-6 p-3 sm:p-4 md:p-8">
+    <div className="app-page mx-auto w-full max-w-none space-y-6 p-3 sm:p-4 md:p-8">
       <PageHeader icon={BookOpen} title="Weekly review" sub="Written each Friday after the nightly run, from the week's numbers, to teach rather than to tip. Every result is compared with SPY." />
       {list.error && <p role="alert" style={{ color: 'var(--tone-bad, #D4501A)' }}>Could not load reviews: {list.error}</p>}
       {list.data?.length === 0 && <p className="text-sm" style={muted}>No reviews yet. The first one is written on Friday evening.</p>}

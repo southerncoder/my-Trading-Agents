@@ -147,7 +147,7 @@ function TopicBody({ eyebrow, markets, lines }: { eyebrow: string; markets: Mark
         <ul>{ladders.map((g) => <Ladder key={g.url} title={g.title} url={g.url} items={g.items} lines={lines} />)}</ul>
       )}
       {singles.length > 0 && (
-        <ul className="grid gap-4 pt-4 sm:grid-cols-2">
+        <ul className="grid gap-4 pt-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {singles.map((g) => <Single key={g.market.url + g.market.question} m={g.market} eyebrow={eyebrow} line={lines.get(trendKey(g.market.url, g.market.question))} />)}
         </ul>
       )}
@@ -320,7 +320,7 @@ export function Odds() {
   const totalCount = topic === 'all' ? (summary?.total ?? 0) + companyTotal : topic === COMPANIES ? companyTotal : (data?.topics.find((t) => t.id === topic)?.markets.length ?? 0)
 
   return (
-    <div className="app-page mx-auto max-w-4xl space-y-8 p-3 sm:p-4 md:p-8">
+    <div className="app-page mx-auto w-full max-w-none space-y-8 p-3 sm:p-4 md:p-8">
       <PageHeader icon={Percent} title="Odds" sub="What people betting real money on Polymarket think will happen, on the topics that move markets. A second way to read the world, apart from stock prices." />
       <Card>
         <ol className="grid gap-4 p-1 text-sm leading-relaxed sm:grid-cols-3" style={muted}>
@@ -392,7 +392,7 @@ export function Odds() {
                 return (
                   <div key={c.ticker} className="pt-5">
                     <Link to={'/stock/' + c.ticker} className="text-sm font-semibold underline-offset-2 hover:underline">{c.ticker}</Link>
-                    <ul className="grid gap-4 pt-3 sm:grid-cols-2">{rows.map((m) => <Single key={m.url + m.question} m={m} eyebrow={c.ticker} line={lines.get(trendKey(m.url, m.question))} />)}</ul>
+                    <ul className="grid gap-4 pt-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">{rows.map((m) => <Single key={m.url + m.question} m={m} eyebrow={c.ticker} line={lines.get(trendKey(m.url, m.question))} />)}</ul>
                   </div>
                 )
               })}

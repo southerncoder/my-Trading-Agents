@@ -164,7 +164,7 @@ export function Stock() {
   const industry = x?.profile ? [x.profile.sector, x.profile.industry].filter(Boolean).join(' · ') : x?.fundamentals?.industry
 
   return (
-    <div className="stock-page mx-auto max-w-6xl space-y-10 p-4 text-base md:p-8">
+    <div className="stock-page mx-auto w-full max-w-none space-y-10 p-4 text-base md:p-8">
       <header className="space-y-5">
         {back}
         <div className="flex flex-wrap items-end justify-between gap-4">
