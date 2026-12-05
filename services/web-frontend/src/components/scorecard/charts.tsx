@@ -66,7 +66,7 @@ export function ConfidenceScatter({ detail, benchmark }: { detail: ScoreDetail[]
   const xt = niceTicks(cLo, cHi, 5).filter((t) => t >= cLo && t <= cHi)
   const yt = niceTicks(-yLim, yLim, 5).filter((t) => Math.abs(t) <= yLim)
   return (
-    <div ref={box} className="space-y-2">
+    <div ref={box} className="relative space-y-2" data-tip-root>
       <Legend items={counts.map((c) => ({ name: c.name, color: c.color, n: c.n }))} />
       <div className="relative" data-tip-root>
         <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`${detail.length} calls: confidence against return versus ${benchmark}`} onPointerLeave={tip.hide}>
@@ -121,6 +121,7 @@ export function ConfidenceScatter({ detail, benchmark }: { detail: ScoreDetail[]
 /** Average beat of the benchmark for the calls of each night, as columns around zero. */
 export function NightColumns({ cells, benchmark }: { cells: ScoreCell[]; benchmark: string }) {
   const [box, W] = useWidth<HTMLDivElement>(300, 1100, 900)
+  const tip = useCursorTip<ScoreCell>()
   const rows = [...cells].sort((a, b) => a.key.localeCompare(b.key))
   if (!rows.length) return <p style={muted}>Nothing has finished at this horizon yet.</p>
   const H = 220
@@ -134,8 +135,8 @@ export function NightColumns({ cells, benchmark }: { cells: ScoreCell[]; benchma
   const ticks = niceTicks(-lim, lim, 4).filter((t) => Math.abs(t) <= lim)
   const every = Math.ceil(rows.length / Math.max(1, Math.floor((W - L) / 64)))
   return (
-    <div ref={box}>
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={rows.map((r) => `${r.key}: ${fmtPct(r.avg_excess_pct)} over ${r.n} calls`).join('; ')}>
+    <div ref={box} className="relative" data-tip-root>
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" onPointerLeave={tip.hide} role="img" aria-label={rows.map((r) => `${r.key}: ${fmtPct(r.avg_excess_pct)} over ${r.n} calls`).join('; ')}>
         {ticks.map((t) => (
           <g key={t}>
             <line x1={L} x2={W - 8} y1={y(t)} y2={y(t)} stroke={t === 0 ? viz.ink : viz.grid} strokeOpacity={t === 0 ? 0.5 : 1} />
@@ -148,8 +149,8 @@ export function NightColumns({ cells, benchmark }: { cells: ScoreCell[]; benchma
           const h = Math.max(2, Math.abs(y(r.avg_excess_pct) - y(0)))
           const pos = r.avg_excess_pct >= 0
           return (
-            <g key={r.key}>
-              <title>{`Calls of ${r.key}: ${fmtPct(r.avg_excess_pct, 2)} against ${benchmark} on average, ${r.n} calls, ${Math.round(r.up_share * 100)}% beat it`}</title>
+            <g key={r.key} onPointerEnter={tip.show(r)} onPointerMove={tip.show(r)}>
+              <rect x={cx - slot / 2} y={12} width={slot} height={H - B - 12} fill="transparent" />
               <rect x={cx - bw / 2} y={pos ? top : y(0)} width={bw} height={h} rx="4" fill={pos ? viz.s1 : '#e34948'} opacity={r.enough ? 1 : 0.4} />
               <text x={cx} y={pos ? top - 4 : y(0) + h + 12} fontSize="11" textAnchor="middle" fill="var(--color-text-primary, #0f172a)">{fmtPct(r.avg_excess_pct)}</text>
               {i % every === 0 && <text x={cx} y={H - B + 16} fontSize="11" textAnchor="middle" fill={viz.muted}>{r.key.slice(5)}</text>}
@@ -158,6 +159,15 @@ export function NightColumns({ cells, benchmark }: { cells: ScoreCell[]; benchma
           )
         })}
       </svg>
+      <CursorTip tip={tip.state}>
+        {(r) => (
+          <div>
+            <div className="font-semibold">Calls of {r.key}</div>
+            <div>{fmtPct(r.avg_excess_pct, 2)} against {benchmark} on average</div>
+            <div>{r.n} calls, {Math.round(r.up_share * 100)}% beat it</div>
+          </div>
+        )}
+      </CursorTip>
     </div>
   )
 }
@@ -165,6 +175,7 @@ export function NightColumns({ cells, benchmark }: { cells: ScoreCell[]; benchma
 /** Average beat of the benchmark at each horizon, one line per call family: does the edge grow or fade with time? */
 export function HorizonLines({ cells, horizons, benchmark }: { cells: ScoreCell[]; horizons: number[]; benchmark: string }) {
   const [box, W] = useWidth<HTMLDivElement>(300, 700, 600)
+  const tip = useCursorTip<{ name: string; h: number; v: number; n: number }>()
   // Combine the labels of a family, weighting each by its number of calls.
   const series = FAMILIES.map((f) => {
     const pts = horizons.map((h) => {
@@ -186,7 +197,7 @@ export function HorizonLines({ cells, horizons, benchmark }: { cells: ScoreCell[
   return (
     <div ref={box} className="space-y-2">
       <Legend items={series.map((s) => ({ name: s.name, color: s.color }))} />
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={series.map((s) => `${s.name}: ${s.pts.map((p) => (p ? `${p.h}d ${fmtPct(p.v)}` : '')).join(', ')}`).join('; ')}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" onPointerLeave={tip.hide} role="img" aria-label={series.map((s) => `${s.name}: ${s.pts.map((p) => (p ? `${p.h}d ${fmtPct(p.v)}` : '')).join(', ')}`).join('; ')}>
         {ticks.map((t) => (
           <g key={t}>
             <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke={t === 0 ? viz.ink : viz.grid} strokeOpacity={t === 0 ? 0.5 : 1} />
@@ -202,14 +213,21 @@ export function HorizonLines({ cells, horizons, benchmark }: { cells: ScoreCell[
             <g key={s.key}>
               <path d={pts.map((p, i) => `${i ? 'L' : 'M'}${p.x},${p.y}`).join('')} fill="none" stroke={s.color} strokeWidth="2" strokeLinejoin="round" />
               {pts.map((p) => (
-                <circle key={p.p.h} cx={p.x} cy={p.y} r="5" fill={s.color} stroke={viz.surface} strokeWidth="2">
-                  <title>{`${s.name}, after ${p.p.h} day${p.p.h === 1 ? '' : 's'}: ${fmtPct(p.p.v, 2)} against ${benchmark} (${p.p.n} calls)`}</title>
-                </circle>
+                <circle key={p.p.h} cx={p.x} cy={p.y} r="5" fill={s.color} stroke={viz.surface} strokeWidth="2" onPointerEnter={tip.show({ name: s.name, ...p.p })} onPointerMove={tip.show({ name: s.name, ...p.p })} />
               ))}
             </g>
           )
         })}
       </svg>
+      <CursorTip tip={tip.state}>
+        {(d) => (
+          <div>
+            <div className="font-semibold">{d.name}</div>
+            <div>after {d.h} day{d.h === 1 ? '' : 's'}: {fmtPct(d.v, 2)} against {benchmark}</div>
+            <div>{d.n} calls</div>
+          </div>
+        )}
+      </CursorTip>
     </div>
   )
 }

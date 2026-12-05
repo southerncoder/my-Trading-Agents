@@ -98,6 +98,7 @@ const LINE = ['var(--viz-1, #2a78d6)', 'var(--viz-2, #eb6834)', 'var(--viz-3, #1
 /** Every portfolio and SPY indexed to 100 on the first day they share, on one chart. */
 export function PortfolioLines({ series }: { series: { id: number; name: string; points: { date: string; portfolio: number; spy: number | null }[] }[] }) {
   const [box, W] = useWidth<HTMLDivElement>(300, 1100, 900)
+  const tip = useCursorTip<number>()
   const shown = series.filter((s) => s.points.length > 0).slice(0, 4)
   if (!shown.length) return null
   const dates = [...new Set(shown.flatMap((s) => s.points.map((p) => p.date)))].sort()
@@ -123,14 +124,25 @@ export function PortfolioLines({ series }: { series: { id: number; name: string;
   ].sort((a, b) => a.y - b.y)
   for (let k = 1; k < ends.length; k++) if (ends[k].y - ends[k - 1].y < 13) ends[k].y = ends[k - 1].y + 13
   return (
-    <div ref={box} className="space-y-2">
+    <div ref={box} className="relative space-y-2" data-tip-root>
       <div className="flex flex-wrap gap-x-4 text-sm">
         {shown.map((s, i) => (
           <span key={s.id} className="flex items-center gap-1.5"><svg width="20" height="6" aria-hidden="true"><line x1="0" y1="3" x2="20" y2="3" stroke={LINE[i]} strokeWidth="2.5" /></svg>{s.name}</span>
         ))}
         <span className="flex items-center gap-1.5"><svg width="20" height="6" aria-hidden="true"><line x1="0" y1="3" x2="20" y2="3" stroke="#8a94a6" strokeWidth="2" strokeDasharray="4 3" /></svg>SPY</span>
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={shown.map((s) => `${s.name} ${s.points[s.points.length - 1].portfolio.toFixed(1)}`).join(', ') + ', both from 100'}>
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        className="h-auto w-full"
+        onPointerMove={(e) => {
+          const r = e.currentTarget.getBoundingClientRect()
+          const px = ((e.clientX - r.left) / r.width) * W
+          const i = Math.round(((px - L) / (W - 70 - L)) * (dates.length - 1))
+          tip.show(Math.max(0, Math.min(dates.length - 1, i)))(e)
+        }}
+        onPointerLeave={tip.hide}
+        role="img"
+        aria-label={shown.map((s) => `${s.name} ${s.points[s.points.length - 1].portfolio.toFixed(1)}`).join(', ') + ', both from 100'}>
         {ticks.map((t) => (
           <g key={t}>
             <line x1={L} x2={W - 70} y1={y(t)} y2={y(t)} stroke={t === 100 ? viz.ink : viz.grid} strokeOpacity={t === 100 ? 0.5 : 1} strokeDasharray={t === 100 ? '2 3' : undefined} />
@@ -150,9 +162,32 @@ export function PortfolioLines({ series }: { series: { id: number; name: string;
         {ends.map((e) => (
           <text key={e.key} x={W - 64} y={e.y + 4} fontSize="11" fill={e.color}>{e.text}</text>
         ))}
+        {tip.state && <line x1={x(tip.state.data)} x2={x(tip.state.data)} y1={10} y2={H - 26} stroke={viz.ink} strokeOpacity="0.4" />}
         <text x={L} y={H - 6} fontSize="11" fill={viz.muted}>{dates[0]}</text>
         <text x={W - 70} y={H - 6} fontSize="11" textAnchor="end" fill={viz.muted}>{dates[dates.length - 1]}</text>
       </svg>
+      <CursorTip tip={tip.state} className="min-w-40 rounded-lg px-3 py-2 text-sm shadow-lg" style={{ background: viz.surface }}>
+        {(i) => {
+          const d = dates[i]
+          const sp = spy.find((q) => q.date === d)
+          return (
+            <div>
+              <div className="text-xs" style={{ color: viz.muted }}>{d}</div>
+              {shown.map((s, k) => {
+                const p = s.points.find((q) => q.date === d)
+                return p ? (
+                  <div key={s.id} className="flex items-center gap-2">
+                    <span aria-hidden="true" className="inline-block h-0.5 w-4" style={{ background: LINE[k] }} />
+                    <strong className="tabular-nums">{p.portfolio.toFixed(1)}</strong>
+                    <span style={{ color: viz.muted }}>{s.name}</span>
+                  </div>
+                ) : null
+              })}
+              {sp && <div className="flex items-center gap-2"><span aria-hidden="true" className="inline-block h-0.5 w-4" style={{ background: '#8a94a6' }} /><strong className="tabular-nums">{sp.v.toFixed(1)}</strong><span style={{ color: viz.muted }}>SPY</span></div>}
+            </div>
+          )
+        }}
+      </CursorTip>
     </div>
   )
 }
