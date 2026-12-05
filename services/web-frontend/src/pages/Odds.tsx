@@ -4,7 +4,7 @@ import { fetchOdds, type Odds } from '../services/nightly'
 import { Link } from 'react-router-dom'
 import { fetchOddsCompanies, fetchOddsTrends } from '../services/portfolio'
 import {
-  filterTopics, fmtMoney, fmtOddsPct, fmtPoints, groupMarkets, pointsMove, summarizeOdds, trendIndex, trendKey, trendSummary, type TrendPoint,
+  filterTopics, fmtMoney, matchesQuery, fmtOddsPct, fmtPoints, groupMarkets, pointsMove, summarizeOdds, trendIndex, trendKey, trendSummary, type TrendPoint,
 } from '../components/odds/oddsModel'
 import { card, moveColor, muted } from '../components/today/format'
 import { Card, PageHeader, SectionTitle, Sparkline } from '../components/viz'
@@ -183,6 +183,7 @@ export function Odds() {
   const [companies, setCompanies] = useState<{ ticker: string; markets: Market[] }[]>([])
   const [topic, setTopic] = useState('all')
   const [hideThin, setHideThin] = useState(false)
+  const [query, setQuery] = useState('')
   useEffect(() => {
     let live = true
     fetchOdds()
@@ -197,7 +198,16 @@ export function Odds() {
 
   const data = state.kind === 'ready' ? state.data : null
   const summary = useMemo(() => (data ? summarizeOdds(data.topics, data.fetchedAt.slice(0, 10)) : null), [data])
-  const shown = useMemo(() => (data ? filterTopics(data.topics, { topic, hideThin }) : []), [data, topic, hideThin])
+  const shown = useMemo(() => (data ? filterTopics(data.topics, { topic, hideThin, query }) : []), [data, topic, hideThin, query])
+  // Company bets follow the same filters (they only appear under "All topics").
+  const companiesShown = useMemo(
+    () => (topic !== 'all' ? [] : companies
+      .map((c) => ({ ...c, markets: c.markets.filter((m) => (!hideThin || !m.thin) && matchesQuery(m, query, c.ticker)) }))
+      .filter((c) => c.markets.length > 0)),
+    [companies, topic, hideThin, query],
+  )
+  const shownCount = shown.reduce((n, t) => n + t.markets.length, 0) + companiesShown.reduce((n, c) => n + c.markets.length, 0)
+  const totalCount = (summary?.total ?? 0) + companies.reduce((n, c) => n + c.markets.length, 0)
 
   return (
     <div className="app-page mx-auto max-w-4xl space-y-8 p-3 sm:p-4 md:p-8">
@@ -222,6 +232,11 @@ export function Odds() {
               <p className="text-lg font-semibold tabular-nums">{summary.thinCount} of {summary.total}</p>
               <p className="text-xs" style={muted}>few dollars behind them</p>
             </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search bets: fed, nvidia, bitcoin, tariff…" aria-label="Search bets"
+              className="min-w-0 flex-1 basis-64 rounded px-3 py-2 text-sm" style={{ border: '1px solid var(--color-border, #e2e8f0)', background: 'transparent', color: 'inherit' }} />
+            <span className="text-xs" style={muted} aria-live="polite">{shownCount} of {totalCount} bets</span>
           </div>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-3" role="group" aria-label="Filter topics">
             {[{ id: 'all', title: 'All topics' }, ...data.topics].map((t) => (
@@ -251,11 +266,12 @@ export function Odds() {
               )}
             </section>
           ))}
-          {topic === 'all' && companies.length > 0 && (
+          {shownCount === 0 && query.trim() !== '' && <p className="text-sm" style={muted}>No bets match &quot;{query.trim()}&quot;.</p>}
+          {companiesShown.length > 0 && (
             <section aria-labelledby="odds-companies" className="rounded-lg p-4 sm:p-6" style={card}>
               <SectionTitle id="odds-companies" title="Bets that name a company" sub="Questions on Polymarket that mention a company we cover, from the last nightly run." />
-              {companies.map((c) => {
-                const rows = hideThin ? c.markets.filter((m) => !m.thin) : c.markets
+              {companiesShown.map((c) => {
+                const rows = c.markets
                 if (rows.length === 0) return null
                 return (
                   <div key={c.ticker} className="pt-5">

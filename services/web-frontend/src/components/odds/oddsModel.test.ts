@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fmtMoney, fmtOddsPct, fmtPoints, trendIndex, trendSummary, pointsMove, groupMarkets, summarizeOdds, filterTopics, type OddsMarketLike, type OddsTopicLike } from './oddsModel'
+import { fmtMoney, fmtOddsPct, fmtPoints, trendIndex, trendSummary, pointsMove, groupMarkets, summarizeOdds, filterTopics, matchesQuery, type OddsMarketLike, type OddsTopicLike } from './oddsModel'
 
 describe('odds formatting', () => {
   it('shows a probability as a whole percent, with the rare ends not rounded to certainty', () => {
@@ -107,5 +107,30 @@ describe('filters', () => {
   it('hides thin markets when asked, without dropping the topic', () => {
     const got = filterTopics(topics, { topic: 'all', hideThin: true })
     expect(got[0].markets.map((m) => m.question)).toEqual(['Solid'])
+  })
+})
+
+describe('search', () => {
+  const fed = mk({ question: 'Will the Fed increase rates by 25 bps?', eventTitle: 'Fed Decision in December?', label: '25 bps increase', source: 'federalreserve.gov' })
+  it('matches every word, in any order, against the question, outcome, event title and source', () => {
+    expect(matchesQuery(fed, 'fed 25')).toBe(true)
+    expect(matchesQuery(fed, 'DECEMBER decision')).toBe(true)
+    expect(matchesQuery(fed, 'federalreserve')).toBe(true)
+    expect(matchesQuery(fed, 'fed oil')).toBe(false)
+  })
+  it('matches everything on an empty or blank search, and can match an extra label such as a ticker', () => {
+    expect(matchesQuery(fed, '')).toBe(true)
+    expect(matchesQuery(fed, '   ')).toBe(true)
+    expect(matchesQuery(mk({ question: 'Will it hit $200?' }), 'nvda', 'NVDA')).toBe(true)
+  })
+  it('filters topics by the search and drops topics left empty', () => {
+    const topics: OddsTopicLike[] = [
+      { id: 'a', title: 'Rates', markets: [fed, mk({ question: 'Recession?' })] },
+      { id: 'b', title: 'Oil', markets: [mk({ question: 'Crude above $90?' })] },
+    ]
+    const got = filterTopics(topics, { topic: 'all', hideThin: false, query: 'fed' })
+    expect(got.map((t) => t.id)).toEqual(['a'])
+    expect(got[0].markets).toHaveLength(1)
+    expect(filterTopics(topics, { topic: 'all', hideThin: false, query: '' })).toHaveLength(2)
   })
 })

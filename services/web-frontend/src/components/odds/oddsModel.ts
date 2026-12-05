@@ -38,7 +38,7 @@ export const pointsMove = (change: number | null | undefined): number | null => 
 
 export interface OddsMarketLike {
   question: string; leading: string; probability: number; volume: number; ends: string | null; url: string; thin: boolean
-  eventTitle?: string | null; exclusive?: boolean | null; label?: string | null
+  eventTitle?: string | null; exclusive?: boolean | null; label?: string | null; source?: string | null
 }
 export interface OddsTopicLike<M extends OddsMarketLike = OddsMarketLike> { id: string; title: string; markets: M[] }
 
@@ -77,8 +77,19 @@ export function summarizeOdds<M extends OddsMarketLike>(topics: OddsTopicLike<M>
   }
 }
 
-export function filterTopics<M extends OddsMarketLike>(topics: OddsTopicLike<M>[], o: { topic: string; hideThin: boolean }): OddsTopicLike<M>[] {
+/** True when every word of the search appears somewhere in the market's text (question, outcome, event, source, plus any extra such as a ticker). */
+export function matchesQuery(m: OddsMarketLike, query: string, extra = ''): boolean {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  if (words.length === 0) return true
+  const text = [m.question, m.label, m.eventTitle, m.source, extra].filter(Boolean).join(' ').toLowerCase()
+  return words.every((w) => text.includes(w))
+}
+
+export function filterTopics<M extends OddsMarketLike>(topics: OddsTopicLike<M>[], o: { topic: string; hideThin: boolean; query?: string }): OddsTopicLike<M>[] {
+  const searching = (o.query ?? '').trim() !== ''
   return topics
     .filter((t) => o.topic === 'all' || t.id === o.topic)
-    .map((t) => (o.hideThin ? { ...t, markets: t.markets.filter((m) => !m.thin) } : t))
+    .map((t) => ({ ...t, markets: t.markets.filter((m) => (!o.hideThin || !m.thin) && matchesQuery(m, o.query ?? '', t.title)) }))
+    // With a search on, a topic with no hits is dropped rather than shown as an empty heading.
+    .filter((t) => !searching || t.markets.length > 0)
 }
