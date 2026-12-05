@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { trendKey, fmtMoney, fmtOddsPct, fmtPoints, trendIndex, trendSummary, pointsMove, groupMarkets, summarizeOdds, filterTopics, matchesQuery, topMovers, calibrate, marketLine, type OddsMarketLike, type OddsTopicLike } from './oddsModel'
+import { trendKey, fmtMoney, fmtOddsPct, fmtPoints, trendIndex, trendSummary, pointsMove, groupMarkets, summarizeOdds, filterTopics, matchesQuery, topMovers, calibrate, marketLine, nightParam, type OddsMarketLike, type OddsTopicLike } from './oddsModel'
 
 describe('odds formatting', () => {
   it('shows a probability as a whole percent, with the rare ends not rounded to certainty', () => {
@@ -184,5 +184,16 @@ describe('which trend line a market gets', () => {
   it('falls back to the nights we saved, or nothing', () => {
     expect(marketLine({ token: 'none', url: 'u', question: 'Q?' }, prices, trends)?.values).toEqual([0.4, 0.5])
     expect(marketLine({ token: null, url: 'x', question: 'Z?' }, prices, trends)).toBeNull()
+  })
+})
+
+describe('which night the page was asked for', () => {
+  it('accepts a real YYYY-MM-DD date and nothing else, so a bad link shows the live odds', () => {
+    expect(nightParam('2026-12-03')).toBe('2026-12-03')
+    expect(nightParam(null)).toBeUndefined()
+    expect(nightParam('')).toBeUndefined()
+    expect(nightParam('yesterday')).toBeUndefined()
+    expect(nightParam('2026-13-45')).toBeUndefined()
+    expect(nightParam('2026-02-30')).toBeUndefined()
   })
 })

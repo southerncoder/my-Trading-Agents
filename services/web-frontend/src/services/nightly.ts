@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { oddsMarketSchema } from './oddsSchema'
+import { oddsSchema, type Odds } from './oddsSchema'
 import { alertsSchema } from '../components/alerts/alertModel'
 import { educationalReviewSchema } from './portfolio'
 
@@ -543,12 +543,8 @@ export async function fetchPriceCheck(): Promise<PriceCheck[]> {
   return z.object({ checks: z.array(priceCheckSchema) }).parse(await getJson('price-check')).checks
 }
 
-export const oddsSchema = z.object({
-  fetchedAt: z.string(),
-  snapshotAt: z.string().nullish(),
-  topics: z.array(z.object({ id: z.string(), title: z.string(), blurb: z.string(), markets: z.array(oddsMarketSchema), error: z.string().nullish() })),
-})
-export type Odds = z.infer<typeof oddsSchema>
+export { oddsSchema }
+export type { Odds }
 
 /** Polymarket crowd odds on macro topics (cached a few hours). */
 export async function fetchOdds(): Promise<Odds> {

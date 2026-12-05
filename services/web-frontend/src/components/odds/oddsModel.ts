@@ -143,3 +143,10 @@ export function marketLine(
   }
   return trendSummary(trends.get(trendKey(m.url, m.question)))
 }
+
+/** The night asked for in the address (?date=YYYY-MM-DD): a real date, or undefined so a bad link shows the live odds. */
+export function nightParam(v: string | null | undefined): string | undefined {
+  if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return undefined
+  const d = new Date(v + 'T00:00:00Z')
+  return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v ? undefined : v
+}

@@ -136,7 +136,7 @@ try {
 # 3b2. Snapshot what the stock pages know tonight, so this night can be reopened as it was (non-fatal).
 try {
   Push-Location (Join-Path $root 'services\web-api')
-  & npm run snapshot *> (Join-Path $nightly 'snapshot.log')
+  & npm run snapshot -- $date *> (Join-Path $nightly 'snapshot.log')   # this run's date: without it a night with no ledger rows would overwrite the previous night's snapshots
   if ($LASTEXITCODE -ne 0) { Write-Warning "Snapshot step incomplete; see logs\nightly\snapshot.log" }
 } catch { Write-Warning "Snapshot step threw: $($_.Exception.Message)" } finally { Pop-Location }
 # 3c. Paper portfolios: fills, exit and risk rules, shadow portfolio, snapshots (non-fatal).

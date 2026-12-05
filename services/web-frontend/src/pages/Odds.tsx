@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Percent } from 'lucide-react'
 import { fetchOdds, fetchOddsBook, type Odds, type OddsBook } from '../services/nightly'
-import { Link } from 'react-router-dom'
-import { fetchOddsCalibration, fetchOddsCompanies, fetchOddsPrices, fetchOddsTrends } from '../services/portfolio'
+import { Link, useSearchParams } from 'react-router-dom'
+import { fetchOddsCalibration, fetchOddsCompanies, fetchOddsNight, fetchOddsPrices, fetchOddsTrends } from '../services/portfolio'
 import {
-  calibrate, filterTopics, fmtMoney, matchesQuery, fmtOddsPct, fmtPoints, groupMarkets, marketLine, pointsMove, summarizeOdds, topMovers, trendIndex, trendKey, type MoveWindow, type TrendPoint,
+  calibrate, filterTopics, fmtMoney, matchesQuery, fmtOddsPct, fmtPoints, groupMarkets, marketLine, nightParam, pointsMove, summarizeOdds, topMovers, trendIndex, trendKey, type MoveWindow, type TrendPoint,
 } from '../components/odds/oddsModel'
 import { card, moveColor, muted } from '../components/today/format'
 import { Card, PageHeader, SectionTitle, Sparkline } from '../components/viz'
 
-type State = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready'; data: Odds }
+// `night` says which night the data is for, so a change of ?date= never shows the previous night's data as the new one's.
+type State = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready'; data: Odds; night: string | undefined }
+const NO_COMPANIES: { ticker: string; markets: Market[] }[] = []
 type Market = Odds['topics'][number]['markets'][number]
 type Line = NonNullable<ReturnType<typeof marketLine>>
 type Lines = Map<string, Line>
@@ -266,18 +268,22 @@ function Stat({ title, m, value }: { title: string; m: Market | null; value: str
 }
 
 export function Odds() {
+  // ?date=YYYY-MM-DD reopens a saved night from Postgres instead of today's live odds.
+  const [params] = useSearchParams()
+  const night = nightParam(params.get('date'))
   const [state, setState] = useState<State>({ kind: 'loading' })
   const [trends, setTrends] = useState<Map<string, TrendPoint[]>>(new Map())
   const [prices, setPrices] = useState<Map<string, { day: string; p: number }[]>>(new Map())
   const [graded, setGraded] = useState<{ probability: number; won: boolean }[]>([])
-  const [companies, setCompanies] = useState<{ ticker: string; markets: Market[] }[]>([])
+  const [companyState, setCompanyState] = useState<{ night: string | undefined; rows: { ticker: string; markets: Market[] }[] }>({ night: undefined, rows: NO_COMPANIES })
+  const companies = companyState.night === night ? companyState.rows : NO_COMPANIES
   const [topic, setTopic] = useState('all')
   const [hideThin, setHideThin] = useState(false)
   const [query, setQuery] = useState('')
   useEffect(() => {
     let live = true
-    fetchOdds()
-      .then((data) => live && setState({ kind: 'ready', data }))
+    ;(night ? fetchOddsNight(night) : fetchOdds())
+      .then((data) => live && setState({ kind: 'ready', data, night }))
       .catch((e: unknown) => live && setState({ kind: 'error', message: e instanceof Error ? e.message : 'Could not load odds' }))
     // Trend lines are a bonus: when the portfolio service has no history yet the cards simply show none.
     fetchOddsTrends().then((t) => live && setTrends(trendIndex(t))).catch(() => undefined)
@@ -285,11 +291,11 @@ export function Odds() {
     fetchOddsPrices().then((p) => live && setPrices(p)).catch(() => undefined)
     fetchOddsCalibration().then((rows) => live && setGraded(rows)).catch(() => undefined)
     // Company bets are saved by the nightly run; until a night is saved there are none to show.
-    fetchOddsCompanies().then((c) => live && setCompanies(c.companies)).catch(() => undefined)
+    fetchOddsCompanies(night).then((c) => live && setCompanyState({ night, rows: c.companies })).catch(() => undefined)
     return () => { live = false }
-  }, [])
+  }, [night])
 
-  const data = state.kind === 'ready' ? state.data : null
+  const data = state.kind === 'ready' && state.night === night ? state.data : null
   const summary = useMemo(() => (data ? summarizeOdds(data.topics, data.fetchedAt.slice(0, 10)) : null), [data])
   const shown = useMemo(() => (data ? filterTopics(data.topics, { topic, hideThin, query }) : []), [data, topic, hideThin, query])
   // Company bets follow the same filters (they only appear under "All topics").
@@ -329,7 +335,7 @@ export function Odds() {
           <li><b style={{ color: 'inherit' }}>3. Watch the moves.</b> A big change in a busy market is the news; the level alone is not.</li>
         </ol>
       </Card>
-      {state.kind === 'loading' && <p style={muted}>Loading odds&hellip;</p>}
+      {!data && state.kind !== 'error' && <p style={muted}>Loading odds&hellip;</p>}
       {state.kind === 'error' && <p role="alert">{state.message}</p>}
       {data && summary && (
         <>
@@ -364,6 +370,7 @@ export function Odds() {
           <p className="text-xs" style={muted}>
             {data.snapshotAt ? 'Saved copy from that night, ' : 'Fetched '}
             {new Date(data.fetchedAt).toLocaleString()}. Source: Polymarket (public, no account needed).
+            {night && <> <Link to="/odds" className="underline underline-offset-2">Show today&apos;s odds</Link></>}
           </p>
           {shown.map((t) => (
             <section key={t.id} aria-labelledby={'odds-' + t.id} className="rounded-lg p-4 sm:p-6" style={card}>

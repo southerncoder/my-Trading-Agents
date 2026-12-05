@@ -18,12 +18,24 @@ export function findUnlinked(extras, media) {
   return bad
 }
 
+/** The web-api's `data`, or an error: a 503 or a { success: false } answer has nothing to check and must not pass as a clean page. */
+export function payloadOf(status, body) {
+  if (status < 200 || status >= 300) throw new Error(`answered HTTP ${status}`)
+  if (!body) throw new Error('the API returned no data')
+  if (body.success === false) throw new Error(body.error ?? 'the API reported a failure')
+  if (body.data === undefined || body.data === null) throw new Error('the API returned no data')
+  return body.data
+}
+
 async function main() {
   const [base = 'http://localhost:38400', ...rest] = process.argv.slice(2)
   const tickers = rest.length ? rest : ['PFE', 'NKE', 'F', 'JPM', 'AMZN']
   let failed = 0
   for (const t of tickers) {
-    const get = async (kind) => (await (await fetch(`${base}/api/nightly/stock/${t}/${kind}`, { signal: AbortSignal.timeout(170_000) })).json()).data
+    const get = async (kind) => {
+      const res = await fetch(`${base}/api/nightly/stock/${t}/${kind}`, { signal: AbortSignal.timeout(170_000) })
+      return payloadOf(res.status, await res.json().catch(() => null))
+    }
     try {
       const [extras, media] = [await get('extras'), await get('media')]
       const bad = findUnlinked(extras, media)

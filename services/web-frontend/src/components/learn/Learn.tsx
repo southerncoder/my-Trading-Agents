@@ -20,12 +20,15 @@ export function Term({ id, children }: { id: string; children?: React.ReactNode 
   const [open, setOpen] = useState(false)
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
   const pinned = useRef(false)
+  const byKeyboard = useRef(false)
   const timer = useRef<number | undefined>(undefined)
   const trigger = useRef<HTMLButtonElement>(null)
   const card = useRef<HTMLSpanElement>(null)
   const cardId = useId()
 
   const close = () => {
+    // Dismissing a card that has focus returns focus to the word, so a keyboard reader keeps their place.
+    if (card.current?.contains(document.activeElement)) trigger.current?.focus({ preventScroll: true })
     window.clearTimeout(timer.current)
     pinned.current = false
     setOpen(false)
@@ -47,6 +50,13 @@ export function Term({ id, children }: { id: string; children?: React.ReactNode 
     const c = card.current.getBoundingClientRect()
     setPos(placePopover(t, { width: window.innerWidth, height: window.innerHeight }, { width: c.width, height: c.height }))
   }, [open])
+
+  // Opened from the keyboard, move focus into the card (its links) once it is placed. Hover and tap leave focus alone.
+  useEffect(() => {
+    if (!open || !pos || !byKeyboard.current) return
+    byKeyboard.current = false
+    card.current?.querySelector<HTMLElement>('a')?.focus({ preventScroll: true })
+  }, [open, pos])
 
   useEffect(() => {
     if (!open) return
@@ -82,9 +92,10 @@ export function Term({ id, children }: { id: string; children?: React.ReactNode 
         aria-controls={open ? cardId : undefined}
         onPointerEnter={hoverIn}
         onPointerLeave={hoverOut}
-        onClick={() => {
+        onClick={(ev) => {
           if (open && pinned.current) close()
           else {
+            byKeyboard.current = ev.detail === 0 // Enter or Space, not a mouse or touch tap
             pinned.current = true
             setOpen(true)
           }

@@ -69,6 +69,12 @@ describe('partFor', () => {
     expect(await partFor('media', store, '2026-12-03', 'NKE', live)).toEqual({ articles: ['then'], snapshotAt: '2026-12-04T01:00:00.000Z' })
   })
 
+  it('says when that part was captured, not when the night was last saved', async () => {
+    const store = memoryStore({ '2026-12-03|NKE': { savedAt: '2026-12-04T02:00:00.000Z', media: { articles: ['then'] }, extras: { alerts: null }, mediaAt: '2026-12-04T01:00:00.000Z', extrasAt: '2026-12-04T02:00:00.000Z' } })
+    expect((await partFor('media', store, '2026-12-03', 'NKE', live)).snapshotAt).toBe('2026-12-04T01:00:00.000Z')
+    expect((await partFor('extras', store, '2026-12-03', 'NKE', live)).snapshotAt).toBe('2026-12-04T02:00:00.000Z')
+  })
+
   it('falls back to live when that night has no saved copy of that part', async () => {
     const store = memoryStore()
     await store.save('2026-12-03', 'NKE', { extras: { alerts: null } })

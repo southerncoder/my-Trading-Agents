@@ -26,3 +26,10 @@ export const oddsMarketSchema = z.object({
   id: z.string().nullish(),
   token: z.string().nullish(),
 })
+
+export const oddsSchema = z.object({
+  fetchedAt: z.string(),
+  snapshotAt: z.string().nullish(),
+  topics: z.array(z.object({ id: z.string(), title: z.string(), blurb: z.string(), markets: z.array(oddsMarketSchema), error: z.string().nullish() })),
+})
+export type Odds = z.infer<typeof oddsSchema>

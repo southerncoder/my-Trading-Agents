@@ -66,17 +66,22 @@ try {
   }
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, tickers.length) }, worker))
   // Crowd odds as they stood tonight go to Postgres (portfolio service), one row per market per night.
-  let oddsTopics: { markets: Bet[] }[] = []
+  let oddsTopics: { id?: string; error?: string | null; markets: Bet[] }[] = []
   try {
     const r = await fetch(`${api}/api/nightly/odds`, { signal: AbortSignal.timeout(120_000) })
     if (!r.ok) throw new Error(`odds answered ${r.status}`)
-    const odds = ((await r.json()) as { data?: { fetchedAt: string; topics: unknown[] } }).data
+    const odds = ((await r.json()) as { data?: { fetchedAt: string; topics: { id?: string; error?: string | null; markets: Bet[] }[] } }).data
     if (odds) {
-      oddsTopics = odds.topics as { markets: Bet[] }[]
+      // The odds route answers 200 even when Polymarket is down, with the failure inside each topic. A failed topic is
+      // not saved as if it were an empty night: it is left out and reported, and when every topic failed nothing is saved.
+      const bad = odds.topics.filter((t) => t.error)
+      for (const t of bad) failed.push(`odds topic ${t.id ?? '?'} (${t.error})`)
+      oddsTopics = odds.topics.filter((t) => !t.error)
+      if (oddsTopics.length === 0) throw new Error('every topic failed, so no odds were saved')
       const save = await fetch(`${portfolioApi}/odds/snapshot`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ night: date, fetchedAt: odds.fetchedAt, topics: odds.topics, companies }),
+        body: JSON.stringify({ night: date, fetchedAt: odds.fetchedAt, topics: oddsTopics, companies }),
         signal: AbortSignal.timeout(30_000),
       })
       if (!save.ok) throw new Error(`saving odds answered ${save.status}`)

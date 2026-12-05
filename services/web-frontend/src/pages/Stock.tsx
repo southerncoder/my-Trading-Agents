@@ -1,3 +1,4 @@
+import { historyThrough, snapshotNotice } from '../components/stock/snapshotView'
 import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { BarChart3, Building2, CandlestickChart, Crosshair, Gavel, Landmark, ListChecks, MessagesSquare } from 'lucide-react'
@@ -161,6 +162,13 @@ export function Stock() {
     company: short,
     items: [...(m?.articles ?? []), ...(m?.social?.docs ?? []).map((d) => ({ title: d.title, url: d.url, source: d.domain }))],
   }
+  // Each part is judged on its own: the extras on screen may still be the previous night's while this one loads.
+  const notice = snapshotNotice(
+    { ready: m !== undefined, at: m?.snapshotAt },
+    { ready: !xLoading && x !== undefined, at: x?.snapshotAt },
+    (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+  )
+  const frozen = !xLoading && !!x?.snapshotAt
   const industry = x?.profile ? [x.profile.sector, x.profile.industry].filter(Boolean).join(' · ') : x?.fundamentals?.industry
 
   return (
@@ -179,11 +187,7 @@ export function Stock() {
             <div className="text-base" style={muted}>
               {company ? `${company}${industry ? ` · ${industry}` : ''} · ` : ''}night of {data.date} · models: {point.profile}
             </div>
-            {(x?.snapshotAt ?? m?.snapshotAt) && (
-              <div className="text-sm" style={muted}>
-                News, social, short-volume and regulator data below are the copy saved on {new Date((x?.snapshotAt ?? m?.snapshotAt)!).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}, as that night stood, not today&apos;s.
-              </div>
-            )}
+            {notice && <div className="text-sm" style={muted}>{notice}</div>}
           </div>
           <div className="text-right">
             <div className="text-5xl font-bold">{fmtPrice(point.price)}</div>
@@ -211,7 +215,7 @@ export function Stock() {
         <Section id="price-heading" title="Price and the calls" icon={CandlestickChart} sub="Each marker is a night's call; click one to load that night.">
           <div className="rounded-2xl p-4 md:p-5" style={card}>
             {x && x.prices.length > 1 ? (
-              <PriceChart prices={x.prices} history={data.history} selected={data.date} onSelect={setDate} />
+              <PriceChart prices={x.prices} history={frozen ? historyThrough(data.history, data.date) : data.history} selected={data.date} onSelect={setDate} />
             ) : xLoading ? (
               <div className="h-72 animate-pulse rounded-xl" />
             ) : (

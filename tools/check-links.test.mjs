@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { findUnlinked } from './check-links.mjs'
+import { findUnlinked, payloadOf } from './check-links.mjs'
 
 test('a page where everything links is clean', () => {
   const extras = { alerts: { flags: [{ title: '8-K', url: 'https://www.sec.gov/x' }] }, properties: { form: '10-K', url: 'https://www.sec.gov/y' } }
@@ -22,4 +22,11 @@ test('names every flag, headline, story and post that has no usable link', () =>
 test('missing sections are fine, not failures', () => {
   assert.deepEqual(findUnlinked(null, undefined), [])
   assert.deepEqual(findUnlinked({ alerts: null }, { social: null, traders: null }), [])
+})
+test('an API failure is a failure, never a clean page with nothing to check', () => {
+  assert.throws(() => payloadOf(503, { success: false, error: 'Failed to load' }), /503/)
+  assert.throws(() => payloadOf(200, { success: false, error: 'Failed to load' }), /Failed to load/)
+  assert.throws(() => payloadOf(200, { success: true }), /no data/)
+  assert.throws(() => payloadOf(200, null), /no data/)
+  assert.deepEqual(payloadOf(200, { success: true, data: { articles: [] } }), { articles: [] })
 })

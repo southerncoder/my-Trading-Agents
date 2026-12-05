@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { oddsMarketSchema } from './oddsSchema'
+import { oddsMarketSchema, oddsSchema, type Odds } from './oddsSchema'
 
 const BASE = `${import.meta.env.VITE_API_URL || '/api'}/portfolio`
 const n = z.number()
@@ -300,6 +300,10 @@ const calibrationSchema = z.array(z.object({
 export async function fetchOddsCalibration(): Promise<z.infer<typeof calibrationSchema>> {
   return calibrationSchema.parse(await get('/odds/calibration'))
 }
-export async function fetchOddsCompanies(): Promise<{ night: string; companies: { ticker: string; markets: OddsMarketRow[] }[] }> {
-  return z.object({ night: z.string(), companies: z.array(z.object({ ticker: z.string(), markets: z.array(oddsMarketSchema) })) }).parse(await get('/odds/companies'))
+/** The odds as they stood on a saved night (Postgres), in the same shape as the live odds, with snapshotAt set. */
+export async function fetchOddsNight(date: string): Promise<Odds> {
+  return oddsSchema.parse(await get(`/odds?date=${encodeURIComponent(date)}`))
+}
+export async function fetchOddsCompanies(date?: string): Promise<{ night: string; companies: { ticker: string; markets: OddsMarketRow[] }[] }> {
+  return z.object({ night: z.string(), companies: z.array(z.object({ ticker: z.string(), markets: z.array(oddsMarketSchema) })) }).parse(await get(date ? `/odds/companies?date=${encodeURIComponent(date)}` : '/odds/companies'))
 }

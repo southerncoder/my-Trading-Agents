@@ -7,6 +7,9 @@ export interface Snapshot {
   savedAt: string
   media?: unknown
   extras?: unknown
+  /** When each part was captured; a retry can refresh one part without touching the other. Older copies lack them. */
+  mediaAt?: string
+  extrasAt?: string
 }
 
 export interface SnapshotStore {
@@ -61,7 +64,7 @@ export async function partFor<T extends object>(
   if (date) {
     const snap = await store.read(date, ticker)
     const saved = snap?.[part]
-    if (snap && saved && typeof saved === 'object') return { ...(saved as T), snapshotAt: snap.savedAt }
+    if (snap && saved && typeof saved === 'object') return { ...(saved as T), snapshotAt: (part === 'media' ? snap.mediaAt : snap.extrasAt) ?? snap.savedAt }
   }
   return live()
 }
