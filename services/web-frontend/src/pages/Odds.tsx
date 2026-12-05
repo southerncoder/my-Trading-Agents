@@ -207,7 +207,10 @@ export function Odds() {
     [companies, topic, hideThin, query],
   )
   const shownCount = shown.reduce((n, t) => n + t.markets.length, 0) + companiesShown.reduce((n, c) => n + c.markets.length, 0)
-  const totalCount = (summary?.total ?? 0) + companies.reduce((n, c) => n + c.markets.length, 0)
+  const scopeTitle = topic === 'all' ? null : (data?.topics.find((t) => t.id === topic)?.title ?? null)
+  const totalCount = topic === 'all'
+    ? (summary?.total ?? 0) + companies.reduce((n, c) => n + c.markets.length, 0)
+    : (data?.topics.find((t) => t.id === topic)?.markets.length ?? 0)
 
   return (
     <div className="app-page mx-auto max-w-4xl space-y-8 p-3 sm:p-4 md:p-8">
@@ -236,7 +239,7 @@ export function Odds() {
           <div className="flex flex-wrap items-center gap-3">
             <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search bets: fed, nvidia, bitcoin, tariff…" aria-label="Search bets"
               className="min-w-0 flex-1 basis-64 rounded px-3 py-2 text-sm" style={{ border: '1px solid var(--color-border, #e2e8f0)', background: 'transparent', color: 'inherit' }} />
-            <span className="text-xs" style={muted} aria-live="polite">{shownCount} of {totalCount} bets</span>
+            <span className="text-xs" style={muted} aria-live="polite">{shownCount} of {totalCount} bets{scopeTitle ? ' in ' + scopeTitle : ''}</span>
           </div>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-3" role="group" aria-label="Filter topics">
             {[{ id: 'all', title: 'All topics' }, ...data.topics].map((t) => (
@@ -266,7 +269,12 @@ export function Odds() {
               )}
             </section>
           ))}
-          {shownCount === 0 && query.trim() !== '' && <p className="text-sm" style={muted}>No bets match &quot;{query.trim()}&quot;.</p>}
+          {shownCount === 0 && query.trim() !== '' && (
+            <p className="text-sm" style={muted}>
+              No bets match &quot;{query.trim()}&quot;{scopeTitle ? ' in ' + scopeTitle : ''}.{' '}
+              {scopeTitle && <button type="button" className="underline underline-offset-2" onClick={() => setTopic('all')}>Search all topics</button>}
+            </p>
+          )}
           {companiesShown.length > 0 && (
             <section aria-labelledby="odds-companies" className="rounded-lg p-4 sm:p-6" style={card}>
               <SectionTitle id="odds-companies" title="Bets that name a company" sub="Questions on Polymarket that mention a company we cover, from the last nightly run." />
