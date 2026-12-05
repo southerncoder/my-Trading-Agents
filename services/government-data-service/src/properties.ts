@@ -40,18 +40,24 @@ export function latestAnnualReport(cik: string, recent: RecentFilingsLike | unde
 
 const ENTITIES: Record<string, string> = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“', mdash: '—', ndash: '–', bull: '•', hellip: '…' };
 
+/** Table cells are told apart by " | "; cells that hold nothing, or only a "$" or "%", are dropped. */
+function tidyLine(line: string): string {
+  const clean = (x: string) => x.replace(/[ \t\u00a0]+/g, ' ').trim();
+  return line.split('\u0001').map(clean).filter((cell) => cell && cell !== '$' && cell !== '%').join(' | ');
+}
+
 /** Readable text from filing HTML: paragraphs and table rows become lines, tags and inline XBRL are dropped. */
 export function htmlToText(html: string): string {
   return html
     .replace(/<(script|style|ix:header)[\s\S]*?<\/\1>/gi, ' ')
     .replace(/<\/(p|div|tr|li|h\d)>|<br\s*\/?>/gi, '\n')
-    .replace(/<\/t[dh]>/gi, ' \t ')
+    .replace(/<\/t[dh]>/gi, ' \u0001 ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
     .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16)))
     .replace(/&([a-z]+);/gi, (m, n) => ENTITIES[n.toLowerCase()] ?? m)
     .split('\n')
-    .map((l) => l.replace(/[ \t\u00a0]+/g, ' ').trim())
+    .map(tidyLine)
     .filter((l) => l && !/^\d{1,3}$/.test(l)) // page numbers
     .join('\n');
 }
@@ -76,15 +82,17 @@ function startAt(lines: string[], i: number): number {
  */
 export function extractProperties(text: string, max = 6000): { text: string; truncated: boolean } | null {
   const lines = text.split('\n');
+  // Headings are matched with table-cell separators flattened ("Item 2. | Properties"); the body keeps them.
+  const heads = lines.map((l) => l.replace(/ \| /g, ' '));
   let best: string[] = [];
   for (let i = 0; i < lines.length; i++) {
-    const h = startAt(lines, i);
+    const h = startAt(heads, i);
     if (h < 0) continue;
     const body: string[] = [];
     // The heading line may carry the first sentence after the title.
-    const rest = lines[h].replace(START, '').replace(PROPERTIES_ALONE, '').replace(/^[\s.:]+/, '');
+    const rest = heads[h].replace(START, '').replace(PROPERTIES_ALONE, '').replace(/^[\s.:]+/, '');
     if (rest) body.push(rest);
-    for (let j = h + 1; j < lines.length && !END.test(lines[j]) && startAt(lines, j) < 0; j++) body.push(lines[j]);
+    for (let j = h + 1; j < lines.length && !END.test(heads[j]) && startAt(heads, j) < 0; j++) body.push(lines[j]);
     if (body.join(' ').length > best.join(' ').length) best = body;
   }
   const out = best.join('\n').trim();

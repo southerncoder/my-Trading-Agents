@@ -22,11 +22,16 @@ Final trading decision: HOLD (Confidence: 0.62)
     $d.Confidence | Should Be 0.55
     $d.Json | Should BeNullOrEmpty
   }
-  It 'defaults to HOLD at 0.3 when nothing is readable' {
+  It 'marks an unreadable decision for review instead of passing it off as a real Wait' {
     $d = Read-PmDecision 'the model said nothing useful'
     $d.Decision | Should Be 'HOLD'
     $d.Confidence | Should Be 0.3
-    $d.Label | Should Be 'Wait'
+    $d.Label | Should Be 'Needs review'
+    $d.Unreadable | Should Be $true
+  }
+  It 'is not marked for review when the decision was read' {
+    (Read-PmDecision 'Final trading decision: HOLD (Confidence: 0.5)').Unreadable | Should Be $false
+    (Read-PmDecision 'Final trading decision: HOLD (Confidence: 0.5)').Label | Should Be 'Wait'
   }
 }
 

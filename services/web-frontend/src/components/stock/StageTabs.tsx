@@ -15,7 +15,7 @@ import {
   ThumbsUp,
 } from 'lucide-react'
 import { MarkdownView, SOURCE_COLOR } from './MarkdownView'
-import { DecisionCard } from './DecisionCard'
+import { DecisionCard, type Research } from './DecisionCard'
 import { extractDecision } from './decision'
 import { card, muted } from '../today/format'
 import { SOURCES, citations, marketFigures, sentimentScore } from './trail'
@@ -53,12 +53,21 @@ interface Context {
 }
 
 /** A write-up that carries a JSON decision shows it as a card, with any prose around it below. */
-function StageBody({ text, onCite }: { text: string; onCite: (s: string) => void }) {
+function StageBody({ text, onCite, onFinalCall, research }: { text: string; onCite: (s: string) => void; onFinalCall?: () => void; research?: Research }) {
   const found = extractDecision(text)
   if (!found) return <MarkdownView text={text} onCite={onCite} />
   return (
     <div className="space-y-4">
-      <DecisionCard d={found.decision} />
+      {onFinalCall ? (
+        <p style={muted}>
+          The decision card is on the{' '}
+          <button type="button" onClick={onFinalCall} className="font-semibold underline underline-offset-2" style={{ color: 'var(--color-primary, #2563eb)' }}>
+            Overview tab
+          </button>.
+        </p>
+      ) : (
+        <DecisionCard d={found.decision} research={research} />
+      )}
       {found.rest && <MarkdownView text={found.rest} onCite={onCite} />}
     </div>
   )
@@ -264,7 +273,11 @@ function EvidenceChart({ stages, onPick, active }: { stages: Record<string, stri
  * The opinion trail: the pipeline of voices as a clickable map, what each leaned on, and the selected
  * write-up with its figures, gauges and links to the original sources.
  */
-export function StageTabs({ stages, stance = {}, ctx }: { stages: Record<string, string>; stance?: Record<string, string>; ctx?: Context }) {
+export function StageTabs({ stages, stance = {}, ctx, onFinalCall }: { stages: Record<string, string>; stance?: Record<string, string>; ctx?: Context; onFinalCall?: () => void }) {
+  // The articles and posts already on the page, so each risk on the decision card can point at matching reading.
+  const research: Research | undefined = ctx
+    ? { company: ctx.company, items: [...(ctx.media?.articles ?? []), ...(ctx.media?.social?.docs ?? []).map((d) => ({ title: d.title, url: d.url, source: d.domain }))] }
+    : undefined
   const available = STAGES.filter((s) => stages[s.key])
   const [selected, setSelected] = useState<string | null>(null)
   const active = available.find((s) => s.key === selected) ?? available[available.length - 1]
@@ -354,7 +367,7 @@ export function StageTabs({ stages, stance = {}, ctx }: { stages: Record<string,
         </div>
         {active.key === 'market' && <MarketGauges text={stages.market} />}
         {active.key === 'social' && <SocialGauge text={stages.social} />}
-        <StageBody text={stages[active.key]} onCite={pick} />
+        <StageBody text={stages[active.key]} onCite={pick} onFinalCall={active.key === 'pm' ? onFinalCall : undefined} research={research} />
         {ctx && <SourceLinks stage={active.key} text={stages[active.key]} ctx={ctx} />}
       </div>
     </div>

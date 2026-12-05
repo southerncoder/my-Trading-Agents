@@ -148,3 +148,6 @@ data/requests/
 # Personal paper-trading ledger (decisions, history, runs, analysis): local data, backed up by tools/backup-ledger-runs.ps1
 data/ledger/
 logs/nightly/
+# Per-machine Claude Code settings
+.claude/settings.json
+.claude/settings.local.json

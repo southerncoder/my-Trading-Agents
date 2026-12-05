@@ -2,6 +2,7 @@ import { Router, type Response } from 'express'
 import { readFile } from 'fs/promises'
 import { join } from 'path'
 import { loadLedger } from '../services/ledger-reader.js'
+import { httpSnapshotStore, partFor } from '../services/snapshots.js'
 import { deriveRows, summarize, expectedNightDate } from '../services/nightly-derive.js'
 import { stockHistory, loadStages, pickReview, stockRow } from '../services/stock-detail.js'
 import { loadRunStatus } from '../services/run-status.js'
@@ -9,6 +10,8 @@ import { loadStockExtras } from '../services/stock-extras.js'
 import { loadAlertBadges } from '../services/alert-badges.js'
 import { loadStockMedia } from '../services/stock-media.js'
 import { loadBrands } from '../services/brands.js'
+import { loadCompanyOdds, loadOdds, type OddsMarket, type OddsResult } from '../services/odds.js'
+import { loadBook, loadOutcomes, loadPriceHistory, type Book, type PricePoint } from '../services/oddsExtras.js'
 import { loadSparks } from '../services/sparks.js'
 import { checkServices, nightStats, runMinutes } from '../services/platform.js'
 import { DEFAULT_RULES, loadBars, runBacktest, type BacktestCall, type BacktestRules } from '../services/backtest.js'
@@ -228,6 +231,8 @@ router.get('/stock/:ticker', async (req, res) => {
   }
 })
 
+const portfolioUrl = () => (process.env.PORTFOLIO_URL || 'http://portfolio-service:3008/api/portfolio').replace(/\/$/, '')
+const snapshotStore = () => httpSnapshotStore(portfolioUrl())
 const yahooUrl = () => (process.env.YAHOO_URL || 'http://yahoo-finance:3002').replace(/\/$/, '')
 
 async function fetchText(url: string): Promise<string> {
@@ -247,11 +252,14 @@ router.get('/stock/:ticker/extras', async (req, res) => {
     const history = stockHistory(ledger.byDate, ticker)
     if (history.length === 0) return fail(res, 404, `No history for ${ticker}`)
     const date = wanted ?? history[history.length - 1].date
-    const data = await loadStockExtras(
-      { yahooUrl: yahooUrl(), governmentDataUrl: governmentDataUrl(), fetchText, stagesFor: (d) => loadStages(logsPath(), d, ticker) },
-      ticker,
-      date,
-      history,
+    // A past night that was snapshotted shows what was known then; anything else is fetched now.
+    const data = await partFor('extras', snapshotStore(), wanted, ticker, () =>
+      loadStockExtras(
+        { yahooUrl: yahooUrl(), governmentDataUrl: governmentDataUrl(), fetchText, stagesFor: (d) => loadStages(logsPath(), d, ticker) },
+        ticker,
+        date,
+        history,
+      ),
     )
     return res.json({ success: true, data })
   } catch {
@@ -281,11 +289,14 @@ router.get('/alerts', async (req, res) => {
 router.get('/stock/:ticker/media', async (req, res) => {
   const { ticker } = req.params
   if (!TICKER_RE.test(ticker)) return fail(res, 400, 'Invalid ticker')
+  const wanted = typeof req.query.date === 'string' ? req.query.date : undefined
+  if (wanted !== undefined && !isRealDate(wanted)) return fail(res, 400, 'Date must be YYYY-MM-DD')
   try {
-    const data = await loadStockMedia(
+    const data = await partFor('media', snapshotStore(), wanted, ticker, () => loadStockMedia(
       {
         newsUrl: (process.env.NEWS_URL || 'http://news-aggregator:3004').replace(/\/$/, ''),
         socialUrl: (process.env.SOCIAL_URL || 'http://social-sentiment:3007').replace(/\/$/, ''),
+        finraUrl: (process.env.FINRA_URL || 'https://cdn.finra.org').replace(/\/$/, ''),
         // News providers are queried in parallel and can take a while on a cold cache.
         fetchText: async (url) => {
           const r = await fetch(url, { signal: AbortSignal.timeout(60_000) })
@@ -294,10 +305,91 @@ router.get('/stock/:ticker/media', async (req, res) => {
         },
       },
       ticker,
-    )
+    ))
     return res.json({ success: true, data })
   } catch {
     return fail(res, 500, 'Failed to load news and social data')
+  }
+})
+
+let oddsCache: { at: number; data: OddsResult } | null = null
+
+/** Polymarket crowd odds on macro topics, a reading of the world separate from stock prices. Cached three hours. Past nights live in Postgres (portfolio service, /odds). */
+router.get('/odds', async (_req, res) => {
+  try {
+    if (!oddsCache || Date.now() - oddsCache.at > 3 * 3600_000) {
+      oddsCache = { at: Date.now(), data: await loadOdds({ fetchText }) }
+    }
+    return res.json({ success: true, data: oddsCache.data })
+  } catch {
+    return fail(res, 500, 'Failed to load odds')
+  }
+})
+
+const companyOddsCache = new Map<string, { at: number; markets: OddsMarket[] }>()
+
+/** Polymarket questions that name this company. Often none: most companies have no market. Cached three hours. */
+router.get('/stock/:ticker/odds', async (req, res) => {
+  const ticker = req.params.ticker.toUpperCase()
+  if (!TICKER_RE.test(ticker)) return fail(res, 400, 'Bad ticker')
+  try {
+    const hit = companyOddsCache.get(ticker)
+    if (hit && Date.now() - hit.at < 3 * 3600_000) return res.json({ success: true, data: { markets: hit.markets } })
+    const name = (await loadBrands({ yahooUrl: yahooUrl(), fetchText }, [ticker]))[ticker]?.name
+    const markets = await loadCompanyOdds({ fetchText }, name ?? '', ticker)
+    companyOddsCache.set(ticker, { at: Date.now(), markets })
+    return res.json({ success: true, data: { markets } })
+  } catch {
+    return fail(res, 500, 'Failed to load odds')
+  }
+})
+
+const TOKEN_RE = /^\d{1,100}$/
+const priceCache = new Map<string, { at: number; points: PricePoint[] }>()
+const bookCache = new Map<string, { at: number; book: Book }>()
+
+/** Daily probability for one market's side (token from /odds), last month or so. Cached three hours. */
+router.get('/odds/prices', async (req, res) => {
+  const token = typeof req.query.token === 'string' ? req.query.token : ''
+  if (!TOKEN_RE.test(token)) return fail(res, 400, 'Bad token')
+  try {
+    const hit = priceCache.get(token)
+    if (hit && Date.now() - hit.at < 3 * 3600_000) return res.json({ success: true, data: hit.points })
+    const points = await loadPriceHistory({ fetchText }, token)
+    priceCache.set(token, { at: Date.now(), points })
+    return res.json({ success: true, data: points })
+  } catch {
+    return fail(res, 502, 'Could not load price history')
+  }
+})
+
+/** Order-book depth for one side of one market, read when someone asks. Cached a minute. */
+router.get('/odds/book', async (req, res) => {
+  const token = typeof req.query.token === 'string' ? req.query.token : ''
+  if (!TOKEN_RE.test(token)) return fail(res, 400, 'Bad token')
+  try {
+    const hit = bookCache.get(token)
+    if (hit && Date.now() - hit.at < 60_000) return res.json({ success: true, data: hit.book })
+    const book = await loadBook({ fetchText }, token)
+    bookCache.set(token, { at: Date.now(), book })
+    return res.json({ success: true, data: book })
+  } catch {
+    return fail(res, 502, 'Could not load the order book')
+  }
+})
+
+/** Which of these markets have settled, and did the side the crowd led with win? Body: { markets: [{ id, leading }] } (at most 300). */
+router.post('/odds/outcomes', async (req, res) => {
+  const list = (req.body as { markets?: unknown } | undefined)?.markets
+  if (!Array.isArray(list) || list.length > 300) return fail(res, 400, 'Send up to 300 markets')
+  const markets = list.flatMap((m: unknown) => {
+    const x = m as { id?: unknown; leading?: unknown }
+    return typeof x?.id === 'string' && typeof x?.leading === 'string' ? [{ id: x.id, leading: x.leading }] : []
+  })
+  try {
+    return res.json({ success: true, data: await loadOutcomes({ fetchText }, markets) })
+  } catch {
+    return fail(res, 502, 'Could not check settled markets')
   }
 })
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { loadStockMedia, pickArticles, pickSocial, titleFromUrl } from './stock-media.js'
+import { loadStockMedia, pickArticles, pickSocial, pickTraders, titleFromUrl } from './stock-media.js'
 
 describe('titleFromUrl', () => {
   it('turns the slug into words', () => {
@@ -79,11 +79,58 @@ describe('loadStockMedia', () => {
     const a = await loadStockMedia(deps, 'ZZZ', 1000)
     expect(a.articles).toHaveLength(1)
     await loadStockMedia(deps, 'ZZZ', 2000)
-    expect(calls).toBe(2)
+    expect(calls).toBe(3)
 
     const failing = { ...deps, fetchText: async () => Promise.reject(new Error('down')) }
     const b = await loadStockMedia(failing, 'YYY', 1000)
     expect(b.articlesError).toBeTruthy()
     await loadStockMedia(failing, 'YYY', 2000).catch(() => null)
+  })
+})
+
+describe('pickSocial stories', () => {
+  it('reads SentiSense story titles, newest first, with a link', () => {
+    const s = pickSocial({
+      data: {
+        stories: [
+          { id: 'a-story-12022026', cluster: { title: 'Older story' }, brokeAt: 1764640000, impactScore: 2.5 },
+          { id: 'b-story-12032026', cluster: { title: 'Newer story' }, brokeAt: 1764726400 },
+          { id: 'no-title', cluster: {} },
+        ],
+      },
+    })!
+    expect(s.stories.map((x) => x.title)).toEqual(['Newer story', 'Older story'])
+    expect(s.stories[1]).toMatchObject({ url: 'https://app.sentisense.ai/stories/a-story-12022026', impact: 2.5 })
+    expect(s.stories[0].published).toBe(new Date(1764726400 * 1000).toISOString())
+  })
+  it('is not empty when only stories came back', () => {
+    expect(pickSocial({ data: { stories: [{ id: 'x', cluster: { title: 'Only story' } }] } })).not.toBeNull()
+  })
+})
+
+describe('pickTraders', () => {
+  const msg = (id: number, body: string, basic?: string, user = 'trader1') => ({
+    id,
+    body,
+    created_at: '2026-12-03T23:19:56Z',
+    user: { username: user },
+    entities: { sentiment: basic ? { basic } : null },
+  })
+  it('keeps readable posts with a link to each, and counts the tagged mood across all of them', () => {
+    const t = pickTraders({
+      symbol: { watchlist_count: 698839 },
+      messages: [msg(1, '$NVDA I had said all day &amp; it&#39;s true', 'Bullish'), msg(2, '  ', 'Bearish'), msg(3, 'Cheap here', 'Bearish', 'bob'), msg(4, 'No tag')],
+    })!
+    expect(t.posts.map((p) => p.id)).toEqual([1, 3, 4])
+    expect(t.posts[0].body).toBe("$NVDA I had said all day & it's true")
+    expect(t.posts[1]).toMatchObject({ stance: 'Bearish', url: 'https://stocktwits.com/bob/message/3' })
+    expect(t.posts[2].stance).toBeUndefined()
+    expect(t).toMatchObject({ bullish: 1, bearish: 1, untagged: 1, watchers: 698839 })
+  })
+  it('shortens very long posts and is null when there are none', () => {
+    const t = pickTraders({ messages: [msg(1, 'word '.repeat(200), 'Bullish')] })!
+    expect(t.posts[0].body.length).toBeLessThanOrEqual(401)
+    expect(pickTraders({ messages: [] })).toBeNull()
+    expect(pickTraders({ errors: [{ message: 'rate limit' }] })).toBeNull()
   })
 })

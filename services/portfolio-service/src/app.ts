@@ -11,7 +11,7 @@ export interface AppDeps {
 export function createApp(deps: AppDeps): express.Express {
   const app = express()
   app.disable('x-powered-by')
-  app.use(express.json({ limit: '256kb' }))
+  app.use(express.json({ limit: '2mb' }))
   const api = Router()
   api.get('/health', async (_req, res) => {
     await deps.pool.query('SELECT 1')

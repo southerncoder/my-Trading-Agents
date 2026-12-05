@@ -435,7 +435,7 @@ export const GLOSSARY: Entry[] = [
     short: 'Executives and directors selling their own company’s shares.',
     long: 'Reported on SEC filings. It can mean they think the price is high, or just that they are diversifying or paying taxes, so it is a clue, not a verdict.',
     seeAlso: ['mspr'],
-    sources: [{ name: 'Investor.gov glossary', url: 'https://www.investor.gov/introduction-investing/investing-basics/glossary' }],
+    sources: [{ name: 'Investor.gov glossary', url: 'https://www.investor.gov/introduction-investing/investing-basics/glossary' }, { name: 'Cornell LII Wex: Insider trading', url: 'https://www.law.cornell.edu/wex/insider_trading' }],
   },
   {
     id: 'mspr',
@@ -459,7 +459,7 @@ export const GLOSSARY: Entry[] = [
     short: 'The US regulator and its free database of company filings.',
     long: 'The SEC enforces securities law. EDGAR holds every filing the app’s “filings” lists link to.',
     seeAlso: ['sec-filings'],
-    sources: [{ name: 'Investor.gov glossary', url: 'https://www.investor.gov/introduction-investing/investing-basics/glossary' }],
+    sources: [{ name: 'Investor.gov glossary', url: 'https://www.investor.gov/introduction-investing/investing-basics/glossary' }, { name: 'Cornell LII Wex: Securities and Exchange Commission', url: 'https://www.law.cornell.edu/wex/securities_and_exchange_commission_(sec)' }],
   },
   {
     id: 'doj',
@@ -475,7 +475,7 @@ export const GLOSSARY: Entry[] = [
     short: 'A legal order to hand over documents or testify.',
     long: 'Receiving one means an investigation is under way; it is not proof of wrongdoing.',
     seeAlso: ['doj'],
-    sources: [{ name: 'Investor.gov glossary', url: 'https://www.investor.gov/introduction-investing/investing-basics/glossary' }],
+    sources: [{ name: 'Investor.gov glossary', url: 'https://www.investor.gov/introduction-investing/investing-basics/glossary' }, { name: 'Cornell LII Wex: Subpoena', url: 'https://www.law.cornell.edu/wex/subpoena' }],
   },
   {
     id: 'dividend',
@@ -483,7 +483,7 @@ export const GLOSSARY: Entry[] = [
     short: 'Cash a company pays shareholders, and that cash as a share of the price.',
     long: 'A 0.64% yield means $0.64 a year per $100 invested. You must own the stock before the ex-dividend date to receive the next payment.',
     seeAlso: ['pe'],
-    sources: [{ name: 'Investor.gov glossary', url: 'https://www.investor.gov/introduction-investing/investing-basics/glossary' }],
+    sources: [{ name: 'Investor.gov glossary', url: 'https://www.investor.gov/introduction-investing/investing-basics/glossary' }, { name: 'Cornell LII Wex: Dividend', url: 'https://www.law.cornell.edu/wex/dividend' }],
   },
   {
     id: 'catalyst',

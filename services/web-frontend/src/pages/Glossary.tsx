@@ -15,7 +15,7 @@ export function Glossary() {
   const query = q.trim().toLowerCase()
   const shown = GLOSSARY.filter((e) => !query || `${e.term} ${e.short} ${e.long}`.toLowerCase().includes(query))
   return (
-    <div className="app-page mx-auto max-w-4xl space-y-6 p-3 sm:p-4 md:p-8">
+    <div className="app-page mx-auto w-full max-w-6xl space-y-6 p-3 sm:p-4 md:p-8">
       <PageHeader icon={BookMarked} title="Glossary" sub="The words this site uses, in plain English. Charts link here; hover a dotted word for its short meaning." />
       <label className="flex max-w-sm items-center gap-2 rounded border px-3 py-2" style={{ borderColor: 'var(--color-border, #e2e8f0)' }}>
         <Search className="h-4 w-4" style={muted} aria-hidden="true" />

@@ -45,6 +45,11 @@ export function seniorDeparture(text: string): string | undefined {
   return undefined;
 }
 
+/** The address of a filing's main document at the SEC, from the company number, accession number and file name. */
+export function filingUrl(cik: string, accession: string, doc: string): string {
+  return `https://www.sec.gov/Archives/edgar/data/${Number(cik)}/${accession.replace(/-/g, '')}/${doc.split('/').pop()}`;
+}
+
 /** 8-Ks with Item 5.02 filed inside the window, as `{filed, url}` for the filing's main document. */
 export function officerChangeUrls(cik: string, recent: RecentWithDocs | undefined, asOf: string, windowDays: number, max: number): Array<{ filed: string; url: string }> {
   if (!recent?.form || !recent.filingDate || !recent.accessionNumber || !recent.primaryDocument) return [];
@@ -56,7 +61,7 @@ export function officerChangeUrls(cik: string, recent: RecentWithDocs | undefine
     const acc = recent.accessionNumber[i];
     const codes = (recent.items?.[i] ?? '').split(',').map((x) => x.trim());
     if (recent.form[i] !== '8-K' || !codes.includes('5.02') || !filed || !doc || !acc || filed > asOf || filed < from) continue;
-    out.push({ filed, url: `https://www.sec.gov/Archives/edgar/data/${Number(cik)}/${acc.replace(/-/g, '')}/${doc.split('/').pop()}` });
+    out.push({ filed, url: filingUrl(cik, acc, doc) });
   }
   return out;
 }
@@ -64,6 +69,8 @@ export function officerChangeUrls(cik: string, recent: RecentWithDocs | undefine
 export interface OfficerExit {
   filed: string;
   role: string;
+  /** The 8-K that announced it. */
+  url?: string;
 }
 
 export const WHY_OFFICER_EXIT =

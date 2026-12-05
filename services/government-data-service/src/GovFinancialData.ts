@@ -253,19 +253,19 @@ export class GovFinancialData {
       }
       else if (r.value) findings.push(r.value as RegulatoryFinding);
     });
-    const eightKs = flaggedEightKs(sub?.filings?.recent, asOf, 90);
+    const eightKs = flaggedEightKs(sub?.filings?.recent, asOf, 90, cik);
     const officers: OfficerExit[] = [];
     for (const f of officerChangeUrls(cik, sub?.filings?.recent, asOf, 90, 4)) {
       try {
         const role = seniorDeparture(item502Text(await this.sec.getArchiveText(f.url)) ?? "");
-        if (role) officers.push({ filed: f.filed, role });
+        if (role) officers.push({ filed: f.filed, role, url: f.url });
       } catch (error) {
         notes.push("officer filings unavailable");
         logger.warn(`Officer-change filing unreadable for ${ticker}`, { error });
         break;
       }
     }
-    const flags = regulatoryFlags({ eightKs, officers, ...(insider ? { insider } : {}), findings });
+    const flags = regulatoryFlags({ eightKs, officers, cik, ...(insider ? { insider } : {}), findings });
     const text = regulatoryText(flags);
     const data: RegulatoryReport = {
       ticker, asOf, sic: sub?.sic, sources, flags, ...(insider ? { insider } : {}),

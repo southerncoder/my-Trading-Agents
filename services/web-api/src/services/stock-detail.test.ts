@@ -45,6 +45,13 @@ describe('loadStages', () => {
     expect((await loadStages(dir, '2026-11-20', 'AAA'))?.pm).toBe('text pm')
   })
 
+  it('drops the unreadable rule lines a run log can leave behind', async () => {
+    const rule = '\uFFFD'.repeat(80)
+    const dir = logs('2026-11-20', JSON.stringify({ AAA: { ...full, pm: `${rule}\nFinal call: Buy\n${rule}\nWhy \uFFFD\uFFFD it matters` } }))
+    const s = await loadStages(dir, '2026-11-20', 'AAA')
+    expect(s?.pm).toBe('Final call: Buy\nWhy  it matters')
+  })
+
   it('null for missing file, unparsable file, or missing ticker', async () => {
     expect(await loadStages(join(tmpdir(), 'no-such-dir-xyz'), '2026-11-20', 'AAA')).toBeNull()
     expect(await loadStages(logs('2026-11-20', '{not json'), '2026-11-20', 'AAA')).toBeNull()

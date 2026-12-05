@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { oddsMarketSchema, oddsSchema, type Odds } from './oddsSchema'
 
 const BASE = `${import.meta.env.VITE_API_URL || '/api'}/portfolio`
 const n = z.number()
@@ -273,3 +274,36 @@ export const surpriseMe = async () => requestSchema.parse(await post('/analysis-
 export const fetchResults = async () => resultsSchema.parse(await get('/sources/results'))
 export const fetchReviews = async () => z.array(reviewSchema).parse(await get('/reviews'))
 export const fetchReview = async (weekEnding: string) => reviewSchema.parse(await get(`/reviews/${weekEnding}`))
+
+const trendsSchema = z.array(z.object({
+  url: z.string(),
+  question: z.string(),
+  points: z.array(z.object({ night: z.string(), probability: z.number() })),
+}))
+
+/** Each market's probability on the nights the nightly run saved it (Postgres, via the portfolio service). */
+export async function fetchOddsTrends(days = 30): Promise<z.infer<typeof trendsSchema>> {
+  return trendsSchema.parse(await get(`/odds/trends?days=${days}`))
+}
+/** Polymarket bets that name a listed company, from the newest night saved. Empty when none have been saved yet. */
+type OddsMarketRow = z.infer<typeof oddsMarketSchema>
+const pricesSchema = z.array(z.object({ token: z.string(), points: z.array(z.object({ day: z.string(), p: z.number() })) }))
+/** A month of daily prices per market token (Polymarket price history, saved nightly), as a map by token. */
+export async function fetchOddsPrices(days = 30): Promise<Map<string, { day: string; p: number }[]>> {
+  const rows = pricesSchema.parse(await get(`/odds/prices?days=${days}`))
+  return new Map(rows.map((r) => [r.token, r.points]))
+}
+const calibrationSchema = z.array(z.object({
+  id: z.string(), question: z.string(), url: z.string(), leading: z.string(), probability: z.number(), won: z.boolean(), night: z.string(), ends: z.string().nullable(),
+}))
+/** Settled bets with the last odds we saved before they closed, and whether the side shown won. */
+export async function fetchOddsCalibration(): Promise<z.infer<typeof calibrationSchema>> {
+  return calibrationSchema.parse(await get('/odds/calibration'))
+}
+/** The odds as they stood on a saved night (Postgres), in the same shape as the live odds, with snapshotAt set. */
+export async function fetchOddsNight(date: string): Promise<Odds> {
+  return oddsSchema.parse(await get(`/odds?date=${encodeURIComponent(date)}`))
+}
+export async function fetchOddsCompanies(date?: string): Promise<{ night: string; companies: { ticker: string; markets: OddsMarketRow[] }[] }> {
+  return z.object({ night: z.string(), companies: z.array(z.object({ ticker: z.string(), markets: z.array(oddsMarketSchema) })) }).parse(await get(date ? `/odds/companies?date=${encodeURIComponent(date)}` : '/odds/companies'))
+}

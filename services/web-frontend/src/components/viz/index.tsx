@@ -236,6 +236,8 @@ export function useTableToggle() {
 /** Color for a call label: sell or exit red-orange, trim orange, buy now teal, buy-on-trigger blue, everything else hold amber. */
 export function callColor(label: string): string {
   const l = label.toLowerCase()
+  // A decision the nightly run could not read is not a real call; keep it visibly apart from Hold's amber.
+  if (l.includes('review')) return 'var(--paper-muted, #6B7280)'
   if (l.includes('sell') || l.includes('exit')) return 'var(--tone-bad, #D4501A)'
   if (l.includes('trim') || l.includes('reduce')) return 'var(--viz-2, #eb6834)'
   if (l.includes('buy') && (l.includes('trigger') || l.includes('if') || l.includes('wait'))) return 'var(--viz-1, #2a78d6)'

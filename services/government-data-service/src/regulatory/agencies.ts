@@ -15,6 +15,8 @@ export interface RegulatoryFinding {
   text: string;
   /** Plain-English reason a non-specialist should care, or why it is only context. */
   why: string;
+  /** The agency's own record of what was counted: the exact query behind the finding. */
+  url?: string;
 }
 
 const WHY_CLASS_I =
@@ -90,7 +92,7 @@ export async function fdaRecalls(
     `; latest ${latest}` +
     (top ? `; most common reason: ${top}` : '');
   return {
-    source, count: n, classI, latest, text,
+    source, count: n, classI, latest, text, url,
     flag: classI > 0,
     level: classI > 0 ? 'alert' : 'info',
     why: classI > 0 ? WHY_CLASS_I : WHY_RECALL_ROUTINE,
@@ -126,6 +128,7 @@ export async function cfpbComplaints(name: string, asOf: string, getJson: GetJso
   const surge = cfpbFlag(top.doc_count, prior);
   return {
     source: 'cfpb', company: top.key, current: top.doc_count, prior, text,
+    url: `${CFPB}?company=${encodeURIComponent(top.key)}&size=25&sort=created_date_desc&date_received_min=${from}&date_received_max=${asOf}`,
     flag: surge,
     level: surge ? 'watch' : 'info',
     why: surge ? WHY_CFPB_SURGE : WHY_CFPB_CALM,
@@ -181,7 +184,7 @@ export async function nhtsaRecalls(makes: string[], asOf: string, getJson: GetJs
       }
     }
   }
-  const campaigns = new Map<string, { date: string; park: boolean }>();
+  const campaigns = new Map<string, { id: string; date: string; park: boolean }>();
   let next = 0;
   const worker = async () => {
     for (let i = next++; i < jobs.length; i = next++) {
@@ -196,7 +199,7 @@ export async function nhtsaRecalls(makes: string[], asOf: string, getJson: GetJs
         if (!r.NHTSACampaignNumber || date < from || date > asOf) continue;
         const park = !!(r.parkIt || r.parkOutSide);
         const prev = campaigns.get(r.NHTSACampaignNumber);
-        campaigns.set(r.NHTSACampaignNumber, { date, park: park || !!prev?.park });
+        campaigns.set(r.NHTSACampaignNumber, { id: r.NHTSACampaignNumber, date, park: park || !!prev?.park });
       }
     }
   };
@@ -205,10 +208,13 @@ export async function nhtsaRecalls(makes: string[], asOf: string, getJson: GetJs
   const list = [...campaigns.values()];
   const parkIt = list.filter((c) => c.park).length;
   const latest = list.map((c) => c.date).sort().pop() ?? '';
+  // The one that most needs a look: a park-it campaign if there is one, otherwise the newest.
+  const lead = [...list].sort((a, b) => Number(b.park) - Number(a.park) || b.date.localeCompare(a.date))[0]!;
+  const url = `https://api.nhtsa.gov/recalls/campaignNumber?campaignNumber=${encodeURIComponent(lead.id)}`;
   const n = list.length;
   const text =
     `${n} vehicle recall${n === 1 ? '' : 's'} in the last 90 days (${makes.join(', ')})` +
     (parkIt ? `, ${parkIt} telling owners to stop driving or park outside` : '') +
     `; latest ${latest}`;
-  return { source: 'nhtsa', flag: parkIt > 0, level: parkIt > 0 ? 'alert' : 'info', text, why: parkIt > 0 ? WHY_NHTSA_PARK : WHY_NHTSA_ROUTINE, count: n, parkIt, latest };
+  return { source: 'nhtsa', flag: parkIt > 0, level: parkIt > 0 ? 'alert' : 'info', text, why: parkIt > 0 ? WHY_NHTSA_PARK : WHY_NHTSA_ROUTINE, count: n, parkIt, latest, url };
 }

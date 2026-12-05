@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { oddsSchema, type Odds } from './oddsSchema'
 import { alertsSchema } from '../components/alerts/alertModel'
 import { educationalReviewSchema } from './portfolio'
 
@@ -371,6 +372,8 @@ export const companyProfileSchema = z.object({
 export type CompanyProfile = z.infer<typeof companyProfileSchema>
 
 export const stockExtrasSchema = z.object({
+  /** Set when this night was snapshotted: when the copy shown was saved. */
+  snapshotAt: strOpt,
   profile: companyProfileSchema.nullish(),
   properties: z.object({ form: z.string(), filed: z.string(), url: z.string(), text: z.string(), truncated: z.boolean() }).nullish(),
   prices: z.array(z.object({ date: z.string(), close: z.number() })),
@@ -428,17 +431,34 @@ export const stockMediaSchema = z.object({
       docs: z.array(
         z.object({ url: z.string(), domain: z.string(), title: z.string(), kind: z.string(), published: strOpt, sentiment: numOpt, stance: strOpt }),
       ),
+      stories: z.array(z.object({ title: z.string(), url: z.string(), published: strOpt, impact: numOpt })).default([]),
     })
     .nullable(),
   socialError: strOpt,
+  traders: z
+    .object({
+      posts: z.array(
+        z.object({ id: z.number(), user: z.string(), body: z.string(), published: z.string(), stance: z.enum(['Bullish', 'Bearish']).nullish(), url: z.string() }),
+      ),
+      bullish: z.number(),
+      bearish: z.number(),
+      untagged: z.number(),
+      watchers: numOpt,
+    })
+    .nullish(),
+  tradersError: strOpt,
+  shortVolume: z.array(z.object({ date: z.string(), short: z.number(), total: z.number(), pct: z.number() })).nullish(),
   fetchedAt: z.string(),
+  /** Set when this is a saved copy of a past night: when it was saved. */
+  snapshotAt: strOpt,
 })
 
 export type StockMedia = z.infer<typeof stockMediaSchema>
 
 /** News articles and social sentiment with links (cached a few hours on the server). */
-export async function fetchStockMedia(ticker: string): Promise<StockMedia> {
-  return stockMediaSchema.parse(await getJson(`stock/${encodeURIComponent(ticker)}/media`))
+export async function fetchStockMedia(ticker: string, date?: string): Promise<StockMedia> {
+  const q = date ? `?date=${encodeURIComponent(date)}` : ''
+  return stockMediaSchema.parse(await getJson(`stock/${encodeURIComponent(ticker)}/media${q}`))
 }
 
 const historyRowSchema = z.object({
@@ -521,4 +541,23 @@ const priceCheckSchema = z.object({
 export type PriceCheck = z.infer<typeof priceCheckSchema>
 export async function fetchPriceCheck(): Promise<PriceCheck[]> {
   return z.object({ checks: z.array(priceCheckSchema) }).parse(await getJson('price-check')).checks
+}
+
+export { oddsSchema }
+export type { Odds }
+
+/** Polymarket crowd odds on macro topics (cached a few hours). */
+export async function fetchOdds(): Promise<Odds> {
+  return oddsSchema.parse(await getJson('odds'))
+}
+const bookSchema = z.object({ bestBid: z.number().nullable(), bestAsk: z.number().nullable(), bidDepth: z.number(), askDepth: z.number() })
+export type OddsBook = z.infer<typeof bookSchema>
+/** The live order book for one side of a bet: best prices and the dollars standing within 5 cents of them. */
+export async function fetchOddsBook(token: string): Promise<OddsBook> {
+  return bookSchema.parse(await getJson(`odds/book?token=${encodeURIComponent(token)}`))
+}
+/** Polymarket questions that name this company (usually none). */
+export async function fetchStockOdds(ticker: string): Promise<Odds['topics'][number]['markets']> {
+  const body = z.object({ markets: oddsSchema.shape.topics.element.shape.markets }).parse(await getJson(`stock/${encodeURIComponent(ticker)}/odds`))
+  return body.markets
 }

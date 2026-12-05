@@ -1,7 +1,9 @@
 // SentiSense client: end-of-day sentiment score + the news/social documents behind it.
 // Free tier: 30 req/min, 1000/month -> every symbol result is cached in memory.
+// One symbol costs 3 requests (score, documents, stories). The score is end-of-day data, so 12 hours keeps a
+// ticker to at most 2 fetches (6 requests) a day; at 30 minutes a single busy ticker could use the whole month.
 const BASE = process.env.SENTISENSE_BASE_URL || 'https://app.sentisense.ai';
-const TTL_MS = 30 * 60 * 1000;
+const TTL_MS = 12 * 60 * 60 * 1000;
 const cache = new Map();
 
 async function get(path, key) {
@@ -58,9 +60,11 @@ export class SentiSenseClient {
     const hit = cache.get(sym);
     if (hit && Date.now() - hit.at < TTL_MS) return hit.data;
 
-    const [score, docs] = await Promise.all([
+    const [score, docs, storyList] = await Promise.all([
       get(`/api/v2/metrics/entity/${sym}/metric/sentisense`, this.apiKey),
-      get(`/api/v1/documents/ticker/${sym}`, this.apiKey)
+      get(`/api/v1/documents/ticker/${sym}`, this.apiKey),
+      // Stories are a bonus (SentiSense's own titles over clustered coverage); the score and documents still serve without them.
+      get(`/api/v1/documents/stories/ticker/${sym}?limit=10`, this.apiKey).catch(() => null)
     ]);
 
     const documents = (docs?.documents ?? []).slice(0, 25).map(d => {
@@ -81,7 +85,9 @@ export class SentiSenseClient {
       fetchedAt: new Date().toISOString(),
       isPreview: !!(docs?.isPreview || score?.isPreview),
       score: summarizeSeries(score?.data ?? score),
-      documents
+      documents,
+      // Passed through as SentiSense sends them; the web API reads id, cluster.title, brokeAt and impactScore.
+      stories: (Array.isArray(storyList) ? storyList : storyList?.stories ?? storyList?.data ?? []).slice(0, 10)
     };
     cache.set(sym, { at: Date.now(), data });
     return data;

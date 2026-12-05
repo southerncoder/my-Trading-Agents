@@ -1,8 +1,10 @@
+import { historyThrough, snapshotNotice } from '../components/stock/snapshotView'
 import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { BarChart3, Building2, CandlestickChart, Crosshair, Gavel, Landmark, ListChecks, MessagesSquare } from 'lucide-react'
 import { fetchStock, fetchStockExtras, fetchStockMedia, type StockDetail, type StockExtras, type StockMedia } from '../services/nightly'
 import { SocialDesk } from '../components/stock/SocialDesk'
+import { CompanyOdds } from '../components/stock/CompanyOdds'
 import { shortName } from '../components/stock/research'
 import { HistoryTable } from '../components/stock/HistoryTable'
 import { StageTabs } from '../components/stock/StageTabs'
@@ -18,6 +20,17 @@ import { RegulatoryWatch } from '../components/stock/RegulatoryWatch'
 import { AlertsPanel } from '../components/alerts/AlertsPanel'
 import { BrandIcon } from '../components/BrandIcon'
 import { CompanyProfile } from '../components/stock/CompanyProfile'
+import { LayoutSwitch, StockPanel, StockTabBar } from '../components/stock/StockTabs'
+import { defaultLayout, readLayout, resolveLayout, tabFromParam, writeLayout, type StockLayout, type StockTab } from '../components/stock/stockLayout'
+import { useViewMode } from '../components/learn/viewModeContext'
+
+function layoutStore() {
+  try {
+    return window.localStorage
+  } catch {
+    return null
+  }
+}
 
 function Fig({ label, value, hint, hintColor }: { label: string; value: React.ReactNode; hint?: string; hintColor?: string }) {
   return (
@@ -45,12 +58,12 @@ function Section({ id, title, icon: Icon, sub, children }: { id: string; title: 
 
 type Result = { key: string; data?: StockDetail; error?: string }
 type Extras = { key: string; data?: StockExtras; error?: string }
-type Media = { ticker: string; data?: StockMedia; error?: string }
+type Media = { key: string; data?: StockMedia; error?: string }
 
 export function Stock() {
   const { ticker = '' } = useParams()
   // A link may open a given night (?date=YYYY-MM-DD), e.g. from the scorecard's best and worst calls.
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const [date, setDate] = useState<string | undefined>(() => {
     const d = params.get('date')
     return d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : undefined
@@ -59,6 +72,27 @@ export function Stock() {
   const [extras, setExtras] = useState<Extras | null>(null)
   const [media, setMedia] = useState<Media | null>(null)
   const key = `${ticker}|${date ?? ''}`
+
+  // Learning opens on tabs and Detailed on the full scroll; the reader's own pick (kept in the browser) wins.
+  const { mode } = useViewMode()
+  const [saved, setSaved] = useState<StockLayout | null>(() => readLayout(layoutStore()))
+  const layout = resolveLayout(mode, saved)
+  const scroll = layout === 'scroll'
+  const tab = tabFromParam(params.get('tab'))
+  const setTab = (t: StockTab) =>
+    setParams(
+      (p) => {
+        const n = new URLSearchParams(p)
+        n.set('tab', t)
+        return n
+      },
+      { replace: true },
+    )
+  const chooseLayout = (l: StockLayout) => {
+    const pick = l === defaultLayout(mode) ? null : l
+    writeLayout(layoutStore(), pick)
+    setSaved(pick)
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -73,16 +107,16 @@ export function Stock() {
     }
   }, [ticker, date, key])
 
-  // News and social links depend on the stock, not the night, so changing nights does not refetch them.
+  // News and social links are live, unless the night asked for was snapshotted: then it is that night's copy.
   useEffect(() => {
     let cancelled = false
-    fetchStockMedia(ticker)
-      .then((data) => !cancelled && setMedia({ ticker, data }))
-      .catch((e: unknown) => !cancelled && setMedia({ ticker, error: e instanceof Error ? e.message : 'Could not load news' }))
+    fetchStockMedia(ticker, date)
+      .then((data) => !cancelled && setMedia({ key, data }))
+      .catch((e: unknown) => !cancelled && setMedia({ key, error: e instanceof Error ? e.message : 'Could not load news' }))
     return () => {
       cancelled = true
     }
-  }, [ticker])
+  }, [ticker, date, key])
 
   const back = (
     <nav className="flex flex-wrap gap-x-4 text-base" aria-label="Related pages">
@@ -122,16 +156,23 @@ export function Stock() {
   const decision = data.stages?.pm ? extractDecision(data.stages.pm) : null
   const color = decisionColor(point.decision.toUpperCase())
   const company = x?.profile?.name ?? x?.fundamentals?.name
-  const m = media?.ticker === ticker ? media.data : undefined
+  const m = media?.key === key ? media.data : undefined
   const short = shortName(x?.profile?.name ?? x?.fundamentals?.name, data.ticker)
   const research = {
     company: short,
     items: [...(m?.articles ?? []), ...(m?.social?.docs ?? []).map((d) => ({ title: d.title, url: d.url, source: d.domain }))],
   }
+  // Each part is judged on its own: the extras on screen may still be the previous night's while this one loads.
+  const notice = snapshotNotice(
+    { ready: m !== undefined, at: m?.snapshotAt },
+    { ready: !xLoading && x !== undefined, at: x?.snapshotAt },
+    (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+  )
+  const frozen = !xLoading && !!x?.snapshotAt
   const industry = x?.profile ? [x.profile.sector, x.profile.industry].filter(Boolean).join(' · ') : x?.fundamentals?.industry
 
   return (
-    <div className="stock-page mx-auto max-w-6xl space-y-10 p-4 text-base md:p-8">
+    <div className="stock-page mx-auto w-full max-w-none space-y-10 p-4 text-base md:p-8">
       <header className="space-y-5">
         {back}
         <div className="flex flex-wrap items-end justify-between gap-4">
@@ -146,6 +187,7 @@ export function Stock() {
             <div className="text-base" style={muted}>
               {company ? `${company}${industry ? ` · ${industry}` : ''} · ` : ''}night of {data.date} · models: {point.profile}
             </div>
+            {notice && <div className="text-sm" style={muted}>{notice}</div>}
           </div>
           <div className="text-right">
             <div className="text-5xl font-bold">{fmtPrice(point.price)}</div>
@@ -164,74 +206,96 @@ export function Stock() {
         </div>
       </header>
 
-      <Section id="price-heading" title="Price and the calls" icon={CandlestickChart} sub="Each marker is a night's call; click one to load that night.">
-        <div className="rounded-2xl p-4 md:p-5" style={card}>
-          {x && x.prices.length > 1 ? (
-            <PriceChart prices={x.prices} history={data.history} selected={data.date} onSelect={setDate} />
-          ) : xLoading ? (
-            <div className="h-72 animate-pulse rounded-xl" />
-          ) : (
-            <p style={muted}>{x?.pricesError ?? extras?.error ?? 'No daily prices available.'}</p>
-          )}
+      <div className="space-y-3">
+        <LayoutSwitch layout={layout} onLayout={chooseLayout} />
+        {!scroll && <StockTabBar tab={tab} onTab={setTab} counts={{ notices: x?.alerts?.flags?.length }} />}
+      </div>
+
+      <StockPanel id="overview" scroll={scroll} show={scroll || tab === 'overview'}>
+        <Section id="price-heading" title="Price and the calls" icon={CandlestickChart} sub="Each marker is a night's call; click one to load that night.">
+          <div className="rounded-2xl p-4 md:p-5" style={card}>
+            {x && x.prices.length > 1 ? (
+              <PriceChart prices={x.prices} history={frozen ? historyThrough(data.history, data.date) : data.history} selected={data.date} onSelect={setDate} />
+            ) : xLoading ? (
+              <div className="h-72 animate-pulse rounded-xl" />
+            ) : (
+              <p style={muted}>{x?.pricesError ?? extras?.error ?? 'No daily prices available.'}</p>
+            )}
+          </div>
+        </Section>
+
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Section id="levels-heading" title="Where the price sits" icon={Crosshair} sub="The night's price against its trigger, walk-away and averages.">
+            <div className="rounded-2xl p-4 md:p-5" style={card}>
+              <LevelsBar point={point} />
+            </div>
+          </Section>
+          <Section id="timeline-heading" title="How sure, night by night" icon={BarChart3} sub="Column height is confidence; letter and color are the call.">
+            <div className="rounded-2xl p-4 md:p-5" style={card}>
+              <CallTimeline history={data.history} selected={data.date} onSelect={setDate} />
+            </div>
+          </Section>
         </div>
-      </Section>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Section id="levels-heading" title="Where the price sits" icon={Crosshair} sub="The night's price against its trigger, walk-away and averages.">
-          <div className="rounded-2xl p-4 md:p-5" style={card}>
-            <LevelsBar point={point} />
-          </div>
-        </Section>
-        <Section id="timeline-heading" title="How sure, night by night" icon={BarChart3} sub="Column height is confidence; letter and color are the call.">
-          <div className="rounded-2xl p-4 md:p-5" style={card}>
-            <CallTimeline history={data.history} selected={data.date} onSelect={setDate} />
-          </div>
-        </Section>
-      </div>
-
-      {x && (x.profile || x.fundamentals?.company || x.properties) && (
-        <Section id="company-heading" title="About the company" icon={Building2} sub="Who they are, where they are, who runs them and what they own.">
-          <CompanyProfile data={x} />
-        </Section>
-      )}
-
-      {decision && (
-        <Section id="call-heading" title="The final call" icon={ListChecks} sub="The portfolio manager's decision for this night.">
-          <div className="rounded-2xl p-5 md:p-6" style={card}>
-            <DecisionCard d={decision.decision} research={research} />
-          </div>
-        </Section>
-      )}
-
-      <SocialDesk media={m} loading={media?.ticker !== ticker} ticker={data.ticker} company={short} social={data.stages?.social} date={data.date} />
-
-      <ProfessorPanel review={data.review} history={data.history} date={data.date} label={point.label} />
-
-      <AlertsPanel alerts={x?.alerts} loading={xLoading} />
-
-      <div style={{ opacity: xLoading && x ? 0.6 : 1 }}>
-        <RegulatoryWatch data={x} date={data.date} loading={xLoading} />
-      </div>
-
-      {x?.fundamentals && (
-        <Section id="fin-heading" title="Company financials" icon={Landmark} sub="Quarterly results from the company's SEC filings.">
-          <div className="rounded-2xl p-4 md:p-5" style={card}>
-            <FinancialsChart f={x.fundamentals} />
-          </div>
-        </Section>
-      )}
-
-      <Section id="history-heading" title="How the call changed" icon={Gavel}>
-        <HistoryTable history={data.history} selected={data.date} onSelect={setDate} />
-      </Section>
-
-      <Section id="trail-heading" title="Opinion trail" icon={MessagesSquare} sub="Every analyst's write-up for this night, in the order they ran.">
-        {data.stages ? (
-          <StageTabs key={data.date} stages={data.stages} stance={data.stance} ctx={{ ticker: data.ticker, company: short, media: m, extras: x }} />
-        ) : (
-          <p style={muted}>The write-ups for this night aren&rsquo;t available.</p>
+        {decision && (
+          <Section id="call-heading" title="The final call" icon={ListChecks} sub="The portfolio manager's decision for this night.">
+            <div className="rounded-2xl p-5 md:p-6" style={card}>
+              <DecisionCard d={decision.decision} research={research} />
+            </div>
+          </Section>
         )}
-      </Section>
-    </div>
+      </StockPanel>
+
+      <StockPanel id="reasoning" scroll={scroll} show={scroll || tab === 'reasoning'}>
+        <ProfessorPanel review={data.review} history={data.history} date={data.date} label={point.label} />
+      </StockPanel>
+
+      <StockPanel id="notices" scroll={scroll} show={scroll || tab === 'notices'}>
+        <AlertsPanel alerts={x?.alerts} loading={xLoading} />
+        <div style={{ opacity: xLoading && x ? 0.6 : 1 }}>
+          <RegulatoryWatch data={x} date={data.date} loading={xLoading} company={short} />
+        </div>
+      </StockPanel>
+
+      <StockPanel id="street" scroll={scroll} show={scroll || tab === 'street'}>
+        <SocialDesk media={m} loading={media?.key !== key} ticker={data.ticker} company={short} social={data.stages?.social} date={data.date} />
+<CompanyOdds ticker={data.ticker} />
+      </StockPanel>
+
+      <StockPanel id="company" scroll={scroll} show={scroll || tab === 'company'}>
+        {x && (x.profile || x.fundamentals?.company || x.properties) ? (
+          <Section id="company-heading" title="About the company" icon={Building2} sub="Who they are, where they are, who runs them and what they own.">
+            <CompanyProfile data={x} />
+          </Section>
+        ) : (
+          !scroll && <p style={muted}>{xLoading ? 'Loading company details...' : 'No company details for this stock yet.'}</p>
+        )}
+      </StockPanel>
+
+      <StockPanel id="financials" scroll={scroll} show={scroll || tab === 'financials'}>
+        {x?.fundamentals ? (
+          <Section id="fin-heading" title="Company financials" icon={Landmark} sub="Quarterly results from the company's SEC filings.">
+            <div className="rounded-2xl p-4 md:p-5" style={card}>
+              <FinancialsChart f={x.fundamentals} />
+            </div>
+          </Section>
+        ) : (
+          !scroll && <p style={muted}>{xLoading ? 'Loading financials...' : 'No financial filings for this stock yet.'}</p>
+        )}
+      </StockPanel>
+
+      <StockPanel id="nights" scroll={scroll} show={scroll || tab === 'nights'}>
+        <Section id="history-heading" title="How the call changed" icon={Gavel}>
+          <HistoryTable history={data.history} selected={data.date} onSelect={setDate} />
+        </Section>
+
+        <Section id="trail-heading" title="Opinion trail" icon={MessagesSquare} sub="Every analyst's write-up for this night, in the order they ran.">
+          {data.stages ? (
+            <StageTabs key={data.date} stages={data.stages} stance={data.stance} onFinalCall={scroll ? undefined : () => setTab('overview')} ctx={{ ticker: data.ticker, company: short, media: m, extras: x }} />
+          ) : (
+            <p style={muted}>The write-ups for this night aren&rsquo;t available.</p>
+          )}
+        </Section>
+      </StockPanel>    </div>
   )
 }

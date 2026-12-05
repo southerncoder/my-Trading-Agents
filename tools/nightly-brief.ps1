@@ -109,7 +109,7 @@ foreach ($t in $Tickers) {
   # Not $prof: that holds the model profile, which the ledger key and fields below depend on.
   $review = Read-ProfessorReview $text
   $json = $pmd.Json; $d = $pmd.Decision; $c = $pmd.Confidence; $a = $pmd.Action
-  $o['decision'] = $d; $o['confidence'] = $c; $o['action_now'] = $a; $o['label'] = CallLabel $d $a
+  $o['decision'] = $d; $o['confidence'] = $c; $o['action_now'] = $a; $o['label'] = $pmd.Label   # not CallLabel: an unreadable decision must stay 'Needs review', not become a Wait
   $o['why'] = Cut $json.rationale 140
   $o['top_risk'] = Cut (@($json.key_risks)[0]) 90
   $o['change_my_mind'] = Cut $json.what_would_change_my_mind 120

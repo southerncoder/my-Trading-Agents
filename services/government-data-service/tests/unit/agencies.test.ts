@@ -158,3 +158,31 @@ describe('nhtsaRecalls', () => {
     await expect(nhtsaRecalls(['ford'], '2026-11-30', feed({}, Array.from({ length: 30 }, (_, i) => `M${i}`)), 20)).rejects.toThrow(/budget/i);
   });
 });
+
+describe('findings point at the records behind them', () => {
+  it('FDA: the exact query that produced the count', async () => {
+    const r = await fdaRecalls('fda-drug', 'pfizer', '2026-11-30', async () => ({ results: [recall('D-1', 'Class II', '20261028')] }));
+    expect(r?.url).toContain('https://api.fda.gov/drug/enforcement.json?search=');
+    expect(decodeURIComponent(r!.url!)).toContain('recalling_firm:"pfizer"');
+    expect(r?.url).toContain('20261130');
+  });
+
+  it('CFPB: the complaints for the matched company and the 90 days counted', async () => {
+    const page = (n: number) => ({ hits: { total: { value: n } }, aggregations: { company: { company: { buckets: [{ key: 'JPMORGAN CHASE & CO.', doc_count: n }] } }, issue: { issue: { buckets: [] } } } });
+    const answers = [page(300), page(100)];
+    const r = await cfpbComplaints('jpmorgan chase', '2026-11-30', async () => answers.shift());
+    expect(r?.url).toContain('https://www.consumerfinance.gov/data-research/consumer-complaints/search/api/v1/?');
+    expect(decodeURIComponent(r!.url!)).toContain('company=JPMORGAN CHASE & CO.');
+    expect(r?.url).toContain('date_received_min=2026-09-01');
+    expect(r?.url).toContain('date_received_max=2026-11-30');
+  });
+
+  it('NHTSA: the campaign that most needs attention (a park-it one first, else the newest)', async () => {
+    const rec = (id: string, received: string, park = false) => ({ NHTSACampaignNumber: id, ReportReceivedDate: received, parkIt: false, parkOutSide: park });
+    const feed = (recalls: unknown[]) => async (url: string) => (url.includes('/products/vehicle/models') ? { results: [{ model: 'MODEL 3' }] } : { results: recalls });
+    const parked = await nhtsaRecalls(['tesla'], '2026-11-30', feed([rec('26V300000', '20/11/2026'), rec('26V100000', '01/10/2026', true)]));
+    expect(parked?.url).toBe('https://api.nhtsa.gov/recalls/campaignNumber?campaignNumber=26V100000');
+    const plain = await nhtsaRecalls(['tesla'], '2026-11-30', feed([rec('26V300000', '20/11/2026'), rec('26V200000', '01/10/2026')]));
+    expect(plain?.url).toBe('https://api.nhtsa.gov/recalls/campaignNumber?campaignNumber=26V300000');
+  });
+});

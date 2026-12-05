@@ -111,6 +111,19 @@ async function readPipeline(file: string): Promise<Pipeline | null> {
 }
 
 /** The ticker's stage write-ups for one night, or null when the night's file or ticker is unavailable. */
+/**
+ * A run log written through the wrong text encoding turns the banner rules (a long line of box-drawing
+ * characters) into runs of U+FFFD. They carry no meaning and overflow the page, so they go.
+ */
+export function cleanStageText(text: string): string {
+  return text
+    .split('\n')
+    .filter((l) => !/^\s*\uFFFD+\s*$/.test(l))
+    .join('\n')
+    .replace(/\uFFFD+/g, '')
+    .trim()
+}
+
 export async function loadStages(logsDir: string, date: string, ticker: string): Promise<Record<string, string> | null> {
   const pipeline = await readPipeline(join(logsDir, date, 'pipeline.json'))
   const entry = pipeline?.[ticker]
@@ -118,7 +131,7 @@ export async function loadStages(logsDir: string, date: string, ticker: string):
   const stages: Record<string, string> = {}
   for (const k of STAGE_KEYS) {
     const v = entry[k]
-    if (typeof v === 'string') stages[k] = v
+    if (typeof v === 'string') stages[k] = cleanStageText(v)
   }
   return stages
 }

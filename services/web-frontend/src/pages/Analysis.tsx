@@ -160,7 +160,7 @@ export function Analysis() {
   }
 
   return (
-    <div className="app-page mx-auto max-w-6xl space-y-8 p-3 sm:p-4 md:p-8">
+    <div className="app-page mx-auto w-full max-w-none space-y-8 p-3 sm:p-4 md:p-8">
       <PageHeader icon={TrendingUp} title="Analysis" sub="Ask for a full analysis of any stock now, instead of waiting for tonight's run: the same analysts, debate, trader, risk team and final call. The result also appears on the Picks page." />
 
       <Card className="space-y-3">
