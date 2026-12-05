@@ -28,20 +28,9 @@ function Ring({ p, label }: { p: number; label: string }) {
   )
 }
 
-function Moves({ m, trend }: { m: Market; trend: ReturnType<typeof trendSummary> }) {
-  return (
-    <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs" style={muted}>
-      <span>Day <b style={{ color: moveColor(pointsMove(m.change1d)) }}>{fmtPoints(m.change1d)}</b></span>
-      <span>Week <b style={{ color: moveColor(pointsMove(m.change1w)) }}>{fmtPoints(m.change1w)}</b></span>
-      {m.change1m != null && <span>Month <b style={{ color: moveColor(pointsMove(m.change1m)) }}>{fmtPoints(m.change1m)}</b></span>}
-      {trend && <span>Since {trend.since} <b style={{ color: moveColor(pointsMove(trend.change)) }}>{fmtPoints(trend.change)}</b></span>}
-    </p>
-  )
-}
-
 function Facts({ m }: { m: Market }) {
   return (
-    <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs" style={muted}>
+    <p className="flex flex-wrap gap-x-5 gap-y-1 text-xs leading-5" style={muted}>
       <span>Traded {fmtMoney(m.volume)}</span>
       {m.volume24h != null && <span>Last 24h {fmtMoney(m.volume24h)}</span>}
       <span>Backing it {fmtMoney(m.liquidity)}</span>
@@ -54,25 +43,89 @@ function Facts({ m }: { m: Market }) {
   )
 }
 
-function Single({ m, points }: { m: Market; points?: TrendPoint[] }) {
+const pill = { border: '1px solid var(--color-border, #e2e8f0)' }
+
+function Chip({ label, change }: { label: string; change: number | null | undefined }) {
+  return (
+    <span className="rounded px-2 py-0.5 text-xs" style={pill}>
+      {label} <b style={{ color: moveColor(pointsMove(change)) }}>{fmtPoints(change)}</b>
+    </span>
+  )
+}
+
+function Row({ k, children }: { k: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3 text-xs">
+      <dt style={muted}>{k}</dt>
+      <dd className="flex min-w-0 flex-1 items-center justify-end gap-2 tabular-nums">{children}</dd>
+    </div>
+  )
+}
+
+/** One market as a small card: where it sits, how it moved, and how much money stands behind it. */
+function Single({ m, eyebrow, points }: { m: Market; eyebrow: string; points?: TrendPoint[] }) {
   const trend = trendSummary(points)
   const said = (m.leading !== 'Yes' ? m.leading + ' ' : '') + fmtOddsPct(m.probability)
+  const backing = Math.max(Math.min(m.liquidity / Math.max(m.volume, 1), 1), 0.02)
   return (
-    <li className="flex gap-3 py-3" style={divider}>
-      <Ring p={m.probability} label={m.question + ': ' + said} />
-      <div className="min-w-0 flex-1 space-y-1">
-        <a href={m.url} target="_blank" rel="noopener noreferrer" className="font-medium underline-offset-2 hover:underline">{m.question}</a>
-        {m.leading !== 'Yes' && <p className="text-xs" style={muted}>Crowd leans: {m.leading}</p>}
-        <Moves m={m} trend={trend} />
-        {trend && (
-          <div className="flex items-center gap-2 text-xs" style={muted}>
-            <Sparkline values={trend.values.map((v) => v * 100)} width={96} height={24} label={m.question + ': ' + fmtOddsPct(trend.values[0]) + ' on ' + trend.since + ', ' + fmtOddsPct(m.probability) + ' now'} />
-            <span>{trend.values.length} nights saved</span>
-          </div>
-        )}
-        <Facts m={m} />
+    <li className="flex flex-col gap-3 rounded-lg p-4" style={pill}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1.5">
+          <p className="text-[10px] uppercase tracking-wider" style={muted}>{eyebrow}</p>
+          <a href={m.url} target="_blank" rel="noopener noreferrer" className="font-semibold leading-snug underline underline-offset-2">{m.question}</a>
+          {m.leading !== 'Yes' && <p className="text-xs" style={muted}>Crowd leans: {m.leading}</p>}
+        </div>
+        <Ring p={m.probability} label={m.question + ': ' + said} />
       </div>
+      <div className="flex flex-wrap gap-1.5">
+        <Chip label="Day" change={m.change1d} />
+        <Chip label="Week" change={m.change1w} />
+        {m.thin && <span className="rounded px-2 py-0.5 text-xs" style={{ border: '1px solid currentColor' }} title="Few dollars behind it, so it is easy to move.">Thin</span>}
+      </div>
+      <dl className="space-y-2">
+        <Row k="Traded"><b>{fmtMoney(m.volume)}</b></Row>
+        <Row k="Backing it">
+          <span className="h-1.5 max-w-32 flex-1 overflow-hidden rounded-full" style={{ background: 'var(--color-border, #e2e8f0)' }} aria-hidden="true">
+            <span className="block h-full rounded-full" style={{ width: backing * 100 + '%', background: 'var(--viz-1, #2a78d6)' }} />
+          </span>
+          <b>{fmtMoney(m.liquidity)}</b>
+        </Row>
+        {m.ends && <Row k="Settles"><b>{m.ends}</b></Row>}
+      </dl>
+      <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs leading-5" style={muted}>
+        {m.change1m != null && <span>Month <b style={{ color: moveColor(pointsMove(m.change1m)) }}>{fmtPoints(m.change1m)}</b></span>}
+        {trend && <span>Since {trend.since.slice(5)} <b style={{ color: moveColor(pointsMove(trend.change)) }}>{fmtPoints(trend.change)}</b></span>}
+        {m.volume24h != null && <span>Last 24h {fmtMoney(m.volume24h)}</span>}
+        {m.spread != null && <span title="Gap between the best buy and sell price. Small means easy to trade.">Spread {(m.spread * 100).toFixed(1)}&cent;</span>}
+        {m.contested != null && <span title="How evenly the crowd is split, 0 to 100. High means a live argument.">Contested {Math.round(m.contested * 100)}</span>}
+        {m.source && <span>Settled by {m.source}</span>}
+        {trend && (
+          <span className="ml-auto flex items-center gap-2 px-1">
+            <Sparkline values={trend.values.map((v) => v * 100)} width={72} height={20} label={m.question + ': ' + fmtOddsPct(trend.values[0]) + ' on ' + trend.since + ', ' + fmtOddsPct(m.probability) + ' now'} />
+            {trend.values.length} nights
+          </span>
+        )}
+      </p>
     </li>
+  )
+}
+
+/** A topic's markets: stacked events full width, then the single markets as a grid of small cards. */
+function TopicBody({ eyebrow, markets, trends }: { eyebrow: string; markets: Market[]; trends: Map<string, TrendPoint[]> }) {
+  const groups = groupMarkets(markets)
+  const ladders = groups.filter((g) => g.kind === 'ladder')
+  const singles = groups.filter((g) => g.kind === 'single')
+  return (
+    <>
+      {ladders.length > 0 && (
+        <ul>{ladders.map((g) => <Ladder key={g.url} title={g.title} url={g.url} items={g.items} trends={trends} />)}</ul>
+      )}
+      {singles.length > 0 && (
+        <ul className="grid gap-4 pt-4 sm:grid-cols-2">
+          {singles.map((g) => <Single key={g.market.url + g.market.question} m={g.market} eyebrow={eyebrow} points={trends.get(trendKey(g.market.url, g.market.question))} />)}
+        </ul>
+      )}
+    </>
   )
 }
 
@@ -80,8 +133,8 @@ function Ladder({ title, url, items, trends }: { title: string; url: string; ite
   const total = items.reduce((a, m) => a + m.probability, 0) || 1
   const head = items[0]
   return (
-    <li className="space-y-2 py-3" style={divider}>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+    <li className="space-y-3 py-5" style={divider}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <a href={url} target="_blank" rel="noopener noreferrer" className="font-medium underline-offset-2 hover:underline">{title}</a>
         <span className="text-xs" style={muted}>
           {head.eventVolume != null && <>Event traded {fmtMoney(head.eventVolume)}</>}
@@ -91,16 +144,16 @@ function Ladder({ title, url, items, trends }: { title: string; url: string; ite
       <div className="flex h-3 w-full gap-0.5 overflow-hidden rounded-full" role="img" aria-label={title + ': ' + items.map((m) => (m.label || m.question) + ' ' + fmtOddsPct(m.probability)).join(', ')}>
         {items.map((m, i) => <div key={m.question} style={{ width: (m.probability / total) * 100 + '%', background: SEGMENTS[i % SEGMENTS.length] }} />)}
       </div>
-      <ul className="space-y-1">
+      <ul className="space-y-2.5">
         {items.map((m, i) => {
           const t = trendSummary(trends.get(trendKey(m.url, m.question)))
           return (
-            <li key={m.question} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            <li key={m.question} className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
               <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: SEGMENTS[i % SEGMENTS.length] }} aria-hidden="true" />
-              <span className="min-w-0 flex-1">{m.label || m.question}</span>
-              <b className="tabular-nums">{fmtOddsPct(m.probability)}</b>
-              <span className="text-xs" style={{ color: moveColor(pointsMove(m.change1d)) }}>{fmtPoints(m.change1d)} day</span>
-              {t && <Sparkline values={t.values.map((v) => v * 100)} width={64} height={18} label={(m.label || m.question) + ' over ' + t.values.length + ' nights'} />}
+              <span className="min-w-0 flex-1 basis-40 leading-snug">{m.label || m.question}</span>
+              <b className="w-12 text-right tabular-nums">{fmtOddsPct(m.probability)}</b>
+              <span className="w-24 whitespace-nowrap text-xs" style={{ color: moveColor(pointsMove(m.change1d)) }}>{fmtPoints(m.change1d)} day</span>
+              {t && <span className="shrink-0 px-1"><Sparkline values={t.values.map((v) => v * 100)} width={64} height={18} label={(m.label || m.question) + ' over ' + t.values.length + ' nights'} /></span>}
             </li>
           )
         })}
@@ -112,8 +165,8 @@ function Ladder({ title, url, items, trends }: { title: string; url: string; ite
 
 function Stat({ title, m, value }: { title: string; m: Market | null; value: string }) {
   return (
-    <div className="rounded-lg p-3" style={card}>
-      <p className="text-xs uppercase tracking-wide" style={muted}>{title}</p>
+    <div className="rounded-lg p-4" style={card}>
+      <p className="mb-1 text-xs uppercase tracking-wide" style={muted}>{title}</p>
       {m ? (
         <>
           <p className="line-clamp-2 text-sm font-medium" title={m.question}>{m.question}</p>
@@ -147,10 +200,10 @@ export function Odds() {
   const shown = useMemo(() => (data ? filterTopics(data.topics, { topic, hideThin }) : []), [data, topic, hideThin])
 
   return (
-    <div className="app-page mx-auto max-w-4xl space-y-6 p-3 sm:p-4 md:p-8">
+    <div className="app-page mx-auto max-w-4xl space-y-8 p-3 sm:p-4 md:p-8">
       <PageHeader icon={Percent} title="Odds" sub="What people betting real money on Polymarket think will happen, on the topics that move markets. A second way to read the world, apart from stock prices." />
       <Card>
-        <ol className="grid gap-3 text-sm sm:grid-cols-3" style={muted}>
+        <ol className="grid gap-4 p-1 text-sm leading-relaxed sm:grid-cols-3" style={muted}>
           <li><b style={{ color: 'inherit' }}>1. Read the ring.</b> 70 means the crowd puts about a 70% chance on it.</li>
           <li><b style={{ color: 'inherit' }}>2. Check the money.</b> &quot;Traded&quot; and &quot;backing it&quot; say how much to trust it. Thin markets are noise.</li>
           <li><b style={{ color: 'inherit' }}>3. Watch the moves.</b> A big change in a busy market is the news; the level alone is not.</li>
@@ -160,20 +213,20 @@ export function Odds() {
       {state.kind === 'error' && <p role="alert">{state.message}</p>}
       {data && summary && (
         <>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
             <Stat title="Most traded" m={summary.mostTraded} value={summary.mostTraded ? fmtMoney(summary.mostTraded.volume) : ''} />
             <Stat title="Closest to a toss-up" m={summary.tossUp} value={summary.tossUp ? fmtOddsPct(summary.tossUp.probability) : ''} />
             <Stat title="Settles next" m={summary.settlesNext} value={summary.settlesNext?.ends ?? ''} />
-            <div className="rounded-lg p-3" style={card}>
-              <p className="text-xs uppercase tracking-wide" style={muted}>Thin markets</p>
+            <div className="rounded-lg p-4" style={card}>
+              <p className="mb-1 text-xs uppercase tracking-wide" style={muted}>Thin markets</p>
               <p className="text-lg font-semibold tabular-nums">{summary.thinCount} of {summary.total}</p>
               <p className="text-xs" style={muted}>few dollars behind them</p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter topics">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-3" role="group" aria-label="Filter topics">
             {[{ id: 'all', title: 'All topics' }, ...data.topics].map((t) => (
               <button key={t.id} type="button" aria-pressed={topic === t.id} onClick={() => setTopic(t.id)}
-                className="rounded-full px-3 py-1 text-sm"
+                className="rounded-full px-4 py-1.5 text-sm"
                 style={{ border: '1px solid var(--color-border, #e2e8f0)', fontWeight: topic === t.id ? 700 : 400, background: topic === t.id ? 'var(--color-border, #e2e8f0)' : 'transparent' }}>
                 {t.title}
               </button>
@@ -187,31 +240,27 @@ export function Odds() {
             {new Date(data.fetchedAt).toLocaleString()}. Source: Polymarket (public, no account needed).
           </p>
           {shown.map((t) => (
-            <section key={t.id} aria-labelledby={'odds-' + t.id} className="rounded-lg" style={card}>
+            <section key={t.id} aria-labelledby={'odds-' + t.id} className="rounded-lg p-4 sm:p-6" style={card}>
               <SectionTitle id={'odds-' + t.id} title={t.title} sub={data.topics.find((x) => x.id === t.id)?.blurb} />
               {data.topics.find((x) => x.id === t.id)?.error ? (
                 <p className="pt-2 text-sm" style={muted}>Could not reach Polymarket for this topic ({data.topics.find((x) => x.id === t.id)?.error}).</p>
               ) : t.markets.length === 0 ? (
                 <p className="pt-2 text-sm" style={muted}>No open markets found.</p>
               ) : (
-                <ul className="pt-2">
-                  {groupMarkets(t.markets).map((g) => g.kind === 'ladder'
-                    ? <Ladder key={g.url} title={g.title} url={g.url} items={g.items} trends={trends} />
-                    : <Single key={g.market.url + g.market.question} m={g.market} points={trends.get(trendKey(g.market.url, g.market.question))} />)}
-                </ul>
+                <TopicBody eyebrow={t.title} markets={t.markets} trends={trends} />
               )}
             </section>
           ))}
           {topic === 'all' && companies.length > 0 && (
-            <section aria-labelledby="odds-companies" className="rounded-lg" style={card}>
+            <section aria-labelledby="odds-companies" className="rounded-lg p-4 sm:p-6" style={card}>
               <SectionTitle id="odds-companies" title="Bets that name a company" sub="Questions on Polymarket that mention a company we cover, from the last nightly run." />
               {companies.map((c) => {
                 const rows = hideThin ? c.markets.filter((m) => !m.thin) : c.markets
                 if (rows.length === 0) return null
                 return (
-                  <div key={c.ticker} className="pt-3">
+                  <div key={c.ticker} className="pt-5">
                     <Link to={'/stock/' + c.ticker} className="text-sm font-semibold underline-offset-2 hover:underline">{c.ticker}</Link>
-                    <ul>{rows.map((m) => <Single key={m.url + m.question} m={m} points={trends.get(trendKey(m.url, m.question))} />)}</ul>
+                    <ul className="grid gap-4 pt-3 sm:grid-cols-2">{rows.map((m) => <Single key={m.url + m.question} m={m} eyebrow={c.ticker} points={trends.get(trendKey(m.url, m.question))} />)}</ul>
                   </div>
                 )
               })}
