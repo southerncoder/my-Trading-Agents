@@ -9,6 +9,8 @@ import { Award, Building2, CalendarDays, CheckCircle2, Clock, Gauge, Layers, Lis
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { History } from './History'
 import { Backtesting } from './Backtesting'
+import { Results } from './Results'
+import { Reviews } from './Reviews'
 import { BestWorst, ConfidenceScatter, HorizonLines, NightColumns } from '../components/scorecard/charts'
 import { Card, HBars, PageHeader, SectionTitle, Segmented, StatTile } from '../components/viz'
 
@@ -139,13 +141,14 @@ export function Scorecard() {
   const [horizon, setHorizon] = useState(5)
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
-  const tab = params.get('tab') === 'calls' ? 'calls' : params.get('tab') === 'backtest' ? 'backtest' : 'scorecard'
+  const raw = params.get('tab')
+  const tab = raw === 'calls' || raw === 'backtest' || raw === 'sources' || raw === 'reviews' ? raw : 'scorecard'
   const tabs = (
     <Segmented
       label="View"
       value={tab}
       onChange={(v) => setParams(v === 'scorecard' ? {} : { tab: v })}
-      options={[{ value: 'scorecard', label: 'Scorecard' }, { value: 'calls', label: 'All calls' }, { value: 'backtest', label: 'Backtest' }]}
+      options={[{ value: 'scorecard', label: 'Scorecard' }, { value: 'sources', label: 'By source' }, { value: 'reviews', label: 'Weekly review' }, { value: 'calls', label: 'All calls' }, { value: 'backtest', label: 'Backtest' }]}
     />
   )
 
@@ -169,7 +172,7 @@ export function Scorecard() {
     return (
       <div className="app-page mx-auto max-w-[1700px] space-y-6 p-4 md:p-8">
         {tabs}
-        {tab === 'calls' ? <History embedded /> : <Backtesting embedded />}
+        {tab === 'calls' ? <History embedded /> : tab === 'backtest' ? <Backtesting embedded /> : tab === 'sources' ? <Results embedded /> : <Reviews week={params.get('week') ?? undefined} />}
       </div>
     )
   }

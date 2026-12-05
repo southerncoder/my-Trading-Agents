@@ -1,5 +1,7 @@
 # TradingAgents System Architecture
 
+> **Scope note:** this repository is for sourcing information and analysing it. It does not place, route or execute orders, and paper portfolios are bookkeeping only. Wording below about a "trading framework" or being "production-ready" is historical and refers to the analysis pipeline, not to trade execution.
+
 ## 🎯 Current Status: Production Ready with Advanced AI/ML Memory
 
 The TradingAgents system implements a sophisticated multi-agent architecture with advanced AI/ML memory capabilities, environment-driven configuration, and enterprise-grade performance optimizations.

@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate } from 'react-router-dom'
+import { Routes, Route, Navigate, useParams } from 'react-router-dom'
 import { ThemeProvider } from './contexts/ThemeContext'
 import { Layout } from './components/Layout'
 import { ViewModeProvider } from './components/learn/ViewModeProvider'
@@ -13,8 +13,12 @@ import { Portfolios } from './pages/Portfolios'
 import { Portfolio } from './pages/Portfolio'
 import { Glossary } from './pages/Glossary'
 import { PickDetail } from './pages/PickDetail'
-import { Results } from './pages/Results'
-import { Reviews } from './pages/Reviews'
+
+/** An old /reviews/<week> link opens that week inside the Scorecard's Weekly review tab. */
+function ReviewRedirect() {
+  const { week } = useParams()
+  return <Navigate to={`/scorecard?tab=reviews&week=${encodeURIComponent(week ?? '')}`} replace />
+}
 
 function App() {
   return (
@@ -37,9 +41,9 @@ function App() {
           <Route path="/picks/:id" element={<PickDetail />} />
           <Route path="/portfolios" element={<Portfolios />} />
           <Route path="/portfolios/:id" element={<Portfolio />} />
-          <Route path="/results" element={<Results />} />
-          <Route path="/reviews" element={<Reviews />} />
-          <Route path="/reviews/:week" element={<Reviews />} />
+          <Route path="/results" element={<Navigate to="/scorecard?tab=sources" replace />} />
+          <Route path="/reviews" element={<Navigate to="/scorecard?tab=reviews" replace />} />
+          <Route path="/reviews/:week" element={<ReviewRedirect />} />
           <Route path="/glossary" element={<Glossary />} />
         </Routes>
       </Layout>

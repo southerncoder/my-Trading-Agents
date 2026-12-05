@@ -1,3 +1,4 @@
+import { AttentionStrip } from '../components/platform/AttentionStrip'
 import { AskAnalysis } from '../components/portfolio/AskAnalysis'
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
@@ -161,6 +162,7 @@ export function Today() {
 
       <div style={{ opacity: loading ? 0.6 : 1 }}>
         <div className="space-y-6">
+          <AttentionStrip />
           <AskAnalysis collapsed />
           <SummaryStrip day={day} />
           <NightCharts day={day} />

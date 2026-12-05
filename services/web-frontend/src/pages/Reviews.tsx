@@ -1,20 +1,19 @@
-import { Link, useParams } from 'react-router-dom'
-import { BarChart3, BookOpen, PenLine } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { BarChart3, PenLine } from 'lucide-react'
 import { useLoad } from '../components/portfolio/ui'
 import { card, muted } from '../components/today/format'
-import { PageHeader, SectionTitle } from '../components/viz'
+import { SectionTitle } from '../components/viz'
 import { ReviewSections, WeekGlance, weekRange } from '../components/reviews/week'
 import { fetchReview, fetchReviews } from '../services/portfolio'
 
-export function Reviews() {
-  const { week } = useParams()
+export function Reviews({ week }: { week?: string } = {}) {
   const list = useLoad(fetchReviews, 'list')
   const current = week ?? list.data?.[0]?.week_ending
   const review = useLoad(() => (current ? fetchReview(current) : Promise.resolve(null)), current ?? 'none')
 
   return (
-    <div className="app-page mx-auto w-full max-w-none space-y-6 p-3 sm:p-4 md:p-8">
-      <PageHeader icon={BookOpen} title="Weekly review" sub="Written each Friday after the nightly run, from the week's numbers, to teach rather than to tip. Every result is compared with SPY." />
+    <div className="space-y-6">
+      <p className="text-sm" style={muted}>Written each Friday after the nightly run, from the week&apos;s numbers, to teach rather than to tip. Every result is compared with SPY.</p>
       {list.error && <p role="alert" style={{ color: 'var(--tone-bad, #D4501A)' }}>Could not load reviews: {list.error}</p>}
       {list.data?.length === 0 && <p className="text-sm" style={muted}>No reviews yet. The first one is written on Friday evening.</p>}
 
@@ -24,7 +23,7 @@ export function Reviews() {
             {list.data.map((r) => (
               <li key={r.week_ending}>
                 <Link
-                  to={`/reviews/${r.week_ending}`}
+                  to={`/scorecard?tab=reviews&week=${r.week_ending}`}
                   aria-current={r.week_ending === current ? 'page' : undefined}
                   className="clickable block rounded-xl px-4 py-2 text-base"
                   style={r.week_ending === current ? { ...card, fontWeight: 700, borderColor: 'var(--color-primary, #2563eb)' } : card}

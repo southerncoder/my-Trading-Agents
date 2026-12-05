@@ -1,5 +1,7 @@
 # Implementation Status and Future Roadmap
 
+> **Scope note:** this repository is for sourcing information and analysing it. It does not place, route or execute orders, and paper portfolios are bookkeeping only. Wording below about a "trading framework" or being "production-ready" is historical and refers to the analysis pipeline, not to trade execution.
+
 ## Current Implementation Status: ✅ PRODUCTION-READY
 
 All major backend features have been successfully implemented and deployed. The TradingAgents system is production-ready with 100% test coverage, zero vulnerabilities, and comprehensive monitoring. The web frontend has been implemented and is ready for final integration and deployment.
