@@ -5,6 +5,7 @@ import { loadLedger } from '../services/ledger-reader.js'
 import { httpSnapshotStore, partFor } from '../services/snapshots.js'
 import { deriveRows, summarize, expectedNightDate } from '../services/nightly-derive.js'
 import { stockHistory, loadStages, pickReview, stockRow } from '../services/stock-detail.js'
+import { loadOndemandStages, ondemandRows, withOndemand } from '../services/ondemand.js'
 import { loadRunStatus } from '../services/run-status.js'
 import { loadStockExtras } from '../services/stock-extras.js'
 import { loadAlertBadges } from '../services/alert-badges.js'
@@ -210,14 +211,16 @@ router.get('/stock/:ticker', async (req, res) => {
 
   try {
     const ledger = await loadLedger(ledgerPath())
-    const history = stockHistory(ledger.byDate, ticker)
+    // Ad-hoc analyses are not in the nightly ledger; fall back to their archive so a stock just analysed still opens.
+    const byDate = withOndemand(ledger.byDate, await ondemandRows(ledgerPath(), ticker))
+    const history = stockHistory(byDate, ticker)
     if (history.length === 0) return fail(res, 404, `No history for ${ticker}`)
 
     const date = wanted ?? history[history.length - 1].date
     if (!history.some((h) => h.date === date)) return fail(res, 404, `No data for ${ticker} on ${date}`)
 
-    const stages = await loadStages(logsPath(), date, ticker)
-    const row = stockRow(ledger.byDate, ticker, date)
+    const stages = (await loadStages(logsPath(), date, ticker)) ?? (await loadOndemandStages(ledgerPath(), date, ticker))
+    const row = stockRow(byDate, ticker, date)
     const review = pickReview(row?.educational_review)
     // Per-stage timing lean the nightly script recorded (market, rm, trader, pm: "now" or "wait").
     const rawStance = (row as { stance?: unknown } | undefined)?.stance
@@ -249,13 +252,13 @@ router.get('/stock/:ticker/extras', async (req, res) => {
   if (wanted !== undefined && !isRealDate(wanted)) return fail(res, 400, 'Date must be YYYY-MM-DD')
   try {
     const ledger = await loadLedger(ledgerPath())
-    const history = stockHistory(ledger.byDate, ticker)
+    const history = stockHistory(withOndemand(ledger.byDate, await ondemandRows(ledgerPath(), ticker)), ticker)
     if (history.length === 0) return fail(res, 404, `No history for ${ticker}`)
     const date = wanted ?? history[history.length - 1].date
     // A past night that was snapshotted shows what was known then; anything else is fetched now.
     const data = await partFor('extras', snapshotStore(), wanted, ticker, () =>
       loadStockExtras(
-        { yahooUrl: yahooUrl(), governmentDataUrl: governmentDataUrl(), fetchText, stagesFor: (d) => loadStages(logsPath(), d, ticker) },
+        { yahooUrl: yahooUrl(), governmentDataUrl: governmentDataUrl(), fetchText, stagesFor: async (d) => (await loadStages(logsPath(), d, ticker)) ?? (await loadOndemandStages(ledgerPath(), d, ticker)) },
         ticker,
         date,
         history,
