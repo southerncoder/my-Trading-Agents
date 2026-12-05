@@ -1,3 +1,4 @@
+import { AskAnalysis } from '../components/portfolio/AskAnalysis'
 import { Briefcase } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Card, HBars, SectionTitle } from '../components/viz'
@@ -67,6 +68,8 @@ export function Portfolios() {
           limits and tells you when to act. The shadow portfolio takes every pick by itself, so you can see whether your choices beat the system&apos;s.
         </p>
       </header>
+
+      <AskAnalysis collapsed />
 
       {error && <p role="alert" className="text-sm" style={{ color: 'var(--tone-bad, #D4501A)' }}>Could not load portfolios: {error}</p>}
       {!data && !error && <p role="status" className="text-sm" style={muted}>Loading...</p>}

@@ -1,3 +1,4 @@
+import { AskAnalysis } from '../components/portfolio/AskAnalysis'
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { fetchLatestNight, fetchNight, fetchNightDates, type NightlyDay } from '../services/nightly'
@@ -160,6 +161,7 @@ export function Today() {
 
       <div style={{ opacity: loading ? 0.6 : 1 }}>
         <div className="space-y-6">
+          <AskAnalysis collapsed />
           <SummaryStrip day={day} />
           <NightCharts day={day} />
           <BuyNowList rows={buyNow} />
