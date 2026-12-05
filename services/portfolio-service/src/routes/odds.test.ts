@@ -1,0 +1,73 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { createApp } from '../app.js'
+import type { Market } from '../market/yahoo.js'
+import { testDb } from '../test/db.js'
+import { serve } from '../test/http.js'
+import { buildRouters } from './index.js'
+
+const market: Market = { async bars() { return [] }, async quotes() { return [] }, async profile() { return { name: null, sector: null } } }
+
+const m = (question: string, probability: number, extra: Record<string, unknown> = {}) => ({
+  question, leading: 'Yes', probability, change1d: 0.01, change1w: null, volume: 1000, volume24h: null, liquidity: 500,
+  ends: '2026-12-09', url: 'https://polymarket.com/event/fed', thin: true, ...extra,
+})
+const night = (fetchedAt: string, p: number) => ({
+  fetchedAt,
+  topics: [
+    { id: 'fed', title: 'Interest rates', blurb: 'Fed.', markets: [m('Will the Fed hike?', p), m('Will the Fed hold?', 1 - p)] },
+    { id: 'oil', title: 'Oil', blurb: 'Energy.', markets: [], error: 'boom' },
+  ],
+})
+
+describe('odds in Postgres', () => {
+  let db: Awaited<ReturnType<typeof testDb>>
+  let api: Awaited<ReturnType<typeof serve>>
+  beforeAll(async () => {
+    db = await testDb()
+    api = await serve(createApp({ pool: db.pool, routers: buildRouters({ pool: db.pool, market, ledgerPath: 'none' }) }))
+  })
+  afterAll(async () => {
+    await api.close()
+    await db.drop()
+  })
+
+  it('stores a night and returns it in the shape the Odds page reads, empty topics and errors included', async () => {
+    const r = await api.post('/odds/snapshot', { night: '2026-12-03', ...night('2026-12-04T01:00:00.000Z', 0.9) })
+    expect(r.status).toBe(200)
+    const got = (await api.get('/odds?date=2026-12-03')).data as { fetchedAt: string; snapshotAt: string; topics: { id: string; markets: { question: string; probability: number; thin: boolean; ends: string | null }[]; error?: string }[] }
+    expect(got.fetchedAt).toBe('2026-12-04T01:00:00.000Z')
+    expect(got.snapshotAt).toBe('2026-12-04T01:00:00.000Z')
+    expect(got.topics.map((t) => t.id)).toEqual(['fed', 'oil'])
+    expect(got.topics[0].markets.map((x) => x.question)).toEqual(['Will the Fed hike?', 'Will the Fed hold?'])
+    expect(got.topics[0].markets[0]).toMatchObject({ probability: 0.9, thin: true, ends: '2026-12-09' })
+    expect(got.topics[1]).toMatchObject({ markets: [], error: 'boom' })
+  })
+
+  it('saving the same night again replaces it instead of piling up rows', async () => {
+    await api.post('/odds/snapshot', { night: '2026-12-03', ...night('2026-12-04T02:00:00.000Z', 0.8) })
+    const got = (await api.get('/odds?date=2026-12-03')).data as { fetchedAt: string; topics: { markets: { probability: number }[] }[] }
+    expect(got.fetchedAt).toBe('2026-12-04T02:00:00.000Z')
+    expect(got.topics[0].markets).toHaveLength(2)
+    expect(got.topics[0].markets[0].probability).toBe(0.8)
+    expect((await db.pool.query('SELECT count(*)::int AS n FROM odds_markets')).rows[0].n).toBe(2)
+  })
+
+  it('gives one market\'s probability night by night, oldest first', async () => {
+    await api.post('/odds/snapshot', { night: '2026-12-04', ...night('2026-12-05T01:00:00.000Z', 0.7) })
+    const q = encodeURIComponent('Will the Fed hike?')
+    const r = await api.get(`/odds/history?url=${encodeURIComponent('https://polymarket.com/event/fed')}&question=${q}`)
+    expect(r.data).toEqual([{ night: '2026-12-03', probability: 0.8 }, { night: '2026-12-04', probability: 0.7 }])
+  })
+
+  it('lists the nights it has, newest first, and says so plainly when a night is missing', async () => {
+    expect((await api.get('/odds/nights')).data).toEqual(['2026-12-04', '2026-12-03'])
+    const r = await api.get('/odds?date=2026-01-01')
+    expect(r.status).toBe(404)
+    expect(r.error).toMatch(/no odds/i)
+  })
+
+  it('refuses a night or a body it cannot read', async () => {
+    expect((await api.post('/odds/snapshot', { night: 'yesterday', ...night('2026-12-04T01:00:00.000Z', 0.5) })).status).toBe(400)
+    expect((await api.post('/odds/snapshot', { night: '2026-12-03', topics: 'nope' })).status).toBe(400)
+  })
+})

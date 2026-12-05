@@ -562,10 +562,9 @@ export const oddsSchema = z.object({
 })
 export type Odds = z.infer<typeof oddsSchema>
 
-/** Polymarket crowd odds on macro topics (cached a few hours; ?date= gives that night's saved copy). */
-export async function fetchOdds(date?: string): Promise<Odds> {
-  const q = date ? `?date=${encodeURIComponent(date)}` : ''
-  return oddsSchema.parse(await getJson(`odds${q}`))
+/** Polymarket crowd odds on macro topics (cached a few hours). */
+export async function fetchOdds(): Promise<Odds> {
+  return oddsSchema.parse(await getJson('odds'))
 }
 /** Polymarket questions that name this company (usually none). */
 export async function fetchStockOdds(ticker: string): Promise<Odds['topics'][number]['markets']> {

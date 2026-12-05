@@ -1,0 +1,104 @@
+import { Router } from 'express'
+import { z } from 'zod'
+import { dateSchema, type ServiceDeps } from './deps.js'
+import { h, ok, UserError } from './http.js'
+
+const num = z.number().finite()
+const marketSchema = z.object({
+  question: z.string().min(1),
+  leading: z.string().min(1),
+  probability: num,
+  change1d: num.nullable(),
+  change1w: num.nullable(),
+  volume: num,
+  volume24h: num.nullable(),
+  liquidity: num,
+  ends: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+  url: z.string().min(1),
+  thin: z.boolean(),
+})
+const snapshotSchema = z.object({
+  night: dateSchema,
+  fetchedAt: z.string().datetime(),
+  topics: z.array(z.object({
+    id: z.string().min(1),
+    title: z.string(),
+    blurb: z.string(),
+    markets: z.array(marketSchema),
+    error: z.string().nullish(),
+  })).max(50),
+})
+
+export function oddsRouter(deps: ServiceDeps): Router {
+  const { pool } = deps
+  const r = Router()
+
+  /** Called by the nightly run: saves tonight's odds, replacing the night if it is saved again. */
+  r.post('/odds/snapshot', h(async (req, res) => {
+    const s = snapshotSchema.parse(req.body)
+    const client = await pool.connect()
+    try {
+      await client.query('BEGIN')
+      await client.query('DELETE FROM odds_nights WHERE night = $1', [s.night])
+      const meta = s.topics.map((t) => ({ id: t.id, title: t.title, blurb: t.blurb, ...(t.error ? { error: t.error } : {}) }))
+      await client.query('INSERT INTO odds_nights (night, fetched_at, topics) VALUES ($1, $2, $3)', [s.night, s.fetchedAt, JSON.stringify(meta)])
+      let saved = 0
+      for (const t of s.topics) {
+        for (const [i, m] of t.markets.entries()) {
+          const done = await client.query(
+            `INSERT INTO odds_markets (night, topic, rank, question, leading_side, probability, change_1d, change_1w, volume, volume_24h, liquidity, ends, url, thin)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT DO NOTHING`,
+            [s.night, t.id, i, m.question, m.leading, m.probability, m.change1d, m.change1w, m.volume, m.volume24h, m.liquidity, m.ends, m.url, m.thin],
+          )
+          saved += done.rowCount ?? 0
+        }
+      }
+      await client.query('COMMIT')
+      ok(res, { night: s.night, markets: saved })
+    } catch (e) {
+      await client.query('ROLLBACK')
+      throw e
+    } finally {
+      client.release()
+    }
+  }))
+
+  r.get('/odds/nights', h(async (_req, res) => {
+    ok(res, (await pool.query<{ night: string }>(`SELECT to_char(night, 'YYYY-MM-DD') AS night FROM odds_nights ORDER BY night DESC LIMIT 400`)).rows.map((x) => x.night))
+  }))
+
+  /** One market's probability night by night, oldest first. */
+  r.get('/odds/history', h(async (req, res) => {
+    const { url, question } = z.object({ url: z.string().min(1), question: z.string().min(1) }).parse(req.query)
+    const rows = (await pool.query<{ night: string; probability: number }>(
+      `SELECT DISTINCT ON (night) to_char(night, 'YYYY-MM-DD') AS night, probability FROM odds_markets WHERE url = $1 AND question = $2 ORDER BY night LIMIT 400`,
+      [url, question],
+    )).rows
+    ok(res, rows)
+  }))
+
+  /** A saved night in the shape the live odds route returns, plus snapshotAt. */
+  r.get('/odds', h(async (req, res) => {
+    const date = dateSchema.parse(req.query.date)
+    const night = (await pool.query<{ fetched_at: Date; topics: { id: string; title: string; blurb: string; error?: string }[] }>(
+      'SELECT fetched_at, topics FROM odds_nights WHERE night = $1', [date])).rows[0]
+    if (!night) throw new UserError('No odds saved for that night', 404)
+    const markets = (await pool.query(
+      `SELECT topic, question, leading_side, probability, change_1d, change_1w, volume, volume_24h, liquidity, to_char(ends, 'YYYY-MM-DD') AS ends, url, thin
+       FROM odds_markets WHERE night = $1 ORDER BY topic, rank`, [date])).rows
+    const iso = night.fetched_at.toISOString()
+    ok(res, {
+      fetchedAt: iso,
+      snapshotAt: iso,
+      topics: night.topics.map((t) => ({
+        ...t,
+        markets: markets.filter((m) => m.topic === t.id).map((m) => ({
+          question: m.question, leading: m.leading_side, probability: m.probability, change1d: m.change_1d, change1w: m.change_1w,
+          volume: m.volume, volume24h: m.volume_24h, liquidity: m.liquidity, ends: m.ends, url: m.url, thin: m.thin,
+        })),
+      })),
+    })
+  }))
+
+  return r
+}
