@@ -156,8 +156,9 @@ export async function providerStatus(d: ProviderDeps): Promise<ProviderItem[]> {
       return { status: 0, body: { error: (e as Error).message } }
     }
   }
-  const [news, macro, sec, census, senti, quote] = await Promise.all([
+  const [news, newsStatus, macro, sec, census, senti, quote] = await Promise.all([
     safe(`${d.newsUrl}/api/financial-news/KO?lookBackDays=3&pageSize=5`),
+    safe(`${d.newsUrl}/api/providers/status`),
     safe(`${d.governmentDataUrl}/api/macro`),
     safe(`${d.governmentDataUrl}/api/company/KO/fundamentals`),
     safe(`${d.governmentDataUrl}/api/census/states/2022`),
@@ -171,7 +172,20 @@ export async function providerStatus(d: ProviderDeps): Promise<ProviderItem[]> {
   for (const u of list('used')) items.push({ group: 'News', name: String(o(u).name), ok: true, detail: `${o(u).articles} articles for KO` })
   for (const n of list('empty')) items.push({ group: 'News', name: String(n), ok: false, detail: 'answered with no articles' })
   for (const f of list('failed')) items.push({ group: 'News', name: String(o(f).name), ok: false, detail: String(o(f).error ?? 'failed') })
-  for (const s of list('skipped')) items.push({ group: 'News', name: String(s), ok: false, detail: 'skipped as unhealthy' })
+  // The service asks its providers one after another and stops once the page is full, so a provider is usually
+  // skipped because it was not needed ("enough"), which says nothing about its health. Only "unhealthy" is a fault.
+  const because = new Map(list('skippedBecause').map((x) => String(x).split(': ') as [string, string]))
+  const configured = o(o(newsStatus.body).providers)
+  for (const s of list('skipped')) {
+    const name = String(s)
+    if ((because.get(name) ?? 'unhealthy') === 'unhealthy') {
+      items.push({ group: 'News', name, ok: false, detail: 'skipped as unhealthy' })
+    } else if (o(configured[name]).healthy === false) {
+      items.push({ group: 'News', name, ok: false, detail: 'not asked tonight, and the service reports it not healthy (no key, or its breaker is open)' })
+    } else {
+      items.push({ group: 'News', name, ok: true, detail: 'not needed: the sources before it filled the page (saves its free quota)' })
+    }
+  }
   if (!items.some((i) => i.group === 'News')) items.push({ group: 'News', name: 'news service', ok: false, detail: news.status ? `answered ${news.status}` : 'not reachable' })
   items.push({ group: 'News', name: 'serp-api', ok: false, off: true, detail: 'switched off on purpose (charges per search)' })
 

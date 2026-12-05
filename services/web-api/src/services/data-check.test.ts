@@ -53,6 +53,40 @@ describe('providerStatus', () => {
   })
 })
 
+describe('providerStatus: providers that were not asked', () => {
+  const run = async (providers: unknown, status: unknown, statusCode = 200) =>
+    providerStatus({
+      newsUrl: 'n', governmentDataUrl: 'g', socialUrl: 's', yahooUrl: 'y',
+      getJson: async (u) => {
+        if (u === 'n/api/financial-news/KO?lookBackDays=3&pageSize=5') return { status: 200, body: { providers } }
+        if (u === 'n/api/providers/status') return { status: statusCode, body: { providers: status } }
+        return { status: 500, body: {} }
+      },
+    })
+  const news = { used: [{ name: 'google-news', articles: 4 }], empty: [], failed: [], skipped: ['tavily', 'newsapi'], skippedBecause: ['tavily: enough', 'newsapi: enough'] }
+
+  it('does not call a provider unhealthy just because earlier ones filled the page', async () => {
+    const items = await run(news, { tavily: { healthy: true }, newsapi: { healthy: true } })
+    const by = Object.fromEntries(items.map((i) => [i.name, i]))
+    expect(by.tavily).toMatchObject({ ok: true })
+    expect(by.tavily.detail).toMatch(/not needed/i)
+    expect(by.tavily.detail).not.toMatch(/unhealthy/i)
+  })
+  it('still flags a skipped provider that the service itself reports as not healthy', async () => {
+    const items = await run(news, { tavily: { healthy: true }, newsapi: { healthy: false } })
+    expect(items.find((i) => i.name === 'newsapi')).toMatchObject({ ok: false })
+  })
+  it('keeps "skipped as unhealthy" for a provider the service really skipped as unhealthy', async () => {
+    const items = await run({ ...news, skippedBecause: ['tavily: unhealthy', 'newsapi: enough'] }, {})
+    expect(items.find((i) => i.name === 'tavily')).toMatchObject({ ok: false, detail: 'skipped as unhealthy' })
+    expect(items.find((i) => i.name === 'newsapi')).toMatchObject({ ok: true })
+  })
+  it('still answers when the status endpoint does not', async () => {
+    const items = await run(news, null, 500)
+    expect(items.find((i) => i.name === 'tavily')).toMatchObject({ ok: true })
+  })
+})
+
 describe('vendorItems', () => {
   it('reports each metered vendor from the runs status file, never by calling it', () => {
     const items = vendorItems({
