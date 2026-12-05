@@ -13,6 +13,7 @@ type State = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 
 type Market = Odds['topics'][number]['markets'][number]
 
 const SEGMENTS = ['var(--viz-1, #2a78d6)', 'var(--viz-2, #e0702c)', 'var(--viz-3, #2f9e6e)', 'var(--viz-4, #8a5cd0)', 'var(--viz-5, #c9a227)', 'var(--viz-6, #d0457a)']
+const COMPANIES = 'companies' // chip id for the bets that name a company; not one of the macro topics
 const divider = { borderTop: '1px solid var(--color-border, #e2e8f0)' }
 
 function Ring({ p, label }: { p: number; label: string }) {
@@ -201,16 +202,15 @@ export function Odds() {
   const shown = useMemo(() => (data ? filterTopics(data.topics, { topic, hideThin, query }) : []), [data, topic, hideThin, query])
   // Company bets follow the same filters (they only appear under "All topics").
   const companiesShown = useMemo(
-    () => (topic !== 'all' ? [] : companies
+    () => (topic !== 'all' && topic !== COMPANIES ? [] : companies
       .map((c) => ({ ...c, markets: c.markets.filter((m) => (!hideThin || !m.thin) && matchesQuery(m, query, c.ticker)) }))
       .filter((c) => c.markets.length > 0)),
     [companies, topic, hideThin, query],
   )
   const shownCount = shown.reduce((n, t) => n + t.markets.length, 0) + companiesShown.reduce((n, c) => n + c.markets.length, 0)
-  const scopeTitle = topic === 'all' ? null : (data?.topics.find((t) => t.id === topic)?.title ?? null)
-  const totalCount = topic === 'all'
-    ? (summary?.total ?? 0) + companies.reduce((n, c) => n + c.markets.length, 0)
-    : (data?.topics.find((t) => t.id === topic)?.markets.length ?? 0)
+  const companyTotal = companies.reduce((n, c) => n + c.markets.length, 0)
+  const scopeTitle = topic === 'all' ? null : topic === COMPANIES ? 'Company-named' : (data?.topics.find((t) => t.id === topic)?.title ?? null)
+  const totalCount = topic === 'all' ? (summary?.total ?? 0) + companyTotal : topic === COMPANIES ? companyTotal : (data?.topics.find((t) => t.id === topic)?.markets.length ?? 0)
 
   return (
     <div className="app-page mx-auto max-w-4xl space-y-8 p-3 sm:p-4 md:p-8">
@@ -242,7 +242,7 @@ export function Odds() {
             <span className="text-xs" style={muted} aria-live="polite">{shownCount} of {totalCount} bets{scopeTitle ? ' in ' + scopeTitle : ''}</span>
           </div>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-3" role="group" aria-label="Filter topics">
-            {[{ id: 'all', title: 'All topics' }, ...data.topics].map((t) => (
+            {[{ id: 'all', title: 'All topics' }, ...data.topics, ...(companies.length > 0 ? [{ id: COMPANIES, title: 'Company-named' }] : [])].map((t) => (
               <button key={t.id} type="button" aria-pressed={topic === t.id} onClick={() => setTopic(t.id)}
                 className="rounded-full px-4 py-1.5 text-sm"
                 style={{ border: '1px solid var(--color-border, #e2e8f0)', fontWeight: topic === t.id ? 700 : 400, background: topic === t.id ? 'var(--color-border, #e2e8f0)' : 'transparent' }}>
