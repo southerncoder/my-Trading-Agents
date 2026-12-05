@@ -273,3 +273,14 @@ export const surpriseMe = async () => requestSchema.parse(await post('/analysis-
 export const fetchResults = async () => resultsSchema.parse(await get('/sources/results'))
 export const fetchReviews = async () => z.array(reviewSchema).parse(await get('/reviews'))
 export const fetchReview = async (weekEnding: string) => reviewSchema.parse(await get(`/reviews/${weekEnding}`))
+
+const trendsSchema = z.array(z.object({
+  url: z.string(),
+  question: z.string(),
+  points: z.array(z.object({ night: z.string(), probability: z.number() })),
+}))
+
+/** Each market's probability on the nights the nightly run saved it (Postgres, via the portfolio service). */
+export async function fetchOddsTrends(days = 30): Promise<z.infer<typeof trendsSchema>> {
+  return trendsSchema.parse(await get(`/odds/trends?days=${days}`))
+}

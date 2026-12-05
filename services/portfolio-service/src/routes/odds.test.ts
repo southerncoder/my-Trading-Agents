@@ -59,6 +59,16 @@ describe('odds in Postgres', () => {
     expect(r.data).toEqual([{ night: '2026-12-03', probability: 0.8 }, { night: '2026-12-04', probability: 0.7 }])
   })
 
+  it('gives every market\'s recent probabilities in one call, for the trend lines', async () => {
+    const r = await api.get('/odds/trends?days=30')
+    const rows = (r.data as { url: string; question: string; points: { night: string; probability: number }[] }[]).sort((a, b) => a.question.localeCompare(b.question))
+    expect(rows.map((x) => x.question)).toEqual(['Will the Fed hike?', 'Will the Fed hold?'])
+    expect(rows[0]).toEqual({ url: 'https://polymarket.com/event/fed', question: 'Will the Fed hike?', points: [{ night: '2026-12-03', probability: 0.8 }, { night: '2026-12-04', probability: 0.7 }] })
+    const oneDay = (await api.get('/odds/trends?days=1')).data as { points: unknown[] }[]
+    expect(oneDay.every((x) => x.points.length === 1)).toBe(true)
+    expect((await api.get('/odds/trends?days=0')).status).toBe(400)
+  })
+
   it('lists the nights it has, newest first, and says so plainly when a night is missing', async () => {
     expect((await api.get('/odds/nights')).data).toEqual(['2026-12-04', '2026-12-03'])
     const r = await api.get('/odds?date=2026-01-01')

@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react'
 import { Percent } from 'lucide-react'
 import { fetchOdds, type Odds } from '../services/nightly'
-import { fmtMoney, fmtOddsPct, fmtPoints } from '../components/odds/oddsModel'
+import { fetchOddsTrends } from '../services/portfolio'
+import { fmtMoney, fmtOddsPct, fmtPoints, pointsMove, trendIndex, trendKey, trendSummary, type TrendPoint } from '../components/odds/oddsModel'
 import { card, moveColor, muted } from '../components/today/format'
-import { Card, PageHeader, SectionTitle } from '../components/viz'
+import { Card, PageHeader, SectionTitle, Sparkline } from '../components/viz'
 
 type State = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready'; data: Odds }
 type Market = Odds['topics'][number]['markets'][number]
 
-function MarketRow({ m }: { m: Market }) {
+function MarketRow({ m, points }: { m: Market; points?: TrendPoint[] }) {
   const pct = Math.round(m.probability * 100)
+  const trend = trendSummary(points)
   return (
     <li className="space-y-1 py-3" style={{ borderTop: '1px solid var(--color-border, #e2e8f0)' }}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -22,11 +24,18 @@ function MarketRow({ m }: { m: Market }) {
       <div className="h-2 w-full overflow-hidden rounded-full" style={{ background: 'var(--color-border, #e2e8f0)' }} role="presentation">
         <div className="h-full rounded-full" style={{ width: `${pct}%`, background: 'var(--viz-1, #2a78d6)' }} />
       </div>
+      {trend && (
+        <div className="flex items-center gap-2 text-xs" style={muted}>
+          <Sparkline values={trend.values.map((v) => v * 100)} width={96} height={24} label={`${m.question}: ${fmtOddsPct(trend.values[0])} on ${trend.since}, ${fmtOddsPct(m.probability)} now`} />
+          <span>{trend.values.length} nights saved</span>
+        </div>
+      )}
       <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs" style={muted}>
-        <span>Day <b style={{ color: moveColor(m.change1d) }}>{fmtPoints(m.change1d)}</b></span>
-        <span>Week <b style={{ color: moveColor(m.change1w) }}>{fmtPoints(m.change1w)}</b></span>
+        <span>Day <b style={{ color: moveColor(pointsMove(m.change1d)) }}>{fmtPoints(m.change1d)}</b></span>
+        <span>Week <b style={{ color: moveColor(pointsMove(m.change1w)) }}>{fmtPoints(m.change1w)}</b></span>
         <span>Traded {fmtMoney(m.volume)}</span>
         <span>Backing it {fmtMoney(m.liquidity)}</span>
+        {trend && <span>Since {trend.since} <b style={{ color: moveColor(pointsMove(trend.change)) }}>{fmtPoints(trend.change)}</b></span>}
         {m.ends && <span>Settles {m.ends}</span>}
         {m.thin && <span className="rounded px-1" style={{ border: '1px solid currentColor' }}>Thin: few dollars behind it, easy to move</span>}
       </p>
@@ -36,11 +45,14 @@ function MarketRow({ m }: { m: Market }) {
 
 export function Odds() {
   const [state, setState] = useState<State>({ kind: 'loading' })
+  const [trends, setTrends] = useState<Map<string, TrendPoint[]>>(new Map())
   useEffect(() => {
     let live = true
     fetchOdds()
       .then((data) => live && setState({ kind: 'ready', data }))
       .catch((e: unknown) => live && setState({ kind: 'error', message: e instanceof Error ? e.message : 'Could not load odds' }))
+    // Trend lines are a bonus: when the portfolio service has no history yet the cards simply show none.
+    fetchOddsTrends().then((t) => live && setTrends(trendIndex(t))).catch(() => undefined)
     return () => { live = false }
   }, [])
 
@@ -69,7 +81,7 @@ export function Odds() {
               ) : t.markets.length === 0 ? (
                 <p className="pt-2 text-sm" style={muted}>No open markets found.</p>
               ) : (
-                <ul className="pt-2">{t.markets.map((m) => <MarketRow key={m.url + m.question} m={m} />)}</ul>
+                <ul className="pt-2">{t.markets.map((m) => <MarketRow key={m.url + m.question} m={m} points={trends.get(trendKey(m.url, m.question))} />)}</ul>
               )}
             </section>
           ))}

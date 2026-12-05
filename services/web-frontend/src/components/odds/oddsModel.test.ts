@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fmtMoney, fmtOddsPct, fmtPoints } from './oddsModel'
+import { fmtMoney, fmtOddsPct, fmtPoints, trendIndex, trendSummary, pointsMove } from './oddsModel'
 
 describe('odds formatting', () => {
   it('shows a probability as a whole percent, with the rare ends not rounded to certainty', () => {
@@ -19,5 +19,38 @@ describe('odds formatting', () => {
     expect(fmtMoney(18403484.6)).toBe('$18.4M')
     expect(fmtMoney(722510)).toBe('$723K')
     expect(fmtMoney(958)).toBe('$958')
+  })
+})
+describe('trends', () => {
+  const trends = [
+    { url: 'u', question: 'Q1', points: [{ night: '2026-12-03', probability: 0.8 }, { night: '2026-12-04', probability: 0.7 }] },
+    { url: 'u', question: 'Q2', points: [{ night: '2026-12-04', probability: 0.3 }] },
+  ]
+
+  it('finds a market\'s nights by its link and question together', () => {
+    const idx = trendIndex(trends)
+    expect(idx.get('u\u0000Q1')).toHaveLength(2)
+    expect(idx.get('u\u0000nope')).toBeUndefined()
+  })
+
+  it('summarises two or more nights as a line and the change since the first', () => {
+    const s = trendSummary(trends[0].points)
+    expect(s?.values).toEqual([0.8, 0.7])
+    expect(s?.since).toBe('2026-12-03')
+    expect(s?.change).toBeCloseTo(-0.1, 10)
+  })
+
+  it('has no trend to draw from a single night or none', () => {
+    expect(trendSummary(trends[1].points)).toBeNull()
+    expect(trendSummary(undefined)).toBeNull()
+  })
+})
+
+describe('pointsMove', () => {
+  it('only counts a change as a move when it shows as at least one point', () => {
+    expect(pointsMove(0.004)).toBeNull()
+    expect(pointsMove(-0.004)).toBeNull()
+    expect(pointsMove(null)).toBeNull()
+    expect(pointsMove(0.02)).toBe(0.02)
   })
 })

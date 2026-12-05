@@ -67,6 +67,24 @@ export function oddsRouter(deps: ServiceDeps): Router {
     ok(res, (await pool.query<{ night: string }>(`SELECT to_char(night, 'YYYY-MM-DD') AS night FROM odds_nights ORDER BY night DESC LIMIT 400`)).rows.map((x) => x.night))
   }))
 
+  /** Every market's probability over the last N days (counted back from the newest saved night), for trend lines. */
+  r.get('/odds/trends', h(async (req, res) => {
+    const { days } = z.object({ days: z.coerce.number().int().min(1).max(90).default(30) }).parse(req.query)
+    const rows = (await pool.query<{ night: string; url: string; question: string; probability: number }>(
+      `SELECT DISTINCT ON (m.night, m.url, m.question) to_char(m.night, 'YYYY-MM-DD') AS night, m.url, m.question, m.probability
+       FROM odds_markets m WHERE m.night > (SELECT max(night) FROM odds_nights) - $1::int ORDER BY m.night, m.url, m.question`,
+      [days],
+    )).rows
+    const byMarket = new Map<string, { url: string; question: string; points: { night: string; probability: number }[] }>()
+    for (const x of rows) {
+      const key = `${x.url}\u0000${x.question}`
+      const entry = byMarket.get(key) ?? { url: x.url, question: x.question, points: [] }
+      entry.points.push({ night: x.night, probability: x.probability })
+      byMarket.set(key, entry)
+    }
+    ok(res, [...byMarket.values()])
+  }))
+
   /** One market's probability night by night, oldest first. */
   r.get('/odds/history', h(async (req, res) => {
     const { url, question } = z.object({ url: z.string().min(1), question: z.string().min(1) }).parse(req.query)
