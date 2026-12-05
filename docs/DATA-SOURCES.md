@@ -100,5 +100,6 @@ None of this is investment advice; the point is where the information lives and 
 
 ## Point-in-time snapshots
 
-- Step 3b2 of `tools/nightly-run.ps1` (`npm run snapshot` in `services/web-api`) saves each ticker's news, social, short-volume and regulator data to `logs/nightly/<date>/inputs/<TICKER>.json`.
-- Opening an old night on the stock page serves that saved copy and says so in a banner, instead of today's data. The live view is unchanged.
+- Step 3b2 of `tools/nightly-run.ps1` (`npm run snapshot` in `services/web-api`) saves each ticker's news, social, short-volume and regulator data to Postgres (portfolio service, table `input_snapshots`: one row per night per ticker, replaced if saved again, about 20 KB a row).
+- Opening an old night on the stock page serves that saved copy and says so in a banner, instead of today's data. The live view is unchanged. If the portfolio service is down, the page falls back to live data.
+- Read and write go through `PUT/GET /api/portfolio/snapshots/<night>/<ticker>`.

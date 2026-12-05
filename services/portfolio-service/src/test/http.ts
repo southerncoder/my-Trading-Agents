@@ -19,6 +19,7 @@ export async function serve(app: express.Express) {
   return {
     get: (p: string) => call('GET', p),
     post: (p: string, b?: unknown) => call('POST', p, b ?? {}),
+    put: (p: string, b?: unknown) => call('PUT', p, b ?? {}),
     patch: (p: string, b?: unknown) => call('PATCH', p, b ?? {}),
     del: (p: string) => call('DELETE', p),
     close: () => new Promise<void>((r) => server.close(() => r())),

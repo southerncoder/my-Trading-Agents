@@ -1,10 +1,7 @@
-import { mkdir, readFile, rename, writeFile } from 'fs/promises'
-import { join } from 'path'
-
 /**
  * What a stock page knew on a given night, kept as it was fetched. The live feeds (news, StockTwits, short
  * volume, regulators) only describe the present; saving them each night means an old night can be reopened
- * without today's data leaking into it.
+ * without today's data leaking into it. Stored in Postgres by the portfolio service (input_snapshots).
  */
 export interface Snapshot {
   savedAt: string
@@ -12,36 +9,41 @@ export interface Snapshot {
   extras?: unknown
 }
 
+export interface SnapshotStore {
+  /** The saved snapshot, or null when there is none for that night or it cannot be reached. */
+  read(date: string, ticker: string): Promise<Snapshot | null>
+  save(date: string, ticker: string, parts: { media?: unknown; extras?: unknown }, now?: Date): Promise<void>
+}
+
 const TICKER = /^[A-Z][A-Z0-9.-]{0,9}$/
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 
-export const snapshotFile = (logsDir: string, date: string, ticker: string) => join(logsDir, date, 'inputs', `${ticker}.json`)
-
-export async function saveSnapshot(
-  logsDir: string,
-  date: string,
-  ticker: string,
-  parts: { media?: unknown; extras?: unknown },
-  now: Date = new Date(),
-): Promise<void> {
-  if (!TICKER.test(ticker)) throw new Error(`Invalid ticker: ${ticker}`)
-  if (!DATE.test(date)) throw new Error(`Invalid date: ${date}`)
-  const file = snapshotFile(logsDir, date, ticker)
-  await mkdir(join(logsDir, date, 'inputs'), { recursive: true })
-  const body: Snapshot = { savedAt: now.toISOString(), ...parts }
-  const tmp = `${file}.tmp`
-  await writeFile(tmp, JSON.stringify(body))
-  await rename(tmp, file) // a reader never sees half a file
-}
-
-/** The saved snapshot, or null when there is none for that night or the file cannot be read. */
-export async function readSnapshot(logsDir: string, date: string, ticker: string): Promise<Snapshot | null> {
-  if (!TICKER.test(ticker) || !DATE.test(date)) return null
-  try {
-    const parsed = JSON.parse((await readFile(snapshotFile(logsDir, date, ticker), 'utf8')).replace(/^\uFEFF/, '')) as Snapshot
-    return parsed && typeof parsed === 'object' && typeof parsed.savedAt === 'string' ? parsed : null
-  } catch {
-    return null
+/** Reads and writes snapshots through the portfolio service's HTTP API, e.g. http://portfolio-service:3008/api/portfolio. */
+export function httpSnapshotStore(baseUrl: string, fetchImpl: typeof fetch = fetch): SnapshotStore {
+  const base = baseUrl.replace(/\/+$/, '')
+  return {
+    async read(date, ticker) {
+      if (!TICKER.test(ticker) || !DATE.test(date)) return null
+      try {
+        const res = await fetchImpl(`${base}/snapshots/${date}/${ticker}`, { signal: AbortSignal.timeout(10_000) })
+        if (!res.ok) return null
+        const data = ((await res.json()) as { data?: Snapshot }).data
+        return data && typeof data === 'object' && typeof data.savedAt === 'string' ? data : null
+      } catch {
+        return null // the page falls back to live data rather than fail
+      }
+    },
+    async save(date, ticker, parts, now = new Date()) {
+      if (!TICKER.test(ticker)) throw new Error(`Invalid ticker: ${ticker}`)
+      if (!DATE.test(date)) throw new Error(`Invalid date: ${date}`)
+      const res = await fetchImpl(`${base}/snapshots/${date}/${ticker}`, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ savedAt: now.toISOString(), ...parts }),
+        signal: AbortSignal.timeout(30_000),
+      })
+      if (!res.ok) throw new Error(`Saving ${ticker} for ${date} answered ${res.status}`)
+    },
   }
 }
 
@@ -51,13 +53,13 @@ export async function readSnapshot(logsDir: string, date: string, ticker: string
  */
 export async function partFor<T extends object>(
   part: 'media' | 'extras',
-  logsDir: string,
+  store: SnapshotStore,
   date: string | undefined,
   ticker: string,
   live: () => Promise<T>,
 ): Promise<T & { snapshotAt?: string }> {
   if (date) {
-    const snap = await readSnapshot(logsDir, date, ticker)
+    const snap = await store.read(date, ticker)
     const saved = snap?.[part]
     if (snap && saved && typeof saved === 'object') return { ...(saved as T), snapshotAt: snap.savedAt }
   }

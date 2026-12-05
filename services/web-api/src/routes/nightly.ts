@@ -2,7 +2,7 @@ import { Router, type Response } from 'express'
 import { readFile } from 'fs/promises'
 import { join } from 'path'
 import { loadLedger } from '../services/ledger-reader.js'
-import { partFor } from '../services/snapshots.js'
+import { httpSnapshotStore, partFor } from '../services/snapshots.js'
 import { deriveRows, summarize, expectedNightDate } from '../services/nightly-derive.js'
 import { stockHistory, loadStages, pickReview, stockRow } from '../services/stock-detail.js'
 import { loadRunStatus } from '../services/run-status.js'
@@ -230,6 +230,8 @@ router.get('/stock/:ticker', async (req, res) => {
   }
 })
 
+const portfolioUrl = () => (process.env.PORTFOLIO_URL || 'http://portfolio-service:3008/api/portfolio').replace(/\/$/, '')
+const snapshotStore = () => httpSnapshotStore(portfolioUrl())
 const yahooUrl = () => (process.env.YAHOO_URL || 'http://yahoo-finance:3002').replace(/\/$/, '')
 
 async function fetchText(url: string): Promise<string> {
@@ -250,7 +252,7 @@ router.get('/stock/:ticker/extras', async (req, res) => {
     if (history.length === 0) return fail(res, 404, `No history for ${ticker}`)
     const date = wanted ?? history[history.length - 1].date
     // A past night that was snapshotted shows what was known then; anything else is fetched now.
-    const data = await partFor('extras', logsPath(), wanted, ticker, () =>
+    const data = await partFor('extras', snapshotStore(), wanted, ticker, () =>
       loadStockExtras(
         { yahooUrl: yahooUrl(), governmentDataUrl: governmentDataUrl(), fetchText, stagesFor: (d) => loadStages(logsPath(), d, ticker) },
         ticker,
@@ -289,7 +291,7 @@ router.get('/stock/:ticker/media', async (req, res) => {
   const wanted = typeof req.query.date === 'string' ? req.query.date : undefined
   if (wanted !== undefined && !isRealDate(wanted)) return fail(res, 400, 'Date must be YYYY-MM-DD')
   try {
-    const data = await partFor('media', logsPath(), wanted, ticker, () => loadStockMedia(
+    const data = await partFor('media', snapshotStore(), wanted, ticker, () => loadStockMedia(
       {
         newsUrl: (process.env.NEWS_URL || 'http://news-aggregator:3004').replace(/\/$/, ''),
         socialUrl: (process.env.SOCIAL_URL || 'http://social-sentiment:3007').replace(/\/$/, ''),

@@ -1,14 +1,14 @@
 // Host-side entry: npm run snapshot [YYYY-MM-DD] (from services/web-api). Called by tools/nightly-run.ps1 after the scorecard.
 // Saves what the stock pages know tonight (news, social, short volume, regulators) so an old night can be reopened
 // as it was. Reads the running web-api, so the caches are shared and nothing is fetched twice.
-import { join, resolve } from 'path'
+import { resolve } from 'path'
 import { loadLedger } from '../services/ledger-reader.js'
-import { saveSnapshot } from '../services/snapshots.js'
+import { httpSnapshotStore } from '../services/snapshots.js'
 
 const ledgerPath = resolve(process.env.NIGHTLY_LEDGER_PATH || '../../data/ledger/decisions.jsonl')
-const logsDir = resolve(process.env.NIGHTLY_LOGS_PATH || '../../logs/nightly')
 const api = (process.env.WEB_API_URL || 'http://localhost:38401').replace(/\/$/, '')
 const portfolioApi = (process.env.PORTFOLIO_API_URL || 'http://localhost:38408/api/portfolio').replace(/\/$/, '')
+const store = httpSnapshotStore(portfolioApi)
 const CONCURRENCY = 3
 
 async function part(ticker: string, kind: 'media' | 'extras'): Promise<unknown> {
@@ -37,7 +37,7 @@ try {
         ...(extras.status === 'fulfilled' && extras.value ? { extras: extras.value } : {}),
       }
       if (Object.keys(parts).length === 0) { failed.push(t); continue }
-      await saveSnapshot(logsDir, date, t, parts)
+      await store.save(date, t, parts)
       saved++
       if (media.status === 'rejected' || extras.status === 'rejected') failed.push(`${t} (partial)`)
     }
@@ -60,7 +60,7 @@ try {
   } catch (e) {
     failed.push(`odds (${e instanceof Error ? e.message : e})`)
   }
-  console.log(`Snapshots for ${date} written to ${join(logsDir, date, 'inputs')}: ${saved} of ${tickers.length} tickers`)
+  console.log(`Snapshots for ${date} saved to Postgres: ${saved} of ${tickers.length} tickers`)
   if (failed.length) {
     console.error(`Incomplete: ${failed.join(', ')}`)
     process.exitCode = 2 // written, but not everything: the launcher logs a warning

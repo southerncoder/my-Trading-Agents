@@ -1,44 +1,57 @@
 import { describe, expect, it } from 'vitest'
-import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'fs'
-import { tmpdir } from 'os'
-import { join } from 'path'
-import { partFor, readSnapshot, saveSnapshot, snapshotFile } from './snapshots.js'
+import { httpSnapshotStore, partFor, type Snapshot, type SnapshotStore } from './snapshots.js'
 
-const dir = () => mkdtempSync(join(tmpdir(), 'snap-'))
+function memoryStore(rows: Record<string, Snapshot> = {}): SnapshotStore {
+  return {
+    async read(date, ticker) {
+      return rows[`${date}|${ticker}`] ?? null
+    },
+    async save(date, ticker, parts, now = new Date()) {
+      rows[`${date}|${ticker}`] = { savedAt: now.toISOString(), ...parts }
+    },
+  }
+}
 
-describe('snapshots', () => {
-  it('keeps one file per ticker per night under that night\'s folder', () => {
-    expect(snapshotFile('/logs', '2026-12-03', 'NKE')).toBe(join('/logs', '2026-12-03', 'inputs', 'NKE.json'))
+const reply = (status: number, body: unknown) => ({ ok: status >= 200 && status < 300, status, json: async () => body }) as Response
+
+describe('httpSnapshotStore', () => {
+  it('asks the portfolio service for the night and ticker, and returns what it holds', async () => {
+    const seen: string[] = []
+    const f = (async (url: string) => {
+      seen.push(url)
+      return reply(200, { success: true, data: { savedAt: '2026-12-04T01:00:00.000Z', media: { articles: [1] } } })
+    }) as unknown as typeof fetch
+    const s = await httpSnapshotStore('http://p/api/portfolio/', f).read('2026-12-03', 'NKE')
+    expect(seen).toEqual(['http://p/api/portfolio/snapshots/2026-12-03/NKE'])
+    expect(s).toEqual({ savedAt: '2026-12-04T01:00:00.000Z', media: { articles: [1] } })
   })
 
-  it('reads back what was saved, with when it was saved', async () => {
-    const d = dir()
-    await saveSnapshot(d, '2026-12-03', 'NKE', { media: { articles: [1] }, extras: { alerts: null } }, new Date('2026-12-04T01:00:00Z'))
-    const s = await readSnapshot(d, '2026-12-03', 'NKE')
-    expect(s).toEqual({ savedAt: '2026-12-04T01:00:00.000Z', media: { articles: [1] }, extras: { alerts: null } })
+  it('is null when nothing is saved, the service is down, or the answer is not a snapshot', async () => {
+    const mk = (r: () => Promise<Response>) => httpSnapshotStore('http://p', (async () => r()) as unknown as typeof fetch)
+    expect(await mk(async () => reply(404, { success: false })).read('2026-12-03', 'NKE')).toBeNull()
+    expect(await mk(async () => { throw new Error('ECONNREFUSED') }).read('2026-12-03', 'NKE')).toBeNull()
+    expect(await mk(async () => reply(200, { success: true, data: { nope: 1 } })).read('2026-12-03', 'NKE')).toBeNull()
   })
 
-  it('is null when nothing was saved for that night, or the file is damaged', async () => {
-    const d = dir()
-    expect(await readSnapshot(d, '2026-12-03', 'NKE')).toBeNull()
-    mkdirSync(join(d, '2026-12-03', 'inputs'), { recursive: true })
-    writeFileSync(join(d, '2026-12-03', 'inputs', 'NKE.json'), '{not json')
-    expect(await readSnapshot(d, '2026-12-03', 'NKE')).toBeNull()
+  it('never calls out for a ticker or date that could change the path', async () => {
+    let calls = 0
+    const s = httpSnapshotStore('http://p', (async () => { calls++; return reply(200, {}) }) as unknown as typeof fetch)
+    expect(await s.read('2026-12-03', '../x')).toBeNull()
+    expect(await s.read('../2026', 'NKE')).toBeNull()
+    await expect(s.save('2026-12-03', '../x', { media: {} })).rejects.toThrow(/ticker/i)
+    await expect(s.save('../2026', 'NKE', { media: {} })).rejects.toThrow(/date/i)
+    expect(calls).toBe(0)
   })
 
-  it('saving again replaces the night\'s file and leaves no temp files behind', async () => {
-    const d = dir()
-    await saveSnapshot(d, '2026-12-03', 'NKE', { media: 1 }, new Date('2026-12-04T01:00:00Z'))
-    await saveSnapshot(d, '2026-12-03', 'NKE', { media: 2 }, new Date('2026-12-04T02:00:00Z'))
-    expect((await readSnapshot(d, '2026-12-03', 'NKE'))?.media).toBe(2)
-    expect(readdirSync(join(d, '2026-12-03', 'inputs'))).toEqual(['NKE.json'])
-  })
-
-  it('refuses a ticker or date that could escape the folder', async () => {
-    const d = dir()
-    await expect(saveSnapshot(d, '2026-12-03', '../x', {}, new Date())).rejects.toThrow(/ticker/i)
-    await expect(saveSnapshot(d, '../2026', 'NKE', {}, new Date())).rejects.toThrow(/date/i)
-    expect(await readSnapshot(d, '2026-12-03', '../x')).toBeNull()
+  it('saves with PUT, the time it was saved, and only the parts it has; a refusal is an error', async () => {
+    const sent: { url: string; init: RequestInit }[] = []
+    const ok = (async (url: string, init: RequestInit) => { sent.push({ url, init }); return reply(200, { success: true }) }) as unknown as typeof fetch
+    await httpSnapshotStore('http://p', ok).save('2026-12-03', 'NKE', { media: { a: 1 } }, new Date('2026-12-04T01:00:00Z'))
+    expect(sent[0].url).toBe('http://p/snapshots/2026-12-03/NKE')
+    expect(sent[0].init.method).toBe('PUT')
+    expect(JSON.parse(String(sent[0].init.body))).toEqual({ savedAt: '2026-12-04T01:00:00.000Z', media: { a: 1 } })
+    const bad = (async () => reply(400, { success: false, error: 'no' })) as unknown as typeof fetch
+    await expect(httpSnapshotStore('http://p', bad).save('2026-12-03', 'NKE', { media: {} })).rejects.toThrow(/400/)
   })
 })
 
@@ -46,21 +59,20 @@ describe('partFor', () => {
   const live = async () => ({ articles: ['today'] })
 
   it('goes live when no night is asked for', async () => {
-    const d = dir()
-    await saveSnapshot(d, '2026-12-03', 'NKE', { media: { articles: ['then'] } })
-    expect(await partFor('media', d, undefined, 'NKE', live)).toEqual({ articles: ['today'] })
+    const store = memoryStore({ '2026-12-03|NKE': { savedAt: 'x', media: { articles: ['then'] } } })
+    expect(await partFor('media', store, undefined, 'NKE', live)).toEqual({ articles: ['today'] })
   })
 
   it('serves the saved copy for an asked-for night, and says when it was saved', async () => {
-    const d = dir()
-    await saveSnapshot(d, '2026-12-03', 'NKE', { media: { articles: ['then'] } }, new Date('2026-12-04T01:00:00Z'))
-    expect(await partFor('media', d, '2026-12-03', 'NKE', live)).toEqual({ articles: ['then'], snapshotAt: '2026-12-04T01:00:00.000Z' })
+    const store = memoryStore()
+    await store.save('2026-12-03', 'NKE', { media: { articles: ['then'] } }, new Date('2026-12-04T01:00:00Z'))
+    expect(await partFor('media', store, '2026-12-03', 'NKE', live)).toEqual({ articles: ['then'], snapshotAt: '2026-12-04T01:00:00.000Z' })
   })
 
   it('falls back to live when that night has no saved copy of that part', async () => {
-    const d = dir()
-    await saveSnapshot(d, '2026-12-03', 'NKE', { extras: { alerts: null } })
-    expect(await partFor('media', d, '2026-12-03', 'NKE', live)).toEqual({ articles: ['today'] })
-    expect(await partFor('media', d, '2026-12-02', 'NKE', live)).toEqual({ articles: ['today'] })
+    const store = memoryStore()
+    await store.save('2026-12-03', 'NKE', { extras: { alerts: null } })
+    expect(await partFor('media', store, '2026-12-03', 'NKE', live)).toEqual({ articles: ['today'] })
+    expect(await partFor('media', store, '2026-12-02', 'NKE', live)).toEqual({ articles: ['today'] })
   })
 })
