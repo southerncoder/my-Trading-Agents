@@ -6,28 +6,21 @@
 	<sub>Originally created by Tauric Research</sub>
 </p>
 
-> **Paper trading and analysis only. Nothing here places real orders, and nothing is investment advice.**
+> **Analysis and research only. This project does not place trades, connect to a broker or hold real money, and nothing in it is investment advice.**
 
-**Production-Ready TypeScript Multi-Agent LLM Trading Framework** with enterprise memory system, multi-provider data integration, and comprehensive social sentiment analysis.
+**A multi-agent LLM pipeline that gathers information about stocks and analyses it.** For each stock on a watchlist it collects prices, fundamentals, news, social sentiment, regulatory filings, macro data and crowd odds (Polymarket), has a team of LLM agents argue it out, and writes up a call with its reasoning, trigger price, walk-away price and risks. If you act on a call, you do that yourself, elsewhere: nothing here can.
 
-## 🎯 Current Status: **Production Ready** ✅
+A personal project that began as a learning exercise. It is in active development.
 
-### Core Infrastructure
-- **Modern Build System**: Vite 7.x with ES modules and TypeScript 5.x
-- **Multi-Agent Architecture**: 12 specialized trading agents with LangGraph orchestration
-- **Enterprise Memory**: Zep Graphiti integration with knowledge graphs
-- **Multi-Provider Data**: Yahoo Finance, Alpha Vantage, MarketStack with automatic failover
-- **Social Sentiment**: Reddit OAuth integration with feature switching
-- **Comprehensive Testing**: Full test suite with zero vulnerabilities
+## What it does
 
-### Key Features
-- **12 Specialized Agents**: Market, Social, News, Fundamentals analysts + Risk management
-- **Advanced Memory System**: Temporal knowledge graphs with client-based architecture
-- **Learning Capabilities**: LearningMarketAnalyst with supervised/unsupervised learning
-- **Multi-Provider Reliability**: Three-tier data provider system with automatic failover
-- **Social Sentiment Analysis**: Reddit integration with OAuth 2.0 and feature controls
-- **Interactive CLI**: Modern terminal interface with progress tracking and result formatting
-- **Enterprise Logging**: Winston-based structured logging with trace correlation
+- **Sources information.** Free and public data: Yahoo Finance (with Alpha Vantage and MarketStack as fallbacks), news, Reddit and StockTwits sentiment, SEC and other regulator records, BLS and Federal Reserve data, and Polymarket odds. Each item links back to its source.
+- **Analyses it.** Analyst, researcher and risk agents (LangGraph) produce a recommendation per stock, with the reasoning shown. Optional Zep Graphiti memory keeps what earlier runs learned.
+- **Keeps a record.** A nightly run saves each night's calls, data and odds, so an old night can be reopened as it stood, and a scorecard grades past calls against what happened.
+- **Shows it in a local web app.** Tonight's calls, Odds, Picks, stock pages, results, glossary. See [docs/PORTFOLIO-APP.md](docs/PORTFOLIO-APP.md).
+- **Simulates, never executes.** Paper portfolios let you record a pick and see how it would have done against SPY. They are bookkeeping on this machine. There is no brokerage connection and no order-sending code.
+
+It is not a trading bot, an order-execution tool or a source of advice.
 
 ## Quick Start
 
@@ -101,44 +94,44 @@ REDDIT_CLIENT_SECRET=your_reddit_client_secret
 
 ## Architecture Overview
 
-### Multi-Agent Trading Workflow (LangGraph)
+### Multi-Agent Analysis Workflow (LangGraph)
 
 ```mermaid
 graph TB
-    START[🚀 Start Analysis] --> PHASE1[📊 Phase 1: Analysts]
-    
+    START[Start analysis] --> PHASE1
+
     subgraph PHASE1[Phase 1: Market Intelligence]
         MA[Market Analyst<br/>Technical Analysis]
         SA[Social Analyst<br/>Sentiment Analysis]
         NA[News Analyst<br/>News Impact]
         FA[Fundamentals Analyst<br/>Financial Analysis]
     end
-    
-    PHASE1 --> PHASE2[🔬 Phase 2: Research]
-    
+
+    PHASE1 --> PHASE2
+
     subgraph PHASE2[Phase 2: Research Synthesis]
         BULL[Bull Researcher<br/>Growth Thesis]
         BEAR[Bear Researcher<br/>Risk Analysis]
         RM[Research Manager<br/>Synthesis & Recommendation]
     end
-    
-    PHASE2 --> PHASE3[⚖️ Phase 3: Risk Management]
-    
+
+    PHASE2 --> PHASE3
+
     subgraph PHASE3[Phase 3: Risk Assessment]
         RISKY[Risky Analyst<br/>Aggressive Strategy]
         SAFE[Safe Analyst<br/>Conservative Strategy]
         NEUTRAL[Neutral Analyst<br/>Balanced Strategy]
         PM[Portfolio Manager<br/>Final Risk Decision]
     end
-    
-    PHASE3 --> PHASE4[💰 Phase 4: Trading]
-    
-    subgraph PHASE4[Phase 4: Execution]
-        LT[Learning Trader<br/>RL-Enhanced Execution]
+
+    PHASE3 --> PHASE4
+
+    subgraph PHASE4[Phase 4: Trade Plan]
+        LT[Learning Trader<br/>Plan with learned adaptations]
     end
-    
-    PHASE4 --> END[✅ Trade Decision]
-    
+
+    PHASE4 --> END[Recommendation: a call to read, nothing is sent to a broker]
+
     subgraph DATA[Data Sources]
         YF[Yahoo Finance]
         AV[Alpha Vantage]
@@ -146,13 +139,13 @@ graph TB
         RD[Reddit API]
         GN[Google News]
     end
-    
+
     subgraph INFRA[Infrastructure]
         LLM[LLM Providers<br/>OpenAI/Anthropic/Google]
         MEM[Zep Graphiti Memory<br/>Client-Based]
         NEO[(Neo4j Graph DB)]
     end
-    
+
     PHASE1 -.->|Market Data| DATA
     PHASE1 -.->|LLM Calls| LLM
     PHASE2 -.->|LLM Calls| LLM
@@ -160,12 +153,12 @@ graph TB
     PHASE4 -.->|LLM Calls| LLM
     PHASE4 -.->|Learning Insights| MEM
     MEM -.->|Knowledge Graph| NEO
-    
+
     classDef phaseStyle fill:#e3f2fd,stroke:#1976d2,stroke-width:2px
     classDef agentStyle fill:#f3e5f5,stroke:#7b1fa2
     classDef infraStyle fill:#e8f5e8,stroke:#388e3c
     classDef dataStyle fill:#fff3e0,stroke:#f57c00
-    
+
     class PHASE1,PHASE2,PHASE3,PHASE4 phaseStyle
     class MA,SA,NA,FA,BULL,BEAR,RM,RISKY,SAFE,NEUTRAL,PM,LT agentStyle
     class DATA,INFRA dataStyle
@@ -192,12 +185,12 @@ graph TB
    - Neutral Analyst: Balanced risk-reward optimization
    - Portfolio Manager: Final risk decision (approve/reject/modify)
 
-4. **Phase 4 - Trading Execution (1 Agent)**
-   - Learning Trader: RL-enhanced execution with learned adaptations
+4. **Phase 4 - Trade Plan (1 Agent)**
+   - Learning Trader: turns the decision into a plan, with learned adaptations. It is a recommendation to read; nothing is placed anywhere
 
 ### Infrastructure
 - **Multi-Provider Data**: Yahoo Finance, Alpha Vantage, MarketStack (automatic failover)
-- **Enterprise Memory**: Zep Graphiti client-based integration with Neo4j knowledge graphs
+- **Memory**: Zep Graphiti client-based integration with Neo4j knowledge graphs
 - **LLM Providers**: OpenAI, Anthropic, Google (configurable per agent)
 - **Containerized Deployment**: Docker Compose with health monitoring and secrets management
 
@@ -284,7 +277,7 @@ This repository follows strict security practices:
 
 **TradingAgents** was originally developed by **Tauric Research** (Yijia Xiao, Edward Sun, Di Luo, Wei Wang).
 
-This TypeScript implementation is a complete rewrite by **[SouthernCoder](https://github.com/southerncoder)** with enterprise memory, multi-provider data, and production features.
+This TypeScript implementation is a complete rewrite by **[SouthernCoder](https://github.com/southerncoder)** with graph memory, multi-provider data and a local web app.
 
 **Full Attribution**: See [docs/ATTRIBUTION.md](docs/ATTRIBUTION.md) for complete project history, enhancements, and citation information.
 
