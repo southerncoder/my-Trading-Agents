@@ -15,6 +15,17 @@ const market = (o: Record<string, unknown> = {}) => ({
 })
 const event = (o: Record<string, unknown> = {}, markets = [market()]) => ({ title: 'Fed decision in December?', slug: 'fed-decision-in-december', volume: 18403484, markets, ...o })
 
+describe('doubled questions', () => {
+  it('collapses a question Polymarket sent twice in a row', () => {
+    const q = "Will Morgan Stanley lead OpenAI's IPO?"
+    const got = pickMarkets({ events: [event({}, [market({ question: q + q }), market({ question: q + ' ' + q, groupItemTitle: 'x' })])] })
+    expect(got.map((m) => m.question)).toEqual([q, q])
+  })
+  it('leaves an ordinary question alone', () => {
+    expect(pickMarkets({ events: [event({}, [market({ question: 'Will it rain? Will it snow?' })])] })[0].question).toBe('Will it rain? Will it snow?')
+  })
+})
+
 describe('pickMarkets', () => {
   it('reads the yes probability out of the JSON-in-a-string prices and links to the event', () => {
     const [m] = pickMarkets({ events: [event()] })
@@ -105,6 +116,19 @@ describe('company markets', () => {
       market({ question: 'Will the Fed cut rates?' }),
     ])
     expect(companyMarkets({ events: [e] }, 'Apple').map((m) => m.question)).toEqual(['Will Apple release a foldable iPhone in 2027?'])
+  })
+
+  it('ignores the company name used as an ordinary word (Snap vs a snap election)', () => {
+    const e = event({ title: 'Politics' }, [
+      market({ question: 'Sweden snap election called in 2026?' }),
+      market({ question: 'Will Snap report revenue above $1.5B?' }),
+    ])
+    expect(companyMarkets({ events: [e] }, 'Snap Inc.').map((m) => m.question)).toEqual(['Will Snap report revenue above $1.5B?'])
+  })
+
+  it('still finds a name written in capitals or mixed case', () => {
+    const e = event({ title: 'Tech' }, [market({ question: 'Will Nvidia resume China shipments?' }), market({ question: 'Will NVIDIA hit $200?' })])
+    expect(companyMarkets({ events: [e] }, 'NVIDIA Corporation')).toHaveLength(2)
   })
 
   it('finds nothing for a company too short or common to match safely', () => {

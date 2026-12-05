@@ -78,6 +78,16 @@ const host = (v: unknown): string | null => {
   }
 }
 
+/** Polymarket sometimes sends a question twice back to back; keep one copy. */
+function singleQuestion(q: string): string {
+  const t = q.trim()
+  for (let k = Math.floor(t.length / 2) - 1; k <= Math.ceil(t.length / 2); k++) {
+    const a = t.slice(0, k).trim()
+    if (a.length >= 10 && a === t.slice(k).trim()) return a
+  }
+  return t
+}
+
 function readMarket(raw: Record<string, unknown>, ev: Record<string, unknown>): OddsMarket | null {
   const slug = ev.slug as string
   if (raw.closed === true || typeof raw.question !== 'string') return null
@@ -91,7 +101,7 @@ function readMarket(raw: Record<string, unknown>, ev: Record<string, unknown>): 
   const liquidity = num(raw.liquidity)
   const end = typeof raw.endDate === 'string' ? raw.endDate.slice(0, 10) : null
   return {
-    question: raw.question,
+    question: singleQuestion(raw.question),
     leading: String(names[at]),
     probability: ps[at],
     change1d: num(raw.oneDayPriceChange),
@@ -102,7 +112,7 @@ function readMarket(raw: Record<string, unknown>, ev: Record<string, unknown>): 
     ends: end && /^\d{4}-\d{2}-\d{2}$/.test(end) ? end : null,
     url: `https://polymarket.com/event/${slug}`,
     thin: (liquidity ?? volume) < THIN_BELOW,
-    eventTitle: typeof ev.title === 'string' ? ev.title : raw.question,
+    eventTitle: typeof ev.title === 'string' ? ev.title : singleQuestion(raw.question),
     eventVolume: num(ev.volume),
     openInterest: num(ev.openInterest),
     contested: num(ev.competitive),
@@ -164,8 +174,10 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 export function companyMarkets(data: unknown, name: string): OddsMarket[] {
   const n = searchName(name)
   if (n.length < 3) return []
-  const re = new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRe(n)}($|[^\\p{L}\\p{N}])`, 'iu')
-  return pickMarkets(data, { perEvent: 4 }).filter((m) => re.test(m.question)).slice(0, 6)
+  const re = new RegExp(`(^|[^\\p{L}\\p{N}])(${escapeRe(n)})($|[^\\p{L}\\p{N}])`, 'iu')
+  // The name must be written with a capital: "Snap" the company, not "a snap election".
+  const named = (q: string) => { const hit = re.exec(q)?.[2]; return hit !== undefined && /^\p{Lu}/u.test(hit) }
+  return pickMarkets(data, { perEvent: 4 }).filter((m) => named(m.question)).slice(0, 6)
 }
 
 export async function loadCompanyOdds(deps: OddsDeps, name: string): Promise<OddsMarket[]> {
