@@ -11,6 +11,7 @@ import { loadAlertBadges } from '../services/alert-badges.js'
 import { loadStockMedia } from '../services/stock-media.js'
 import { loadBrands } from '../services/brands.js'
 import { loadCompanyOdds, loadOdds, type OddsMarket, type OddsResult } from '../services/odds.js'
+import { loadBook, loadOutcomes, loadPriceHistory, type Book, type PricePoint } from '../services/oddsExtras.js'
 import { loadSparks } from '../services/sparks.js'
 import { checkServices, nightStats, runMinutes } from '../services/platform.js'
 import { DEFAULT_RULES, loadBars, runBacktest, type BacktestCall, type BacktestRules } from '../services/backtest.js'
@@ -335,11 +336,60 @@ router.get('/stock/:ticker/odds', async (req, res) => {
     const hit = companyOddsCache.get(ticker)
     if (hit && Date.now() - hit.at < 3 * 3600_000) return res.json({ success: true, data: { markets: hit.markets } })
     const name = (await loadBrands({ yahooUrl: yahooUrl(), fetchText }, [ticker]))[ticker]?.name
-    const markets = name ? await loadCompanyOdds({ fetchText }, name) : []
+    const markets = await loadCompanyOdds({ fetchText }, name ?? '', ticker)
     companyOddsCache.set(ticker, { at: Date.now(), markets })
     return res.json({ success: true, data: { markets } })
   } catch {
     return fail(res, 500, 'Failed to load odds')
+  }
+})
+
+const TOKEN_RE = /^\d{1,100}$/
+const priceCache = new Map<string, { at: number; points: PricePoint[] }>()
+const bookCache = new Map<string, { at: number; book: Book }>()
+
+/** Daily probability for one market's side (token from /odds), last month or so. Cached three hours. */
+router.get('/odds/prices', async (req, res) => {
+  const token = typeof req.query.token === 'string' ? req.query.token : ''
+  if (!TOKEN_RE.test(token)) return fail(res, 400, 'Bad token')
+  try {
+    const hit = priceCache.get(token)
+    if (hit && Date.now() - hit.at < 3 * 3600_000) return res.json({ success: true, data: hit.points })
+    const points = await loadPriceHistory({ fetchText }, token)
+    priceCache.set(token, { at: Date.now(), points })
+    return res.json({ success: true, data: points })
+  } catch {
+    return fail(res, 502, 'Could not load price history')
+  }
+})
+
+/** Order-book depth for one side of one market, read when someone asks. Cached a minute. */
+router.get('/odds/book', async (req, res) => {
+  const token = typeof req.query.token === 'string' ? req.query.token : ''
+  if (!TOKEN_RE.test(token)) return fail(res, 400, 'Bad token')
+  try {
+    const hit = bookCache.get(token)
+    if (hit && Date.now() - hit.at < 60_000) return res.json({ success: true, data: hit.book })
+    const book = await loadBook({ fetchText }, token)
+    bookCache.set(token, { at: Date.now(), book })
+    return res.json({ success: true, data: book })
+  } catch {
+    return fail(res, 502, 'Could not load the order book')
+  }
+})
+
+/** Which of these markets have settled, and did the side the crowd led with win? Body: { markets: [{ id, leading }] } (at most 300). */
+router.post('/odds/outcomes', async (req, res) => {
+  const list = (req.body as { markets?: unknown } | undefined)?.markets
+  if (!Array.isArray(list) || list.length > 300) return fail(res, 400, 'Send up to 300 markets')
+  const markets = list.flatMap((m: unknown) => {
+    const x = m as { id?: unknown; leading?: unknown }
+    return typeof x?.id === 'string' && typeof x?.leading === 'string' ? [{ id: x.id, leading: x.leading }] : []
+  })
+  try {
+    return res.json({ success: true, data: await loadOutcomes({ fetchText }, markets) })
+  } catch {
+    return fail(res, 502, 'Could not check settled markets')
   }
 })
 

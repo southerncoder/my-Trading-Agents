@@ -103,8 +103,41 @@ describe('odds in Postgres', () => {
     expect((await api.get('/odds/companies?date=2099-01-01')).status).toBe(404)
   })
 
+  it('keeps each market\'s id and token, and returns them empty for markets saved without', async () => {
+    const withIds = m('Will it settle?', 0.6, { id: '77', token: '1234567890', ends: '2026-11-01', url: 'https://polymarket.com/event/settle' })
+    const without = { question: 'Old?', leading: 'Yes', probability: 0.5, change1d: null, change1w: null, volume: 1, volume24h: null, liquidity: 1, ends: null, url: 'https://polymarket.com/event/old2', thin: true }
+    expect((await api.post('/odds/snapshot', { night: '2026-10-30', fetchedAt: '2026-10-31T01:00:00.000Z', topics: [{ id: 'x', title: 'X', blurb: '', markets: [withIds, without] }] })).status).toBe(200)
+    const got = (await api.get('/odds?date=2026-10-30')).data as { topics: { markets: Record<string, unknown>[] }[] }
+    expect(got.topics[0].markets[0]).toMatchObject({ id: '77', token: '1234567890' })
+    expect(got.topics[0].markets[1]).toMatchObject({ id: null, token: null })
+  })
+
+  it('stores daily prices per token, replaces a day saved again, and returns the last N days', async () => {
+    const save = (p: number) => api.post('/odds/prices', { series: [{ token: '1234567890', points: [{ day: '2026-12-01', p: 0.5 }, { day: '2026-12-02', p }] }] })
+    expect((await save(0.6)).status).toBe(200)
+    expect((await save(0.7)).status).toBe(200)
+    const got = (await api.get('/odds/prices?days=30')).data as { token: string; points: { day: string; p: number }[] }[]
+    const one = got.find((x) => x.token === '1234567890')
+    expect(one?.points).toEqual([{ day: '2026-12-01', p: 0.5 }, { day: '2026-12-02', p: 0.7 }])
+  })
+
+  it('refuses prices for a token that is not numeric', async () => {
+    expect((await api.post('/odds/prices', { series: [{ token: '../x', points: [{ day: '2026-12-01', p: 0.5 }] }] })).status).toBe(400)
+  })
+
+  it('lists markets past their end date that have no outcome yet, then grades them once the outcome is saved', async () => {
+    const before = (await api.get('/odds/unsettled')).data as { id: string; leading: string }[]
+    expect(before).toContainEqual({ id: '77', leading: 'Yes' })
+    expect((await api.post('/odds/outcomes', { outcomes: [{ id: '77', won: true }, { id: '78', won: false }] })).status).toBe(200)
+    const after = (await api.get('/odds/unsettled')).data as { id: string }[]
+    expect(after.find((x) => x.id === '77')).toBeUndefined()
+    const cal = (await api.get('/odds/calibration')).data as { id: string; probability: number; won: boolean; question: string }[]
+    expect(cal.find((x) => x.id === '77')).toMatchObject({ probability: 0.6, won: true, question: 'Will it settle?' })
+    expect(cal.find((x) => x.id === '78')).toBeUndefined() // never saved, so there is no saved odds to grade
+  })
+
   it('lists the nights it has, newest first, and says so plainly when a night is missing', async () => {
-    expect((await api.get('/odds/nights')).data).toEqual(['2026-12-04', '2026-12-03'])
+    expect((await api.get('/odds/nights')).data).toEqual(['2026-12-04', '2026-12-03', '2026-10-30'])
     const r = await api.get('/odds?date=2026-01-01')
     expect(r.status).toBe(404)
     expect(r.error).toMatch(/no odds/i)

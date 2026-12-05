@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Percent } from 'lucide-react'
-import { fetchOdds, type Odds } from '../services/nightly'
+import { fetchOdds, fetchOddsBook, type Odds, type OddsBook } from '../services/nightly'
 import { Link } from 'react-router-dom'
-import { fetchOddsCompanies, fetchOddsTrends } from '../services/portfolio'
+import { fetchOddsCalibration, fetchOddsCompanies, fetchOddsPrices, fetchOddsTrends } from '../services/portfolio'
 import {
-  filterTopics, fmtMoney, matchesQuery, fmtOddsPct, fmtPoints, groupMarkets, pointsMove, summarizeOdds, trendIndex, trendKey, trendSummary, type TrendPoint,
+  calibrate, filterTopics, fmtMoney, matchesQuery, fmtOddsPct, fmtPoints, groupMarkets, marketLine, pointsMove, summarizeOdds, topMovers, trendIndex, trendKey, type MoveWindow, type TrendPoint,
 } from '../components/odds/oddsModel'
 import { card, moveColor, muted } from '../components/today/format'
 import { Card, PageHeader, SectionTitle, Sparkline } from '../components/viz'
 
 type State = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready'; data: Odds }
 type Market = Odds['topics'][number]['markets'][number]
+type Line = NonNullable<ReturnType<typeof marketLine>>
+type Lines = Map<string, Line>
 
 const SEGMENTS = ['var(--viz-1, #2a78d6)', 'var(--viz-2, #e0702c)', 'var(--viz-3, #2f9e6e)', 'var(--viz-4, #8a5cd0)', 'var(--viz-5, #c9a227)', 'var(--viz-6, #d0457a)']
 const COMPANIES = 'companies' // chip id for the bets that name a company; not one of the macro topics
@@ -64,8 +66,30 @@ function Row({ k, children }: { k: string; children: React.ReactNode }) {
 }
 
 /** One market as a small card: where it sits, how it moved, and how much money stands behind it. */
-function Single({ m, eyebrow, points }: { m: Market; eyebrow: string; points?: TrendPoint[] }) {
-  const trend = trendSummary(points)
+function Depth({ token }: { token: string }) {
+  const [state, setState] = useState<{ kind: 'idle' } | { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; book: OddsBook }>({ kind: 'idle' })
+  const load = () => {
+    setState({ kind: 'loading' })
+    fetchOddsBook(token).then((book) => setState({ kind: 'ready', book })).catch(() => setState({ kind: 'error' }))
+  }
+  const cents = (p: number | null) => (p === null ? 'none' : (p * 100).toFixed(1) + '\u00a2')
+  return (
+    <div className="text-xs leading-5" style={muted}>
+      {state.kind === 'ready' ? (
+        <p>
+          Buy at <b>{cents(state.book.bestAsk)}</b> with {fmtMoney(state.book.askDepth)} for sale within 5&cent;; sell at <b>{cents(state.book.bestBid)}</b> with {fmtMoney(state.book.bidDepth)} wanted within 5&cent;.
+        </p>
+      ) : (
+        <button type="button" className="underline underline-offset-2" onClick={load} disabled={state.kind === 'loading'}>
+          {state.kind === 'loading' ? 'Loading depth\u2026' : state.kind === 'error' ? 'Depth unavailable, try again' : 'Show depth'}
+        </button>
+      )}
+    </div>
+  )
+}
+
+function Single({ m, eyebrow, line }: { m: Market; eyebrow: string; line?: Line }) {
+  const trend = line ?? null
   const said = (m.leading !== 'Yes' ? m.leading + ' ' : '') + fmtOddsPct(m.probability)
   const backing = Math.max(Math.min(m.liquidity / Math.max(m.volume, 1), 1), 0.02)
   return (
@@ -103,34 +127,35 @@ function Single({ m, eyebrow, points }: { m: Market; eyebrow: string; points?: T
         {trend && (
           <span className="ml-auto flex items-center gap-2 px-1">
             <Sparkline values={trend.values.map((v) => v * 100)} width={72} height={20} label={m.question + ': ' + fmtOddsPct(trend.values[0]) + ' on ' + trend.since + ', ' + fmtOddsPct(m.probability) + ' now'} />
-            {trend.values.length} nights
+            {trend.values.length} days
           </span>
         )}
       </p>
+      {m.token && <Depth token={m.token} />}
     </li>
   )
 }
 
 /** A topic's markets: stacked events full width, then the single markets as a grid of small cards. */
-function TopicBody({ eyebrow, markets, trends }: { eyebrow: string; markets: Market[]; trends: Map<string, TrendPoint[]> }) {
+function TopicBody({ eyebrow, markets, lines }: { eyebrow: string; markets: Market[]; lines: Lines }) {
   const groups = groupMarkets(markets)
   const ladders = groups.filter((g) => g.kind === 'ladder')
   const singles = groups.filter((g) => g.kind === 'single')
   return (
     <>
       {ladders.length > 0 && (
-        <ul>{ladders.map((g) => <Ladder key={g.url} title={g.title} url={g.url} items={g.items} trends={trends} />)}</ul>
+        <ul>{ladders.map((g) => <Ladder key={g.url} title={g.title} url={g.url} items={g.items} lines={lines} />)}</ul>
       )}
       {singles.length > 0 && (
         <ul className="grid gap-4 pt-4 sm:grid-cols-2">
-          {singles.map((g) => <Single key={g.market.url + g.market.question} m={g.market} eyebrow={eyebrow} points={trends.get(trendKey(g.market.url, g.market.question))} />)}
+          {singles.map((g) => <Single key={g.market.url + g.market.question} m={g.market} eyebrow={eyebrow} line={lines.get(trendKey(g.market.url, g.market.question))} />)}
         </ul>
       )}
     </>
   )
 }
 
-function Ladder({ title, url, items, trends }: { title: string; url: string; items: Market[]; trends: Map<string, TrendPoint[]> }) {
+function Ladder({ title, url, items, lines }: { title: string; url: string; items: Market[]; lines: Lines }) {
   const total = items.reduce((a, m) => a + m.probability, 0) || 1
   const head = items[0]
   return (
@@ -147,20 +172,82 @@ function Ladder({ title, url, items, trends }: { title: string; url: string; ite
       </div>
       <ul className="space-y-2.5">
         {items.map((m, i) => {
-          const t = trendSummary(trends.get(trendKey(m.url, m.question)))
+          const t = lines.get(trendKey(m.url, m.question))
           return (
             <li key={m.question} className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
               <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: SEGMENTS[i % SEGMENTS.length] }} aria-hidden="true" />
               <span className="min-w-0 flex-1 basis-40 leading-snug">{m.label || m.question}</span>
               <b className="w-12 text-right tabular-nums">{fmtOddsPct(m.probability)}</b>
               <span className="w-24 whitespace-nowrap text-xs" style={{ color: moveColor(pointsMove(m.change1d)) }}>{fmtPoints(m.change1d)} day</span>
-              {t && <span className="shrink-0 px-1"><Sparkline values={t.values.map((v) => v * 100)} width={64} height={18} label={(m.label || m.question) + ' over ' + t.values.length + ' nights'} /></span>}
+              {t && <span className="shrink-0 px-1"><Sparkline values={t.values.map((v) => v * 100)} width={64} height={18} label={(m.label || m.question) + ' over ' + t.values.length + ' days'} /></span>}
             </li>
           )
         })}
       </ul>
       <Facts m={head} />
     </li>
+  )
+}
+
+const WINDOWS: { id: MoveWindow; label: string }[] = [{ id: 'day', label: 'Day' }, { id: 'week', label: 'Week' }, { id: 'month', label: 'Month' }]
+
+/** The bets whose odds moved most, either way, over a day, week or month. Thin markets are left out. */
+function Movers({ markets }: { markets: Market[] }) {
+  const [win, setWin] = useState<MoveWindow>('day')
+  const top = topMovers(markets, win, 5)
+  const field = win === 'day' ? 'change1d' : win === 'week' ? 'change1w' : 'change1m'
+  return (
+    <section aria-labelledby="odds-movers" className="rounded-lg p-4 sm:p-6" style={card}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <SectionTitle id="odds-movers" title="Biggest movers" sub="Where the crowd changed its mind most. Thin markets left out." />
+        <div className="flex gap-1.5" role="group" aria-label="Move window">
+          {WINDOWS.map((w) => (
+            <button key={w.id} type="button" aria-pressed={win === w.id} onClick={() => setWin(w.id)} className="rounded-full px-3 py-1 text-xs"
+              style={{ border: '1px solid var(--color-border, #e2e8f0)', fontWeight: win === w.id ? 700 : 400, background: win === w.id ? 'var(--color-border, #e2e8f0)' : 'transparent' }}>{w.label}</button>
+          ))}
+        </div>
+      </div>
+      {top.length === 0 ? <p className="pt-3 text-sm" style={muted}>No big moves in this window.</p> : (
+        <ol className="space-y-2 pt-3">
+          {top.map((m) => (
+            <li key={m.url + m.question} className="flex items-baseline gap-3 text-sm">
+              <a href={m.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 leading-snug underline underline-offset-2">{m.question}</a>
+              <b className="tabular-nums" style={{ color: moveColor(pointsMove(m[field])) }}>{fmtPoints(m[field])}</b>
+              <span className="w-12 text-right tabular-nums" style={muted}>{fmtOddsPct(m.probability)}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  )
+}
+
+/** How often the crowd was right when it said, say, 90%: the saved odds just before each bet closed, against what happened. */
+function CalibrationCard({ rows }: { rows: { probability: number; won: boolean }[] }) {
+  const cal = calibrate(rows)
+  return (
+    <section aria-labelledby="odds-calibration" className="rounded-lg p-4 sm:p-6" style={card}>
+      <SectionTitle id="odds-calibration" title="Was the crowd right?" sub="Odds we saved the night before each bet settled, graded against what happened." />
+      {cal.n < 5 ? (
+        <p className="pt-3 text-sm" style={muted}>Not enough settled bets yet ({cal.n} so far). This fills in as bets we have been saving reach their end date.</p>
+      ) : (
+        <>
+          <p className="pt-3 text-sm" style={muted}>{cal.n} settled bets. Brier score <b style={{ color: 'inherit' }}>{cal.brier?.toFixed(3)}</b> (0 is perfect, 0.25 is a coin flip).</p>
+          <table className="mt-3 w-full text-sm tabular-nums">
+            <thead><tr className="text-left text-xs" style={muted}><th className="py-1 font-normal">Crowd said</th><th className="font-normal">Bets</th><th className="font-normal">Happened</th></tr></thead>
+            <tbody>
+              {cal.bins.map((b) => (
+                <tr key={b.lo} style={divider}>
+                  <td className="py-1.5">{Math.round(b.lo * 100)}&ndash;{Math.round(b.lo * 100) + 10}% (avg {fmtOddsPct(b.avgProb)})</td>
+                  <td>{b.n}</td>
+                  <td><b>{fmtOddsPct(b.hitRate)}</b></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+    </section>
   )
 }
 
@@ -181,6 +268,8 @@ function Stat({ title, m, value }: { title: string; m: Market | null; value: str
 export function Odds() {
   const [state, setState] = useState<State>({ kind: 'loading' })
   const [trends, setTrends] = useState<Map<string, TrendPoint[]>>(new Map())
+  const [prices, setPrices] = useState<Map<string, { day: string; p: number }[]>>(new Map())
+  const [graded, setGraded] = useState<{ probability: number; won: boolean }[]>([])
   const [companies, setCompanies] = useState<{ ticker: string; markets: Market[] }[]>([])
   const [topic, setTopic] = useState('all')
   const [hideThin, setHideThin] = useState(false)
@@ -192,6 +281,9 @@ export function Odds() {
       .catch((e: unknown) => live && setState({ kind: 'error', message: e instanceof Error ? e.message : 'Could not load odds' }))
     // Trend lines are a bonus: when the portfolio service has no history yet the cards simply show none.
     fetchOddsTrends().then((t) => live && setTrends(trendIndex(t))).catch(() => undefined)
+    // A month of daily prices per market, saved nightly; it backfills a new bet's line with its history.
+    fetchOddsPrices().then((p) => live && setPrices(p)).catch(() => undefined)
+    fetchOddsCalibration().then((rows) => live && setGraded(rows)).catch(() => undefined)
     // Company bets are saved by the nightly run; until a night is saved there are none to show.
     fetchOddsCompanies().then((c) => live && setCompanies(c.companies)).catch(() => undefined)
     return () => { live = false }
@@ -207,6 +299,21 @@ export function Odds() {
       .filter((c) => c.markets.length > 0)),
     [companies, topic, hideThin, query],
   )
+  const lines = useMemo(() => {
+    const out: Lines = new Map()
+    for (const m of [...(data?.topics.flatMap((t) => t.markets) ?? []), ...companies.flatMap((c) => c.markets)]) {
+      const l = marketLine(m, prices, trends)
+      if (l) out.set(trendKey(m.url, m.question), l)
+    }
+    return out
+  }, [data, companies, prices, trends])
+  const everyMarket = useMemo(() => {
+    const seen = new Set<string>()
+    return [...(data?.topics.flatMap((t) => t.markets) ?? []), ...companies.flatMap((c) => c.markets)].filter((m) => {
+      const k = trendKey(m.url, m.question)
+      return seen.has(k) ? false : (seen.add(k), true)
+    })
+  }, [data, companies])
   const shownCount = shown.reduce((n, t) => n + t.markets.length, 0) + companiesShown.reduce((n, c) => n + c.markets.length, 0)
   const companyTotal = companies.reduce((n, c) => n + c.markets.length, 0)
   const scopeTitle = topic === 'all' ? null : topic === COMPANIES ? 'Company-named' : (data?.topics.find((t) => t.id === topic)?.title ?? null)
@@ -236,6 +343,7 @@ export function Odds() {
               <p className="text-xs" style={muted}>few dollars behind them</p>
             </div>
           </div>
+          <Movers markets={everyMarket} />
           <div className="flex flex-wrap items-center gap-3">
             <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search bets: fed, nvidia, bitcoin, tariff…" aria-label="Search bets"
               className="min-w-0 flex-1 basis-64 rounded px-3 py-2 text-sm" style={{ border: '1px solid var(--color-border, #e2e8f0)', background: 'transparent', color: 'inherit' }} />
@@ -265,7 +373,7 @@ export function Odds() {
               ) : t.markets.length === 0 ? (
                 <p className="pt-2 text-sm" style={muted}>No open markets found.</p>
               ) : (
-                <TopicBody eyebrow={t.title} markets={t.markets} trends={trends} />
+                <TopicBody eyebrow={t.title} markets={t.markets} lines={lines} />
               )}
             </section>
           ))}
@@ -284,12 +392,13 @@ export function Odds() {
                 return (
                   <div key={c.ticker} className="pt-5">
                     <Link to={'/stock/' + c.ticker} className="text-sm font-semibold underline-offset-2 hover:underline">{c.ticker}</Link>
-                    <ul className="grid gap-4 pt-3 sm:grid-cols-2">{rows.map((m) => <Single key={m.url + m.question} m={m} eyebrow={c.ticker} points={trends.get(trendKey(m.url, m.question))} />)}</ul>
+                    <ul className="grid gap-4 pt-3 sm:grid-cols-2">{rows.map((m) => <Single key={m.url + m.question} m={m} eyebrow={c.ticker} line={lines.get(trendKey(m.url, m.question))} />)}</ul>
                   </div>
                 )
               })}
             </section>
           )}
+          <CalibrationCard rows={graded} />
         </>
       )}
     </div>

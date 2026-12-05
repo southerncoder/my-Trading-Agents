@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { companyMarkets, loadOdds, pickMarkets, searchName, TOPICS } from './odds.js'
+import { companyMarkets, earningsMarkets, loadCompanyOdds, loadOdds, pickMarkets, searchName, TOPICS } from './odds.js'
 
 const market = (o: Record<string, unknown> = {}) => ({
   question: 'Will the Fed cut rates in December?',
@@ -133,5 +133,53 @@ describe('company markets', () => {
 
   it('finds nothing for a company too short or common to match safely', () => {
     expect(companyMarkets({ events: [event()] }, 'A')).toEqual([])
+  })
+})
+describe('ids for history, books and settlement', () => {
+  it('keeps the market id and the token of the side it leads with', () => {
+    const m = market({ id: '3215005', clobTokenIds: '["111", "222"]' })
+    expect(pickMarkets({ events: [event({}, [m])] })[0]).toMatchObject({ id: '3215005', token: '111' })
+    const multi = market({ id: '9', outcomes: '["A","B","C"]', outcomePrices: '["0.2","0.5","0.3"]', clobTokenIds: '["t1","t2","t3"]' })
+    expect(pickMarkets({ events: [event({}, [multi])] })[0]).toMatchObject({ leading: 'B', token: 't2' })
+  })
+  it('leaves them empty when the API does not send them', () => {
+    expect(pickMarkets({ events: [event()] })[0]).toMatchObject({ id: null, token: null })
+  })
+})
+
+describe('tag topics', () => {
+  it('has tag-based topics beyond the hand-picked searches', () => {
+    expect(TOPICS.filter((t) => t.tag).map((t) => t.tag)).toEqual(expect.arrayContaining(['earnings', 'stocks', 'geopolitics', 'ai']))
+  })
+  it('reads a tag topic from the events list and does not repeat a bet an earlier topic already shows', async () => {
+    const fed = event({ title: 'Fed', slug: 'fed' }, [market({ question: 'Hike?' })])
+    const only = event({ title: 'Earn', slug: 'earn', volume: 5 }, [market({ question: 'Will GameStop (GME) beat quarterly earnings?' })])
+    const calls: string[] = []
+    const fetchText = async (url: string) => {
+      calls.push(url)
+      if (url.includes('/events?tag_slug=')) return JSON.stringify([only, { ...fed, volume: 1 }])
+      return JSON.stringify({ events: [fed] })
+    }
+    const got = await loadOdds({ fetchText })
+    expect(calls.some((c) => c.includes('tag_slug=earnings'))).toBe(true)
+    const earn = got.topics.find((t) => t.id === 'earnings')
+    expect(earn?.markets.map((m) => m.question)).toEqual(['Will GameStop (GME) beat quarterly earnings?'])
+  })
+})
+
+describe('earnings bets', () => {
+  it('keeps markets that name the ticker in brackets, and no others', () => {
+    const e = event({ title: 'Earn', slug: 'earn' }, [
+      market({ question: 'Will GameStop (GME) beat quarterly earnings?' }),
+      market({ question: 'Will Gamestop shares rise?' }),
+    ])
+    expect(earningsMarkets({ events: [e] }, 'GME').map((m) => m.question)).toEqual(['Will GameStop (GME) beat quarterly earnings?'])
+    expect(earningsMarkets({ events: [e] }, 'G')).toEqual([])
+  })
+  it('adds earnings bets to the company bets, once each', async () => {
+    const e = event({ title: 'Earn', slug: 'earn' }, [market({ question: 'Will GameStop (GME) beat quarterly earnings?' })])
+    const fetchText = async () => JSON.stringify({ events: [e] })
+    const got = await loadCompanyOdds({ fetchText }, 'GameStop Corp.', 'GME')
+    expect(got.filter((m) => m.question.includes('beat quarterly earnings'))).toHaveLength(1)
   })
 })

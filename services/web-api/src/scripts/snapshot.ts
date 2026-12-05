@@ -24,6 +24,18 @@ async function companyBets(ticker: string): Promise<unknown[]> {
   return ((await res.json()) as { data?: { markets?: unknown[] } }).data?.markets ?? []
 }
 
+type Bet = { token?: string | null }
+const tokensIn = (groups: { markets: Bet[] }[]) => groups.flatMap((g) => g.markets.map((m) => m.token).filter((t): t is string => !!t))
+
+/** Runs fn over items, a few at a time; a failure is counted, not thrown. */
+async function pool<T>(items: T[], size: number, fn: (x: T) => Promise<void>): Promise<number> {
+  let next = 0, failures = 0
+  await Promise.all(Array.from({ length: Math.min(size, items.length) }, async () => {
+    for (let i = next++; i < items.length; i = next++) await fn(items[i]).catch(() => { failures++ })
+  }))
+  return failures
+}
+
 try {
   const ledger = await loadLedger(ledgerPath)
   const dates = [...ledger.byDate.keys()].sort()
@@ -54,11 +66,13 @@ try {
   }
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, tickers.length) }, worker))
   // Crowd odds as they stood tonight go to Postgres (portfolio service), one row per market per night.
+  let oddsTopics: { markets: Bet[] }[] = []
   try {
     const r = await fetch(`${api}/api/nightly/odds`, { signal: AbortSignal.timeout(120_000) })
     if (!r.ok) throw new Error(`odds answered ${r.status}`)
     const odds = ((await r.json()) as { data?: { fetchedAt: string; topics: unknown[] } }).data
     if (odds) {
+      oddsTopics = odds.topics as { markets: Bet[] }[]
       const save = await fetch(`${portfolioApi}/odds/snapshot`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -69,6 +83,45 @@ try {
     }
   } catch (e) {
     failed.push(`odds (${e instanceof Error ? e.message : e})`)
+  }
+  // A month of daily prices for every market shown (Polymarket price history), so trend lines do not wait for saved nights.
+  try {
+    const tokens = [...new Set([...tokensIn(oddsTopics), ...tokensIn(companies as { markets: Bet[] }[])])]
+    const series: { token: string; points: { day: string; p: number }[] }[] = []
+    const missed = await pool(tokens, 6, async (token) => {
+      const r = await fetch(`${api}/api/nightly/odds/prices?token=${token}`, { signal: AbortSignal.timeout(30_000) })
+      if (!r.ok) throw new Error(String(r.status))
+      const points = ((await r.json()) as { data?: { day: string; p: number }[] }).data ?? []
+      if (points.length > 0) series.push({ token, points })
+    })
+    for (let i = 0; i < series.length; i += 100) {
+      const save = await fetch(`${portfolioApi}/odds/prices`, {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ series: series.slice(i, i + 100) }), signal: AbortSignal.timeout(30_000),
+      })
+      if (!save.ok) throw new Error(`saving prices answered ${save.status}`)
+    }
+    if (missed > 0) failed.push(`price history (${missed} of ${tokens.length} markets missed)`)
+  } catch (e) {
+    failed.push(`price history (${e instanceof Error ? e.message : e})`)
+  }
+  // Grade markets that have ended: ask Polymarket how they settled and keep the outcome next to the odds we saved.
+  try {
+    const open = ((await (await fetch(`${portfolioApi}/odds/unsettled`, { signal: AbortSignal.timeout(30_000) })).json()) as { data?: { id: string; leading: string }[] }).data ?? []
+    if (open.length > 0) {
+      const r = await fetch(`${api}/api/nightly/odds/outcomes`, {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ markets: open }), signal: AbortSignal.timeout(120_000),
+      })
+      if (!r.ok) throw new Error(`outcomes answered ${r.status}`)
+      const outcomes = ((await r.json()) as { data?: { id: string; won: boolean }[] }).data ?? []
+      if (outcomes.length > 0) {
+        const save = await fetch(`${portfolioApi}/odds/outcomes`, {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ outcomes }), signal: AbortSignal.timeout(30_000),
+        })
+        if (!save.ok) throw new Error(`saving outcomes answered ${save.status}`)
+      }
+    }
+  } catch (e) {
+    failed.push(`settled bets (${e instanceof Error ? e.message : e})`)
   }
   console.log(`Snapshots for ${date} saved to Postgres: ${saved} of ${tickers.length} tickers`)
   if (failed.length) {

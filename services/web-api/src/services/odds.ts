@@ -5,7 +5,8 @@
  * Prices are crowd odds, not a forecast we vouch for.
  */
 
-export interface Topic { id: string; title: string; query: string; blurb: string }
+/** A topic is found by a text search, or by one of Polymarket's own tags (then query is empty). */
+export interface Topic { id: string; title: string; query: string; blurb: string; tag?: string }
 
 export const TOPICS: Topic[] = [
   { id: 'fed', title: 'Interest rates', query: 'Fed decision', blurb: 'What traders expect the Federal Reserve to do next.' },
@@ -15,6 +16,10 @@ export const TOPICS: Topic[] = [
   { id: 'oil', title: 'Oil and energy', query: 'crude oil price', blurb: 'Energy prices feed into costs everywhere.' },
   { id: 'crypto', title: 'Crypto', query: 'bitcoin price', blurb: 'A read on risk appetite beyond stocks.' },
   { id: 'politics', title: 'Elections and policy', query: 'election', blurb: 'Political outcomes that change rules and spending.' },
+  { id: 'earnings', title: 'Earnings', query: '', tag: 'earnings', blurb: 'Will a company beat its quarterly numbers?' },
+  { id: 'stocks', title: 'Stocks and companies', query: '', tag: 'stocks', blurb: 'Bets on share prices, market caps and corporate moves.' },
+  { id: 'ai', title: 'AI and chips', query: '', tag: 'ai', blurb: 'The AI build-out that drives a large part of the market.' },
+  { id: 'geopolitics', title: 'Geopolitics', query: '', tag: 'geopolitics', blurb: 'Conflicts and treaties that move oil, defence and risk appetite.' },
 ]
 
 export interface OddsMarket {
@@ -44,6 +49,10 @@ export interface OddsMarket {
   spread: number | null
   /** Who decides the outcome (host name), when stated. */
   source: string | null
+  /** Polymarket's id for this market, to look it up again once it settles. */
+  id: string | null
+  /** Token of the side shown (the one the probability is for), for price history and the order book. */
+  token: string | null
 }
 
 export interface OddsTopic { id: string; title: string; blurb: string; markets: OddsMarket[]; error?: string }
@@ -97,6 +106,7 @@ function readMarket(raw: Record<string, unknown>, ev: Record<string, unknown>): 
   const ps = prices as number[]
   const yesNo = names.length === 2 && String(names[0]).toLowerCase() === 'yes'
   const at = yesNo ? 0 : ps.indexOf(Math.max(...ps))
+  const tokens = jsonArray(raw.clobTokenIds)
   const volume = num(raw.volume) ?? 0
   const liquidity = num(raw.liquidity)
   const end = typeof raw.endDate === 'string' ? raw.endDate.slice(0, 10) : null
@@ -121,6 +131,8 @@ function readMarket(raw: Record<string, unknown>, ev: Record<string, unknown>): 
     change1m: num(raw.oneMonthPriceChange),
     spread: num(raw.spread),
     source: host(raw.resolutionSource),
+    id: typeof raw.id === 'string' || typeof raw.id === 'number' ? String(raw.id) : null,
+    token: typeof tokens?.[at] === 'string' ? (tokens[at] as string) : null,
   }
 }
 
@@ -151,14 +163,27 @@ export async function loadOdds(deps: OddsDeps, now: Date = new Date()): Promise<
     TOPICS.map(async (t): Promise<OddsTopic> => {
       const head = { id: t.id, title: t.title, blurb: t.blurb }
       try {
-        const url = `${base}/public-search?q=${encodeURIComponent(t.query)}&events_status=active&limit_per_type=6`
-        const markets = pickMarkets(JSON.parse(await deps.fetchText(url)) as unknown).slice(0, PER_TOPIC)
+        const url = t.tag
+          ? `${base}/events?tag_slug=${encodeURIComponent(t.tag)}&active=true&closed=false&order=volume24hr&ascending=false&limit=8`
+          : `${base}/public-search?q=${encodeURIComponent(t.query)}&events_status=active&limit_per_type=6`
+        const body = JSON.parse(await deps.fetchText(url)) as unknown
+        const markets = pickMarkets(t.tag ? { events: body } : body).slice(0, PER_TOPIC)
         return { ...head, markets }
       } catch (e) {
         return { ...head, markets: [], error: e instanceof Error ? e.message : String(e) }
       }
     }),
   )
+  // A bet shows under the first topic that has it, so the tag topics do not repeat the searched ones.
+  const seen = new Set<string>()
+  for (const t of topics) {
+    t.markets = t.markets.filter((m) => {
+      const key = m.url + '\u0000' + m.question
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+  }
   return { fetchedAt: now.toISOString(), topics }
 }
 const LEGAL = /\b(incorporated|inc|corporation|corp|company|co|holdings|group|ltd|limited|plc|llc|class [a-c]|the)\b\.?,?/gi
@@ -180,10 +205,21 @@ export function companyMarkets(data: unknown, name: string): OddsMarket[] {
   return pickMarkets(data, { perEvent: 4 }).filter((m) => named(m.question)).slice(0, 6)
 }
 
-export async function loadCompanyOdds(deps: OddsDeps, name: string): Promise<OddsMarket[]> {
+/** Open "will X beat earnings" style markets that carry the ticker in brackets, as Polymarket writes them. */
+export function earningsMarkets(data: unknown, ticker: string): OddsMarket[] {
+  if (!/^[A-Z][A-Z0-9.-]{1,9}$/.test(ticker)) return []
+  const re = new RegExp('\\(' + escapeRe(ticker) + '\\)')
+  return pickMarkets(data, { perEvent: 2 }).filter((m) => re.test(m.question))
+}
+
+export async function loadCompanyOdds(deps: OddsDeps, name: string, ticker?: string): Promise<OddsMarket[]> {
   const n = searchName(name)
-  if (n.length < 3) return []
   const base = deps.base ?? 'https://gamma-api.polymarket.com'
-  const url = `${base}/public-search?q=${encodeURIComponent(n)}&events_status=active&limit_per_type=8`
-  return companyMarkets(JSON.parse(await deps.fetchText(url)) as unknown, n)
+  const byName = n.length < 3 ? [] : companyMarkets(JSON.parse(await deps.fetchText(`${base}/public-search?q=${encodeURIComponent(n)}&events_status=active&limit_per_type=8`)) as unknown, n)
+  if (!ticker) return byName
+  // The earnings search is a bonus: if it fails the by-name bets still stand.
+  const earn = await deps.fetchText(`${base}/public-search?q=${encodeURIComponent(ticker + ' earnings')}&events_status=active&limit_per_type=6`)
+    .then((t) => earningsMarkets(JSON.parse(t) as unknown, ticker), () => [])
+  const seen = new Set(byName.map((m) => m.url + '\u0000' + m.question))
+  return [...byName, ...earn.filter((m) => !seen.has(m.url + '\u0000' + m.question))].slice(0, 8)
 }

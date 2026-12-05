@@ -554,6 +554,12 @@ export type Odds = z.infer<typeof oddsSchema>
 export async function fetchOdds(): Promise<Odds> {
   return oddsSchema.parse(await getJson('odds'))
 }
+const bookSchema = z.object({ bestBid: z.number().nullable(), bestAsk: z.number().nullable(), bidDepth: z.number(), askDepth: z.number() })
+export type OddsBook = z.infer<typeof bookSchema>
+/** The live order book for one side of a bet: best prices and the dollars standing within 5 cents of them. */
+export async function fetchOddsBook(token: string): Promise<OddsBook> {
+  return bookSchema.parse(await getJson(`odds/book?token=${encodeURIComponent(token)}`))
+}
 /** Polymarket questions that name this company (usually none). */
 export async function fetchStockOdds(ticker: string): Promise<Odds['topics'][number]['markets']> {
   const body = z.object({ markets: oddsSchema.shape.topics.element.shape.markets }).parse(await getJson(`stock/${encodeURIComponent(ticker)}/odds`))

@@ -39,6 +39,7 @@ export const pointsMove = (change: number | null | undefined): number | null => 
 export interface OddsMarketLike {
   question: string; leading: string; probability: number; volume: number; ends: string | null; url: string; thin: boolean
   eventTitle?: string | null; exclusive?: boolean | null; label?: string | null; source?: string | null
+  change1d?: number | null; change1w?: number | null; change1m?: number | null
 }
 export interface OddsTopicLike<M extends OddsMarketLike = OddsMarketLike> { id: string; title: string; markets: M[] }
 
@@ -92,4 +93,53 @@ export function filterTopics<M extends OddsMarketLike>(topics: OddsTopicLike<M>[
     .map((t) => ({ ...t, markets: t.markets.filter((m) => (!o.hideThin || !m.thin) && matchesQuery(m, o.query ?? '', t.title)) }))
     // With a search on, a topic with no hits is dropped rather than shown as an empty heading.
     .filter((t) => !searching || t.markets.length > 0)
+}
+
+export type MoveWindow = 'day' | 'week' | 'month'
+const MOVE_FIELD = { day: 'change1d', week: 'change1w', month: 'change1m' } as const
+
+/** The bets that moved most over a window, either way, leaving out thin markets and moves that round to nothing. */
+export function topMovers<M extends OddsMarketLike>(markets: M[], window: MoveWindow, n: number): M[] {
+  const field = MOVE_FIELD[window]
+  return markets
+    .filter((m) => !m.thin && pointsMove(m[field]) !== null)
+    .sort((a, b) => Math.abs(b[field] ?? 0) - Math.abs(a[field] ?? 0))
+    .slice(0, n)
+}
+
+export interface CalibrationBin { lo: number; n: number; avgProb: number; hitRate: number }
+export interface Calibration { n: number; brier: number | null; bins: CalibrationBin[] }
+
+/** How sure the crowd was against how often it was right, in 10-point bins (empty ones left out), with the Brier score (lower is better). */
+export function calibrate(rows: { probability: number; won: boolean }[]): Calibration {
+  if (rows.length === 0) return { n: 0, brier: null, bins: [] }
+  const buckets = new Map<number, { probs: number[]; wins: number }>()
+  let sq = 0
+  for (const r of rows) {
+    const idx = Math.min(Math.floor(r.probability * 10), 9)
+    const b = buckets.get(idx) ?? { probs: [], wins: 0 }
+    b.probs.push(r.probability)
+    if (r.won) b.wins += 1
+    buckets.set(idx, b)
+    sq += (r.probability - (r.won ? 1 : 0)) ** 2
+  }
+  const bins = [...buckets.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([idx, b]) => ({ lo: idx / 10, n: b.probs.length, avgProb: b.probs.reduce((x, y) => x + y, 0) / b.probs.length, hitRate: b.wins / b.probs.length }))
+  return { n: rows.length, brier: sq / rows.length, bins }
+}
+
+export interface PricePointLike { day: string; p: number }
+
+/** The line for a market: a month of daily prices when we have them, else the nights we saved, else nothing. */
+export function marketLine(
+  m: { token?: string | null; url: string; question: string },
+  prices: Map<string, PricePointLike[]>,
+  trends: Map<string, TrendPoint[]>,
+): { values: number[]; since: string; change: number } | null {
+  const history = m.token ? prices.get(m.token) : undefined
+  if (history && history.length >= 2) {
+    return { values: history.map((p) => p.p), since: history[0].day, change: history[history.length - 1].p - history[0].p }
+  }
+  return trendSummary(trends.get(trendKey(m.url, m.question)))
 }

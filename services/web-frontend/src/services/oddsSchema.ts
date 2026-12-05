@@ -22,4 +22,7 @@ export const oddsMarketSchema = z.object({
   change1m: z.number().nullish(),
   spread: z.number().nullish(),
   source: z.string().nullish(),
+  // Polymarket ids: the market, and the token of the side shown (for price history and the order book).
+  id: z.string().nullish(),
+  token: z.string().nullish(),
 })

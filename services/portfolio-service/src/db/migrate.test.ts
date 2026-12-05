@@ -16,7 +16,7 @@ describe('migrate', () => {
       [db.schema],
     )
     expect(rows.map((r) => r.table_name)).toEqual([
-      'alerts', 'analysis_requests', 'bars', 'candidates', 'input_snapshots', 'odds_markets', 'odds_nights', 'orders', 'portfolios', 'positions',
+      'alerts', 'analysis_requests', 'bars', 'candidates', 'input_snapshots', 'odds_markets', 'odds_nights', 'odds_outcomes', 'odds_prices', 'orders', 'portfolios', 'positions',
       'reviews', 'runs', 'schema_migrations', 'snapshots', 'source_picks', 'tickers', 'trades',
     ])
   })
