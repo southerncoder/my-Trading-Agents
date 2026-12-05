@@ -3,6 +3,8 @@ import type { HistoryPoint } from '../../services/nightly'
 import { decisionColor } from './DecisionCard'
 import { fmtPct, fmtPrice } from '../today/format'
 import { monthLabel, niceTicks, scale, sma, useWidth, viz } from './charts'
+import { useCursorTip } from '../viz/cursorTip'
+import { CursorTip } from '../viz/tipBox'
 
 const RANGES = [
   { key: '3M', days: 63 },
@@ -46,7 +48,8 @@ interface Props {
  */
 export function PriceChart({ prices, history, selected, onSelect }: Props) {
   const [range, setRange] = useState<(typeof RANGES)[number]['key']>('6M')
-  const [hover, setHover] = useState<number | null>(null)
+  const tip = useCursorTip<number>()
+  const hover = tip.state?.data ?? null
   const [table, setTable] = useState(false)
   const [box, W] = useWidth<HTMLDivElement>(320, 1100, 900)
 
@@ -130,7 +133,7 @@ export function PriceChart({ prices, history, selected, onSelect }: Props) {
     const r = e.currentTarget.getBoundingClientRect()
     const px = ((e.clientX - r.left) / r.width) * W
     const i = Math.round(((px - P.left) / (W - P.left - P.right)) * (rows.length - 1))
-    setHover(Math.max(0, Math.min(rows.length - 1, i)))
+    tip.show(Math.max(0, Math.min(rows.length - 1, i)))(e)
   }
 
   return (
@@ -191,14 +194,14 @@ export function PriceChart({ prices, history, selected, onSelect }: Props) {
           </table>
         </div>
       ) : (
-        <div className="relative" ref={box}>
+        <div className="relative" ref={box} data-tip-root>
           <svg
             viewBox={`0 0 ${W} ${H}`}
             className="h-auto w-full touch-none select-none"
             role="img"
             aria-label={`Price over ${range}: from ${fmtPrice(firstClose)} to ${fmtPrice(last.close)} (${fmtPct(changePct)}), with ${nights.length} nightly calls marked`}
             onPointerMove={onMove}
-            onPointerLeave={() => setHover(null)}
+            onPointerLeave={tip.hide}
           >
             {ticks.map((t) => (
               <g key={t}>
@@ -243,7 +246,8 @@ export function PriceChart({ prices, history, selected, onSelect }: Props) {
                   className="cursor-pointer outline-none"
                   onClick={() => onSelect(n.date)}
                   onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onSelect(n.date))}
-                  onFocus={() => setHover(i)}
+                  onFocus={tip.show(i)}
+                  onBlur={tip.hide}
                 >
                   <circle cx={x(i)} cy={cy} r="12" fill="transparent" />
                   <CallMark x={x(i)} y={cy} kind={kindOf(n.decision)} r={on ? 7 : 5} ring={viz.surface} />
@@ -267,15 +271,9 @@ export function PriceChart({ prices, history, selected, onSelect }: Props) {
           </svg>
 
           {h && (
-            <div
-              className="pointer-events-none absolute top-2 z-10 min-w-44 rounded-lg px-3 py-2 text-sm shadow-lg"
-              style={{
-                background: viz.surface,
-                border: '1px solid var(--color-border, #e2e8f0)',
-                left: x(hover!) / W > 0.55 ? undefined : `calc(${((x(hover!) / W) * 100).toFixed(1)}% + 12px)`,
-                right: x(hover!) / W > 0.55 ? `calc(${(100 - (x(hover!) / W) * 100).toFixed(1)}% + 12px)` : undefined,
-              }}
-            >
+            <CursorTip tip={tip.state} className="min-w-44 rounded-lg px-3 py-2 text-sm shadow-lg" style={{ background: viz.surface }}>
+              {() => (
+            <div>
               <div className="text-xs" style={{ color: viz.muted }}>{h.date}</div>
               <div className="flex items-center gap-2"><LineKey color={viz.s1} /><strong className="tabular-nums">{fmtPrice(h.close)}</strong><span style={{ color: viz.muted }}>close</span></div>
               {h.ma50 != null && <div className="flex items-center gap-2"><LineKey color={viz.s2} /><strong className="tabular-nums">{fmtPrice(h.ma50)}</strong><span style={{ color: viz.muted }}>50-day</span></div>}
@@ -286,6 +284,8 @@ export function PriceChart({ prices, history, selected, onSelect }: Props) {
                 </div>
               )}
             </div>
+              )}
+            </CursorTip>
           )}
         </div>
       )}

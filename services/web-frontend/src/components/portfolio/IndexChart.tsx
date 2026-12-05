@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { chartGeometry, pathOf } from './helpers'
+import { useCursorTip } from '../viz/cursorTip'
+import { CursorTip } from '../viz/tipBox'
 
 // Drawn at the container's real width (clamped), so 10px labels stay 10px on a phone instead of shrinking with the SVG.
 const MAX_W = 640
@@ -13,7 +15,8 @@ const ink = { color: 'var(--color-text-secondary, #475569)' }
 
 /** The portfolio against SPY, both indexed to 100 on the first day. Hover for the numbers; a table view is one click away. */
 export function IndexChart({ series, name }: { series: { date: string; portfolio: number; spy: number | null }[]; name: string }) {
-  const [hover, setHover] = useState<number | null>(null)
+  const tip = useCursorTip<number>()
+  const hover = tip.state?.data ?? null
   const [table, setTable] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const [W, setW] = useState(MAX_W)
@@ -38,7 +41,7 @@ export function IndexChart({ series, name }: { series: { date: string; portfolio
     g.portfolio.forEach((p, i) => {
       if (Math.abs(p.x - x) < Math.abs(g.portfolio[best].x - x)) best = i
     })
-    setHover(best)
+    tip.show(best)(e)
   }
 
   return (
@@ -69,14 +72,14 @@ export function IndexChart({ series, name }: { series: { date: string; portfolio
           </table>
         </div>
       ) : (
-        <div className="relative" ref={box}>
+        <div className="relative" ref={box} data-tip-root>
           <svg
             viewBox={`0 0 ${W} ${H}`}
             className="h-auto w-full touch-none"
             role="img"
             aria-label={`${name} ${last.value.toFixed(1)} against SPY ${lastSpy ? lastSpy.value.toFixed(1) : 'unknown'}, both starting at 100`}
             onPointerMove={onMove}
-            onPointerLeave={() => setHover(null)}
+            onPointerLeave={tip.hide}
           >
             {ticks.map((t) => (
               <g key={t}>
@@ -100,11 +103,15 @@ export function IndexChart({ series, name }: { series: { date: string; portfolio
             <text x={W - PAD} y={H - 6} fontSize="10" textAnchor="end" fill="currentColor" fillOpacity="0.55">{series[series.length - 1].date}</text>
           </svg>
           {h && (
-            <div className="pointer-events-none absolute left-2 top-2 rounded px-2 py-1 text-xs shadow" style={{ background: 'var(--color-surface, #fff)', border: '1px solid var(--color-border, #e2e8f0)' }}>
+            <CursorTip tip={tip.state}>
+              {() => (
+            <div>
               <div className="font-medium">{h.date}</div>
               <div>{name}: {h.portfolio.toFixed(1)}</div>
               <div style={ink}>SPY: {h.spy === null ? '-' : h.spy.toFixed(1)}</div>
             </div>
+              )}
+            </CursorTip>
           )}
         </div>
       )}
