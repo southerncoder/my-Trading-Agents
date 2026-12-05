@@ -5,6 +5,8 @@ import { createGlosser } from '../learn/glossLinks'
 import { useViewMode } from '../learn/viewModeContext'
 import { redditSearches, socialSearches } from './research'
 import { scale, useWidth } from './charts'
+import { useCursorTip } from '../viz/cursorTip'
+import { CursorTip } from '../viz/tipBox'
 import { splitDocs } from './socialDocs'
 import { newestLabel } from './freshness'
 
@@ -42,7 +44,8 @@ function lead(text: string | undefined, max = 4): string[] {
 /** SentiSense daily score, −100 (all bearish) to +100 (all bullish), as columns either side of zero. */
 function MoodChart({ days }: { days: { date: string; score: number; bull: number; bear: number }[] }) {
   const [box, W] = useWidth<HTMLDivElement>(260, 640, 420)
-  const [hover, setHover] = useState<number | null>(null)
+  const tip = useCursorTip<number>()
+  const hover = tip.state?.data ?? null
   if (!days.length) return null
   const H = 150
   const pad = { t: 14, b: 22, l: 30, r: 6 }
@@ -52,7 +55,7 @@ function MoodChart({ days }: { days: { date: string; score: number; bull: number
   const bw = Math.min(24, band - 6)
   const h = hover === null ? null : days[hover]
   return (
-    <div ref={box} className="relative">
+    <div ref={box} className="relative" data-tip-root>
       <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`Daily social mood over ${days.length} days, latest ${days[days.length - 1].score.toFixed(0)}`}>
         <line x1={pad.l} x2={W - pad.r} y1={y(0)} y2={y(0)} stroke="var(--paper-ink)" strokeOpacity="0.5" />
         <text x={pad.l - 4} y={y(max) + 4} fontSize="11" textAnchor="end" fill="var(--paper-muted)">+{Math.round(max)}</text>
@@ -64,7 +67,7 @@ function MoodChart({ days }: { days: { date: string; score: number; bull: number
           const hh = Math.max(2, Math.abs(y(d.score) - y(0)))
           const pos = d.score >= 0
           return (
-            <g key={d.date} onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover(null)} tabIndex={0} onFocus={() => setHover(i)} onBlur={() => setHover(null)} aria-label={`${d.date}: mood ${d.score.toFixed(0)}, ${d.bull} bullish and ${d.bear} bearish mentions`}>
+            <g key={d.date} onPointerEnter={tip.show(i)} onPointerMove={tip.show(i)} onPointerLeave={tip.hide} tabIndex={0} onFocus={tip.show(i)} onBlur={tip.hide} aria-label={`${d.date}: mood ${d.score.toFixed(0)}, ${d.bull} bullish and ${d.bear} bearish mentions`}>
               <rect x={cx - band / 2} y={pad.t} width={band} height={H - pad.t - pad.b} fill="transparent" />
               <rect x={cx - bw / 2} y={top} width={bw} height={hh} rx="3" fill={pos ? 'var(--viz-1, #2a78d6)' : '#e34948'} opacity={hover === null || hover === i ? 1 : 0.55} />
               <text x={cx} y={H - 6} fontSize="11" textAnchor="middle" fill="var(--paper-muted)">{d.date.slice(5)}</text>
@@ -77,9 +80,13 @@ function MoodChart({ days }: { days: { date: string; score: number; bull: number
         </text>
       </svg>
       {h && (
-        <div className="np-sans pointer-events-none absolute right-0 top-0 rounded px-2 py-1 text-xs shadow" style={{ background: 'var(--paper)', border: '1px solid var(--paper-rule)' }}>
+        <CursorTip tip={tip.state} className="np-sans rounded px-2 py-1 text-xs shadow" style={{ background: 'var(--paper)', border: '1px solid var(--paper-rule)' }}>
+          {() => (
+            <>
           <strong>{h.date}</strong> · mood {h.score > 0 ? '+' : ''}{h.score.toFixed(0)} · {h.bull} bullish / {h.bear} bearish mentions
-        </div>
+            </>
+          )}
+        </CursorTip>
       )}
     </div>
   )
@@ -88,7 +95,8 @@ function MoodChart({ days }: { days: { date: string; score: number; bull: number
 /** Share of each day's trading sold short, as columns. Trade volume, not shares owed, so only the trend means much. */
 function ShortVolumeChart({ days }: { days: { date: string; pct: number; short: number; total: number }[] }) {
   const [box, W] = useWidth<HTMLDivElement>(260, 640, 420)
-  const [hover, setHover] = useState<number | null>(null)
+  const tip = useCursorTip<number>()
+  const hover = tip.state?.data ?? null
   if (!days.length) return null
   const H = 130
   const pad = { t: 14, b: 22, l: 30, r: 6 }
@@ -100,7 +108,7 @@ function ShortVolumeChart({ days }: { days: { date: string; pct: number; short: 
   const h = hover === null ? null : days[hover]
   const last = days[days.length - 1]
   return (
-    <div ref={box} className="relative">
+    <div ref={box} className="relative" data-tip-root>
       <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`Share of volume sold short over ${days.length} trading days, latest ${last.pct.toFixed(0)} percent, average ${avg.toFixed(0)} percent`}>
         <line x1={pad.l} x2={W - pad.r} y1={y(0)} y2={y(0)} stroke="var(--paper-ink)" strokeOpacity="0.5" />
         <text x={pad.l - 4} y={y(max) + 4} fontSize="11" textAnchor="end" fill="var(--paper-muted)">{Math.round(max)}%</text>
@@ -109,7 +117,7 @@ function ShortVolumeChart({ days }: { days: { date: string; pct: number; short: 
         {days.map((d, i) => {
           const cx = pad.l + band * i + band / 2
           return (
-            <g key={d.date} onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover(null)} tabIndex={0} onFocus={() => setHover(i)} onBlur={() => setHover(null)} aria-label={`${d.date}: ${d.pct.toFixed(1)} percent of volume sold short`}>
+            <g key={d.date} onPointerEnter={tip.show(i)} onPointerMove={tip.show(i)} onPointerLeave={tip.hide} tabIndex={0} onFocus={tip.show(i)} onBlur={tip.hide} aria-label={`${d.date}: ${d.pct.toFixed(1)} percent of volume sold short`}>
               <rect x={cx - band / 2} y={pad.t} width={band} height={H - pad.t - pad.b} fill="transparent" />
               <rect x={cx - bw / 2} y={y(d.pct)} width={bw} height={Math.max(2, y(0) - y(d.pct))} rx="2" fill="var(--viz-1, #2a78d6)" opacity={hover === null || hover === i ? 1 : 0.55} />
               {(i === 0 || i === days.length - 1) && <text x={cx} y={H - 6} fontSize="11" textAnchor={i === 0 ? 'start' : 'end'} fill="var(--paper-muted)">{d.date.slice(5)}</text>}
@@ -118,9 +126,13 @@ function ShortVolumeChart({ days }: { days: { date: string; pct: number; short: 
         })}
       </svg>
       {h && (
-        <div className="np-sans pointer-events-none absolute right-0 top-0 rounded px-2 py-1 text-xs shadow" style={{ background: 'var(--paper)', border: '1px solid var(--paper-rule)' }}>
+        <CursorTip tip={tip.state} className="np-sans rounded px-2 py-1 text-xs shadow" style={{ background: 'var(--paper)', border: '1px solid var(--paper-rule)' }}>
+          {() => (
+            <>
           <strong>{h.date}</strong> &middot; {h.pct.toFixed(1)}% of {Math.round(h.total / 1e6).toLocaleString('en-US')}M shares traded
-        </div>
+            </>
+          )}
+        </CursorTip>
       )}
     </div>
   )
