@@ -1,24 +1,11 @@
-import { Link } from 'react-router-dom'
-import { linkSegments, type InsightLink } from '../insight/links'
+import { InsightText } from '../insight/InsightText'
+import type { InsightLink } from '../insight/links'
 import { boldParts, mdBlocks } from './helpers'
-
-function Linked({ text, links }: { text: string; links?: InsightLink[] }) {
-  if (!links?.length) return <>{text}</>
-  return (
-    <>
-      {linkSegments(text, links).map((s, i) =>
-        !s.href ? <span key={i}>{s.text}</span>
-          : s.href.startsWith('#') ? <a key={i} href={s.href} className="underline decoration-dotted underline-offset-2" style={{ color: 'var(--color-primary, #2563eb)' }}>{s.text}</a>
-          : <Link key={i} to={s.href} className="underline decoration-dotted underline-offset-2" style={{ color: 'var(--color-primary, #2563eb)' }}>{s.text}</Link>,
-      )}
-    </>
-  )
-}
 
 function Inline({ text, links }: { text: string; links?: InsightLink[] }) {
   return (
     <>
-      {boldParts(text.replace(/^_(.*)_$/, '$1')).map((part, i) => (i % 2 ? <strong key={i}><Linked text={part} links={links} /></strong> : <Linked key={i} text={part} links={links} />))}
+      {boldParts(text.replace(/^_(.*)_$/, '$1')).map((part, i) => (i % 2 ? <strong key={i}><InsightText text={part} links={links} /></strong> : <InsightText key={i} text={part} links={links} />))}
     </>
   )
 }

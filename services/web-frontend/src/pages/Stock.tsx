@@ -12,6 +12,7 @@ import { arrow, card, fmtPct, fmtPrice, moveColor, muted } from '../components/t
 import { ProfessorPanel } from '../components/stock/ProfessorPanel'
 import { DecisionCard, decisionColor } from '../components/stock/DecisionCard'
 import { extractDecision } from '../components/stock/decision'
+import { stockLinkTargets } from '../components/insight/pageLinks'
 import { PriceChart } from '../components/stock/PriceChart'
 import { LevelsBar } from '../components/stock/LevelsBar'
 import { CallTimeline } from '../components/stock/CallTimeline'
@@ -154,6 +155,7 @@ export function Stock() {
   const priceHint = prev ? `${arrow(change)} ${fmtPct(change)} since ${prev.date}` : 'first night on record'
   const toTrigger = point.trigger_price != null && point.price ? ((point.trigger_price - point.price) / point.price) * 100 : null
   const decision = data.stages?.pm ? extractDecision(data.stages.pm) : null
+  const stockLinks = stockLinkTargets()
   const color = decisionColor(point.decision.toUpperCase())
   const company = x?.profile?.name ?? x?.fundamentals?.name
   const m = media?.key === key ? media.data : undefined
@@ -212,6 +214,14 @@ export function Stock() {
       </div>
 
       <StockPanel id="overview" scroll={scroll} show={scroll || tab === 'overview'}>
+        {decision && (
+          <Section id="call-heading" title="The final call" icon={ListChecks} sub="The portfolio manager's decision for this night. Its levels and confidence link to the charts below.">
+            <div className="rounded-2xl p-5 md:p-6" style={card}>
+              <DecisionCard d={decision.decision} research={research} links={stockLinks} />
+            </div>
+          </Section>
+        )}
+
         <Section id="price-heading" title="Price and the calls" icon={CandlestickChart} sub="Each marker is a night's call; click one to load that night.">
           <div className="rounded-2xl p-4 md:p-5" style={card}>
             {x && x.prices.length > 1 ? (
@@ -237,13 +247,6 @@ export function Stock() {
           </Section>
         </div>
 
-        {decision && (
-          <Section id="call-heading" title="The final call" icon={ListChecks} sub="The portfolio manager's decision for this night.">
-            <div className="rounded-2xl p-5 md:p-6" style={card}>
-              <DecisionCard d={decision.decision} research={research} />
-            </div>
-          </Section>
-        )}
       </StockPanel>
 
       <StockPanel id="reasoning" scroll={scroll} show={scroll || tab === 'reasoning'}>

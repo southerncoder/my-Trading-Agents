@@ -1,5 +1,7 @@
 import { AlertTriangle, ExternalLink, HelpCircle, Newspaper, RefreshCw, Search, Target, LogOut } from 'lucide-react'
 import { matching, newsSearches, riskQuery } from './research'
+import { InsightText } from '../insight/InsightText'
+import type { InsightLink } from '../insight/links'
 import type { StageDecision } from './decision'
 import { DOWN, UP, fmtPrice, muted } from '../today/format'
 
@@ -88,7 +90,7 @@ function List({ icon: Icon, title, items, color, research }: { icon: React.Eleme
 }
 
 /** The Portfolio Manager's structured decision, laid out instead of shown as raw JSON. */
-export function DecisionCard({ d, research }: { d: StageDecision; research?: Research }) {
+export function DecisionCard({ d, research, links }: { d: StageDecision; research?: Research; links?: InsightLink[] }) {
   const color = decisionColor(d.decision)
   const conf = d.confidence !== undefined ? Math.round(d.confidence * 100) : null
   return (
@@ -111,7 +113,7 @@ export function DecisionCard({ d, research }: { d: StageDecision; research?: Res
         )}
       </div>
 
-      {d.rationale && <p className="text-lg leading-relaxed">{d.rationale}</p>}
+      {d.rationale && <p className="text-lg leading-relaxed"><InsightText text={d.rationale} links={links} /></p>}
 
       {(d.trigger_price != null || d.walk_away_price != null) && (
         <div className="grid grid-cols-[repeat(1,minmax(0,1fr))] gap-2 sm:grid-cols-[repeat(2,minmax(0,1fr))]">
@@ -141,7 +143,7 @@ export function DecisionCard({ d, research }: { d: StageDecision; research?: Res
       {d.what_would_change_my_mind && (
         <div className="flex gap-3 rounded-xl p-4 text-base" style={{ background: 'color-mix(in srgb, var(--color-primary, #2563eb) 7%, transparent)' }}>
           <RefreshCw className="mt-0.5 h-4 w-4 shrink-0" style={{ color: 'var(--color-primary, #2563eb)' }} aria-hidden="true" />
-          <p><span className="font-semibold">What would change its mind: </span>{d.what_would_change_my_mind}</p>
+          <p><span className="font-semibold">What would change its mind: </span><InsightText text={d.what_would_change_my_mind} links={links} /></p>
         </div>
       )}
     </div>

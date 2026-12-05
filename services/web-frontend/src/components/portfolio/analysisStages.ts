@@ -72,10 +72,11 @@ export interface IndexEntry {
 export const groupId = (title: string) => `group-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`
 
 /** The sections of a pick page, in page order, for the sticky "on this page" list. */
-export function pageIndex(groups: StageGroup[], hasReview: boolean): IndexEntry[] {
+export function pageIndex(groups: StageGroup[], hasReview: boolean, hasWhy = false): IndexEntry[] {
   return [
-    { id: 'plan', label: 'The plan' },
+    ...(hasWhy ? [{ id: 'why', label: 'Why this call' }] : []),
     ...(hasReview ? [{ id: 'review', label: "Professor's review" }] : []),
+    { id: 'plan', label: 'The plan' },
     ...groups.map((g) => ({ id: groupId(g.title), label: g.title })),
   ]
 }

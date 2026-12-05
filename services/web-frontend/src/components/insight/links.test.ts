@@ -3,6 +3,15 @@ import { linkSegments } from './links'
 
 const join = (segs: { text: string }[]) => segs.map((s) => s.text).join('')
 
+describe('linkSegments firstOnly', () => {
+  it('links only the first mention of each target, and still keeps every character', () => {
+    const text = 'SPY up, SPY down, and KO beat SPY; KO again.'
+    const segs = linkSegments(text, [{ match: 'SPY', href: '#a', exact: true }, { match: 'KO', href: '#b', exact: true }], { firstOnly: true })
+    expect(segs.filter((s) => s.href).map((s) => s.href)).toEqual(['#a', '#b'])
+    expect(join(segs)).toBe(text)
+  })
+})
+
 describe('linkSegments', () => {
   it('links a whole-word, case-sensitive match and leaves look-alikes alone', () => {
     const segs = linkSegments('AMD rose, AMDX did not, amd is lower case.', [{ match: 'AMD', href: '#wk-AMD', exact: true }])
