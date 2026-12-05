@@ -68,3 +68,54 @@ export async function loadOndemandStages(ledgerFile: string, date: string, ticke
   }
   return null
 }
+
+/** Reads one path of the decision journal (portfolio-service) and returns its data; throws when it cannot. */
+export type JournalGet = (path: string) => Promise<unknown>
+
+const asObj = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : {})
+
+/** A saved pick as the row the stock page reads, or null when it has no price (nothing to chart). */
+export function candidateToRow(c: Record<string, unknown>): LedgerRow | null {
+  const inputs = asObj(c.inputs)
+  const pm = asObj(c.pm)
+  return normalizeRow({
+    date: c.run_date, ticker: c.ticker, group: c.source, profile: 'pick', label: c.label, action_now: c.action_now, decision: c.decision,
+    confidence: c.confidence, price: c.price, trigger_price: c.trigger_price, trigger_type: c.trigger_type, trigger_reason: inputs.trigger_reason,
+    walk_away: c.walk_away, atr: inputs.atr, ma50: inputs.ma50, ma200: inputs.ma200, educational_review: c.educational_review,
+    stance: inputs.stance,
+    pm: { ...pm, rationale: c.rationale ?? pm.rationale, key_risks: Array.isArray(c.key_risks) ? c.key_risks : pm.key_risks },
+  })
+}
+
+async function journalFor(get: JournalGet, ticker: string): Promise<Record<string, unknown>[]> {
+  try {
+    const list = await get(`/picks/ticker/${encodeURIComponent(ticker)}`)
+    return Array.isArray(list) ? list.map(asObj) : []
+  } catch {
+    return []
+  }
+}
+
+/** Every saved pick for the ticker as rows, oldest first. Empty when the journal cannot be reached. */
+export async function pickRows(get: JournalGet, ticker: string): Promise<LedgerRow[]> {
+  const rows = (await journalFor(get, ticker)).map(candidateToRow).filter((r): r is LedgerRow => r !== null)
+  return rows.sort((a, b) => a.date.localeCompare(b.date))
+}
+
+/** The stage write-ups from the day's newest saved pick that kept them, or null. */
+export async function pickStages(get: JournalGet, ticker: string, date: string): Promise<Record<string, string> | null> {
+  const kept = (await journalFor(get, ticker))
+    .filter((c) => c.run_date === date && c.has_full_analysis === true && typeof c.id === 'number')
+    .sort((a, b) => (b.id as number) - (a.id as number))
+  for (const c of kept) {
+    try {
+      const full = asObj(asObj(await get(`/picks/${c.id}`)).full_analysis)
+      const stages: Record<string, string> = {}
+      for (const k of STAGE_KEYS) if (typeof full[k] === 'string') stages[k] = cleanStageText(full[k] as string)
+      if (Object.keys(stages).length) return stages
+    } catch {
+      /* try the next one */
+    }
+  }
+  return null
+}

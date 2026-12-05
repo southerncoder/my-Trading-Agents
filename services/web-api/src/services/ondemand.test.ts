@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import { loadOndemandStages, ondemandRows, withOndemand } from './ondemand.js'
+import { candidateToRow, loadOndemandStages, ondemandRows, pickRows, pickStages, withOndemand } from './ondemand.js'
 import type { LedgerRow } from './nightly-derive.js'
 
 const line = (o: Record<string, unknown>) => JSON.stringify(o) + '\n'
@@ -66,5 +66,50 @@ describe('loadOndemandStages', () => {
     const file = ledgerDir([], { '2026-12-05/20261205-172554-ondemand/KO.json': { ticker: 'KO', layers: { market: 'x' } } })
     expect(await loadOndemandStages(file, '2026-12-05', 'WST')).toBeNull()
     expect(await loadOndemandStages(file, '2026-12-04', 'WST')).toBeNull()
+  })
+})
+
+// The decision journal (portfolio-service) holds every analysis ever saved, including older ad-hoc ones that never
+// reached any ledger file. It is the last place the stock page looks.
+const cand = (o: Record<string, unknown> = {}) => ({
+  id: 309, run_date: '2026-11-28', ticker: 'ATO', source: 'random_draw', decision: 'HOLD', confidence: 0.55, action_now: 'wait_for_trigger',
+  label: 'Buy if price reaches trigger', price: 173.16, trigger_price: 175, trigger_type: 'breakout', walk_away: 165,
+  rationale: 'Regulatory overhang.', key_risks: ['Texas investigation'], pm: { what_would_change_my_mind: 'A clean outcome.' },
+  inputs: { ma50: 166.9, ma200: 174.69, atr: null, trigger_reason: 'Confirmation above the 200-DMA', stance: null }, educational_review: null, ...o,
+})
+
+describe('candidateToRow', () => {
+  it('turns a saved pick into the row the stock page reads', () => {
+    const r = candidateToRow(cand())
+    expect(r).toMatchObject({ date: '2026-11-28', ticker: 'ATO', group: 'random_draw', label: 'Buy if price reaches trigger', decision: 'HOLD', price: 173.16, trigger_price: 175, walk_away: 165, ma50: 166.9, trigger_reason: 'Confirmation above the 200-DMA' })
+    expect(r?.pm).toEqual({ rationale: 'Regulatory overhang.', key_risks: ['Texas investigation'], what_would_change_my_mind: 'A clean outcome.' })
+  })
+  it('is null for a pick saved without a price, which the page cannot chart', () => {
+    expect(candidateToRow(cand({ price: null }))).toBeNull()
+  })
+})
+
+describe('pickRows and pickStages', () => {
+  const get = (map: Record<string, unknown>) => async (path: string) => {
+    if (!(path in map)) throw new Error('404 ' + path)
+    return map[path]
+  }
+  it('lists the ticker\'s picks as rows, skipping unusable ones', async () => {
+    const rows = await pickRows(get({ '/picks/ticker/ATO': [cand(), cand({ id: 310, run_date: '2026-11-29', price: null })] }), 'ATO')
+    expect(rows.map((r) => r.date)).toEqual(['2026-11-28'])
+  })
+  it('is empty, not an error, when the journal cannot be reached', async () => {
+    expect(await pickRows(get({}), 'ATO')).toEqual([])
+  })
+  it('reads the stage write-ups from the day\'s latest pick that kept them', async () => {
+    const g = get({
+      '/picks/ticker/ATO': [cand({ id: 312, has_full_analysis: false }), cand({ id: 311, has_full_analysis: true }), cand({ id: 309, has_full_analysis: true })],
+      '/picks/311': { full_analysis: { market: 'MARKET', pm: 'PM', junk: 'x' } },
+    })
+    expect(await pickStages(g, 'ATO', '2026-11-28')).toEqual({ market: 'MARKET', pm: 'PM' })
+  })
+  it('is null when no pick that day kept its write-ups', async () => {
+    expect(await pickStages(get({ '/picks/ticker/ATO': [cand({ has_full_analysis: false })] }), 'ATO', '2026-11-28')).toBeNull()
+    expect(await pickStages(get({ '/picks/ticker/ATO': [cand({ has_full_analysis: true })] }), 'ATO', '2026-11-30')).toBeNull()
   })
 })

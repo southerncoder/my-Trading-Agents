@@ -5,7 +5,7 @@ import { loadLedger } from '../services/ledger-reader.js'
 import { httpSnapshotStore, partFor } from '../services/snapshots.js'
 import { deriveRows, summarize, expectedNightDate } from '../services/nightly-derive.js'
 import { stockHistory, loadStages, pickReview, stockRow } from '../services/stock-detail.js'
-import { loadOndemandStages, ondemandRows, withOndemand } from '../services/ondemand.js'
+import { loadOndemandStages, ondemandRows, pickRows, pickStages, withOndemand, type JournalGet } from '../services/ondemand.js'
 import { loadRunStatus } from '../services/run-status.js'
 import { loadStockExtras } from '../services/stock-extras.js'
 import { loadAlertBadges } from '../services/alert-badges.js'
@@ -203,6 +203,28 @@ router.get('/macro', async (req, res) => {
   }
 })
 
+/** The decision journal in portfolio-service: every analysis ever saved, whichever way it was asked for. */
+const journalGet: JournalGet = async (path) => {
+  const base = (process.env.PORTFOLIO_URL || 'http://portfolio-service:3008/api/portfolio').replace(/\/$/, '')
+  const r = await fetch(`${base}${path}`, { signal: AbortSignal.timeout(10_000) })
+  if (!r.ok) throw new Error(`journal answered ${r.status}`)
+  return ((await r.json()) as { data?: unknown }).data
+}
+
+/**
+ * Every night the stock page can show for a ticker. The nightly ledger first; then ad-hoc runs from the run archive;
+ * then anything saved in the decision journal. Each later source only fills nights the earlier ones lack, so a stock
+ * analysed any way at all opens, with no per-stock fixing.
+ */
+async function stockNights(nightly: Map<string, import('../services/nightly-derive.js').LedgerRow[]>, ticker: string) {
+  const withArchive = withOndemand(nightly, await ondemandRows(ledgerPath(), ticker))
+  return withOndemand(withArchive, await pickRows(journalGet, ticker))
+}
+
+async function stockStages(date: string, ticker: string) {
+  return (await loadStages(logsPath(), date, ticker)) ?? (await loadOndemandStages(ledgerPath(), date, ticker)) ?? (await pickStages(journalGet, ticker, date))
+}
+
 router.get('/stock/:ticker', async (req, res) => {
   const { ticker } = req.params
   if (!TICKER_RE.test(ticker)) return fail(res, 400, 'Invalid ticker')
@@ -211,15 +233,14 @@ router.get('/stock/:ticker', async (req, res) => {
 
   try {
     const ledger = await loadLedger(ledgerPath())
-    // Ad-hoc analyses are not in the nightly ledger; fall back to their archive so a stock just analysed still opens.
-    const byDate = withOndemand(ledger.byDate, await ondemandRows(ledgerPath(), ticker))
+    const byDate = await stockNights(ledger.byDate, ticker)
     const history = stockHistory(byDate, ticker)
     if (history.length === 0) return fail(res, 404, `No history for ${ticker}`)
 
     const date = wanted ?? history[history.length - 1].date
     if (!history.some((h) => h.date === date)) return fail(res, 404, `No data for ${ticker} on ${date}`)
 
-    const stages = (await loadStages(logsPath(), date, ticker)) ?? (await loadOndemandStages(ledgerPath(), date, ticker))
+    const stages = await stockStages(date, ticker)
     const row = stockRow(byDate, ticker, date)
     const review = pickReview(row?.educational_review)
     // Per-stage timing lean the nightly script recorded (market, rm, trader, pm: "now" or "wait").
@@ -252,13 +273,13 @@ router.get('/stock/:ticker/extras', async (req, res) => {
   if (wanted !== undefined && !isRealDate(wanted)) return fail(res, 400, 'Date must be YYYY-MM-DD')
   try {
     const ledger = await loadLedger(ledgerPath())
-    const history = stockHistory(withOndemand(ledger.byDate, await ondemandRows(ledgerPath(), ticker)), ticker)
+    const history = stockHistory(await stockNights(ledger.byDate, ticker), ticker)
     if (history.length === 0) return fail(res, 404, `No history for ${ticker}`)
     const date = wanted ?? history[history.length - 1].date
     // A past night that was snapshotted shows what was known then; anything else is fetched now.
     const data = await partFor('extras', snapshotStore(), wanted, ticker, () =>
       loadStockExtras(
-        { yahooUrl: yahooUrl(), governmentDataUrl: governmentDataUrl(), fetchText, stagesFor: async (d) => (await loadStages(logsPath(), d, ticker)) ?? (await loadOndemandStages(ledgerPath(), d, ticker)) },
+        { yahooUrl: yahooUrl(), governmentDataUrl: governmentDataUrl(), fetchText, stagesFor: (d) => stockStages(d, ticker) },
         ticker,
         date,
         history,
