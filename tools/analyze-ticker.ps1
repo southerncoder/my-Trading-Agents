@@ -92,6 +92,9 @@ try {
   ConvertTo-Json -InputObject @($out) -Depth 12 | Set-Content -Path $rowFile -Encoding utf8
   & python (Join-Path $PSScriptRoot 'archive-run.py') run --eval-dir $dir --date $Date --kind ondemand --rows $rowFile | Out-Null
 } catch { Write-Warning "Run archive failed: $($_.Exception.Message)" }
+# Slide illustrations (best effort). Write-Host keeps them out of this script's JSON output.
+try { & python (Join-Path $PSScriptRoot 'render-professor-art.py') --date $Date --tickers $Ticker --rows (Join-Path $dir 'archive-rows.json') | ForEach-Object { Write-Host $_ } }
+catch { Write-Warning "Slide art failed: $($_.Exception.Message)" }
 $jsonOut = $out | ConvertTo-Json -Depth 12 -Compress
 if ($OutFile) { [IO.File]::WriteAllText($OutFile, $jsonOut, (New-Object Text.UTF8Encoding($false))) }
 $jsonOut

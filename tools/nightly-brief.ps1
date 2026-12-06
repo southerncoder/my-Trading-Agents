@@ -28,6 +28,7 @@ param(
   [string]$DecisionModel,  # optional one-off override
   [string]$Adjustments = 'all',  # analysis adjustments: indicators,entrycheck,flat, all, or '' for none
   [string[]]$ExtraTickers = @(),  # tonight's screen and news picks as TICKER:source (from the portfolio service)
+  [switch]$SkipArt,         # do not draw the slide illustrations (tools/render-professor-art.py)
   [string]$ReuseEvalDir     # rebuild data and page from an earlier run's logs (e.g. logs\eval\20261116-164247) without re-running the models
 )
 . (Join-Path $PSScriptRoot 'watchlist.ps1')
@@ -229,6 +230,12 @@ try { & (Join-Path $PSScriptRoot 'backup-ledger-runs.ps1') | Out-Host } catch { 
 try { & python (Join-Path $PSScriptRoot 'extract-pipeline.py') $evalDir.FullName (Join-Path $outDir 'pipeline.json') | Out-Null } catch { Write-Warning "Transcript extract failed: $($_.Exception.Message)" }
 # Keep a copy beside the ledger (the portfolio service mounts that folder) so the pick page can show every stage's full text.
 try { $an = Join-Path $ledgerDir 'analysis'; New-Item -ItemType Directory -Force -Path $an | Out-Null; Copy-Item (Join-Path $outDir 'pipeline.json') (Join-Path $an "$Date.json") -Force } catch { Write-Warning "Analysis copy failed: $($_.Exception.Message)" }
+# Slide illustrations from the host's image backend, after every model call so they do not compete for the card.
+# Derived and regenerable; skips cleanly when no backend is listening. Never writes to the ledger.
+if (-not $SkipArt) {
+  try { & python (Join-Path $PSScriptRoot 'render-professor-art.py') --date $Date --tickers ($Tickers -join ',') --profile "$($prof.Profile)" | Out-Host }
+  catch { Write-Warning "Slide art failed: $($_.Exception.Message)" }
+}
 # Data for the viewer page (logs/nightly/latest.html, written once); best effort, needs python.
 try { & python (Join-Path $PSScriptRoot 'build-brief-page.py') $file $Date | Out-Host } catch { Write-Warning "Page data build failed: $($_.Exception.Message)" }
 Copy-Item $file (Join-Path $root 'logs/nightly/latest.json') -Force

@@ -1,0 +1,16 @@
+{
+  "_comment": "Image backend names, URLs and ports live only here. Put real checkpoint names in tools/art-profiles.local.json (gitignored). Forge (or Forge Neo) uses its loaded model while the checkpoint is a placeholder; ComfyUI is skipped until it has one.",
+  "default": "forge",
+  "style_version": 1,
+  "style": "flat vector illustration, friendly cartoon owl professor with round glasses and a tweed jacket, college lecture hall with chalkboard, warm muted palette of navy, mustard, sage and cream, clean shapes, soft shadows, playful educational poster",
+  "negative": "text, letters, words, numbers, digits, captions, watermark, signature, logo, chart axes, ticker symbols, photorealistic, gore, distorted hands, extra fingers",
+  "width": 1024,
+  "height": 576,
+  "out_width": 768,
+  "backends": {
+    "comfyui": { "url": "http://127.0.0.1:8188", "workflow": "tools/art/comfy-professor.json", "checkpoint": "<installed SDXL-class checkpoint>", "steps": 25, "cfg": 6 },
+    "forge": { "url": "http://127.0.0.1:7860", "checkpoint": "<installed SDXL-class checkpoint>", "sampler": "DPM++ 2M Karras", "steps": 25, "cfg": 6 }
+  },
+  "max_images_per_night": 200,
+  "timeout_s": 120
+}

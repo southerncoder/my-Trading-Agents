@@ -1,0 +1,135 @@
+"""Tests for tools/render-professor-art.py. No image backend is needed: HTTP is faked."""
+import base64
+import importlib.util
+import io
+import json
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+
+HERE = Path(__file__).parent
+spec = importlib.util.spec_from_file_location('render_art', HERE / 'render-professor-art.py')
+art = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(art)
+
+PNG = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==')
+
+PROFILE = {
+    'default': 'forge', 'style_version': 1, 'style': 'owl style', 'negative': 'text', 'width': 64, 'height': 36, 'out_width': 32,
+    'max_images_per_night': 10, 'timeout_s': 5,
+    'backends': {
+        'comfyui': {'url': 'http://comfy', 'workflow': 'tools/art/comfy-professor.json', 'checkpoint': 'model.safetensors', 'steps': 2, 'cfg': 6},
+        'forge': {'url': 'http://forge', 'checkpoint': '<placeholder>', 'sampler': 'Euler', 'steps': 2, 'cfg': 6},
+    },
+}
+
+
+class FakeHttp:
+    def __init__(self, up=('forge',)):
+        self.up = up
+        self.calls = []
+
+    def __call__(self, method, url, body=None, timeout=10):
+        self.calls.append((method, url, body))
+        host = url.split('//')[1].split('/')[0]
+        if host == 'ollama':
+            return json.dumps({'models': [{'name': 'big:1'}]}).encode() if url.endswith('/api/ps') else b'{}'
+        if host == 'forge' and 'forge' in self.up:
+            return json.dumps({'images': [base64.b64encode(PNG).decode()]}).encode() if method == 'POST' else b'{}'
+        if host == 'comfy' and 'comfyui' in self.up:
+            if url.endswith('/prompt'):
+                return b'{"prompt_id": "p1"}'
+            if '/history/' in url:
+                return json.dumps({'p1': {'outputs': {'7': {'images': [{'filename': 'a.png', 'subfolder': '', 'type': 'output'}]}}}}).encode()
+            return PNG if '/view?' in url else b'{}'
+        raise OSError('connection refused')
+
+    def generated(self):
+        return [c for c in self.calls if c[1].endswith(('/txt2img', '/prompt'))]
+
+
+def row(ticker='KO', sections=('summary', 'timing')):
+    return {'date': '2026-12-01', 'ticker': ticker, 'educational_infographics': {
+        'schema_version': 1, 'sections': {s: {'art_prompt': f'owl doing {s}'} for s in sections}}}
+
+
+class RenderTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_render(self, http, rows, profile='cloud'):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            art.render(rows, '2026-12-01', self.root, PROFILE, http=http, model_profile=profile, ollama='http://ollama')
+        return out.getvalue()
+
+    def test_prompt_and_seed_are_deterministic(self):
+        self.assertEqual(art.full_prompt(PROFILE, ' owl reading '), 'owl style, owl reading')
+        seed = art.seed_for('KO', '2026-12-01', 'timing')
+        self.assertEqual(seed, art.seed_for('KO', '2026-12-01', 'timing'))
+        self.assertNotEqual(seed, art.seed_for('KO', '2026-12-01', 'risk'))
+        self.assertTrue(0 <= seed < 2 ** 32)
+
+    def test_writes_images_and_manifest(self):
+        http = FakeHttp()
+        self.run_render(http, [row()])
+        folder = self.root / '2026-12-01' / 'KO'
+        manifest = json.loads((folder / 'manifest.json').read_text(encoding='utf-8'))
+        self.assertEqual(sorted(manifest), ['summary', 'timing'])
+        for entry in manifest.values():
+            self.assertTrue((folder / entry['file']).stat().st_size > 0)
+            self.assertEqual(entry['backend'], 'forge')
+        body = http.generated()[0][2]
+        self.assertEqual(body['prompt'], 'owl style, owl doing summary')
+        self.assertNotIn('override_settings', body)  # a placeholder checkpoint keeps the loaded model
+
+    def test_cache_hit_skips_the_backend(self):
+        self.run_render(FakeHttp(), [row()])
+        again = FakeHttp()
+        self.run_render(again, [row()])
+        self.assertEqual(again.generated(), [])
+
+    def test_falls_back_to_the_other_backend(self):
+        http = FakeHttp(up=('comfyui',))
+        self.run_render(http, [row(sections=('risk',))])
+        manifest = json.loads((self.root / '2026-12-01' / 'KO' / 'manifest.json').read_text(encoding='utf-8'))
+        self.assertEqual(manifest['risk']['backend'], 'comfyui')
+        graph = http.generated()[0][2]['prompt']
+        self.assertEqual(graph['1']['inputs']['ckpt_name'], 'model.safetensors')
+        self.assertEqual(graph['2']['inputs']['text'], 'owl style, owl doing risk')
+
+    def test_no_backend_is_a_clean_skip(self):
+        out = self.run_render(FakeHttp(up=()), [row()])
+        self.assertIn('ART: skipped (no image backend)', out)
+        self.assertFalse((self.root / '2026-12-01').exists())
+
+    def test_unknown_sections_and_bad_tickers_never_become_paths(self):
+        self.run_render(FakeHttp(), [row('../x'), row(sections=('../../evil', 'summary'))])
+        self.assertEqual(sorted(p.name for p in (self.root / '2026-12-01').iterdir()), ['KO'])
+        self.assertEqual(len(list((self.root / '2026-12-01' / 'KO').glob('summary.*'))), 1)
+
+    def test_local_models_are_unloaded_first(self):
+        http = FakeHttp()
+        self.run_render(http, [row()], profile='local')
+        self.assertIn(('POST', 'http://ollama/api/generate', {'model': 'big:1', 'keep_alive': 0}), http.calls)
+        cloud = FakeHttp()
+        self.run_render(cloud, [row('PEP')])
+        self.assertFalse([c for c in cloud.calls if 'ollama' in c[1]])
+
+    def test_rows_are_read_from_the_ledger_last_line_winning(self):
+        ledger = self.root / 'decisions.jsonl'
+        ledger.write_text('﻿' + '\n'.join([json.dumps(row(sections=('risk',))), 'broken', json.dumps(row()),
+                                                json.dumps({**row('PEP'), 'date': '2026-11-30'})]), encoding='utf-8')
+        rows = art.load_rows(ledger, '2026-12-01', None)
+        self.assertEqual([r['ticker'] for r in rows], ['KO'])
+        self.assertIn('timing', rows[0]['educational_infographics']['sections'])
+        self.assertEqual(art.load_rows(ledger, '2026-12-01', ['PEP']), [])
+
+
+if __name__ == '__main__':
+    unittest.main()

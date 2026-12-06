@@ -1,6 +1,6 @@
 import { Router, type Response } from 'express'
 import { readFile } from 'fs/promises'
-import { join } from 'path'
+import { join, resolve, sep } from 'path'
 import { loadLedger } from '../services/ledger-reader.js'
 import { httpSnapshotStore, partFor } from '../services/snapshots.js'
 import { deriveRows, summarize, expectedNightDate } from '../services/nightly-derive.js'
@@ -266,6 +266,32 @@ async function fetchText(url: string): Promise<string> {
   if (!r.ok) throw new Error(`${url} answered ${r.status}`)
   return r.text()
 }
+
+const DEFAULT_ART_PATH = '/app/data/infographics'
+const ART_SECTIONS = new Set(['summary', 'timing', 'figures', 'buy_low', 'risk', 'portfolio', 'trend'])
+
+/** The illustration for one slide of a night (tools/render-professor-art.py writes them); 404 when there is none. */
+router.get('/stock/:ticker/art/:section', async (req, res) => {
+  const { ticker, section } = req.params
+  const date = req.query.date
+  if (!TICKER_RE.test(ticker)) return fail(res, 400, 'Invalid ticker')
+  if (!ART_SECTIONS.has(section)) return fail(res, 400, 'Invalid section')
+  if (typeof date !== 'string' || !isRealDate(date)) return fail(res, 400, 'Date must be YYYY-MM-DD')
+
+  const root = resolve(process.env.NIGHTLY_ART_PATH || DEFAULT_ART_PATH)
+  for (const ext of ['webp', 'png']) {
+    const file = resolve(join(root, date, ticker, `${section}.${ext}`))
+    if (!file.startsWith(root + sep)) return fail(res, 400, 'Invalid path')
+    try {
+      const body = await readFile(file)
+      res.set('Cache-Control', 'public, max-age=604800')
+      return res.type(`image/${ext}`).send(body)
+    } catch {
+      /* try the next format */
+    }
+  }
+  return fail(res, 404, 'No art for this slide')
+})
 
 /** Charts and regulatory watch for the stock page: daily prices, SEC quarters, regulatory matters. */
 router.get('/stock/:ticker/extras', async (req, res) => {
