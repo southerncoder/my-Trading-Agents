@@ -24,7 +24,7 @@ $lock = Join-Path $logDir 'worker.lock'
 
 function Say([string]$m) { $line = "$(Get-Date -Format s) $m"; Write-Host $line; Add-Content -Path (Join-Path $logDir 'worker.log') -Value $line -Encoding utf8 }
 function Post([string]$path, $body) {
-  $bytes = [Text.Encoding]::UTF8.GetBytes(($body | ConvertTo-Json -Depth 10 -Compress))
+  $bytes = [Text.Encoding]::UTF8.GetBytes(($body | ConvertTo-Json -Depth 12 -Compress))
   Invoke-RestMethod "$PortfolioUrl$path" -Method Post -ContentType 'application/json; charset=utf-8' -Body $bytes -TimeoutSec 60
 }
 

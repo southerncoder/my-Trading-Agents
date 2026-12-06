@@ -63,3 +63,10 @@ function Read-ProfessorReview([string]$Text) {
   $last = $candidates[$candidates.Count - 1]
   try { return ($last -replace '\\(?!["\\/bfnrtu])', '') | ConvertFrom-Json } catch { return $null }
 }
+
+# The Professor's slide specs: one unfenced line the CLI prints (the last one wins). $null when absent or broken.
+function Read-ProfessorInfographics([string]$Text) {
+  $ms = [regex]::Matches($Text, '(?m)^PROFESSOR_INFOGRAPHICS_JSON: (.+?)\r?$')
+  if (-not $ms.Count) { return $null }
+  try { return $ms[$ms.Count - 1].Groups[1].Value | ConvertFrom-Json } catch { return $null }
+}

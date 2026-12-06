@@ -56,6 +56,36 @@ more noise
   }
 }
 
+Describe 'Read-ProfessorInfographics' {
+  It 'reads the last PROFESSOR_INFOGRAPHICS_JSON line, nesting intact' {
+    $log = @'
+PROFESSOR_INFOGRAPHICS_JSON: {"schema_version":1,"model":"old","sections":{}}
+more noise
+PROFESSOR_INFOGRAPHICS_JSON: {"schema_version":1,"model":"new","sections":{"timing":{"quiz":{"choices":["a","b","c"]}}}}
+done
+'@
+    $i = Read-ProfessorInfographics $log
+    $i.model | Should Be 'new'
+    @($i.sections.timing.quiz.choices).Count | Should Be 3
+  }
+  It 'reads the line from a log with Windows line endings' {
+    (Read-ProfessorInfographics "x`r`nPROFESSOR_INFOGRAPHICS_JSON: {`"schema_version`":1}`r`ny").schema_version | Should Be 1
+  }
+  It 'returns null when the line is missing or broken' {
+    Read-ProfessorInfographics 'nothing' | Should BeNullOrEmpty
+    Read-ProfessorInfographics 'PROFESSOR_INFOGRAPHICS_JSON: {"broken' | Should BeNullOrEmpty
+  }
+  It 'leaves the review readable when the infographics line follows it in the log' {
+    $log = @'
+```json
+{"summary": "s", "why_not_before_flag": "x", "figures_explained": "x", "buy_low_sell_high": "x", "risk_temperament": "x", "portfolio_fit": "growth"}
+```
+PROFESSOR_INFOGRAPHICS_JSON: {"schema_version":1,"sections":{"summary":{"headline":"h"},"portfolio":{"locker":"growth"}}}
+'@
+    (Read-ProfessorReview $log).portfolio_fit | Should Be 'growth'
+  }
+}
+
 Describe 'NormAction and CallLabel' {
   It 'maps free-form actions onto the allowed set' {
     NormAction 'Enter on trigger' | Should Be 'wait_for_trigger'

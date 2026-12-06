@@ -75,7 +75,7 @@ const cand = (o: Record<string, unknown> = {}) => ({
   id: 309, run_date: '2026-11-28', ticker: 'ATO', source: 'random_draw', decision: 'HOLD', confidence: 0.55, action_now: 'wait_for_trigger',
   label: 'Buy if price reaches trigger', price: 173.16, trigger_price: 175, trigger_type: 'breakout', walk_away: 165,
   rationale: 'Regulatory overhang.', key_risks: ['Texas investigation'], pm: { what_would_change_my_mind: 'A clean outcome.' },
-  inputs: { ma50: 166.9, ma200: 174.69, atr: null, trigger_reason: 'Confirmation above the 200-DMA', stance: null }, educational_review: null, ...o,
+  inputs: { ma50: 166.9, ma200: 174.69, atr: null, trigger_reason: 'Confirmation above the 200-DMA', stance: null }, educational_review: null, educational_infographics: null, ...o,
 })
 
 describe('candidateToRow', () => {

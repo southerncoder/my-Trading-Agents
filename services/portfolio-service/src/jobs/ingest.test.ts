@@ -30,7 +30,7 @@ describe('ingestLedger', () => {
           line({ ticker: 'XYZ', group: 'news' }),
           line({ ticker: 'KO', date: '2026-11-19' }),
           '{not json',
-          line({ ticker: 'KO', group: 'brands', profile: 'hybrid', confidence: 0.7 }),
+          line({ ticker: 'KO', group: 'brands', profile: 'hybrid', confidence: 0.7, educational_infographics: { schema_version: 1, sections: { timing: { quiz: { choices: ['a', 'b', 'c'] } } } } }),
         ].join('\n') + '\n',
     )
   })
@@ -45,6 +45,7 @@ describe('ingestLedger', () => {
     // The later KO line for the same night (a re-run with another profile) wins.
     expect(ko).toMatchObject({ run_date: '2026-11-20', confidence: 0.7, profile: 'hybrid', rationale: 'Steady demand', walk_away: 66, llm_seconds: 81 })
     expect(ko.key_risks).toEqual(['Sugar taxes'])
+    expect(ko.educational_infographics).toMatchObject({ sections: { timing: { quiz: { choices: ['a', 'b', 'c'] } } } })
     expect(ko.inputs).toMatchObject({ price: 70, ma50: 68, ma200: 65, target: 80, atr: 1.2, stance: { pm: 'now' } })
     expect(rows.find((c) => c.ticker === 'AAPL')).toMatchObject({ trigger_price: 250, trigger_type: 'breakout', label: 'Buy if price reaches trigger' })
   })

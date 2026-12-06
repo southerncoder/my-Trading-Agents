@@ -46,6 +46,7 @@ export function normalizeRow(raw: unknown): LedgerRow | null {
     ma50: num(r.ma50),
     ma200: num(r.ma200),
     educational_review: r.educational_review ?? undefined,
+    educational_infographics: r.educational_infographics ?? undefined,
     fast_model: optStr(r.fast_model),
     decision_model: optStr(r.decision_model),
     seconds: num(r.seconds),
