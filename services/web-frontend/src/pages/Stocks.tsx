@@ -1,3 +1,4 @@
+import { AskAnalysis } from '../components/portfolio/AskAnalysis'
 import { List as ListIcon } from 'lucide-react'
 import { useNavigate as useNav } from 'react-router-dom'
 import { Card, HBars, SectionTitle, SegmentBar, callColor } from '../components/viz'
@@ -211,6 +212,8 @@ export function Stocks() {
           nightly run starts, not right away.
         </p>
       </header>
+
+      <AskAnalysis collapsed />
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card className="space-y-3">

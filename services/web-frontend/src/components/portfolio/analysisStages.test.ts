@@ -52,7 +52,10 @@ describe('rewardRisk', () => {
 describe('pageIndex (the sticky "on this page" list)', () => {
   const groups = groupStages({ market: 'm', bull: 'b', pm: 'p' })
   it('lists the plan, the review when there is one, then each analysis group in order', () => {
-    expect(pageIndex(groups, true).map((e) => e.label)).toEqual(['The plan', "Professor's review", 'The four analysts', 'The debate', 'The final call'])
+    expect(pageIndex(groups, true).map((e) => e.label)).toEqual(["Professor's review", 'The plan', 'The four analysts', 'The debate', 'The final call'])
+  })
+  it('puts the written insight first: why the call, then the review, then the plan', () => {
+    expect(pageIndex(groups, true, true).slice(0, 3).map((e) => e.id)).toEqual(['why', 'review', 'plan'])
   })
   it('leaves the review out when the call has none', () => {
     expect(pageIndex(groups, false).map((e) => e.id)).not.toContain('review')

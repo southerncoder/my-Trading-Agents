@@ -5,17 +5,16 @@
  */
 export const MODE_PAGES: Record<string, string> = {
   Today: '/',
-  Dashboard: '/dashboard',
   Stocks: '/stocks',
   Stock: '/stock',
   Picks: '/picks',
   PickDetail: '/picks',
   Portfolios: '/portfolios',
   Portfolio: '/portfolios',
-  Results: '/results',
+  Results: '/scorecard',
   Scorecard: '/scorecard',
   Platform: '/platform',
-  Backtesting: '/backtesting',
+  Backtesting: '/scorecard',
 }
 
 const ROUTES = [...new Set(Object.values(MODE_PAGES))]

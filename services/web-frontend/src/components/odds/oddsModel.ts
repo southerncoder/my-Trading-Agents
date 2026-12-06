@@ -150,3 +150,22 @@ export function nightParam(v: string | null | undefined): string | undefined {
   const d = new Date(v + 'T00:00:00Z')
   return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v ? undefined : v
 }
+
+/** Bets to look up on the US site: one per event (its address, title and the day it ends), leaving out links already on polymarket.us. */
+export function usLinkRequests(markets: Array<Pick<OddsMarketLike, 'url' | 'question' | 'ends' | 'eventTitle'>>): Array<{ url: string; title: string; ends: string | null }> {
+  const out = new Map<string, { url: string; title: string; ends: string | null }>()
+  for (const m of markets) {
+    if (out.has(m.url) || /^https?:\/\/(www\.)?polymarket\.us\//.test(m.url)) continue
+    // Words only: the server matches titles without punctuation, so nothing else needs to travel.
+    out.set(m.url, { url: m.url, title: (m.eventTitle || m.question).replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), ends: m.ends })
+  }
+  return [...out.values()]
+}
+
+/**
+ * Where a bet's link opens: its polymarket.us page when the US site has the bet (readers are in the US), otherwise the
+ * direct polymarket.com page. Always the bet itself, never a search. The stored .com address stays as the bet's identity.
+ */
+export function browseUrl(m: { url: string }, us?: Record<string, string>): string {
+  return us?.[m.url] ?? m.url
+}

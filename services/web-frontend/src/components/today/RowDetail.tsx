@@ -1,4 +1,7 @@
+import { useId } from 'react'
 import { Link } from 'react-router-dom'
+import { InsightText } from '../insight/InsightText'
+import { rowLinkTargets } from '../insight/pageLinks'
 import { TickerName } from '../TickerLink'
 import { AlertTriangle, ArrowRight, Flag, LogOut, RefreshCw, Target } from 'lucide-react'
 import type { NightlyRow } from '../../services/nightly'
@@ -42,11 +45,15 @@ export function RowDetail({ row, closes = [] }: { row: NightlyRow; closes?: Clos
   const days = typicalDays(row)
   // Searches use the company's name: a bare ticker like "T" matches T-Mobile, T-bills and T. Rowe Price.
   const company = useName(row.ticker) ?? row.ticker
+  const pre = `rd${useId().replace(/[^a-zA-Z0-9]/g, '')}`
+  const links = rowLinkTargets(pre, risks.length > 0)
   return (
     <div className="space-y-4 py-3 text-base">
-      {row.pm.rationale && <p className="text-lg leading-relaxed">{row.pm.rationale}</p>}
+      {row.pm.rationale && <p className="text-lg leading-relaxed"><InsightText text={row.pm.rationale} links={links} /></p>}
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <ProfessorNote review={row.educational_review} label={row.label} />
+
+      <div id={`${pre}-levels`} className="grid scroll-mt-16 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="rounded-xl p-3" style={box}>
           <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-sm">
             <span className="font-semibold">Last {closes.length || 90} trading days</span>
@@ -69,8 +76,6 @@ export function RowDetail({ row, closes = [] }: { row: NightlyRow; closes?: Clos
         </div>
       </div>
 
-      <ProfessorNote review={row.educational_review} label={row.label} />
-
       {row.trigger_reason && (
         <p>
           <span style={muted}>Why that trigger: </span>
@@ -79,7 +84,7 @@ export function RowDetail({ row, closes = [] }: { row: NightlyRow; closes?: Clos
       )}
 
       {risks.length > 0 && (
-        <div className="space-y-2">
+        <div id={`${pre}-risks`} className="scroll-mt-16 space-y-2">
           <div className="flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wide" style={{ color: 'var(--tone-bad, #D4501A)' }}>
             <AlertTriangle className="h-4 w-4" aria-hidden="true" /> Key risks
           </div>
@@ -102,7 +107,7 @@ export function RowDetail({ row, closes = [] }: { row: NightlyRow; closes?: Clos
       {row.pm.what_would_change_my_mind && (
         <div className="flex gap-3 rounded-xl p-3" style={{ background: 'color-mix(in srgb, var(--color-primary, #2563eb) 7%, transparent)' }}>
           <RefreshCw className="mt-1 h-4 w-4 shrink-0" style={{ color: 'var(--color-primary, #2563eb)' }} aria-hidden="true" />
-          <p><span className="font-semibold">What would change its mind: </span>{row.pm.what_would_change_my_mind}</p>
+          <p><span className="font-semibold">What would change its mind: </span><InsightText text={row.pm.what_would_change_my_mind} links={links} /></p>
         </div>
       )}
 

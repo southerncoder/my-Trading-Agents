@@ -16,7 +16,7 @@ const optStr = (v: unknown): string | undefined => (typeof v === 'string' ? v : 
  * Ledger rows contain raw LLM output (pm), so nothing past date/ticker/price is trusted:
  * bad optional fields are dropped or defaulted instead of failing the whole night.
  */
-function normalizeRow(raw: unknown): LedgerRow | null {
+export function normalizeRow(raw: unknown): LedgerRow | null {
   if (typeof raw !== 'object' || raw === null) return null
   const r = raw as Record<string, unknown>
   const price = num(r.price)

@@ -2,7 +2,7 @@
   "name": "my-trading-agents-ts",
   "version": "0.1.0",
   "type": "module",
-  "description": "Multi-Agents LLM Financial Trading Framework - TypeScript Implementation",
+  "description": "Multi-agent LLM stock analysis pipeline (research and recommendations only; places no orders) - TypeScript",
   "main": "dist/index.js",
   "scripts": {
     "build": "vite build",

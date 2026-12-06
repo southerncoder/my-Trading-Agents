@@ -1,3 +1,4 @@
+import { AskAnalysis } from '../components/portfolio/AskAnalysis'
 import { AlertTriangle, Sparkles } from 'lucide-react'
 import { Card, HBars, SectionTitle, SegmentBar, callColor } from '../components/viz'
 import { ConfidenceBar, PriceSpark, useSparks, type Closes } from '../components/today/triggerViz'
@@ -7,9 +8,9 @@ import { newsSearches, riskQuery, shortName } from '../components/stock/research
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { groupPicks, pickAction, SOURCE_HELP, SOURCE_LABEL } from '../components/portfolio/helpers'
-import { button, field, money, primaryButton, primaryStyle, sectionTitle, useLoad } from '../components/portfolio/ui'
+import { field, money, primaryButton, primaryStyle, sectionTitle, useLoad } from '../components/portfolio/ui'
 import { card, muted } from '../components/today/format'
-import { buy, fetchPicks, fetchPortfolios, fetchRequests, requestAnalysis, surpriseMe, triggerOrder, type Pick } from '../services/portfolio'
+import { buy, fetchPicks, fetchPortfolios, triggerOrder, type Pick } from '../services/portfolio'
 import { TickerLink } from '../components/TickerLink'
 import { timingTitle } from '../components/learn/glossary'
 import { useViewMode } from '../components/learn/viewModeContext'
@@ -87,6 +88,8 @@ function PickCard({ p, portfolioId, shares, onTraded, closes = [] }: { p: Pick; 
         </span>
         <span className="font-medium">{p.label}{p.confidence !== null && <span className="text-xs" style={muted}> &middot; confidence {p.confidence.toFixed(2)}</span>}</span>
       </div>
+      {p.rationale && <p className="line-clamp-3">{p.rationale}</p>}
+      <Link to={`/picks/${p.id}`} className="inline-block text-sm underline">See the plan, the Professor&rsquo;s review and all the analysis &rarr;</Link>
       <div className="flex flex-wrap gap-x-3 text-xs" style={muted}>
         <span>price {money(p.price)}</span>
         {p.trigger_price !== null && <span>trigger {money(p.trigger_price)}{p.trigger_type ? ` (${p.trigger_type})` : ''}</span>}
@@ -109,8 +112,6 @@ function PickCard({ p, portfolioId, shares, onTraded, closes = [] }: { p: Pick; 
           </div>
         )}
       </div>
-      {p.rationale && <p className="line-clamp-3">{p.rationale}</p>}
-      <Link to={`/picks/${p.id}`} className="inline-block text-sm underline">See the plan, the Professor&rsquo;s review and all the analysis &rarr;</Link>
       {risks.length > 0 && (
         <div className="space-y-1.5 pt-1">
           {risks.map((r) => (
@@ -145,40 +146,12 @@ export function Picks() {
   const [date, setDate] = useState<string | undefined>(undefined)
   const picks = useLoad(() => fetchPicks(date), date ?? 'latest')
   const portfolios = useLoad(fetchPortfolios, 'p')
-  const [reqTick, setReqTick] = useState(0)
-  const requests = useLoad(fetchRequests, String(reqTick))
   const owners = (portfolios.data ?? []).filter((p) => p.kind === 'owner')
   const [pid, setPid] = useState<number | null>(null)
   const chosen = owners.find((p) => p.id === pid) ?? owners[0] ?? null
   // Every pick buys the same number of shares, so position changes are easy to follow.
   const [shares, setShares] = useState<string>('1')
-  const [ticker, setTicker] = useState('')
-  const [askMsg, setAskMsg] = useState<{ text: string; ok: boolean } | null>(null)
   const [showAll, setShowAll] = useState(false)
-
-  async function ask(e: React.FormEvent) {
-    e.preventDefault()
-    setAskMsg(null)
-    try {
-      const r = await requestAnalysis(ticker)
-      setAskMsg({ text: `${r.ticker} is ${r.status === 'queued' ? 'queued' : r.status}. It runs within about 10 minutes when the worker task is on, otherwise with tonight's run.`, ok: true })
-      setTicker('')
-      setReqTick((t) => t + 1)
-    } catch (err) {
-      setAskMsg({ text: (err as Error).message, ok: false })
-    }
-  }
-
-  async function surprise() {
-    setAskMsg(null)
-    try {
-      const r = await surpriseMe()
-      setAskMsg({ text: `Random draw: ${r.ticker}. It is queued for a full analysis and will be labelled "Random draw", not a system pick.`, ok: true })
-      setReqTick((t) => t + 1)
-    } catch (err) {
-      setAskMsg({ text: (err as Error).message, ok: false })
-    }
-  }
 
   const data = picks.data
   const shown = (data?.picks ?? []).filter((p) => showAll || p.tradeable)
@@ -292,30 +265,7 @@ export function Picks() {
         </section>
       ))}
 
-      <section className="space-y-2 rounded-lg p-4" style={card} aria-labelledby="ask">
-        <h2 id="ask" className={sectionTitle}>Analyze a ticker now</h2>
-        <form onSubmit={ask} className="flex flex-wrap items-end gap-2 text-sm">
-          <label className="flex flex-col gap-1">
-            Ticker
-            <input value={ticker} onChange={(e) => setTicker(e.target.value)} maxLength={10} placeholder="AAPL" autoCapitalize="characters" spellCheck={false} className={`${field} w-28 uppercase`} style={card} />
-          </label>
-          <button type="submit" disabled={!ticker.trim()} className={button} style={card}>Ask for an analysis</button>
-          <button type="button" onClick={surprise} className={button} style={card} title="Draws one S&P 500 or MidCap 400 stock at random and runs the full analysis on it">Surprise me</button>
-        </form>
-        {askMsg && <p role={askMsg.ok ? 'status' : 'alert'} className="text-sm" style={askMsg.ok ? good : bad}>{askMsg.text}</p>}
-        <ul className="space-y-1 text-sm">
-          {requests.data?.slice(0, 10).map((r) => (
-            <li key={r.id} className="flex flex-wrap gap-x-2">
-              <TickerLink ticker={r.ticker} />
-              <span style={muted}>{r.reason === 'random_draw' ? 'random draw' : r.reason.replace('_', ' ')}</span>
-              <span style={r.status === 'failed' ? bad : r.status === 'done' ? good : muted}>{r.status}</span>
-              {r.status === 'done' && r.label && <span>{r.label} ({r.decision} {r.confidence?.toFixed(2)})</span>}
-              {r.status === 'failed' && r.error && <span className="text-xs" style={muted}>{r.error.slice(0, 120)}</span>}
-            </li>
-          ))}
-        </ul>
-        <button type="button" className={button} style={card} onClick={() => { setReqTick((t) => t + 1); picks.reload() }}>Refresh</button>
-      </section>
+      <AskAnalysis limit={10} onChange={picks.reload} />
     </div>
   )
 }

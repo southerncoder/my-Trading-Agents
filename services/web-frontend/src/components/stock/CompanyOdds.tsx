@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { fetchStockOdds } from '../../services/nightly'
-import { fmtMoney, fmtOddsPct, fmtPoints } from '../odds/oddsModel'
+import { browseUrl, fmtMoney, fmtOddsPct, fmtPoints } from '../odds/oddsModel'
+import { useUsLinks } from '../odds/useUsLinks'
 import { card, muted } from '../today/format'
 
 type Market = Awaited<ReturnType<typeof fetchStockOdds>>[number]
+const NO_MARKETS: Market[] = []
 
 /** Crowd bets that name this company. Renders nothing when there are none, which is the usual case. */
 export function CompanyOdds({ ticker }: { ticker: string }) {
@@ -13,6 +15,8 @@ export function CompanyOdds({ ticker }: { ticker: string }) {
     fetchStockOdds(ticker).then((markets) => live && setFound({ ticker, markets })).catch(() => live && setFound({ ticker, markets: [] }))
     return () => { live = false }
   }, [ticker])
+  const shown = found?.ticker === ticker ? found.markets : NO_MARKETS
+  const us = useUsLinks(shown)
   if (found?.ticker !== ticker || found.markets.length === 0) return null
   return (
     <section className="rounded-lg" style={card} aria-label="Polymarket odds naming this company">
@@ -21,7 +25,7 @@ export function CompanyOdds({ ticker }: { ticker: string }) {
       <ul className="pt-2">
         {found.markets.map((m) => (
           <li key={m.url + m.question} className="py-2 text-sm" style={{ borderTop: '1px solid var(--color-border, #e2e8f0)' }}>
-            <a href={m.url} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline">{m.question}</a>
+            <a href={browseUrl(m, us)} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline">{m.question}</a>
             <span className="ml-2 font-semibold tabular-nums">{fmtOddsPct(m.probability)}</span>
             <span className="ml-2 text-xs" style={muted}>week {fmtPoints(m.change1w)} · traded {fmtMoney(m.volume)}{m.thin ? ' · thin' : ''}</span>
           </li>

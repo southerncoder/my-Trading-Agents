@@ -1,3 +1,4 @@
+import { AnalysisRequests } from '../components/platform/AnalysisRequests'
 import { useEffect, useState } from 'react'
 import { ChartGuide } from '../components/learn/Learn'
 import { Activity, AlertOctagon, AlertTriangle, BarChart3, CalendarClock, CheckCircle2, Cpu, History, Layers, ListChecks, Server, Timer, Zap } from 'lucide-react'
@@ -5,7 +6,7 @@ import { useNavigate } from 'react-router-dom'
 import { CallsPerNight, ModelTimeline, PriceChecks, ProviderList, RunMinutes, ServiceGrid } from '../components/platform/charts'
 import { lineSeverity } from '../components/platform/status'
 import { fetchLatestNight, fetchPlatform, fetchPriceCheck, fetchProviders, type PriceCheck, type ProviderItem, fetchRunStatus, fetchWatchlist, type NightlyDay, type Platform as PlatformData, type RunStatus, type Watchlist } from '../services/nightly'
-import { Card, HBars, PageHeader, SectionTitle, SegmentBar, StatTile, callColor, muted } from '../components/viz'
+import { Card, HBars, PageHeader, SectionTitle, StatTile, muted } from '../components/viz'
 
 const SEVERITY = {
   problem: { icon: AlertOctagon, color: '#b91c1c', word: 'Problem' },
@@ -13,7 +14,6 @@ const SEVERITY = {
   ok: { icon: CheckCircle2, color: 'var(--tone-good, #0A8F80)', word: 'OK' },
 } as const
 
-const CADENCE_COLOR = { nightly: 'var(--viz-1, #2a78d6)', weekly: 'var(--viz-2, #eb6834)', once: 'var(--viz-3, #1baf7a)', paused: '#94a3b8' }
 
 export function Platform() {
   const [run, setRun] = useState<RunStatus | null>(null)
@@ -64,7 +64,6 @@ export function Platform() {
   const lines = run.status?.lines ?? []
   const counts = { problem: 0, warning: 0, ok: 0 }
   for (const l of lines) counts[lineSeverity(l)]++
-  const byLabel = night ? Object.entries(night.summary.by_label).sort((a, b) => b[1] - a[1]) : []
 
   return (
     <div className="app-page mx-auto max-w-[1700px] space-y-8 p-4 md:p-8">
@@ -174,17 +173,6 @@ export function Platform() {
             )}
           </Card>
 
-          <Card className="space-y-4">
-            <SectionTitle icon={CalendarClock} title="Watchlist schedule" sub="How often each stock is analysed." />
-            {watch.available ? (
-              <SegmentBar
-                unit=" stocks"
-                parts={(['nightly', 'weekly', 'once', 'paused'] as const).map((k) => ({ label: k === 'once' ? 'one-time' : k, value: watch.counts[k], color: CADENCE_COLOR[k] }))}
-              />
-            ) : (
-              <p style={muted}>The watchlist file could not be read.</p>
-            )}
-          </Card>
 
           {plat && plat.nights.length > 0 && (
             <Card className="space-y-4">
@@ -194,14 +182,10 @@ export function Platform() {
             </Card>
           )}
 
-          {night && byLabel.length > 0 && (
-            <Card className="space-y-4">
-              <SectionTitle icon={ListChecks} title="Last night's calls" sub={`${night.rows.length} calls on ${night.date}`} />
-              <SegmentBar parts={byLabel.map(([label, n]) => ({ label, value: n, color: callColor(label) }))} />
-            </Card>
-          )}
         </div>
       </div>
+
+      <AnalysisRequests />
     </div>
   )
 }

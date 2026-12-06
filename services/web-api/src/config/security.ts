@@ -121,7 +121,9 @@ export const securityPatterns = {
   ],
   
   pathTraversal: [
-    /\.\./,
+    // A ".." path segment (../x, a/../b, x/..), plain or URL-encoded. Two dots inside ordinary text ("by...?") are not traversal.
+    /(?:^|[\\/])\.\.(?:[\\/]|$)/,
+    /%2e%2e|\.\.%2f|\.\.%5c/i,
     /\/etc\/passwd/i,
     /\/proc\/self\/environ/i,
     /\/windows\/system32/i

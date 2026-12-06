@@ -50,7 +50,7 @@ function Chance({ portfolios }: { portfolios: PortfolioSummary[] }) {
   )
 }
 
-export function Results() {
+export function Results({ embedded = false }: { embedded?: boolean } = {}) {
   const { data, error } = useLoad(fetchResults, 'r')
   const navigate = useNavigate()
   const ft = data?.forwardTest
@@ -75,12 +75,16 @@ export function Results() {
   const best = [...src].filter((s) => s.avgExcessPct !== null).sort((a, b) => (b.avgExcessPct ?? 0) - (a.avgExcessPct ?? 0))[0]
 
   return (
-    <div className="app-page mx-auto max-w-[1700px] space-y-8 p-3 sm:p-4 md:p-8">
-      <PageHeader
-        icon={Trophy}
-        title="Results by source"
-        sub="Measured on the shadow portfolio, which takes every pick at the same size and exits by the rules, so your own choices do not bias the comparison. Every return sits next to SPY over the same days."
-      />
+    <div className={embedded ? 'space-y-8' : 'app-page mx-auto max-w-[1700px] space-y-8 p-3 sm:p-4 md:p-8'}>
+      {embedded ? (
+        <p className="text-sm" style={muted}>Measured on the shadow portfolio, which takes every pick at the same size and exits by the rules, so your own choices do not bias the comparison. Every return sits next to SPY over the same days.</p>
+      ) : (
+        <PageHeader
+          icon={Trophy}
+          title="Results by source"
+          sub="Measured on the shadow portfolio, which takes every pick at the same size and exits by the rules, so your own choices do not bias the comparison. Every return sits next to SPY over the same days."
+        />
+      )}
       {error && <p role="alert" style={{ color: 'var(--tone-bad, #D4501A)' }}>Could not load results: {error}</p>}
       {!data && !error && <p role="status" className="text-lg" style={muted}>Loading...</p>}
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { trendKey, fmtMoney, fmtOddsPct, fmtPoints, trendIndex, trendSummary, pointsMove, groupMarkets, summarizeOdds, filterTopics, matchesQuery, topMovers, calibrate, marketLine, nightParam, type OddsMarketLike, type OddsTopicLike } from './oddsModel'
+import { trendKey, fmtMoney, fmtOddsPct, fmtPoints, trendIndex, trendSummary, pointsMove, groupMarkets, summarizeOdds, filterTopics, matchesQuery, topMovers, calibrate, marketLine, nightParam, browseUrl, usLinkRequests, type OddsMarketLike, type OddsTopicLike } from './oddsModel'
 
 describe('odds formatting', () => {
   it('shows a probability as a whole percent, with the rare ends not rounded to certainty', () => {
@@ -195,5 +195,36 @@ describe('which night the page was asked for', () => {
     expect(nightParam('yesterday')).toBeUndefined()
     expect(nightParam('2026-13-45')).toBeUndefined()
     expect(nightParam('2026-02-30')).toBeUndefined()
+  })
+})
+
+describe('where a bet link opens', () => {
+  const com = 'https://polymarket.com/event/fed-decision-in-march-2027'
+  it('opens the polymarket.us page when the US site has that bet', () => {
+    expect(browseUrl({ url: com }, { [com]: 'https://polymarket.us/event/usfed-fomc-2027-03-17' })).toBe('https://polymarket.us/event/usfed-fomc-2027-03-17')
+  })
+  it('otherwise opens the direct bet page, never a search', () => {
+    expect(browseUrl({ url: com }, {})).toBe(com)
+    expect(browseUrl({ url: com })).toBe(com)
+  })
+})
+
+describe('which bets are looked up on the US site', () => {
+  const m = (o: Partial<OddsMarketLike>) => mk({ url: 'https://polymarket.com/event/a', eventTitle: 'Event A', ends: '2027-03-17', ...o })
+  it('asks once per event, naming the event and the date it ends', () => {
+    const r = usLinkRequests([m({ question: 'Q1?' }), m({ question: 'Q2?' }), m({ url: 'https://polymarket.com/event/b', eventTitle: 'Event B', ends: null })])
+    expect(r).toEqual([
+      { url: 'https://polymarket.com/event/a', title: 'Event A', ends: '2027-03-17' },
+      { url: 'https://polymarket.com/event/b', title: 'Event B', ends: null },
+    ])
+  })
+  it('uses the question when a saved night has no event title, and skips links already on the US site', () => {
+    const r = usLinkRequests([m({ eventTitle: null, question: 'Will it?' }), m({ url: 'https://polymarket.us/event/x' })])
+    expect(r).toEqual([{ url: 'https://polymarket.com/event/a', title: 'Will it', ends: '2027-03-17' }])
+  })
+  it('sends only the words of a title: the server compares titles without punctuation', () => {
+    const r = usLinkRequests([m({ eventTitle: 'Crude Oil all time high by...?' }), m({ url: 'https://polymarket.com/event/c', eventTitle: 'NVIDIA below low ($125.53) by...?' })])
+    expect(r.map((x) => x.title)).toEqual(['Crude Oil all time high by', 'NVIDIA below low 125 53 by'])
+    expect(JSON.stringify(r)).not.toContain('..')
   })
 })

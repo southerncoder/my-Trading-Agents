@@ -1,20 +1,22 @@
+import { InsightText } from '../insight/InsightText'
+import type { InsightLink } from '../insight/links'
 import { boldParts, mdBlocks } from './helpers'
 
-function Inline({ text }: { text: string }) {
+function Inline({ text, links }: { text: string; links?: InsightLink[] }) {
   return (
     <>
-      {boldParts(text.replace(/^_(.*)_$/, '$1')).map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : <span key={i}>{part}</span>))}
+      {boldParts(text.replace(/^_(.*)_$/, '$1')).map((part, i) => (i % 2 ? <strong key={i}><InsightText text={part} links={links} /></strong> : <InsightText key={i} text={part} links={links} />))}
     </>
   )
 }
 
 /** Renders the review's Markdown subset as plain React elements (never as HTML). */
-export function Markdown({ text }: { text: string }) {
+export function Markdown({ text, links }: { text: string; links?: InsightLink[] }) {
   return (
     <div className="space-y-3 text-sm leading-relaxed">
       {mdBlocks(text).map((b, i) => {
         if (b.type === 'h') return b.level <= 2 ? <h2 key={i} className="section-title pt-2"><Inline text={b.text} /></h2> : <h3 key={i} className="font-semibold"><Inline text={b.text} /></h3>
-        if (b.type === 'ul') return <ul key={i} className="list-disc space-y-1 pl-5">{b.items.map((it, j) => <li key={j}><Inline text={it} /></li>)}</ul>
+        if (b.type === 'ul') return <ul key={i} className="list-disc space-y-1 pl-5">{b.items.map((it, j) => <li key={j}><Inline text={it} links={links} /></li>)}</ul>
         if (b.type === 'table')
           return (
             <div key={i} className="overflow-x-auto">
@@ -24,7 +26,7 @@ export function Markdown({ text }: { text: string }) {
               </table>
             </div>
           )
-        return <p key={i}><Inline text={b.text} /></p>
+        return <p key={i}><Inline text={b.text} links={links} /></p>
       })}
     </div>
   )

@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { MODE_PAGES, modeAffectsPath } from './modePages'
 
 describe('modeAffectsPath: where the Learning / Detailed switch is shown', () => {
-  it.each(['/', '/dashboard', '/stocks', '/stock/KO', '/picks', '/picks/12', '/portfolios', '/portfolios/3', '/results', '/scorecard', '/platform', '/backtesting'])('shown on %s', (p) => {
+  it.each(['/', '/stocks', '/stock/KO', '/picks', '/picks/12', '/portfolios', '/portfolios/3', '/scorecard', '/platform'])('shown on %s', (p) => {
     expect(modeAffectsPath(p)).toBe(true)
   })
 
-  it.each(['/analysis', '/analysis/KO', '/history', '/reviews', '/reviews/2026-W47', '/glossary', '/nope'])('hidden on %s', (p) => {
+  it.each(['/glossary', '/nope'])('hidden on %s', (p) => {
     expect(modeAffectsPath(p)).toBe(false)
   })
 

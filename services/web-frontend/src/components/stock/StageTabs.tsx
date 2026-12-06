@@ -60,9 +60,9 @@ function StageBody({ text, onCite, onFinalCall, research }: { text: string; onCi
     <div className="space-y-4">
       {onFinalCall ? (
         <p style={muted}>
-          The decision card is on the{' '}
+          The decision card is the{' '}
           <button type="button" onClick={onFinalCall} className="font-semibold underline underline-offset-2" style={{ color: 'var(--color-primary, #2563eb)' }}>
-            Overview tab
+            final call at the top of this page
           </button>.
         </p>
       ) : (

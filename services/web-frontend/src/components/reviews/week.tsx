@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { BarChart3, BookOpenText, CalendarRange, Eye, GraduationCap, LineChart, Scale, Sparkles, Trophy } from 'lucide-react'
-import { fetchHistory, type HistoryRow } from '../../services/nightly'
-import { fetchPerformance, fetchPortfolios, type Performance } from '../../services/portfolio'
+import type { HistoryRow } from '../../services/nightly'
+import type { InsightLink } from '../insight/links'
+import type { WeekData } from './weekData'
 import { Card, HBars, SectionTitle, StatTile, muted } from '../viz'
 import { FAMILIES, familyOf } from '../scorecard/charts'
 import { PortfolioLines } from '../results/charts'
@@ -54,25 +54,11 @@ function NightBars({ rows }: { rows: HistoryRow[] }) {
 }
 
 /** Numbers and charts for the review's week, built from the ledger and the portfolios, next to the written review. */
-export function WeekGlance({ weekEnding }: { weekEnding: string }) {
+export function WeekGlance({ data }: { data: WeekData }) {
   const navigate = useNavigate()
-  const [hist, setHist] = useState<HistoryRow[] | null>(null)
-  const [perf, setPerf] = useState<{ id: number; name: string; points: Performance['series'] }[]>([])
-  useEffect(() => {
-    fetchHistory().then((h) => setHist(h.rows), () => setHist([]))
-    fetchPortfolios()
-      .then((ps) => Promise.allSettled(ps.map((p) => fetchPerformance(p.id).then((r) => ({ id: p.id, name: p.name, points: r.series })))))
-      .then((rs) => setPerf(rs.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))))
-      .catch(() => undefined)
-  }, [])
-  const { from, to } = weekRange(weekEnding)
-  const rows = useMemo(() => (hist ?? []).filter((r) => r.date >= from && r.date <= to), [hist, from, to])
-  const results = rows.map((r) => ({ r, res: latestResult(r) })).filter((e): e is { r: HistoryRow; res: { h: number; v: number } } => e.res !== null)
+  const { loading, from, to, rows, results, upTo, lines } = data
   const beat = results.filter((e) => e.res.v > 0).length
-  const upTo = perf.map((p) => ({ ...p, points: p.points.filter((x) => x.date <= to) })).filter((p) => p.points.length > 0)
-  // A line needs two days; a week that ends on a portfolio's first day has only one.
-  const lines = new Set(upTo.flatMap((p) => p.points.map((x) => x.date))).size >= 2
-  if (!hist) return <p style={muted}>Loading the week's numbers...</p>
+  if (loading) return <p style={muted}>Loading the week's numbers...</p>
   if (!rows.length) return <p style={muted}>No calls on record for {from} to {to}.</p>
   return (
     <div className="space-y-6">
@@ -83,19 +69,19 @@ export function WeekGlance({ weekEnding }: { weekEnding: string }) {
         <StatTile icon={Trophy} label="Beat SPY so far" value={results.length ? `${Math.round((beat / results.length) * 100)}%` : '—'} hint={results.length ? `${beat} of ${results.length} scored calls` : 'none scored yet'} to="/scorecard" />
       </div>
       <div className={`grid gap-6 ${lines ? 'lg:grid-cols-2' : ''}`}>
-        <Card className="space-y-3">
+        <Card id="wk-nights" className="scroll-mt-4 space-y-3">
           <SectionTitle icon={BarChart3} title="Calls each night" sub="What the system said, night by night, that week." />
           <NightBars rows={rows} />
         </Card>
         {lines && (
-          <Card className="space-y-3">
+          <Card id="wk-portfolios" className="scroll-mt-4 space-y-3">
             <SectionTitle icon={LineChart} title="Portfolios against SPY" sub={`Up to ${to}. Each portfolio from 100 on its first day.`} />
             <PortfolioLines series={upTo} />
           </Card>
         )}
       </div>
       {results.length > 0 && (
-        <Card className="space-y-3">
+        <Card id="wk-results" className="scroll-mt-4 space-y-3">
           <SectionTitle icon={Scale} title="How the week's calls have done" sub="Each call's return minus SPY's, after 5 trading days where that much time has passed (else 3, else 1). Best first; click for the stock." />
           <HBars
             labelWidth={150}
@@ -118,7 +104,7 @@ const SECTION_ICON: Array<[RegExp, React.ElementType]> = [
 ]
 
 /** The written review split at its "##" headings into one card each. */
-export function ReviewSections({ text }: { text: string }) {
+export function ReviewSections({ text, links }: { text: string; links?: InsightLink[] }) {
   const parts = text.split(/^##\s+/m).map((p) => p.trim()).filter(Boolean)
   return (
     <div className="grid gap-4 md:grid-cols-2">
@@ -134,7 +120,7 @@ export function ReviewSections({ text }: { text: string }) {
               <Icon className="h-5 w-5" style={{ color: 'var(--color-primary, #2563eb)' }} aria-hidden="true" />
               {title}
             </h3>
-            <div className="text-base"><Markdown text={body} /></div>
+            <div className="text-base"><Markdown text={body} links={links} /></div>
           </section>
         )
       })}

@@ -1,5 +1,7 @@
 # Design Document
 
+> **Scope note:** this repository is for sourcing information and analysing it. It does not place, route or execute orders, and paper portfolios are bookkeeping only. Wording below about a "trading framework" or being "production-ready" is historical and refers to the analysis pipeline, not to trade execution.
+
 ## Overview
 
 The TradingAgents system is a comprehensive, production-ready multi-agent trading framework featuring a distributed microservices architecture with 9 specialized services. The system provides complete backtesting capabilities, advanced risk management, strategy ensemble methods, resilient data provider integration, and comprehensive performance monitoring.

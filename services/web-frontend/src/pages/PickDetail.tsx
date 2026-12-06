@@ -5,6 +5,9 @@ import { PageHeader, muted } from '../components/viz'
 import { Term } from '../components/learn/Learn'
 import { timingTitle } from '../components/learn/glossary'
 import { Markdown } from '../components/portfolio/Markdown'
+import { InsightText } from '../components/insight/InsightText'
+import type { InsightLink } from '../components/insight/links'
+import { pickLinkTargets } from '../components/portfolio/pickLinks'
 import { groupId, groupStages, pageIndex, rewardRisk } from '../components/portfolio/analysisStages'
 import { VerdictStrip } from '../components/portfolio/VerdictStrip'
 import { PageIndex } from '../components/portfolio/PageIndex'
@@ -62,18 +65,28 @@ function Plan({ p }: { p: Pick }) {
           </div>
         )}
       </dl>
-      {p.rationale && <p className="leading-relaxed">{p.rationale}</p>}
+    </section>
+  )
+}
+
+/** The model's own reason for the call, first on the page; the plan's numbers and the full reports sit below it. */
+function Why({ p, links }: { p: Pick; links: InsightLink[] }) {
+  if (!p.rationale && !p.key_risks.length) return null
+  return (
+    <section id="why" className="scroll-mt-16 space-y-3 rounded-2xl p-5" style={card}>
+      <h2 className="text-lg font-semibold">Why this call</h2>
+      {p.rationale && <p className="text-lg leading-relaxed"><InsightText text={p.rationale} links={links} /></p>}
       {p.key_risks.length > 0 && (
         <div>
           <div className="text-xs" style={muted}>Main risks</div>
-          <ul className="list-disc pl-5 text-sm">{p.key_risks.map((r, i) => <li key={i}>{r}</li>)}</ul>
+          <ul className="list-disc pl-5 text-sm">{p.key_risks.map((r, i) => <li key={i}><InsightText text={r} links={links} /></li>)}</ul>
         </div>
       )}
     </section>
   )
 }
 
-function Review({ p }: { p: Pick }) {
+function Review({ p, links }: { p: Pick; links: InsightLink[] }) {
   const r = p.educational_review
   const detailed = useViewMode().mode === 'detailed'
   const [choice, setChoice] = useState<boolean | null>(null)
@@ -93,7 +106,7 @@ function Review({ p }: { p: Pick }) {
       {rows.filter(([, t], i) => t && (open || i === 0)).map(([h, t]) => (
         <div key={h}>
           <h3 className="font-medium">{h}</h3>
-          <p className="leading-relaxed">{t}</p>
+          <p className="leading-relaxed"><InsightText text={t ?? ''} links={links} /></p>
         </div>
       ))}
       {rows.slice(1).some(([, t]) => t) && (
@@ -136,7 +149,7 @@ function FullAnalysis({ p }: { p: Pick }) {
             </p>
           </div>
           {g.stages.map((s) => (
-            <details key={s.key} open={isOpen(s.key)} onToggle={(e) => { const o = (e.currentTarget as HTMLDetailsElement).open; setOpen((m) => (isOpen(s.key) === o && m[s.key] === undefined ? m : m[s.key] === o ? m : { ...m, [s.key]: o })) }} className="rounded-lg border px-3 py-2" style={{ borderColor: 'var(--color-border, #e2e8f0)' }}>
+            <details key={s.key} id={`stage-${s.key}`} open={isOpen(s.key)} onToggle={(e) => { const o = (e.currentTarget as HTMLDetailsElement).open; setOpen((m) => (isOpen(s.key) === o && m[s.key] === undefined ? m : m[s.key] === o ? m : { ...m, [s.key]: o })) }} className="scroll-mt-16 rounded-lg border px-3 py-2" style={{ borderColor: 'var(--color-border, #e2e8f0)' }}>
               <summary className="cursor-pointer font-medium">{s.title}{s.who && <span className="text-sm font-normal" style={muted}> &mdash; {s.who}</span>}</summary>
               <div className="mt-2"><Markdown text={s.text} /></div>
             </details>
@@ -151,6 +164,7 @@ export function PickDetail() {
   const { id } = useParams()
   const n = Number(id)
   const { data: p, error } = useLoad(() => fetchPick(n), `pick-${n}`)
+  const links = pickLinkTargets(groupStages(p?.full_analysis))
   return (
     <div className="app-page mx-auto w-full max-w-none space-y-5 p-3 sm:p-4 md:p-8">
       <Link to="/picks" className="inline-flex items-center gap-1 text-sm underline"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> All picks</Link>
@@ -160,11 +174,12 @@ export function PickDetail() {
         <>
           <PageHeader title={p.ticker} sub={<>{p.company ? `${p.company} · ` : ''}analysed {p.run_date} · <TickerLink ticker={p.ticker} /> chart and news</>} />
           <div className="grid gap-5 lg:grid-cols-[11rem_minmax(0,1fr)]">
-            <PageIndex entries={pageIndex(groupStages(p.full_analysis), !!p.educational_review)} />
+            <PageIndex entries={pageIndex(groupStages(p.full_analysis), !!p.educational_review, !!p.rationale || p.key_risks.length > 0)} />
             <div className="min-w-0 space-y-5">
               <VerdictStrip stored={p.full_analysis} />
+              <Why p={p} links={links} />
+              <Review p={p} links={links} />
               <Plan p={p} />
-              <Review p={p} />
               <FullAnalysis p={p} />
             </div>
           </div>

@@ -5,6 +5,8 @@
 
 # TradingAgents Product Overview
 
+> **Scope note:** this repository is for sourcing information and analysing it. It does not place, route or execute orders, and paper portfolios are bookkeeping only. Wording below about a "trading framework" or being "production-ready" is historical and refers to the analysis pipeline, not to trade execution.
+
 <p align="center">
 	<b>Maintained by <a href="https://github.com/southerncoder">SouthernCoder</a></b><br>
 	<sub>Originally created by Tauric Research</sub>

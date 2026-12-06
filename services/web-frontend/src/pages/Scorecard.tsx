@@ -6,7 +6,11 @@ import { fetchScorecard, type Scorecard as ScorecardData, type ScoreCell } from 
 import { pivot } from '../components/scorecard/pivot'
 import { card, fmtPct, moveColor, muted } from '../components/today/format'
 import { Award, Building2, CalendarDays, CheckCircle2, Clock, Gauge, Layers, ListChecks, Target, Timer, TrendingUp, Trophy } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { History } from './History'
+import { Backtesting } from './Backtesting'
+import { Results } from './Results'
+import { Reviews } from './Reviews'
 import { BestWorst, ConfidenceScatter, HorizonLines, NightColumns } from '../components/scorecard/charts'
 import { Card, HBars, PageHeader, SectionTitle, Segmented, StatTile } from '../components/viz'
 
@@ -136,6 +140,17 @@ export function Scorecard() {
   const [state, setState] = useState<State>({ kind: 'loading' })
   const [horizon, setHorizon] = useState(5)
   const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
+  const raw = params.get('tab')
+  const tab = raw === 'calls' || raw === 'backtest' || raw === 'sources' || raw === 'reviews' ? raw : 'scorecard'
+  const tabs = (
+    <Segmented
+      label="View"
+      value={tab}
+      onChange={(v) => setParams(v === 'scorecard' ? {} : { tab: v })}
+      options={[{ value: 'scorecard', label: 'Scorecard' }, { value: 'sources', label: 'By source' }, { value: 'reviews', label: 'Weekly review' }, { value: 'calls', label: 'All calls' }, { value: 'backtest', label: 'Backtest' }]}
+    />
+  )
 
   useEffect(() => {
     let cancelled = false
@@ -153,6 +168,14 @@ export function Scorecard() {
     }
   }, [])
 
+  if (tab !== 'scorecard') {
+    return (
+      <div className="app-page mx-auto max-w-[1700px] space-y-6 p-4 md:p-8">
+        {tabs}
+        {tab === 'calls' ? <History embedded /> : tab === 'backtest' ? <Backtesting embedded /> : tab === 'sources' ? <Results embedded /> : <Reviews week={params.get('week') ?? undefined} />}
+      </div>
+    )
+  }
   if (state.kind === 'loading') return <p role="status" className="p-6" style={muted}>Loading the scorecard...</p>
   if (state.kind === 'error') {
     return (
@@ -181,6 +204,7 @@ export function Scorecard() {
 
   return (
     <div className="app-page mx-auto max-w-[1700px] space-y-8 p-4 md:p-8">
+      {tabs}
       <PageHeader icon={Target} title="Scorecard" sub={<>Did past calls work? Each bar is how much the stock beat (or lagged) {d.benchmark} after the call, so a falling market does not make every call look bad.</>}>
         <Segmented label="Horizon" value={h} onChange={setHorizon} options={d.horizons.map((x) => ({ value: x, label: `${x} day${x === 1 ? '' : 's'}` }))} />
       </PageHeader>

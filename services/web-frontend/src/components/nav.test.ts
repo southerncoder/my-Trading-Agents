@@ -4,7 +4,7 @@ import { PRIMARY, MORE, isActive } from './nav'
 describe('navigation model', () => {
   it('has the five everyday pages up front and everything else under More', () => {
     expect(PRIMARY.map((n) => n.href)).toEqual(['/', '/picks', '/portfolios', '/stocks', '/odds'])
-    expect(MORE.map((n) => n.href)).toEqual(['/results', '/reviews', '/scorecard', '/platform', '/glossary', '/dashboard', '/analysis', '/backtesting', '/history'])
+    expect(MORE.map((n) => n.href)).toEqual(['/scorecard', '/platform', '/glossary'])
   })
 
   it('never lists a page twice', () => {

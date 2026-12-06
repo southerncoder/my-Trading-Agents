@@ -8,8 +8,8 @@ const memory = (): KeyValueStore => {
 }
 
 describe('stock page tabs', () => {
-  it('has the seven tabs in reading order, each with a unique id', () => {
-    expect(STOCK_TABS.map((t) => t.id)).toEqual(['overview', 'reasoning', 'notices', 'street', 'company', 'financials', 'nights'])
+  it('has the six tabs in reading order, each with a unique id', () => {
+    expect(STOCK_TABS.map((t) => t.id)).toEqual(['overview', 'reasoning', 'notices', 'street', 'company', 'financials'])
     expect(new Set(STOCK_TABS.map((t) => t.id)).size).toBe(STOCK_TABS.length)
   })
   it('opens on Overview unless the link names a real tab', () => {
@@ -17,13 +17,15 @@ describe('stock page tabs', () => {
     expect(tabFromParam('street')).toBe('street')
     expect(tabFromParam('nope')).toBe('overview')
     expect(tabFromParam('')).toBe('overview')
+    // The Nights tab was folded into Overview; old links still land somewhere sensible.
+    expect(tabFromParam('nights')).toBe('overview')
   })
   it('moves between tabs with the arrow keys and wraps at both ends', () => {
     expect(nextTab('overview', 'ArrowRight')).toBe('reasoning')
-    expect(nextTab('nights', 'ArrowRight')).toBe('overview')
-    expect(nextTab('overview', 'ArrowLeft')).toBe('nights')
+    expect(nextTab('financials', 'ArrowRight')).toBe('overview')
+    expect(nextTab('overview', 'ArrowLeft')).toBe('financials')
     expect(nextTab('street', 'Home')).toBe('overview')
-    expect(nextTab('street', 'End')).toBe('nights')
+    expect(nextTab('street', 'End')).toBe('financials')
     expect(nextTab('street', 'Enter')).toBeNull()
   })
 })

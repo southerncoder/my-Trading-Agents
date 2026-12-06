@@ -1,5 +1,7 @@
 # Requirements Document
 
+> **Scope note:** this repository is for sourcing information and analysing it. It does not place, route or execute orders, and paper portfolios are bookkeeping only. Wording below about a "trading framework" or being "production-ready" is historical and refers to the analysis pipeline, not to trade execution.
+
 ## Introduction
 
 The TradingAgents framework is a comprehensive, production-ready TypeScript multi-agent trading system featuring 12 specialized agents, enterprise memory capabilities, multi-provider data integration, and advanced analytics. The system has been fully implemented and deployed with 100% test coverage, zero vulnerabilities, and comprehensive monitoring.

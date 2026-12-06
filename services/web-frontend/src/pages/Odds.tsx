@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useContext, useEffect, useMemo, useState } from 'react'
 import { Percent } from 'lucide-react'
 import { fetchOdds, fetchOddsBook, type Odds, type OddsBook } from '../services/nightly'
 import { Link, useSearchParams } from 'react-router-dom'
 import { fetchOddsCalibration, fetchOddsCompanies, fetchOddsNight, fetchOddsPrices, fetchOddsTrends } from '../services/portfolio'
 import {
-  calibrate, filterTopics, fmtMoney, matchesQuery, fmtOddsPct, fmtPoints, groupMarkets, marketLine, nightParam, pointsMove, summarizeOdds, topMovers, trendIndex, trendKey, type MoveWindow, type TrendPoint,
+  calibrate, filterTopics, fmtMoney, matchesQuery, fmtOddsPct, fmtPoints, groupMarkets, marketLine, nightParam, pointsMove, summarizeOdds, topMovers, trendIndex, trendKey, browseUrl, type MoveWindow, type TrendPoint,
 } from '../components/odds/oddsModel'
+import { UsLinks, useUsLinks } from '../components/odds/useUsLinks'
 import { card, moveColor, muted } from '../components/today/format'
 import { Card, PageHeader, SectionTitle, Sparkline } from '../components/viz'
 
@@ -91,6 +92,7 @@ function Depth({ token }: { token: string }) {
 }
 
 function Single({ m, eyebrow, line }: { m: Market; eyebrow: string; line?: Line }) {
+  const us = useContext(UsLinks)
   const trend = line ?? null
   const said = (m.leading !== 'Yes' ? m.leading + ' ' : '') + fmtOddsPct(m.probability)
   const backing = Math.max(Math.min(m.liquidity / Math.max(m.volume, 1), 1), 0.02)
@@ -99,7 +101,7 @@ function Single({ m, eyebrow, line }: { m: Market; eyebrow: string; line?: Line 
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-1.5">
           <p className="text-[10px] uppercase tracking-wider" style={muted}>{eyebrow}</p>
-          <a href={m.url} target="_blank" rel="noopener noreferrer" className="font-semibold leading-snug underline underline-offset-2">{m.question}</a>
+          <a href={browseUrl(m, us)} target="_blank" rel="noopener noreferrer" className="font-semibold leading-snug underline underline-offset-2">{m.question}</a>
           {m.leading !== 'Yes' && <p className="text-xs" style={muted}>Crowd leans: {m.leading}</p>}
         </div>
         <Ring p={m.probability} label={m.question + ': ' + said} />
@@ -158,12 +160,13 @@ function TopicBody({ eyebrow, markets, lines }: { eyebrow: string; markets: Mark
 }
 
 function Ladder({ title, url, items, lines }: { title: string; url: string; items: Market[]; lines: Lines }) {
+  const us = useContext(UsLinks)
   const total = items.reduce((a, m) => a + m.probability, 0) || 1
   const head = items[0]
   return (
     <li className="space-y-3 py-5" style={divider}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <a href={url} target="_blank" rel="noopener noreferrer" className="font-medium underline-offset-2 hover:underline">{title}</a>
+        <a href={browseUrl({ url }, us)} target="_blank" rel="noopener noreferrer" className="font-medium underline-offset-2 hover:underline">{title}</a>
         <span className="text-xs" style={muted}>
           {head.eventVolume != null && <>Event traded {fmtMoney(head.eventVolume)}</>}
           {head.openInterest != null && <> &middot; Open bets {fmtMoney(head.openInterest)}</>}
@@ -195,6 +198,7 @@ const WINDOWS: { id: MoveWindow; label: string }[] = [{ id: 'day', label: 'Day' 
 
 /** The bets whose odds moved most, either way, over a day, week or month. Thin markets are left out. */
 function Movers({ markets }: { markets: Market[] }) {
+  const us = useContext(UsLinks)
   const [win, setWin] = useState<MoveWindow>('day')
   const top = topMovers(markets, win, 5)
   const field = win === 'day' ? 'change1d' : win === 'week' ? 'change1w' : 'change1m'
@@ -213,7 +217,7 @@ function Movers({ markets }: { markets: Market[] }) {
         <ol className="space-y-2 pt-3">
           {top.map((m) => (
             <li key={m.url + m.question} className="flex items-baseline gap-3 text-sm">
-              <a href={m.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 leading-snug underline underline-offset-2">{m.question}</a>
+              <a href={browseUrl(m, us)} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 leading-snug underline underline-offset-2">{m.question}</a>
               <b className="tabular-nums" style={{ color: moveColor(pointsMove(m[field])) }}>{fmtPoints(m[field])}</b>
               <span className="w-12 text-right tabular-nums" style={muted}>{fmtOddsPct(m.probability)}</span>
             </li>
@@ -320,12 +324,14 @@ export function Odds() {
       return seen.has(k) ? false : (seen.add(k), true)
     })
   }, [data, companies])
+  const us = useUsLinks(everyMarket)
   const shownCount = shown.reduce((n, t) => n + t.markets.length, 0) + companiesShown.reduce((n, c) => n + c.markets.length, 0)
   const companyTotal = companies.reduce((n, c) => n + c.markets.length, 0)
   const scopeTitle = topic === 'all' ? null : topic === COMPANIES ? 'Company-named' : (data?.topics.find((t) => t.id === topic)?.title ?? null)
   const totalCount = topic === 'all' ? (summary?.total ?? 0) + companyTotal : topic === COMPANIES ? companyTotal : (data?.topics.find((t) => t.id === topic)?.markets.length ?? 0)
 
   return (
+    <UsLinks.Provider value={us}>
     <div className="app-page mx-auto w-full max-w-none space-y-8 p-3 sm:p-4 md:p-8">
       <PageHeader icon={Percent} title="Odds" sub="What people betting real money on Polymarket think will happen, on the topics that move markets. A second way to read the world, apart from stock prices." />
       <Card>
@@ -409,5 +415,6 @@ export function Odds() {
         </>
       )}
     </div>
+    </UsLinks.Provider>
   )
 }

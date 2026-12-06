@@ -106,7 +106,7 @@ export const securityLogger = (req: Request, res: Response, next: NextFunction) 
   
   // Log suspicious patterns
   const suspiciousPatterns = [
-    /\.\./g, // Directory traversal
+    /(?:^|[\\/])\.\.(?:[\\/]|$)|%2e%2e/gi, // Directory traversal (a ".." path segment, not an ellipsis)
     /union.*select/gi, // SQL injection
     /<script/gi, // XSS attempts
     /eval\(/gi, // Code injection
