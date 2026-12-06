@@ -22,6 +22,7 @@ import {
   type Order, type Position, type Rules,
 } from '../services/portfolio'
 import type { Closes } from '../components/today/triggerViz'
+import { REVIEW_SECTIONS } from '../components/stock/professorSections'
 import { TimingToggle } from '../components/portfolio/TimingReview'
 
 const EXIT_KINDS = new Set(['stop_hit', 'target_hit', 'max_hold', 'sell_call', 'reanalysis', 'big_move'])
@@ -82,12 +83,7 @@ function PositionReview({ p }: { p: Position }) {
       </button>
       {open && (
         <div className="mt-2 space-y-1" style={muted}>
-          {r.summary && <p><strong>Summary:</strong> {r.summary}</p>}
-          {r.why_not_before_flag && <p><strong>Why that timing?</strong> {r.why_not_before_flag}</p>}
-          {r.figures_explained && <p><strong>Figures explained:</strong> {r.figures_explained}</p>}
-          {r.buy_low_sell_high && <p><strong>Buy low, sell high?</strong> {r.buy_low_sell_high}</p>}
-          {r.risk_temperament && <p><strong>Risk temperament:</strong> {r.risk_temperament}</p>}
-          {r.portfolio_fit && <p><strong>Portfolio fit:</strong> {r.portfolio_fit}</p>}
+          {REVIEW_SECTIONS.map((s) => r[s.reviewKey] && <p key={s.id}><strong>{s.listLabel}</strong> {r[s.reviewKey]}</p>)}
         </div>
       )}
     </div>

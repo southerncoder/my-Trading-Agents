@@ -202,6 +202,7 @@ export class LangGraphSetup {
 
       // ==== PHASE 5: EDUCATIONAL REVIEW (1 agent, optional) ====
       workflow.addNode('professor', createAgentNode('Professor', this.agentFactory.createProfessor()));
+      workflow.addNode('professor_illustrator', createAgentNode('Professor Illustrator', this.agentFactory.createProfessorIllustrator()));
 
       // Build the workflow edges
       this.addWorkflowEdges(workflow, selectedAnalysts);
@@ -266,7 +267,9 @@ export class LangGraphSetup {
     // ==== PHASE 5: EDUCATIONAL REVIEW ====
     // The Professor reviews the final decision and writes a beginner-friendly explanation
     workflow.addEdge('learning_trader', 'professor');
-    workflow.addEdge('professor', '__end__');
+    // Then the same review as illustrated slides (PROFESSOR_INFOGRAPHICS=0 turns it off)
+    workflow.addEdge('professor', 'professor_illustrator');
+    workflow.addEdge('professor_illustrator', '__end__');
   }
 
   /**

@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate, useParams } from 'react-router-dom'
 import { ThemeProvider } from './contexts/ThemeContext'
 import { Layout } from './components/Layout'
@@ -13,6 +14,9 @@ import { Portfolios } from './pages/Portfolios'
 import { Portfolio } from './pages/Portfolio'
 import { Glossary } from './pages/Glossary'
 import { PickDetail } from './pages/PickDetail'
+
+// Development only: every slide template drawn from the golden sample.
+const DevInfographics = import.meta.env.DEV ? lazy(() => import('./pages/DevInfographics')) : null
 
 /** An old /reviews/<week> link opens that week inside the Scorecard's Weekly review tab. */
 function ReviewRedirect() {
@@ -45,6 +49,7 @@ function App() {
           <Route path="/reviews" element={<Navigate to="/scorecard?tab=reviews" replace />} />
           <Route path="/reviews/:week" element={<ReviewRedirect />} />
           <Route path="/glossary" element={<Glossary />} />
+          {DevInfographics && <Route path="/dev/infographics" element={<Suspense fallback={null}><DevInfographics /></Suspense>} />}
         </Routes>
       </Layout>
       </ViewModeProvider>

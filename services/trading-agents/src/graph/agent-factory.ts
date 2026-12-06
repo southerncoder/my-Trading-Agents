@@ -16,6 +16,7 @@ import { SafeAnalyst } from '../agents/risk-mgmt/safe-analyst';
 import { NeutralAnalyst } from '../agents/risk-mgmt/neutral-analyst';
 import { PortfolioManager } from '../agents/risk-mgmt/portfolio-manager';
 import { Professor } from '../agents/educational/professor';
+import { ProfessorIllustrator, liveDeps } from '../agents/educational/professor-illustrator';
 import { LearningTrader } from '../agents/traders/learning-trader';
 import { Trader } from '../agents/trader/trader';
 import { ModelProvider, LLMProvider } from '../models/provider';
@@ -273,6 +274,16 @@ export class AgentFactory {
 
     const llm = await this.createLLM('deepThinkLlm'); // Use deep thinking model
     return new Professor(llm, []);
+  }
+
+  /**
+   * Create the agent that turns the Professor's review into slide specs (the profile's fast model).
+   */
+  async createProfessorIllustrator(): Promise<ProfessorIllustrator> {
+    logger.info('createProfessorIllustrator', 'Creating Professor Illustrator instance');
+
+    const llm = await this.createLLM('quickThinkLlm');
+    return new ProfessorIllustrator(llm, this.config.quickThinkLlm || 'unknown', liveDeps(this.config));
   }
 
   /**

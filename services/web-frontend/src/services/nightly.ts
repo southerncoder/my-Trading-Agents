@@ -24,6 +24,7 @@ export const nightlyRowSchema = z.object({
   atr: numOpt,
   // The Professor's plain-English review of the call (runs since it was added); malformed reviews are dropped.
   educational_review: z.record(z.string(), z.unknown()).nullish().catch(null),
+  educational_infographics: z.unknown().optional(),
   stance: z.record(z.string(), z.string()),
   pm: z.object({
     rationale: z.string().nullish(),
@@ -94,6 +95,7 @@ export const historyPointSchema = z.object({
   walk_away: numOpt,
   ma50: numOpt,
   ma200: numOpt,
+  atr: numOpt,
 })
 
 export const stockDetailSchema = z.object({
@@ -102,6 +104,8 @@ export const stockDetailSchema = z.object({
   history: z.array(historyPointSchema),
   stages: z.record(z.string(), z.string()).nullable(),
   review: educationalReviewSchema.nullable().optional(),
+  // The Professor's slide specs; checked where they are drawn (components/stock/infographics/spec.ts).
+  infographics: z.unknown().optional(),
   stance: z.record(z.string(), z.string()).optional(),
 })
 

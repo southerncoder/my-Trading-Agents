@@ -1,22 +1,17 @@
 import { useState } from 'react'
-import { BarChart3, Briefcase, Clock, GraduationCap, Scale, Shield } from 'lucide-react'
+import { GraduationCap } from 'lucide-react'
 import { muted } from './format'
-import { timingTitle } from '../learn/glossary'
-
-const PARTS: Array<{ key: string; title: string; icon: React.ElementType }> = [
-  { key: 'why_not_before_flag', title: 'Why not buy before the trigger?', icon: Clock },
-  { key: 'figures_explained', title: 'The figures, explained', icon: BarChart3 },
-  { key: 'buy_low_sell_high', title: 'Buy low, sell high?', icon: Scale },
-  { key: 'risk_temperament', title: 'How risky is this?', icon: Shield },
-  { key: 'portfolio_fit', title: 'Which portfolio it suits', icon: Briefcase },
-]
+import { BODY_SECTIONS, titleOf } from '../stock/professorSections'
+import { iconFor } from '../stock/infographics/icons'
+import { parseInfographics } from '../stock/infographics/spec'
 
 const accent = 'var(--color-primary, #2563eb)'
 const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
 
 /** The Professor's review of one call, compact: the summary, then each part as a tab. Nothing when there is no review. */
-export function ProfessorNote({ review, label }: { review?: Record<string, unknown> | null; label?: string }) {
-  const parts = PARTS.filter((p) => text(review?.[p.key])).map((p) => (p.key === 'why_not_before_flag' ? { ...p, title: timingTitle(label) } : p))
+export function ProfessorNote({ review, label, infographics }: { review?: Record<string, unknown> | null; label?: string; infographics?: unknown }) {
+  const strip = parseInfographics(infographics)?.sections.summary
+  const parts = BODY_SECTIONS.filter((s) => text(review?.[s.reviewKey])).map((s) => ({ key: s.reviewKey, icon: s.icon, title: titleOf(s.title, label) }))
   const [open, setOpen] = useState<string | null>(parts[0]?.key ?? null)
   const summary = text(review?.summary)
   if (!summary && !parts.length) return null
@@ -28,6 +23,22 @@ export function ProfessorNote({ review, label }: { review?: Record<string, unkno
         Professor&apos;s take
         <span className="text-xs font-normal" style={muted}>explains the call; not advice</span>
       </div>
+      {strip && (
+        <div className="space-y-2">
+          <p className="font-medium">{strip.headline}</p>
+          <ul className="flex flex-wrap gap-1.5">
+            {strip.panels.map((panel) => {
+              const Icon = iconFor(panel.icon)
+              return (
+                <li key={panel.stage} className="flex items-center gap-1.5 rounded-full px-3 py-1 text-sm" style={{ border: '1px solid var(--color-border, #e2e8f0)' }}>
+                  <Icon className="h-3.5 w-3.5 shrink-0" style={{ color: accent }} aria-hidden="true" />
+                  {panel.caption}
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      )}
       {summary && <p className="leading-relaxed">{summary}</p>}
       {parts.length > 0 && (
         <>

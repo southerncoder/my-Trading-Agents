@@ -12,7 +12,7 @@ import { field, money, primaryButton, primaryStyle, sectionTitle, useLoad } from
 import { card, muted } from '../components/today/format'
 import { buy, fetchPicks, fetchPortfolios, triggerOrder, type Pick } from '../services/portfolio'
 import { TickerLink } from '../components/TickerLink'
-import { timingTitle } from '../components/learn/glossary'
+import { REVIEW_SECTIONS, titleOf } from '../components/stock/professorSections'
 import { useViewMode } from '../components/learn/viewModeContext'
 
 const bad = { color: 'var(--tone-bad, #D4501A)' }
@@ -40,12 +40,7 @@ function ProfessorReview({ p }: { p: Pick }) {
       </button>
       {open && (
         <div className="mt-2 space-y-1" style={muted}>
-          {r.summary && <p><strong>Summary:</strong> {r.summary}</p>}
-          {r.why_not_before_flag && <p><strong>{timingTitle(p.label)}</strong> {r.why_not_before_flag}</p>}
-          {r.figures_explained && <p><strong>Figures explained:</strong> {r.figures_explained}</p>}
-          {r.buy_low_sell_high && <p><strong>Buy low, sell high?</strong> {r.buy_low_sell_high}</p>}
-          {r.risk_temperament && <p><strong>Risk temperament:</strong> {r.risk_temperament}</p>}
-          {r.portfolio_fit && <p><strong>Portfolio fit:</strong> {r.portfolio_fit}</p>}
+          {REVIEW_SECTIONS.map((s) => r[s.reviewKey] && <p key={s.id}><strong>{s.id === 'timing' ? titleOf(s.title, p.label) : s.listLabel}</strong> {r[s.reviewKey]}</p>)}
         </div>
       )}
     </div>

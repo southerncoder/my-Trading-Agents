@@ -1,10 +1,10 @@
 import { Router, type Response } from 'express'
 import { readFile } from 'fs/promises'
-import { join } from 'path'
+import { join, resolve, sep } from 'path'
 import { loadLedger } from '../services/ledger-reader.js'
 import { httpSnapshotStore, partFor } from '../services/snapshots.js'
 import { deriveRows, summarize, expectedNightDate } from '../services/nightly-derive.js'
-import { stockHistory, loadStages, pickReview, stockRow } from '../services/stock-detail.js'
+import { stockHistory, loadStages, pickInfographics, pickReview, stockRow } from '../services/stock-detail.js'
 import { loadOndemandStages, ondemandRows, pickRows, pickStages, withOndemand, type JournalGet } from '../services/ondemand.js'
 import { loadRunStatus } from '../services/run-status.js'
 import { loadStockExtras } from '../services/stock-extras.js'
@@ -244,13 +244,14 @@ router.get('/stock/:ticker', async (req, res) => {
     const stages = await stockStages(date, ticker)
     const row = stockRow(byDate, ticker, date)
     const review = pickReview(row?.educational_review)
+    const infographics = pickInfographics(row?.educational_infographics)
     // Per-stage timing lean the nightly script recorded (market, rm, trader, pm: "now" or "wait").
     const rawStance = (row as { stance?: unknown } | undefined)?.stance
     const stance: Record<string, string> = {}
     if (rawStance && typeof rawStance === 'object') {
       for (const [k, v] of Object.entries(rawStance)) if (typeof v === 'string' && /^[a-z_]{1,20}$/.test(k)) stance[k] = v
     }
-    return res.json({ success: true, data: { ticker, date, history, stages, review, stance } })
+    return res.json({ success: true, data: { ticker, date, history, stages, review, infographics, stance } })
   } catch {
     return fail(res, 500, 'Failed to read nightly data')
   }
@@ -265,6 +266,33 @@ async function fetchText(url: string): Promise<string> {
   if (!r.ok) throw new Error(`${url} answered ${r.status}`)
   return r.text()
 }
+
+const DEFAULT_ART_PATH = '/app/data/infographics'
+// A slide's banner, or one of its three storybook panels (timing-1 to timing-3).
+const ART_SECTION = /^(summary|timing|figures|buy_low|risk|portfolio|trend)(-[1-3])?$/
+
+/** The illustration for one slide of a night (tools/render-professor-art.py writes them); 404 when there is none. */
+router.get('/stock/:ticker/art/:section', async (req, res) => {
+  const { ticker, section } = req.params
+  const date = req.query.date
+  if (!TICKER_RE.test(ticker)) return fail(res, 400, 'Invalid ticker')
+  if (!ART_SECTION.test(section)) return fail(res, 400, 'Invalid section')
+  if (typeof date !== 'string' || !isRealDate(date)) return fail(res, 400, 'Date must be YYYY-MM-DD')
+
+  const root = resolve(process.env.NIGHTLY_ART_PATH || DEFAULT_ART_PATH)
+  for (const ext of ['webp', 'png']) {
+    const file = resolve(join(root, date, ticker, `${section}.${ext}`))
+    if (!file.startsWith(root + sep)) return fail(res, 400, 'Invalid path')
+    try {
+      const body = await readFile(file)
+      res.set('Cache-Control', 'public, max-age=604800')
+      return res.type(`image/${ext}`).send(body)
+    } catch {
+      /* try the next format */
+    }
+  }
+  return fail(res, 404, 'No art for this slide')
+})
 
 /** Charts and regulatory watch for the stock page: daily prices, SEC quarters, regulatory matters. */
 router.get('/stock/:ticker/extras', async (req, res) => {

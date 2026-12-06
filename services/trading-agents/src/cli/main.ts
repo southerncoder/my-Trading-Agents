@@ -451,6 +451,10 @@ export class TradingAgentsCLI {
           console.log('```')
           console.log('Professor review printed above.')
         }
+        // One unfenced line: the review parser takes the last fenced block, so this must not be one.
+        if (analysisResult.educationalInfographics) {
+          console.log(`PROFESSOR_INFOGRAPHICS_JSON: ${JSON.stringify(analysisResult.educationalInfographics)}`)
+        }
 
         this.display.showSuccess('Analysis completed successfully!');
 

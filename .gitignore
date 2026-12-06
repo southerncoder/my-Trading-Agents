@@ -151,3 +151,7 @@ logs/nightly/
 # Per-machine Claude Code settings
 .claude/settings.json
 .claude/settings.local.json
+
+# Professor slide art (regenerable) and local image-backend names
+data/infographics/
+tools/art-profiles.local.json

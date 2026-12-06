@@ -1,0 +1,101 @@
+"""Tests for tools/art/sketch.py: each slide's layout comes from the night's real numbers."""
+import importlib.util
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).parent
+spec = importlib.util.spec_from_file_location('sketch', HERE / 'art' / 'sketch.py')
+sketch = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(sketch)
+
+SIZE = (640, 384)
+WAITS = {'ticker': 'ORCL', 'price': 97.52, 'ma50': 126.14, 'ma200': 151.23, 'action_now': 'wait_for_trigger', 'trigger_price': 98.5, 'trigger_type': 'breakout', 'walk_away': 90, 'atr': 7.52, 'confidence': 0.48}
+BUYS = {'ticker': 'HQY', 'price': 101.12, 'ma50': 96.85, 'ma200': 91.16, 'action_now': 'enter_now', 'walk_away': 85.12}
+EXITS = {'ticker': 'IQV', 'price': 265.18, 'ma50': 264.6, 'ma200': 215.28, 'action_now': 'exit'}
+CANDLES = [160 - i * 2 for i in range(30)] + [130 - i * 1.1 for i in range(30)]  # a long slide down, oldest first
+
+
+def draw(section, spec, row, closes=()):
+    return sketch.sketch_slide(section, spec, row, list(closes), SIZE)
+
+
+class SketchTests(unittest.TestCase):
+    def test_every_slide_draws_a_picture_with_marks_inside_it(self):
+        specs = {'summary': {}, 'timing': {'light': 'amber'}, 'figures': {'cards': [{'figure_key': k} for k in ('price', 'trigger_price', 'ma50')]},
+                 'buy_low': {'verdict': 'wait_for_proof'}, 'risk': {'score': 3}, 'portfolio': {'locker': 'conservative'}, 'trend': {'forecast': 'cloudy'}}
+        for section, spec in specs.items():
+            picture, marks = draw(section, spec, WAITS, CANDLES)
+            self.assertEqual(picture.size, SIZE, section)
+            self.assertTrue(marks, section)
+            for name, (x, y) in marks.items():
+                self.assertTrue(0 <= x <= 1 and 0 <= y <= 1, (section, name, x, y))
+        self.assertEqual(list(draw('figures', specs['figures'], WAITS)[1])[:3], ['price', 'trigger_price', 'ma50'])
+
+    def test_the_ball_is_todays_price_and_the_flag_is_the_trigger(self):
+        marks = draw('timing', {}, WAITS, CANDLES)[1]
+        self.assertLess(marks['trigger'][1], marks['price'][1], 'a breakout trigger is above today\'s price')
+        self.assertGreater(marks['floor'][1], marks['price'][1], 'the walk-away floor is below today\'s price')
+        self.assertLess(marks['ma50'][1], marks['price'][1], 'the price is below the 50-day average')
+        self.assertLess(marks['ma200'][1], marks['ma50'][1])
+        # a pullback trigger waits for the price to fall to it
+        pullback = draw('timing', {}, {**WAITS, 'trigger_price': 90.5}, CANDLES)[1]
+        self.assertGreater(pullback['trigger'][1], pullback['price'][1])
+        # a call that waits for news has no level: a clock
+        self.assertIn('clock', draw('timing', {}, {**WAITS, 'trigger_price': None, 'trigger_type': 'event'}, CANDLES)[1])
+        self.assertNotIn('trigger', draw('timing', {}, {**WAITS, 'trigger_price': None, 'trigger_type': 'event'}, CANDLES)[1])
+
+    def test_the_call_changes_the_marker(self):
+        self.assertIn('now', draw('timing', {}, BUYS, CANDLES)[1])
+        self.assertIn('exit', draw('timing', {}, EXITS, CANDLES)[1])
+        buys = draw('timing', {}, BUYS, CANDLES)[1]
+        self.assertLess(buys['price'][1], buys['ma50'][1], 'a buy-now call sits above its averages')
+        self.assertNotIn('trigger', buys)
+
+    def test_the_summary_is_the_plan_in_three_frames(self):
+        waits = draw('summary', {}, WAITS)[1]
+        for name in ('price', 'trigger', 'floor'):  # now, watch for, leave if
+            self.assertIn(name, waits)
+        self.assertNotIn('ma50', waits, 'the averages belong to the timing picture')
+        self.assertNotIn('trigger', draw('summary', {}, BUYS)[1])
+        self.assertNotIn('floor', draw('summary', {}, EXITS)[1])
+        cards = [{'figure_key': k, 'plain_name': k} for k in ('price', 'trigger_price', 'atr', 'confidence')]
+        values = {k: sketch.figure_value(k, WAITS, WAITS['price'], WAITS['trigger_price'], WAITS['walk_away']) for k in (c['figure_key'] for c in cards)}
+        self.assertEqual(values['price'], '$97.52')
+        self.assertEqual(values['confidence'], '48% confident')
+        self.assertEqual(values['atr'], '$7.52')
+        self.assertEqual(sketch.figure_value('downside_pct', WAITS, WAITS['price'], None, WAITS['walk_away']), '7.7% down to the floor')
+        self.assertEqual(sketch.figure_value('price_change_pct', WAITS, WAITS['price'], None, None), '')
+        self.assertTrue(draw('figures', {'cards': cards}, WAITS)[1])
+
+    def test_the_real_price_path_is_the_ground(self):
+        with_path = draw('timing', {}, WAITS, CANDLES)[0].tobytes()
+        self.assertNotEqual(with_path, draw('timing', {}, WAITS)[0].tobytes(), 'no history: the ground is drawn from tonight\'s levels')
+        self.assertNotEqual(with_path, draw('timing', {}, WAITS, list(reversed(CANDLES)))[0].tobytes())
+
+    def test_the_other_slides_follow_their_own_verdict(self):
+        for verdict in sketch.VERDICTS:
+            picture, marks = draw('buy_low', {'verdict': verdict}, WAITS)
+            self.assertIn('price', marks, verdict)
+        self.assertIn('trigger', draw('buy_low', {'verdict': 'wait_for_proof'}, WAITS)[1])
+        self.assertNotIn('trigger', draw('buy_low', {'verdict': 'fair_price'}, WAITS)[1])
+        self.assertIn('exit', draw('buy_low', {'verdict': 'take_profits'}, WAITS)[1])
+        self.assertIn('floor', draw('buy_low', {'verdict': 'fair_price'}, WAITS)[1])
+        low = draw('risk', {'score': 1}, WAITS)[1]['score']
+        high = draw('risk', {'score': 5}, WAITS)[1]['score']
+        self.assertLess(low[0], high[0], 'the needle moves from calm on the left to wild on the right')
+        self.assertEqual(draw('risk', {'score': 5}, WAITS)[1]['score'], draw('risk', {'score': 99}, WAITS)[1]['score'], 'the dial stops at wild')
+        self.assertEqual(len(draw('portfolio', {'locker': 'growth'}, WAITS)[1]['locker']), 2)
+        self.assertNotIn('locker', draw('portfolio', {'locker': 'none'}, WAITS)[1])
+        for forecast in ('sunny', 'partly_cloudy', 'cloudy', 'stormy', 'foggy'):
+            self.assertEqual(draw('trend', {'forecast': forecast}, WAITS, CANDLES)[0].size, SIZE)
+
+    def test_unknown_values_and_empty_calls_never_raise(self):
+        self.assertIsNone(draw('timing', {}, {'ticker': 'X'}), 'no price: nothing can be placed')
+        self.assertTrue(draw('figures', {'cards': []}, WAITS)[1])
+        self.assertIsNone(draw('nonsense', {}, WAITS))
+        for section, spec in (('buy_low', {'verdict': 'zzz'}), ('portfolio', {'locker': 'zzz'}), ('risk', {'score': 'x'}), ('trend', {'forecast': 'zzz'}), ('figures', {'cards': [{'figure_key': 'eps'}]})):
+            self.assertTrue(draw(section, spec, {'price': 10, 'action_now': 'hold'})[1], section)
+
+
+if __name__ == '__main__':
+    unittest.main()
