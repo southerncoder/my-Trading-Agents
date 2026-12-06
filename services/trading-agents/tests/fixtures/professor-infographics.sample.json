@@ -1,13 +1,15 @@
 {
   "schema_version": 1,
-  "prompt_version": "2026-12-a",
+  "prompt_version": "2026-12-e",
   "model": "sample-model",
   "sections": {
     "summary": {
       "headline": "Wait for the green light",
       "takeaway": "A good company is not always a good price today.",
       "alt": "A three panel comic: wait today, watch the trigger, leave if the floor breaks.",
-      "art_prompt": "holding a stopwatch, calmly watching the orange ball",
+      "owl_pose": "lean",
+      "owl_prop": "magnifying_glass",
+      "terms": [],
       "quiz": {
         "question": "What should you do today?",
         "choices": [
@@ -38,18 +40,21 @@
           "caption": "Falling through the floor ends the idea.",
           "value_ref": "walk_away"
         }
-      ]
+      ],
+      "art_prompt": "leaning forward, holding a magnifying glass"
     },
     "timing": {
       "headline": "Let the bus arrive first",
       "takeaway": "Waiting for proof is a choice, not a delay.",
       "alt": "A price ladder with the current price below the trigger.",
-      "art_prompt": "pointing at the mustard flag with a ruler, patient",
+      "owl_pose": "point",
+      "owl_prop": "ruler",
+      "terms": [],
       "quiz": {
         "question": "Why wait for the trigger?",
         "choices": [
-          "Prices always fall first",
-          "It makes profit certain",
+          "The price looks cheaper further down",
+          "Waiting makes the outcome safe",
           "It shows buyers are in charge"
         ],
         "answer_index": 2,
@@ -65,25 +70,32 @@
         "ma50",
         "ma200"
       ],
+      "art_prompt": "pointing with one wing, holding a ruler",
       "light": "amber",
       "arrow": "up",
       "story": {
         "panels": [
           {
             "who": "ivy",
-            "scene": "A young owl in an orange hoodie sprints toward a bus that is still far down the road, waving both wings.",
+            "scene": "A young owl in an orange hoodie sprints down the road toward a bus that is still far away, waving both wings.",
+            "action": "run",
+            "object": "bus",
             "bubble": "I will run and catch it before it even arrives!",
             "proof": null
           },
           {
             "who": "cal",
             "scene": "A young owl in a green scarf sits calmly on the bench with a notebook, watching the road.",
+            "action": "wait",
+            "object": "bus",
             "bubble": "I will wait until it actually pulls up.",
             "proof": null
           },
           {
             "who": "professor",
             "scene": "The owl professor stands at the bus stop pointing at the bus as it stops at the curb with its doors open.",
+            "action": "point",
+            "object": "bus",
             "bubble": "Proof first: now the trigger has been reached, we step on.",
             "proof": "trigger_price"
           }
@@ -104,7 +116,9 @@
       "headline": "Your trading card deck",
       "takeaway": "Each number answers one question about the price.",
       "alt": "Three cards explaining the price, the 50-day average and the walk-away floor.",
-      "art_prompt": "fanning out blank cards with one wing, proud",
+      "owl_pose": "stand",
+      "owl_prop": "pointer",
+      "terms": [],
       "quiz": {
         "question": "What does an average smooth out?",
         "choices": [
@@ -140,44 +154,59 @@
           "analogy": "The last bus home.",
           "emoji": "🚪"
         }
-      ]
+      ],
+      "art_prompt": "standing still, holding a pointer"
     },
     "buy_low": {
       "headline": "Cheap is not the same as ready",
       "takeaway": "A falling price can keep falling.",
       "alt": "A seesaw comparing a tempting myth with what the call does.",
-      "art_prompt": "holding the rail on the low step, looking up at the flag",
+      "owl_pose": "stand",
+      "owl_prop": "none",
+      "terms": [
+        {
+          "term": "falling knife",
+          "plain": "a price that keeps dropping, easy to grab and hard to hold"
+        }
+      ],
       "quiz": {
         "question": "Is a lower price always better?",
         "choices": [
-          "Yes, always",
+          "Yes, a lower price is a cheaper entry",
           "No, it can keep dropping",
-          "Only on weekends"
+          "Only when everyone else is selling"
         ],
         "answer_index": 1,
         "why": "Cheap can get cheaper while sellers are in control."
       },
-      "myth": "It dropped, so it must be a bargain.",
+      "myth": "It is a falling knife, so it must be a bargain.",
       "reality": "The call waits for buyers to show up before paying anything.",
       "analogy": "A half price concert ticket is no deal if the band cancels.",
       "verdict": "wait_for_proof",
+      "art_prompt": "standing still",
       "story": {
         "panels": [
           {
             "who": "ivy",
-            "scene": "A young owl in an orange hoodie grabs a heavy knife-shaped sign falling from a shelf in a cartoon store.",
+            "scene": "A young owl in an orange hoodie reaches up to grab a heavy box that is tipping off a shelf in a cartoon store.",
+            "action": "reach",
+            "object": "box_falling",
             "bubble": "It is so cheap, it has to be a bargain!",
             "proof": null
           },
           {
-            "who": "cal",
-            "scene": "The orange-hoodie owl is flattened under a pile of falling boxes while a green-scarf owl watches from a safe distance.",
+            "who": "ivy",
+            "scene": "A young owl in an orange hoodie sits flattened on the floor beside the big box that landed on it.",
+            "action": "run",
+            "object": "box_grounded",
             "bubble": "Ouch. It kept falling and I caught it.",
             "proof": null
           },
           {
             "who": "professor",
-            "scene": "The owl professor holds up a safety line marking a floor beneath the falling boxes.",
+            "scene": "The owl professor points at a small flag planted on a bold line marking the floor, far from the fallen box.",
+            "action": "point",
+            "object": "flag",
             "bubble": "We wait for the price to stop falling before we buy.",
             "proof": "walk_away"
           }
@@ -185,7 +214,7 @@
         "predict": {
           "question": "Why did Ivy get flattened?",
           "choices": [
-            "Cheap prices never fall",
+            "Cheap boxes never fall",
             "The shelf was too tall",
             "She caught something still falling"
           ],
@@ -198,7 +227,9 @@
       "headline": "Medium heat",
       "takeaway": "Know your exit before you enter.",
       "alt": "A gauge pointing to moderate risk with two reasons.",
-      "art_prompt": "holding a small shield, watching the dial",
+      "owl_pose": "stand",
+      "owl_prop": "stopwatch",
+      "terms": [],
       "quiz": {
         "question": "What limits the damage?",
         "choices": [
@@ -222,23 +253,30 @@
         }
       ],
       "sleep_test": "Could you sleep at night if it slid to the floor before recovering?",
+      "art_prompt": "standing still, holding a stopwatch",
       "story": {
         "panels": [
           {
             "who": "ivy",
-            "scene": "A young owl in an orange hoodie rides a wobbling skateboard down a steep hill with no helmet.",
-            "bubble": "Faster is always better!",
+            "scene": "A young owl in an orange hoodie zooms past a red stoplight on a wobbling scooter, feathers flying.",
+            "action": "run",
+            "object": "stoplight_red",
+            "bubble": "Faster is better, who needs brakes!",
             "proof": null
           },
           {
             "who": "cal",
-            "scene": "A young owl in a green scarf rides a bike slowly with a helmet and knee pads on a gentle path.",
+            "scene": "A young owl in a green scarf and a helmet waits beside the green stoplight, ready to cross calmly.",
+            "action": "wait",
+            "object": "stoplight_green",
             "bubble": "A safe floor lets me sleep at night.",
             "proof": null
           },
           {
             "who": "professor",
-            "scene": "The owl professor points to a soft safety net at the bottom of a hill where a student could land.",
+            "scene": "The owl professor points to an open door standing at the bottom of the hill, the way out on a bad day.",
+            "action": "point",
+            "object": "door_open",
             "bubble": "Our floor is where we step off, so a bad day stays small.",
             "proof": "walk_away"
           }
@@ -247,8 +285,8 @@
           "question": "What does the walk-away floor do?",
           "choices": [
             "Keeps a bad day small",
-            "Guarantees a profit",
-            "Makes the price rise"
+            "Promises the price will rise",
+            "Makes the plan bolder"
           ],
           "answer_index": 0,
           "why": "It is where the idea is dropped, limiting the damage."
@@ -256,10 +294,12 @@
       }
     },
     "portfolio": {
-      "headline": "File it under growth",
+      "headline": "File it under aggressive",
       "takeaway": "Match the idea to the money you can leave alone.",
-      "alt": "Five lockers with the growth locker open.",
-      "art_prompt": "holding a key, standing beside the open locker",
+      "alt": "Four lockers with the aggressive locker open.",
+      "owl_pose": "hold",
+      "owl_prop": "key",
+      "terms": [],
       "quiz": {
         "question": "Who fits this idea?",
         "choices": [
@@ -270,20 +310,23 @@
         "answer_index": 0,
         "why": "Money you need soon should not ride swings."
       },
-      "locker": "growth",
+      "locker": "aggressive",
       "reason": "The idea aims for growth and accepts some bumps.",
       "who_its_for": "A student investing spare job earnings for years.",
-      "not_for": "Anyone saving for next month's rent."
+      "not_for": "Anyone saving for next month's rent.",
+      "art_prompt": "wings raised, holding a key"
     },
     "trend": {
       "headline": "Cloudy with a chance of change",
       "takeaway": "One night is a snapshot, the trend is the story.",
       "alt": "A weather card showing partly cloudy with short captions.",
-      "art_prompt": "holding an umbrella, looking upward",
+      "owl_pose": "lean",
+      "owl_prop": "umbrella",
+      "terms": [],
       "quiz": {
         "question": "What do frequent call changes mean?",
         "choices": [
-          "Profit is guaranteed",
+          "The plan acts on a different mood each night",
           "The company closed",
           "The evidence is mixed"
         ],
@@ -300,7 +343,8 @@
           "note_index": 1,
           "caption": "The system has kept its mind steady."
         }
-      ]
+      ],
+      "art_prompt": "leaning forward, holding an umbrella"
     }
   }
 }

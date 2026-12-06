@@ -7,7 +7,7 @@ import { z } from 'zod'
 import type { SectionId } from '../professorSections'
 
 export const FACT_KEYS = [
-  'price', 'trigger_price', 'walk_away', 'ma50', 'ma200', 'atr', 'confidence',
+  'price', 'trigger_price', 'walk_away', 'ma50', 'ma200', 'atr', 'atr_pct', 'confidence',
   'downside_pct', 'trigger_gap_pct', 'price_change_pct', 'nights_tracked',
 ] as const
 export type FactKey = (typeof FACT_KEYS)[number]
@@ -15,12 +15,24 @@ export type FactKey = (typeof FACT_KEYS)[number]
 const fact = z.enum(FACT_KEYS)
 const quiz = z.object({ question: z.string(), choices: z.array(z.string()).length(3), answer_index: z.number().int().min(0).max(2), why: z.string() })
 const story = z.object({
-  panels: z.array(z.object({ who: z.enum(['ivy', 'cal', 'professor']), scene: z.string(), bubble: z.string(), proof: fact.nullable().catch(null) })).length(3),
+  panels: z.array(z.object({
+    who: z.enum(['ivy', 'cal', 'professor']),
+    scene: z.string(),
+    // The picture is composed from these two; nights saved before them were drawn from the scene text.
+    action: z.enum(['reach', 'push', 'run', 'wait', 'point', 'turn_away']).optional().catch(undefined),
+    object: z.enum(['door_closed', 'door_open', 'box_falling', 'box_grounded', 'flag', 'clock', 'target', 'wall', 'ladder', 'wave', 'stoplight_red', 'stoplight_green', 'bus']).optional().catch(undefined),
+    bubble: z.string(),
+    proof: fact.nullable().catch(null),
+  })).length(3),
   predict: quiz,
 })
 // A story that does not parse is dropped; the slide keeps its infographic.
-const common = { headline: z.string(), takeaway: z.string(), alt: z.string(), art_prompt: z.string(), quiz, story: story.optional().catch(undefined) }
+const common = { headline: z.string(), takeaway: z.string(), alt: z.string(), terms: z.array(z.object({ term: z.string(), plain: z.string() })).optional().catch([]), owl_pose: z.enum(['stand', 'point', 'lean', 'hold']).optional().catch(undefined), owl_prop: z.enum(['stopwatch', 'ruler', 'magnifying_glass', 'pointer', 'umbrella', 'key', 'none']).optional().catch(undefined), art_prompt: z.string().optional().catch(''), quiz, story: story.optional().catch(undefined) }
 const icon = z.string()
+
+type Locker = 'conservative' | 'moderate' | 'aggressive' | 'none'
+// The lockers use the risk dial's three names; nights saved before that said balanced, growth or speculative.
+const LOCKER_ALIASES = { balanced: 'moderate', growth: 'aggressive', speculative: 'none' } as const
 
 const schemas = {
   summary: z.object({
@@ -57,7 +69,8 @@ const schemas = {
   }),
   portfolio: z.object({
     ...common,
-    locker: z.enum(['conservative', 'balanced', 'growth', 'speculative', 'none']).catch('none'),
+    locker: z.enum(['conservative', 'moderate', 'aggressive', 'none', 'balanced', 'growth', 'speculative']).catch('none')
+      .transform((l): Locker => LOCKER_ALIASES[l as keyof typeof LOCKER_ALIASES] ?? (l as Locker)),
     reason: z.string(),
     who_its_for: z.string(),
     not_for: z.string(),

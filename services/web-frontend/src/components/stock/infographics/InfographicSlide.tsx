@@ -1,10 +1,10 @@
 import { createElement, useState, type ReactNode } from 'react'
 import { PROFESSOR_SECTIONS, type SectionId } from '../professorSections'
 import { useViewMode } from '../../learn/viewModeContext'
+import { Prose, Terms, type SlideData } from './parts'
 import { QuizCard } from './QuizCard'
 import { Storybook } from './Storybook'
 import { TEMPLATES } from './templates'
-import { type SlideData } from './parts'
 import { accent, tint } from './theme'
 import type { Specs } from './spec'
 
@@ -58,9 +58,10 @@ export function InfographicSlide<K extends SectionId>({ id, spec, ticker, data, 
       {createElement(TEMPLATES[template], { spec: spec as never, data })}
       {spec.story && <Storybook key={`story-${data.date}`} story={spec.story} ticker={ticker} id={id} data={data} />}
       <p className="rounded-xl p-3 font-medium" style={{ background: tint(accent) }}>
-        If you remember one thing: {spec.takeaway}
+        If you remember one thing: <Prose text={spec.takeaway} data={data} />
       </p>
-      <QuizCard key={data.date} quiz={spec.quiz} />
+      <Terms terms={spec.terms} />
+      <QuizCard key={data.date} quiz={spec.quiz} data={data} />
       {!detailed && text}
     </div>
   )

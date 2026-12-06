@@ -1,14 +1,14 @@
 /** Pure maths behind the slides: which number a fact key means, and where things sit. */
 import type { HistoryPoint } from '../../../services/nightly'
-import type { FactKey, Specs } from './spec'
+import { FACT_KEYS, type FactKey, type Specs } from './spec'
 
 const finite = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n)
 const positive = (n: unknown) => (finite(n) && n > 0 ? n : null)
 
 export const FACT_LABEL: Record<FactKey, string> = {
   price: 'Price', trigger_price: 'Trigger', walk_away: 'Walk-away', ma50: '50-day average', ma200: '200-day average',
-  atr: 'Typical daily move', confidence: 'Confidence', downside_pct: 'Drop to walk-away', trigger_gap_pct: 'Gap to trigger',
-  price_change_pct: 'Change since first night', nights_tracked: 'Nights tracked',
+  atr: 'Typical daily move', atr_pct: 'Typical daily move', confidence: 'Confidence', downside_pct: 'Drop to walk-away',
+  trigger_gap_pct: 'Gap to trigger', price_change_pct: 'Change since first night', nights_tracked: 'Nights tracked',
 }
 
 /** The value of a fact on the night shown, or null (then it is simply not drawn). */
@@ -21,6 +21,12 @@ export function resolveFact(key: FactKey, history: HistoryPoint[], date: string)
   switch (key) {
     case 'confidence':
       return finite(now.confidence) ? now.confidence : null
+    case 'atr':
+      return positive(now.atr)
+    case 'atr_pct': {
+      const atr = positive(now.atr)
+      return atr && price ? (atr / price) * 100 : null
+    }
     case 'downside_pct':
       return gap(positive(now.walk_away))
     case 'trigger_gap_pct':
@@ -90,4 +96,20 @@ export function sparkPath(points: number[], width: number, height: number, refs:
   const path = points.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ')
   const placed = Object.fromEntries(Object.entries(refs).filter(([, v]) => finite(v)).map(([k, v]) => [k, y(v as number)]))
   return { path, refs: placed as Partial<Record<FactKey, number>> }
+}
+
+export type ProsePart = { kind: 'text'; text: string } | { kind: 'slot'; key: FactKey }
+
+/** Splits a sentence on its inline {fact_key} slots, so the app can fill the real numbers where {fact_key} stands. */
+export function splitProse(text: string): ProsePart[] {
+  const out: ProsePart[] = []
+  let last = 0
+  for (const m of text.matchAll(/\{([a-z0-9_]+)\}/g)) {
+    const key = FACT_KEYS.find((k) => k === m[1])
+    if (m.index! > last) out.push({ kind: 'text', text: text.slice(last, m.index) })
+    out.push(key ? { kind: 'slot', key } : { kind: 'text', text: text.slice(m.index!, m.index! + m[0].length) })
+    last = m.index! + m[0].length
+  }
+  if (last < text.length) out.push({ kind: 'text', text: text.slice(last) })
+  return out
 }

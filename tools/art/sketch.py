@@ -3,10 +3,12 @@ cut-out from tools/art/cast.py, pasted in by owl(); everything else — layout, 
 
 The ground is the stock's real price path, the ball is today's price, the flag or clock is the trigger, the red
 line is the walk-away floor, and the other slides have a staircase, a risk dial, lockers or cards. The real numbers
-are written next to what they name, so nothing has to be trusted to an image model. The model is still used for the
-story panels, and for slides when this drawing is switched off.
+are written next to what they name, so nothing has to be trusted to an image model. The story panels are drawn here
+too (sketch_story): one owl and one object the model chose, so a panel never needs an image model. The model is
+still used for slides when this drawing is switched off.
 
     sketch_slide(section, spec, row, closes, size) -> (PIL image, marks) | None
+    sketch_story(panel, size) -> (PIL image, marks) | None
 
 marks maps a name (price, trigger, floor, ma50 ...) to its position in the picture as [x, y] fractions of the
 width and height, so the app can add to what is already drawn.
@@ -41,7 +43,8 @@ GREY = (150, 150, 150)
 LIT = (255, 238, 176)
 PANEL = 0.77  # the column of number cards starts here, as a fraction of the width
 
-LOCKERS = {'conservative': SAGE, 'balanced': (186, 168, 112), 'growth': ORANGE, 'speculative': RED}
+"""The lockers use the risk dial's three names; the fourth holds ideas too speculative for any of them."""
+LOCKERS = {'conservative': SAGE, 'moderate': (186, 168, 112), 'aggressive': ORANGE, 'none': RED}
 # buy_low verdicts: (shape of the stairs, the step the ball sits on, the step with a flag and its color)
 VERDICTS = {
     'wait_for_proof': ('up', 1, (5, MUSTARD)),
@@ -155,13 +158,22 @@ class Canvas:
         return self.im, self.marks
 
 
-def owl(c, fx, fy, role='professor', height=None):
-    """The owl standing on the ground at (fx, fy). Pastes the illustrated cut-out for its role when one is set
-    (sized so the geometric and illustrated owls occupy the same space), otherwise draws the geometric owl."""
+def owl(c, fx, fy, role='professor', height=None, pose=None):
+    """One owl standing on the ground at (fx, fy). Pastes the illustrated cut-out for its role when one is set
+    (sized so the geometric and illustrated owls occupy the same space; a pointing professor prefers the
+    professor_point cut-out, and a lean or run pose tilts the cut-out about its feet), otherwise draws the
+    geometric owl in the role's colours."""
     R = 30 * c.u
     x, ground = fx * c.w, fy * c.h
     cut = CAST.get(role)
+    if cut is not None and role == 'professor' and pose == 'point':
+        cut = CAST.get('professor_point') or cut
+    if role == 'professor_point' and cut is None:
+        cut = CAST.get('professor')
     if cut is not None:
+        tilt = {'lean': 8, 'run': 12}.get(pose or 'stand', 0)
+        if tilt:
+            cut = cut.rotate(-tilt, resample=Image.BICUBIC, center=(cut.width / 2, cut.height), fillcolor=(0, 0, 0, 0))
         px = max(1, round((height or 3.5 * R)))
         owl_img = cut.resize((max(1, round(cut.width * px / cut.height)), px))
         left, top = round(x - owl_img.width / 2), round(ground - owl_img.height)
@@ -173,17 +185,34 @@ def owl(c, fx, fy, role='professor', height=None):
         c.d = ImageDraw.Draw(c.im)
         c.mark('owl', fx, (ground - owl_img.height * 0.5) / c.h)
         return x, ground - owl_img.height * 0.6
-    c.d.rectangle([x - 0.75 * R, ground - 1.5 * R, x + 0.75 * R, ground], fill=TWEED, outline=NAVY, width=c.lw(3))
+    body, feather = TWEED, CREAM
+    if role == 'ivy':  # Impatient Ivy: orange feathers, big excited eyes, no glasses
+        body, feather = ORANGE, ORANGE
+    elif role == 'cal':  # Cautious Cal: a green scarf, calm eyes, no glasses
+        body, feather = SAGE, CREAM
+    c.d.rectangle([x - 0.75 * R, ground - 1.5 * R, x + 0.75 * R, ground], fill=body, outline=NAVY, width=c.lw(3))
     hy = ground - 2.25 * R
     for sign in (-1, 1):  # ear tufts
-        c.d.polygon([(x + sign * 0.3 * R, hy - 0.7 * R), (x + sign * 0.55 * R, hy - 1.2 * R), (x + sign * 0.8 * R, hy - 0.55 * R)], fill=TWEED, outline=NAVY)
-    c.d.ellipse([x - 0.85 * R, hy - 0.85 * R, x + 0.85 * R, hy + 0.85 * R], fill=CREAM, outline=NAVY, width=c.lw(3))
+        c.d.polygon([(x + sign * 0.3 * R, hy - 0.7 * R), (x + sign * 0.55 * R, hy - 1.2 * R), (x + sign * 0.8 * R, hy - 0.55 * R)], fill=body, outline=NAVY)
+    c.d.ellipse([x - 0.85 * R, hy - 0.85 * R, x + 0.85 * R, hy + 0.85 * R], fill=feather, outline=NAVY, width=c.lw(3))
     ey = hy - 0.22 * R
-    for dx in (-0.36, 0.36):  # round glasses with an eye in each
-        gx = x + dx * R
-        c.d.ellipse([gx - 0.3 * R, ey - 0.3 * R, gx + 0.3 * R, ey + 0.3 * R], outline=NAVY, width=c.lw(2))
-        c.d.ellipse([gx - 0.08 * R, ey - 0.08 * R, gx + 0.08 * R, ey + 0.08 * R], fill=NAVY)
-    c.d.line([(x - 0.06 * R, ey), (x + 0.06 * R, ey)], fill=NAVY, width=c.lw(2))
+    if role in ('ivy', 'cal'):  # students: round eyes, wide for Ivy
+        for dx in (-0.36, 0.36):
+            gx = x + dx * R
+            c.d.ellipse([gx - (0.3 if role == 'ivy' else 0.24) * R, ey - 0.3 * R, gx + (0.3 if role == 'ivy' else 0.24) * R, ey + 0.3 * R], fill=WHITE, outline=NAVY, width=c.lw(2))
+            c.d.ellipse([gx - 0.09 * R, ey - 0.04 * R, gx + 0.09 * R, ey + 0.14 * R], fill=NAVY)
+        if role == 'cal':  # the scarf
+            c.d.line([(x - 0.6 * R, hy + 0.2 * R), (x + 0.6 * R, hy + 0.2 * R)], fill=GREEN, width=c.lw(6))
+    else:  # the professor: round glasses
+        for dx in (-0.36, 0.36):
+            gx = x + dx * R
+            c.d.ellipse([gx - 0.3 * R, ey - 0.3 * R, gx + 0.3 * R, ey + 0.3 * R], outline=NAVY, width=c.lw(2))
+            c.d.ellipse([gx - 0.08 * R, ey - 0.08 * R, gx + 0.08 * R, ey + 0.08 * R], fill=NAVY)
+        c.d.line([(x - 0.06 * R, ey), (x + 0.06 * R, ey)], fill=NAVY, width=c.lw(2))
+        if pose == 'point':  # the pointing wing
+            c.d.line([(x + 0.75 * R, hy + 0.55 * R), (x + 1.45 * R, hy + 0.35 * R)], fill=body, width=c.lw(7))
+    if role == 'professor':  # the tweed jacket line
+        c.d.line([(x - 0.75 * R, hy + 0.05 * R), (x + 0.75 * R, hy + 0.05 * R)], fill=NAVY, width=c.lw(2))
     c.d.polygon([(x - 0.12 * R, hy + 0.08 * R), (x + 0.12 * R, hy + 0.08 * R), (x, hy + 0.4 * R)], fill=MUSTARD)
     c.mark('owl', fx, hy / c.h)
     return x, hy
@@ -341,6 +370,8 @@ def terrain(c, closes, price, levels, action, stated, top, forecast=None):
     c.d.polygon([(0, bottom * c.h), *pts, (PANEL - 0.015) * c.w, pts[-1][1], (PANEL - 0.015) * c.w, c.h, (0, c.h)], fill=SAGE)
     c.d.polygon([(px, py + 12 * c.u) for px, py in pts] + list(reversed(pts)), fill=SAGE_LIGHT)  # a lighter band just under the surface
     c.d.line([(0, pts[0][1]), *pts, ((PANEL - 0.015) * c.w, pts[-1][1])], fill=NAVY, width=c.lw(4), joint='curve')
+    c.text(0.005, bottom + 0.02, 'older', 11, fill=DARK, anchor='la')  # the ground's time axis
+    c.text(xs[-1] - 0.02, bottom + 0.02, 'tonight', 11, fill=DARK, anchor='ra')
     for k in ('ma50', 'ma200'):  # the two averages as dashed lines; where they sit against the ground is the call
         if levels[k]:
             dashed(c, fy(levels[k]), NAVY)
@@ -383,8 +414,10 @@ def terrain(c, closes, price, levels, action, stated, top, forecast=None):
 
 
 def stairs(c, verdict, floor, price, trigger):
-    """The 'buy low, sell high' verdict as a staircase with today's price on it."""
+    """The 'buy low, sell high' verdict as a staircase with today's price on it. The steps are the verdict's idea,
+    not real prices, so the picture is labelled illustrative."""
     shape, on, with_flag = VERDICTS.get(verdict, ('up', 2, None))
+    c.text(0.03, 0.035, 'Illustrative: the steps are ideas, not prices', 12, fill=DARK, anchor='lm')
     heights = {
         'up': [0.10 * (i + 1) for i in range(6)],
         'down': [0.10 * (6 - i) for i in range(6)],
@@ -524,6 +557,83 @@ def tiles(c, cards, values):
             c.text(x0 + side / 2, bottom + 0.105, value, 13, fill=ORANGE if key == 'price' else DARK, anchor='mm', max_width=room)
     c.text(0.03, 0.955, 'Each figure is explained on the slide below.', 12, fill=DARK, anchor='lm')
     owl(c, 0.9, 0.97)
+
+
+# A story panel's choices (mirrors ACTIONS and OBJECTS in the TS contract), and how an action poses the owl.
+ACTIONS = ('reach', 'push', 'run', 'wait', 'point', 'turn_away')
+OBJECTS = ('door_closed', 'door_open', 'box_falling', 'box_grounded', 'flag', 'clock', 'target', 'wall', 'ladder', 'wave',
+           'stoplight_red', 'stoplight_green', 'bus')
+PANEL_POSE = {'reach': 'lean', 'push': 'lean', 'run': 'run', 'wait': 'stand', 'point': 'point', 'turn_away': 'stand'}
+GROUND = 0.68  # the speech bubble covers the bottom, so the ground sits high
+
+
+def story_object(c, name, fx, ground, r=0.052):
+    """The one object of a story panel, drawn beside the owl on the ground."""
+    x, s, gy = fx * c.w, r * c.w, ground * c.h
+    if name == 'door_closed':
+        c.d.rectangle([x - 0.5 * s, gy - 1.8 * s, x + 0.5 * s, gy], fill=PALE, outline=NAVY, width=c.lw(4))
+        c.d.ellipse([x + 0.2 * s, gy - 0.9 * s, x + 0.34 * s, gy - 0.7 * s], fill=NAVY)
+    elif name == 'door_open':
+        c.d.line([(x - 0.5 * s, gy - 1.8 * s), (x - 0.5 * s, gy)], fill=NAVY, width=c.lw(4))
+        c.d.polygon([(x - 0.5 * s, gy - 1.8 * s), (x + 1.3 * s, gy - 3.1 * s), (x + 2.5 * s, gy - 0.8 * s), (x + 0.7 * s, gy)], fill=LIT, outline=NAVY)
+    elif name == 'box_falling':
+        c.d.polygon([(x - 0.9 * s, gy - 2.6 * s), (x + 0.7 * s, gy - 2.3 * s), (x + 1.0 * s, gy - 1.3 * s), (x - 0.6 * s, gy - 1.6 * s)], fill=(186, 168, 112), outline=NAVY, width=c.lw(4))
+    elif name == 'box_grounded':
+        c.d.rectangle([x - 0.8 * s, gy - 1.5 * s, x + 0.8 * s, gy], fill=(186, 168, 112), outline=NAVY, width=c.lw(4))
+        c.d.line([(x - 0.8 * s, gy - 1.1 * s), (x + 0.8 * s, gy - 1.1 * s)], fill=NAVY, width=c.lw(2))
+    elif name == 'flag':
+        c.d.line([(x, gy), (x, gy - 3 * s)], fill=NAVY, width=c.lw(5))
+        c.d.polygon([(x, gy - 3 * s), (x + 1.4 * s, gy - 2.6 * s), (x, gy - 2.2 * s)], fill=MUSTARD, outline=NAVY)
+    elif name == 'clock':
+        c.d.ellipse([x - s, gy - 2 * s, x + s, gy], fill=WHITE, outline=NAVY, width=c.lw(4))
+        c.d.line([(x, gy - s), (x, gy - 1.6 * s)], fill=NAVY, width=c.lw(3))
+        c.d.line([(x, gy - s), (x + 0.55 * s, gy - 0.8 * s)], fill=NAVY, width=c.lw(3))
+    elif name == 'target':
+        for k, color in ((1.0, WHITE), (0.6, RED), (0.22, MUSTARD)):
+            rr = s * k
+            c.d.ellipse([x - rr, gy - rr * 2, x + rr, gy - rr * 2 + 2 * rr], fill=color, outline=NAVY, width=c.lw(3))
+    elif name == 'wall':
+        c.d.rectangle([x - 1.1 * s, gy - 1.5 * s, x + 1.1 * s, gy], fill=SAGE_LIGHT, outline=NAVY, width=c.lw(4))
+        for yy in (-1.1, -0.5):
+            c.d.line([(x - 1.1 * s, gy + yy * s), (x + 1.1 * s, gy + yy * s)], fill=NAVY, width=c.lw(2))
+    elif name == 'ladder':
+        c.d.line([(x - 0.5 * s, gy), (x - 0.1 * s, gy - 3 * s)], fill=NAVY, width=c.lw(4))
+        c.d.line([(x + 0.9 * s, gy), (x + 0.5 * s, gy - 3 * s)], fill=NAVY, width=c.lw(4))
+        for i in range(4):
+            y = gy - (i + 0.6) * 0.75 * s
+            c.d.line([(x - 0.48 * s + i * 0.04 * s, y), (x + 0.88 * s - i * 0.04 * s, y)], fill=NAVY, width=c.lw(3))
+    elif name == 'wave':
+        for i in range(3):
+            off = i * 0.7 * s
+            c.d.arc([x - 1.3 * s + off, gy - 1.2 * s, x + 0.4 * s + off, gy - 0.4 * s], 200, 340, fill=NAVY, width=c.lw(4))
+    elif name.startswith('stoplight'):
+        c.d.line([(x, gy), (x, gy - 3 * s)], fill=NAVY, width=c.lw(5))
+        c.d.rounded_rectangle([x - 0.45 * s, gy - 4 * s, x + 0.45 * s, gy - 2 * s], radius=0.25 * s, fill=PALE, outline=NAVY, width=c.lw(3))
+        for i, color in enumerate((RED, (214, 158, 46), GREEN)):
+            lit = (name == 'stoplight_red' and i == 0) or (name == 'stoplight_green' and i == 2)
+            yy = gy - 3.65 * s + i * 0.65 * s
+            c.d.ellipse([x - 0.28 * s, yy - 0.28 * s, x + 0.28 * s, yy + 0.28 * s], fill=color if lit else SAGE_LIGHT, outline=NAVY, width=c.lw(2))
+    elif name == 'bus':
+        c.d.rounded_rectangle([x - 1.4 * s, gy - 1.7 * s, x + 1.4 * s, gy - 0.25 * s], radius=0.3 * s, fill=MUSTARD, outline=NAVY, width=c.lw(4))
+        for dx in (-0.9, -0.2, 0.5):
+            c.d.rectangle([x + dx * s, gy - 1.35 * s, x + (dx + 0.6) * s, gy - 0.85 * s], fill=PALE, outline=NAVY, width=c.lw(2))
+        for dx in (-0.8, 0.8):
+            c.d.ellipse([x + dx * s - 0.28 * s, gy - 0.35 * s, x + dx * s + 0.28 * s, gy + 0.2 * s], fill=DARK, outline=NAVY, width=c.lw(2))
+    c.mark('object', fx, (gy - 1.2 * s) / c.h)
+
+
+def sketch_story(panel, size):
+    """One comic panel for the storybook, composed by code from the model's choice: ONE owl, its action's pose and
+    ONE object on a plain ground. (picture, marks), or None when the panel has no action and object to compose from."""
+    who, action, name = panel.get('who'), panel.get('action'), panel.get('object')
+    if who not in ('ivy', 'cal', 'professor') or action not in ACTIONS or name not in OBJECTS:
+        return None
+    c = Canvas(size)
+    c.d.line([(0.03 * c.w, GROUND * c.h), (0.97 * c.w, GROUND * c.h)], fill=SAGE, width=c.lw(6))
+    story_object(c, name, 0.64, GROUND)
+    owl(c, 0.26, GROUND, role=who, height=0.26 * c.h, pose=PANEL_POSE[action])
+    c.mark('ground', 0.5, GROUND)
+    return c.finish()
 
 
 def sketch_slide(section, spec, row, closes, size):

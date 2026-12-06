@@ -1,4 +1,4 @@
-import { Box, Fact, type SlideData } from './parts'
+import { Box, Fact, Prose, type SlideData } from './parts'
 import { accent, bad, warn } from './theme'
 import { iconFor } from './icons'
 import type { Specs } from './spec'
@@ -16,7 +16,7 @@ export function GamePlanStrip({ spec, data }: { spec: Specs['summary']; data: Sl
           <li key={p.stage} className="min-w-0">
             <Box title={name} color={color}>
               <Icon className="my-2 h-10 w-10" style={{ color }} aria-hidden="true" />
-              <p className="leading-snug">{p.caption}</p>
+              <p className="leading-snug"><Prose text={p.caption} data={data} /></p>
               <Fact k={p.value_ref} data={data} />
             </Box>
           </li>

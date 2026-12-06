@@ -2,6 +2,7 @@
 import importlib.util
 import unittest
 from pathlib import Path
+from PIL import Image
 
 HERE = Path(__file__).parent
 spec = importlib.util.spec_from_file_location('sketch', HERE / 'art' / 'sketch.py')
@@ -84,10 +85,45 @@ class SketchTests(unittest.TestCase):
         high = draw('risk', {'score': 5}, WAITS)[1]['score']
         self.assertLess(low[0], high[0], 'the needle moves from calm on the left to wild on the right')
         self.assertEqual(draw('risk', {'score': 5}, WAITS)[1]['score'], draw('risk', {'score': 99}, WAITS)[1]['score'], 'the dial stops at wild')
-        self.assertEqual(len(draw('portfolio', {'locker': 'growth'}, WAITS)[1]['locker']), 2)
-        self.assertNotIn('locker', draw('portfolio', {'locker': 'none'}, WAITS)[1])
+        self.assertEqual(len(draw('portfolio', {'locker': 'aggressive'}, WAITS)[1]['locker']), 2)
+        self.assertNotIn('locker', draw('portfolio', {'locker': 'zzz'}, WAITS)[1], 'an unknown locker is none of them')
         for forecast in ('sunny', 'partly_cloudy', 'cloudy', 'stormy', 'foggy'):
             self.assertEqual(draw('trend', {'forecast': forecast}, WAITS, CANDLES)[0].size, SIZE)
+
+    def test_story_panels_are_composed_by_code(self):
+        for who in ('ivy', 'cal', 'professor'):
+            for action in sketch.ACTIONS:
+                for name in sketch.OBJECTS:
+                    panel = {'who': who, 'action': action, 'object': name}
+                    picture, marks = sketch.sketch_story(panel, SIZE)
+                    self.assertEqual(picture.size, SIZE, (who, action, name))
+                    self.assertIn('owl', marks, (who, action, name))
+                    self.assertIn('object', marks, (who, action, name))
+                    self.assertEqual(marks['ground'], [0.5, 0.68], 'the ground sits high, the bubble covers the bottom below it')
+                    on_ground = marks['owl'][1] < 0.68
+                    self.assertTrue(on_ground, (who, action, name))
+        # a panel that never chose an action or object has no picture: the old text prompt still renders it
+        self.assertIsNone(sketch.sketch_story({'who': 'ivy'}, SIZE))
+        self.assertIsNone(sketch.sketch_story({'who': 'ivy', 'action': 'run'}, SIZE))
+        self.assertIsNone(sketch.sketch_story({'who': 'ivy', 'action': 'juggle', 'object': 'bus'}, SIZE))
+        self.assertIsNone(sketch.sketch_story({'who': 'dragon', 'action': 'run', 'object': 'bus'}, SIZE))
+        # the action changes the pose: a cut-out is pasted tilted when one is set
+        tilt_size = (640, 384)
+        sketch.set_cast({'professor': Image.new('RGBA', (120, 160), (10, 10, 10, 255)), 'professor_point': Image.new('RGBA', (120, 160), (20, 10, 10, 255))})
+        plain = sketch.sketch_story({'who': 'professor', 'action': 'wait', 'object': 'flag'}, tilt_size)[0]
+        leaning = sketch.sketch_story({'who': 'professor', 'action': 'reach', 'object': 'flag'}, tilt_size)[0]
+        pointing = sketch.sketch_story({'who': 'professor', 'action': 'point', 'object': 'flag'}, tilt_size)[0]
+        self.assertNotEqual(plain.tobytes(), leaning.tobytes(), 'a leaning pose tilts the cut-out about its feet')
+        self.assertNotEqual(plain.tobytes(), pointing.tobytes(), 'a pointing pose prefers the professor_point cut-out')
+        sketch.set_cast({})
+
+    def test_the_geometric_owls_come_in_three_roles(self):
+        plain = sketch.sketch_story({'who': 'professor', 'action': 'wait', 'object': 'flag'}, SIZE)[0]
+        ivy = sketch.sketch_story({'who': 'ivy', 'action': 'wait', 'object': 'flag'}, SIZE)[0]
+        cal = sketch.sketch_story({'who': 'cal', 'action': 'wait', 'object': 'flag'}, SIZE)[0]
+        self.assertNotEqual(plain.tobytes(), ivy.tobytes())
+        self.assertNotEqual(plain.tobytes(), cal.tobytes())
+        self.assertNotEqual(ivy.tobytes(), cal.tobytes())
 
     def test_unknown_values_and_empty_calls_never_raise(self):
         self.assertIsNone(draw('timing', {}, {'ticker': 'X'}), 'no price: nothing can be placed')

@@ -1,4 +1,4 @@
-import { Analogy, Badge, Box, type SlideData } from './parts'
+import { Analogy, Badge, Box, Prose, type SlideData } from './parts'
 import { accent, bad, good, ink, line, tint } from './theme'
 import { seesawTilt } from './layout'
 import type { Specs } from './spec'
@@ -12,7 +12,7 @@ const VERDICT = {
 } as const
 
 /** A seesaw weighing the tempting thought against what the call does. */
-export function MythReality({ spec }: { spec: Specs['buy_low']; data: SlideData }) {
+export function MythReality({ spec, data }: { spec: Specs['buy_low']; data: SlideData }) {
   return (
     <div className="space-y-3">
       <svg viewBox="0 0 360 110" className="mx-auto block w-full max-w-md" role="img" aria-label={spec.alt}>
@@ -27,10 +27,10 @@ export function MythReality({ spec }: { spec: Specs['buy_low']; data: SlideData 
       </svg>
       <div className="text-center"><Badge color={accent}>{VERDICT[spec.verdict]}</Badge></div>
       <div className="grid gap-3 @2xl:grid-cols-2">
-        <Box title="The tempting myth" color={bad}><p className="mt-1 leading-snug">&ldquo;{spec.myth}&rdquo;</p></Box>
-        <Box title="What the call does instead" color={good}><p className="mt-1 leading-snug">{spec.reality}</p></Box>
+        <Box title="The tempting myth" color={bad}><p className="mt-1 leading-snug">&ldquo;<Prose text={spec.myth} data={data} />&rdquo;</p></Box>
+        <Box title="What the call does instead" color={good}><p className="mt-1 leading-snug"><Prose text={spec.reality} data={data} /></p></Box>
       </div>
-      <Analogy>{spec.analogy}</Analogy>
+      <Analogy><Prose text={spec.analogy} data={data} /></Analogy>
     </div>
   )
 }

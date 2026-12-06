@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Fact, type SlideData } from './parts'
+import { Fact, Prose, type SlideData } from './parts'
 import { QuizCard } from './QuizCard'
 import { WhatIfBoard } from './WhatIfBoard'
 import { afterAnswer, afterNext, storyView, type StoryStep } from './storyFlow'
@@ -13,19 +13,22 @@ const CAST = {
   professor: { name: 'The Professor', color: accent, face: '🎓' },
 } as const
 
-/** One comic panel: the picture with the character's speech bubble over it. Without a picture the bubble stands alone. */
-function Panel({ src, who, bubble, number }: { src: string; who: keyof typeof CAST; bubble: string; number: number }) {
+/**
+ * One comic panel: the picture (whose alt text is the panel's scene) with the character's speech bubble over it.
+ * Without a picture the bubble stands alone.
+ */
+function Panel({ src, who, bubble, number, alt, data }: { src: string; who: keyof typeof CAST; bubble: string; number: number; alt: string; data: SlideData }) {
   const [failed, setFailed] = useState(false)
   const cast = CAST[who]
   return (
     <figure className="relative min-w-0 overflow-hidden rounded-2xl" style={{ border: `2px solid ${line}`, background: tint(cast.color, 10) }}>
-      {!failed && <img src={src} alt="" width={640} height={384} loading="lazy" onError={() => setFailed(true)} className="aspect-[5/3] w-full object-cover" />}
+      {!failed && <img src={src} alt={alt} width={640} height={384} loading="lazy" onError={() => setFailed(true)} className="aspect-[5/3] w-full object-cover" />}
       <figcaption className={failed ? 'p-3' : 'absolute inset-x-2 bottom-2'}>
         <span className="mb-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold text-white" style={{ background: cast.color }}>
           {number}. {cast.face} {cast.name}
         </span>
         <q className="block rounded-xl px-3 py-2 text-sm font-medium leading-snug" style={{ background: 'rgba(255,255,255,0.94)', color: '#0f172a', quotes: 'none' }}>
-          {bubble}
+          <Prose text={bubble} data={data} />
         </q>
       </figcaption>
     </figure>
@@ -48,7 +51,7 @@ export function Storybook({ story, ticker, id, data }: { story: Story; ticker: s
         {story.panels.map((p, i) => (
           <li key={i} className={`min-w-0 ${i < view.panels ? '' : 'hidden @2xl:block'}`}>
             {i < view.panels ? (
-              <Panel src={art(i + 1)} who={p.who} bubble={p.bubble} number={i + 1} />
+              <Panel src={art(i + 1)} who={p.who} bubble={p.bubble} number={i + 1} alt={p.scene} data={data} />
             ) : (
               <div aria-hidden="true" className="flex aspect-[5/3] items-center justify-center rounded-2xl text-5xl font-bold" style={{ border: `2px dashed ${line}`, color: line }}>?</div>
             )}
@@ -60,7 +63,7 @@ export function Storybook({ story, ticker, id, data }: { story: Story; ticker: s
           What happens next?
         </button>
       )}
-      {step >= 1 && <QuizCard quiz={story.predict} label="Predict the next panel" onAnswer={() => setStep(afterAnswer(step))} />}
+      {step >= 1 && <QuizCard quiz={story.predict} label="Predict the next panel" data={data} onAnswer={() => setStep(afterAnswer(step))} />}
       {view.proven && last.proof && (
         <div className="proof-beat rounded-xl p-3" style={{ background: tint(accent, 10) }}>
           <Fact k={last.proof} data={data} />

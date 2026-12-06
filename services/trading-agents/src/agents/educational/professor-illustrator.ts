@@ -8,20 +8,21 @@ import { AbstractAgent } from '../base';
 import { AgentState, AgentStateHelpers } from '../../types/agent-states';
 import type { EducationalReview } from './professor';
 import { buildCallCard, loadHistory, sectionMessage, type CallCard, type Quote } from './infographics/facts';
+import { repeats } from './infographics/diversify';
 import { PROMPT_VERSION, SHARED_PROMPT } from './infographics/prompts/shared';
 import { SECTIONS, type Section } from './infographics/sections';
 import { STORY_SECTIONS, storyDigitFields, validateStory, type Story } from './infographics/story';
 import { STORY_TASK } from './infographics/prompts/story';
 import type { Infographics, SectionSpec } from './infographics/spec';
 import type { HistoryPoint } from './infographics/trend-notes';
-import { digitFields, extractJson, settingWords, validateSection } from './infographics/validate';
+import { digitFields, extractJson, softProblems, validateSection } from './infographics/validate';
 
 const CONCURRENCY = 3; // cloud rate limits
 const STORY_EXAMPLE = {
   panels: [
-    { who: 'ivy|cal', scene: 'string, max 240 characters: the cartoon scene', bubble: 'string, max 80 characters: what the character says', proof: 'a FACTS key or null' },
-    { who: 'ivy|cal', scene: 'string', bubble: 'string', proof: 'a FACTS key or null' },
-    { who: 'professor', scene: 'string', bubble: 'string', proof: 'a FACTS key (required)' },
+    { who: 'ivy|cal', action: 'pick from reach|push|run|wait|point|turn_away', object: 'pick from door_closed|door_open|box_falling|box_grounded|flag|clock|target|wall|ladder|wave|stoplight_red|stoplight_green|bus', scene: 'string, max 240 characters: the cartoon scene, also the panel’s image description', bubble: 'string, max 80 characters: what the character says', proof: 'a FACTS key or null' },
+    { who: 'ivy|cal', action: 'pick from reach|push|run|wait|point|turn_away', object: 'pick from door_closed|door_open|box_falling|box_grounded|flag|clock|target|wall|ladder|wave|stoplight_red|stoplight_green|bus', scene: 'string', bubble: 'string', proof: 'a FACTS key or null' },
+    { who: 'professor', action: 'pick from reach|push|run|wait|point|turn_away', object: 'pick from door_closed|door_open|box_falling|box_grounded|flag|clock|target|wall|ladder|wave|stoplight_red|stoplight_green|bus', scene: 'string', bubble: 'string', proof: 'a FACTS key (required)' },
   ],
   predict: { question: 'string, max 100 characters', choices: ['string', 'string', 'string'], answer_index: 'whole number: position of the right choice, counting from zero', why: 'string' },
 };
@@ -112,6 +113,36 @@ export class ProfessorIllustrator extends AbstractAgent {
     };
     await Promise.all(Array.from({ length: CONCURRENCY }, worker));
 
+    // Two slides of one night must not restate the same point: repeats are asked again, in slide order.
+    for (const [i, section] of SECTIONS.entries()) {
+      const spec = result.sections[section.id];
+      if (!spec) continue;
+      const earlier = SECTIONS.slice(0, i).flatMap((s) => (result.sections[s.id] ? [result.sections[s.id]!] : []));
+      const dupe = earlier.find((e) => repeats(e, spec));
+      if (!dupe) continue;
+      this.logger.info('process', 'Slide repeats an earlier one; asking again', { ticker, section: section.id, repeatsOf: String(dupe.headline ?? '') });
+      try {
+        const note = `Another slide you already wrote makes the same point: "${String(dupe.takeaway ?? '')}". `
+          + 'Write this slide so it teaches only its own CONCEPT and lands on its own takeaway; do not restate the other slide’s point.';
+        const again = await this.illustrate(section, card, review, note);
+        if (earlier.some((e) => repeats(e, again))) {
+          this.logger.info('process', 'Retry still repeats; the first slide is kept', { ticker, section: section.id });
+        } else {
+          // the retry is a plain slide: the story pass decides its comic as anywhere else
+          result.sections[section.id] = again;
+          if (STORY_SECTIONS.includes(section.id)) {
+            const story = await this.tell(again, card, section.reviewKey ? review[section.reviewKey] : '').catch((error) => {
+              this.logger.warn('process', 'Story dropped for the retry', { ticker, section: section.id, reason: String(error).slice(0, 120) });
+              return null;
+            });
+            if (story) again.story = story;
+          }
+        }
+      } catch (error) {
+        this.logger.info('process', 'Retry failed; the first slide is kept', { ticker, section: section.id, reason: String(error).slice(0, 120) });
+      }
+    }
+
     return { metadata: { ...state.metadata, educational_infographics: result }, sender: this.name };
   }
 
@@ -126,7 +157,7 @@ export class ProfessorIllustrator extends AbstractAgent {
       : response.content.map((c) => ('text' in c ? String(c.text) : '')).join('\n');
   }
 
-  /** The three-panel comic for a finished slide: ask, validate, and ask once more if the words contain digits. */
+  /** The three-panel comic for a finished slide: digits are fatal (one retry); over-long bubbles are soft. */
   private async tell(spec: SectionSpec, card: CallCard, said: string): Promise<Story> {
     const slide = Object.fromEntries(['headline', 'takeaway', 'caption', 'analogy', 'must_happen', 'myth', 'reality', 'verdict', 'level', 'sleep_test'].flatMap((k) => (typeof spec[k] === 'string' ? [[k, spec[k]]] : [])));
     const messages: BaseMessage[] = [
@@ -140,21 +171,31 @@ export class ProfessorIllustrator extends AbstractAgent {
       const checked = validateStory(raw && 'panels' in raw ? raw : raw?.story, card.factKeys, { ticker: card.ticker, company: card.company });
       if (!checked.ok) throw new Error(checked.error);
       const digits = storyDigitFields(checked.story);
-      if (digits.length === 0) return checked.story;
-      if (attempt === 2) throw new Error(`digits in story ${digits.join(', ')}`);
-      messages.push(new AIMessage(reply), new HumanMessage(`Your JSON had digits in: ${digits.join(', ')}. Rewrite those fields in words. Return the whole JSON again.`));
+      if (digits.length > 0) {
+        if (attempt === 2) throw new Error(`digits in story ${digits.join(', ')}`);
+        messages.push(new AIMessage(reply), new HumanMessage(`Your JSON had digits in: ${digits.join(', ')}. Rewrite those fields in words. Return the whole JSON again.`));
+        continue;
+      }
+      if (checked.overflow.length === 0) return checked.story;
+      if (attempt === 2) {
+        this.logger.warn('tell', 'Speech bubbles kept over their limit', { ticker: card.ticker, overflow: checked.overflow });
+        return checked.story;
+      }
+      messages.push(new AIMessage(reply), new HumanMessage(`These ran past their max and would be cut off: ${checked.overflow.join(', ')}. Shorten each one under its limit. Return the whole JSON again.`));
     }
   }
 
-  /** One slide: ask, validate, and ask once more if the words contain digits or the art prompt describes the setting. */
-  private async illustrate(section: Section, card: CallCard, review: EducationalReview): Promise<SectionSpec> {
+  /** One slide. Digits are fatal: one ask to fix them, then the slide is dropped. Over-long strict text and the
+   *  soft rules (jargon left undefined, implausible quiz answers, …) only cost a second ask: what comes back is kept. */
+  private async illustrate(section: Section, card: CallCard, review: EducationalReview, note = ''): Promise<SectionSpec> {
     const said = section.reviewKey ? review[section.reviewKey] : '';
     if (section.reviewKey && !said) throw new Error('the Professor wrote nothing for this part');
     if (section.id === 'trend' && card.notes.length === 0) throw new Error('no trend notes');
 
+    const task = note ? `${section.task(card.notes)}\n${note}` : section.task(card.notes);
     const messages: BaseMessage[] = [
       new SystemMessage(this.getSystemPrompt()),
-      new HumanMessage(sectionMessage(card, said, section.task(card.notes), section.example)),
+      new HumanMessage(sectionMessage(card, said, task, section.example)),
     ];
     const options = {
       signal: AbortSignal.timeout(SECTION_TIMEOUT_MS),
@@ -174,16 +215,21 @@ export class ProfessorIllustrator extends AbstractAgent {
       });
       if (!checked.ok) throw new Error(checked.error);
       const digits = digitFields(checked.spec);
-      const setting = settingWords(String(checked.spec.art_prompt ?? ''));
-      if (digits.length === 0 && setting.length === 0) return checked.spec;
-      if (attempt === 2) {
-        throw new Error(digits.length > 0 ? `digits in ${digits.join(', ')}` : `art_prompt describes the setting: ${setting.join(', ')}`);
+      if (digits.length > 0) {
+        if (attempt === 2) throw new Error(`digits in ${digits.join(', ')}`);
+        messages.push(new AIMessage(reply), new HumanMessage(`Your JSON has digits in: ${digits.join(', ')}. Rewrite those fields in words. Return the whole JSON again.`));
+        continue;
       }
-      const fixes = [
-        digits.length > 0 ? `Your JSON has digits in: ${digits.join(', ')}. Rewrite those fields in words.` : '',
-        setting.length > 0 ? `Your art_prompt describes the setting (${setting.join(', ')}). The software draws the setting. Write only what the small owl professor does: his action, one prop, his mood.` : '',
-      ].filter(Boolean);
-      messages.push(new AIMessage(reply), new HumanMessage(`${fixes.join(' ')} Return the whole JSON again.`));
+      const soft = [
+        ...checked.overflow.map((path) => `The text at ${path} ran past its max and would be cut off: shorten it.`),
+        ...softProblems(section.id, checked.spec, card.factKeys),
+      ];
+      if (soft.length === 0) return checked.spec;
+      if (attempt === 2) {
+        this.logger.warn('illustrate', 'Slide kept with soft problems', { ticker: card.ticker, section: section.id, problems: soft });
+        return checked.spec;
+      }
+      messages.push(new AIMessage(reply), new HumanMessage(`${soft.join(' ')} Fix each one and return the whole JSON again.`));
     }
   }
 }

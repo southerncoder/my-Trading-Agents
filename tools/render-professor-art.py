@@ -193,6 +193,7 @@ def generate_cast(profile, prompt, seed, http):
     negative = profile['negative'] + (', human, human body, human arms, human hands, human legs, human torso, person, '
                                       'shoulders, trousers, anime girl, chibi kid, owl ears on a human, cropped, cut off, '
                                       'out of frame, border, frame, two owls, second owl, owl on head, multiple characters, '
+                                      'multiple owls, flock, '
                                       'scenery, landscape, shadow')
     body = {'prompt': prompt, 'negative_prompt': negative, 'seed': seed, 'steps': s['steps'], 'cfg_scale': cast_cfg.get('cfg', 7),
             'sampler_name': s['sampler'], 'width': cast_cfg.get('width', 512), 'height': cast_cfg.get('height', 640)}
@@ -397,7 +398,15 @@ def render(rows, date, out_dir, profile, http=http_call, model_profile='', ollam
 
     for ticker, row, section, spec in jobs:
         if 'story_panel' in spec:
-            plan, prompt = None, story_prompt(profile, spec['story_panel'])
+            prompt = story_prompt(profile, spec['story_panel'])
+            plan = None
+            if final and sketch and spec['story_panel'].get('action') and spec['story_panel'].get('object'):
+                try:
+                    plan = sketch.sketch_story(spec['story_panel'], size)
+                except Exception as error:
+                    print(f'ART: {ticker} {section} story sketch failed: {error}')
+                if plan:
+                    prompt = None
         else:
             prompt = full_prompt(profile, spec['art_prompt'])
             plan = None

@@ -1,4 +1,4 @@
-import { Analogy, Box, Badge, type SlideData } from './parts'
+import { Analogy, Box, Badge, Prose, type SlideData } from './parts'
 import { accent, bad, good, ink, line, soft, tint, warn } from './theme'
 import { FACT_LABEL, formatFact, ladderLayout, previousDate, resolveFact } from './layout'
 import type { FactKey, Specs } from './spec'
@@ -45,11 +45,11 @@ export function PriceLadder({ spec, data }: { spec: Specs['timing']; data: Slide
         <Badge color={color}>{say}</Badge>
         {rungs.length > 0 && <Badge color={good}>numbers from the data</Badge>}
       </div>
-      <p className="leading-relaxed">{spec.caption}</p>
+      <p className="leading-relaxed"><Prose text={spec.caption} data={data} /></p>
       <div className="grid gap-3 @2xl:grid-cols-2">
-        <Analogy>{spec.analogy}</Analogy>
+        <Analogy><Prose text={spec.analogy} data={data} /></Analogy>
         <Box title="What has to happen">
-          <p className="mt-1 leading-snug">{spec.must_happen}</p>
+          <p className="mt-1 leading-snug"><Prose text={spec.must_happen} data={data} /></p>
         </Box>
       </div>
     </div>

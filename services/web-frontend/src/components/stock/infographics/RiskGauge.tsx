@@ -1,4 +1,4 @@
-import { Box, Badge, type SlideData } from './parts'
+import { Box, Badge, Prose, type SlideData } from './parts'
 import { bad, good, ink, soft, warn } from './theme'
 import { gaugeAngle, previousDate, resolveFact } from './layout'
 import { iconFor } from './icons'
@@ -49,13 +49,13 @@ export function RiskGauge({ spec, data }: { spec: Specs['risk']; data: SlideData
             <li key={r.text} className="min-w-0">
               <Box>
                 <Icon className="mb-1 h-6 w-6" aria-hidden="true" />
-                <p className="text-sm leading-snug">{r.text}</p>
+                <p className="text-sm leading-snug"><Prose text={r.text} data={data} /></p>
               </Box>
             </li>
           )
         })}
       </ul>
-      <Box title="Sleep test"><p className="mt-1 leading-snug">{spec.sleep_test}</p></Box>
+      <Box title="Sleep test"><p className="mt-1 leading-snug"><Prose text={spec.sleep_test} data={data} /></p></Box>
     </div>
   )
 }

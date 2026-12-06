@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { HistoryPoint } from '../../../services/nightly'
-import { formatFact, gaugeAngle, ladderLayout, previousDate, resolveFact, seesawTilt, sparkPath } from './layout'
+import { formatFact, gaugeAngle, ladderLayout, previousDate, resolveFact, seesawTilt, sparkPath, splitProse } from './layout'
 
 const pt = (date: string, price: number, extra: Partial<HistoryPoint> = {}): HistoryPoint => ({ date, profile: 'p', price, label: 'Wait', decision: 'HOLD', confidence: 0.62, ...extra })
 const history = [pt('2026-12-01', 80), pt('2026-12-02', 100, { trigger_price: 108, walk_away: 90, atr: 2.5 }), pt('2026-12-03', 500)]
@@ -10,6 +10,7 @@ describe('resolveFact', () => {
     const at = (k: Parameters<typeof resolveFact>[0]) => resolveFact(k, history, '2026-12-02')
     expect(at('price')).toBe(100)
     expect(at('atr')).toBe(2.5)
+    expect(at('atr_pct')).toBeCloseTo(2.5)
     expect(at('downside_pct')).toBeCloseTo(-10)
     expect(at('trigger_gap_pct')).toBeCloseTo(8)
     expect(at('price_change_pct')).toBeCloseTo(25)
@@ -19,6 +20,7 @@ describe('resolveFact', () => {
   it('has no change on the first night and nothing before it', () => {
     expect(resolveFact('price_change_pct', history, '2026-12-01')).toBeNull()
     expect(resolveFact('price', history, '2026-11-01')).toBeNull()
+    expect(resolveFact('atr_pct', history, '2026-12-03')).toBeNull()
     expect(previousDate(history, '2026-12-02')).toBe('2026-12-01')
     expect(previousDate(history, '2026-12-01')).toBeNull()
   })
@@ -29,8 +31,27 @@ describe('formatFact', () => {
     expect(formatFact('price', 12.5)).toBe('$12.50')
     expect(formatFact('confidence', 0.62)).toBe('62%')
     expect(formatFact('downside_pct', -10)).toBe('−10.0%')
+    expect(formatFact('atr_pct', 2.5)).toBe('+2.5%')
     expect(formatFact('nights_tracked', 1)).toBe('1 night')
     expect(formatFact('nights_tracked', 14)).toBe('14 nights')
+  })
+})
+
+describe('splitProse', () => {
+  it('finds the inline {fact_key} slots and keeps the words around them', () => {
+    expect(splitProse('The trigger sits {trigger_gap_pct} from today’s price.')).toEqual([
+      { kind: 'text', text: 'The trigger sits ' },
+      { kind: 'slot', key: 'trigger_gap_pct' },
+      { kind: 'text', text: ' from today’s price.' },
+    ])
+    expect(splitProse('no slots here')).toEqual([{ kind: 'text', text: 'no slots here' }])
+    expect(splitProse('{price}')).toEqual([{ kind: 'slot', key: 'price' }])
+    expect(splitProse('a {made_up_key} slot')).toEqual([
+      { kind: 'text', text: 'a ' },
+      { kind: 'text', text: '{made_up_key}' },
+      { kind: 'text', text: ' slot' },
+    ])
+    expect(splitProse('')).toEqual([])
   })
 })
 

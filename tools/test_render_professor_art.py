@@ -110,6 +110,33 @@ class RenderTests(unittest.TestCase):
         again = json.loads((self.root / '2026-12-01' / 'KO' / 'manifest.json').read_text(encoding='utf-8'))
         self.assertNotEqual(again['timing']['key'], manifest['timing']['key'])
 
+    def test_in_final_mode_story_panels_are_composed_by_code_too(self):
+        http = FakeHttp(up=(), history=HISTORY)  # no image backend at all
+        r = row(sections=('timing',), price=100, ma50=110, ma200=120, walk_away=90, action_now='wait_for_trigger', trigger_price=108)
+        r['educational_infographics']['sections']['timing']['story'] = {
+            'panels': [
+                {'who': 'ivy', 'action': 'run', 'object': 'bus', 'scene': 'A young owl runs toward a bus far down the road.'},
+                {'who': 'cal', 'action': 'wait', 'object': 'bus', 'scene': 'A young owl sits calmly watching the road.'},
+                {'who': 'professor', 'action': 'point', 'object': 'flag', 'scene': 'The professor points at the bus.'},
+            ],
+        }
+        out = self.run_render(http, [r], art_profile={**SKETCH, 'story_style': 'cast: {scene}', 'sketch': {'final': True, 'width': 320, 'height': 192}})
+        self.assertEqual(http.generated(), [], 'nothing is sent to the image backend: every panel is drawn by code')
+        manifest = json.loads((self.root / '2026-12-01' / 'KO' / 'manifest.json').read_text(encoding='utf-8'))
+        self.assertEqual(sorted(manifest), ['timing', 'timing-1', 'timing-2', 'timing-3'])
+        for name in ('timing-1', 'timing-2', 'timing-3'):
+            self.assertEqual([manifest[name]['mode'], manifest[name]['backend']], ['sketch', 'code'])
+        self.assertEqual(sorted(manifest[name]['marks']), ['ground', 'object', 'owl'])
+        picture = Image.open(self.root / '2026-12-01' / 'KO' / manifest['timing-2']['file'])
+        self.assertEqual(picture.size, (320, 192))
+
+    def test_story_panels_without_an_action_need_the_backend(self):
+        http = FakeHttp(('forge',), history=HISTORY)  # forge up; the old text-prompt path still works for untyped panels
+        r = row(sections=('timing',), price=100, ma50=110, ma200=120, walk_away=90, action_now='wait_for_trigger', trigger_price=108)
+        r['educational_infographics']['sections']['timing']['story'] = {'panels': [{'who': 'ivy', 'scene': 'runs'}] * 3}
+        self.run_render(http, [r], art_profile={**SKETCH, 'story_style': 'cast: {scene}', 'sketch': {'final': True, 'width': 320, 'height': 192}})
+        self.assertTrue(http.generated()[0][1].endswith('/txt2img'), 'an old panel without action/object still uses the text prompt')
+
     def test_the_code_drawing_can_be_the_picture_itself(self):
         http = FakeHttp(up=(), history=HISTORY)  # no image backend at all
         r = row(sections=('timing',), price=100, ma50=110, ma200=120, walk_away=90, action_now='wait_for_trigger', trigger_price=108)

@@ -81,7 +81,7 @@ export function buildCallCard(input: { ticker: string; date: string; pmText: str
   const notes = tonight ? trendNotes([...earlier, tonight], date) : [];
 
   const has: Record<FactKey, unknown> = {
-    price, trigger_price: trigger, walk_away: walkAway, ma50, ma200, atr: price, confidence: true,
+    price, trigger_price: trigger, walk_away: walkAway, ma50, ma200, atr: price, atr_pct: price, confidence: true,
     downside_pct: price && walkAway, trigger_gap_pct: price && trigger,
     price_change_pct: price && earlier.length, nights_tracked: earlier.length,
   };

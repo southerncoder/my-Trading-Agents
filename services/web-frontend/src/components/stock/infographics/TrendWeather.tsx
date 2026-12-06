@@ -1,4 +1,4 @@
-import { Badge, Box, type SlideData } from './parts'
+import { Badge, Box, Prose, type SlideData } from './parts'
 import { accent, bad, good, soft, warn } from './theme'
 import { formatFact, resolveFact, sparkPath } from './layout'
 import type { Specs } from './spec'
@@ -37,7 +37,7 @@ export function TrendWeather({ spec, data }: { spec: Specs['trend']; data: Slide
       <ol className="grid gap-3 @2xl:grid-cols-2">
         {spec.callouts.filter((c) => c.note_index < data.notes.length).map((c) => (
           <li key={c.note_index} className="min-w-0">
-            <Box title={`Note ${c.note_index + 1}`}><p className="mt-1 text-sm leading-snug">{c.caption}</p></Box>
+            <Box title={`Note ${c.note_index + 1}`}><p className="mt-1 text-sm leading-snug"><Prose text={c.caption} data={data} /></p></Box>
           </li>
         ))}
       </ol>

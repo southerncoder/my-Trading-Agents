@@ -1,4 +1,4 @@
-import { Badge, Fact, type SlideData } from './parts'
+import { Badge, Fact, Prose, type SlideData } from './parts'
 import { accent, line, tint, warn } from './theme'
 import type { Specs } from './spec'
 import { muted } from '../../today/format'
@@ -14,10 +14,10 @@ export function TradingCards({ spec, data }: { spec: Specs['figures']; data: Sli
             <span className="font-bold leading-tight">{c.plain_name}</span>
           </div>
           <Fact k={c.figure_key} data={data} />
-          <p className="mt-2 text-sm leading-snug">{c.one_liner}</p>
-          <p className="mt-1 text-sm leading-snug" style={muted}>Here: {c.why_here}</p>
+          <p className="mt-2 text-sm leading-snug"><Prose text={c.one_liner} data={data} /></p>
+          <p className="mt-1 text-sm leading-snug" style={muted}>Here: <Prose text={c.why_here} data={data} /></p>
           <p className="mt-2 text-sm leading-snug">
-            <Badge color={warn}>Professor&apos;s analogy</Badge> {c.analogy}
+            <Badge color={warn}>Professor&apos;s analogy</Badge> <Prose text={c.analogy} data={data} />
           </p>
         </li>
       ))}
