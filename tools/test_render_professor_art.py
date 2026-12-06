@@ -130,12 +130,12 @@ class RenderTests(unittest.TestCase):
         picture = Image.open(self.root / '2026-12-01' / 'KO' / manifest['timing-2']['file'])
         self.assertEqual(picture.size, (320, 192))
 
-    def test_story_panels_without_an_action_need_the_backend(self):
-        http = FakeHttp(('forge',), history=HISTORY)  # forge up; the old text-prompt path still works for untyped panels
+    def test_a_panel_the_code_cannot_draw_uses_the_text_prompt(self):
+        http = FakeHttp(('forge',), history=HISTORY)  # forge up; a panel outside the sketch vocabulary cannot be composed
         r = row(sections=('timing',), price=100, ma50=110, ma200=120, walk_away=90, action_now='wait_for_trigger', trigger_price=108)
-        r['educational_infographics']['sections']['timing']['story'] = {'panels': [{'who': 'ivy', 'scene': 'runs'}] * 3}
+        r['educational_infographics']['sections']['timing']['story'] = {'panels': [{'who': 'visitor', 'scene': 'A visitor runs along.'}] * 3}
         self.run_render(http, [r], art_profile={**SKETCH, 'story_style': 'cast: {scene}', 'sketch': {'final': True, 'width': 320, 'height': 192}})
-        self.assertTrue(http.generated()[0][1].endswith('/txt2img'), 'an old panel without action/object still uses the text prompt')
+        self.assertTrue(http.generated()[0][1].endswith('/txt2img'), 'a panel outside the sketch vocabulary falls back to the text prompt')
 
     def test_the_code_drawing_can_be_the_picture_itself(self):
         http = FakeHttp(up=(), history=HISTORY)  # no image backend at all
@@ -201,6 +201,20 @@ class RenderTests(unittest.TestCase):
     def test_students_become_owls_in_a_scene(self):
         profile = dict(PROFILE, story_style='{cast}: {scene}', cast={'ivy': 'owl'})
         self.assertEqual(art.story_prompt(profile, {'who': 'ivy', 'scene': 'A student and other Students queue'}), 'owl: A owl and other owls queue')
+
+    def test_legacy_panels_are_read_back_out_of_their_own_scene(self):
+        profile = dict(PROFILE, panel_defaults_by_section={'buy_low': 'knife', 'risk': 'stoplight_red'})
+        # the scene names what happens and what it happens to
+        self.assertEqual([art.fill_panel(profile, {'who': 'ivy', 'scene': 'Sprints toward a bus far down the road.'}, 'timing')[k] for k in ('action', 'object')], ['run', 'bus'])
+        self.assertEqual([art.fill_panel(profile, {'who': 'ivy', 'scene': 'Grabs the falling kitchen knife off the shelf.'}, 'buy_low')[k] for k in ('action', 'object')], ['reach', 'knife'])
+        self.assertEqual([art.fill_panel(profile, {'who': 'cal', 'scene': 'Sits calmly watching the road.'}, 'timing')[k] for k in ('action', 'object')], ['wait', 'box_falling'], 'no object named: the section default, box beyond it')
+        self.assertEqual(art.fill_panel(profile, {'who': 'ivy', 'scene': 'Zooms past a green stoplight.'}, 'risk')['object'], 'stoplight_green')
+        # the Professor always points; pushed and shoving are the act, the section default fills the object
+        self.assertEqual([art.fill_panel(profile, {'who': 'professor', 'scene': 'Points at the exit door.'}, 'timing')[k] for k in ('action', 'object')], ['point', 'door_open'])
+        self.assertEqual([art.fill_panel(profile, {'who': 'ivy', 'scene': 'Tries to push through a closed cafeteria door.'}, 'risk')[k] for k in ('action', 'object')], ['push', 'door_closed'])
+        self.assertEqual([art.fill_panel(profile, {'who': 'cal', 'scene': 'Stands in line for the food truck.'}, 'risk')[k] for k in ('action', 'object')], ['wait', 'stoplight_red'], 'the section default when nothing in the scene matches')
+        # typed panels pass through untouched
+        self.assertEqual(art.fill_panel(profile, {'who': 'ivy', 'scene': 'runs', 'action': 'run', 'object': 'bus'}, 'timing')['object'], 'bus')
 
     def test_typed_panels_get_a_fully_detailed_generated_prompt(self):
         profile = dict(PROFILE,

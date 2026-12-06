@@ -211,6 +211,56 @@ def story_prompt(profile, panel):
     return profile['story_style'].replace('{cast}', cast).replace('{scene}', scene)
 
 
+# Words the panel's own scene uses, in the order the pictures want them: the story text is data, not backdrop.
+ACTION_HINTS = (('run', ('run', 'sprint', 'zoom', 'rush', 'race', 'dash', 'chase', 'hurrying', 'stumbling')),
+                ('reach', ('reach', 'grab', 'catch', 'snatch', 'holding onto', 'holding', 'hugging')),
+                ('wait', ('wait', 'watch', 'sits', 'sitting', 'stands', 'standing', 'calm', 'patien')),
+                ('push', ('push', 'shov', 'shoving through')),
+                ('turn_away', ('walking away', 'walk away', 'leaving', 'faces away')))
+
+
+def infer_object(scene, default):
+    """The object the scene itself names, or the section's default from art-profiles.json."""
+    s = scene.lower()
+    if 'stoplight' in s or 'traffic light' in s:
+        if 'red' in s or 'red lamp' in s:
+            return 'stoplight_red'
+        if 'green' in s:
+            return 'stoplight_green'
+        return 'stoplight_red'
+    for needle, obj in (('door', 'door_open'), ('box', 'box_falling'), ('knife', 'knife'), ('clock', 'clock'),
+                        ('flag', 'flag'), ('target', 'target'), ('wall', 'wall'), ('ladder', 'ladder'),
+                        ('wave', 'wave'), ('bus', 'bus')):
+        if needle in s:
+            if obj == 'door_open' and 'closed' in s:
+                return 'door_closed'
+            return obj
+    return default
+
+
+def infer_action(scene, who, default):
+    """The act the scene describes; the Professor always points, the students read themselves."""
+    if who == 'professor':
+        return 'point'
+    s = scene.lower()
+    for action, needles in ACTION_HINTS:
+        if any(n in s for n in needles):
+            return action
+    return default
+
+
+def fill_panel(profile, panel, section):
+    """One typed panel for an old night that only wrote who/scene: the scene names the act and the object, the
+    section's default (panel_defaults_by_section in art-profiles.json, editable) fills what is left. Keeps the
+    choice out of code and the picture true to the story it was written to tell."""
+    who = str(panel.get('who') or '')
+    scene = str(panel.get('scene') or '')
+    eff = dict(panel)
+    eff.setdefault('action', infer_action(scene, who, 'point' if who == 'professor' else 'reach' if who == 'ivy' else 'wait'))
+    eff.setdefault('object', infer_object(scene, (profile.get('panel_defaults_by_section') or {}).get(section, 'box_falling')))
+    return eff
+
+
 def panel_prompt(profile, panel):
     """The fully detailed prompt for one typed story panel, generated from what the model chose: the engine never
     decides what the picture is. The character, the action's sentence, the object's description and the panel's
@@ -426,7 +476,7 @@ def render(rows, date, out_dir, profile, http=http_call, model_profile='', ollam
 
     for ticker, row, section, spec in jobs:
         if 'story_panel' in spec:
-            panel = spec['story_panel']
+            panel = fill_panel(profile, spec['story_panel'], section.split('-')[0])
             plan = None
             if final and sketch and panel.get('action') and panel.get('object'):
                 try:
