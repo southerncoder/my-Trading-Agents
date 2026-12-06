@@ -156,7 +156,7 @@ export function usLinkRequests(markets: Array<Pick<OddsMarketLike, 'url' | 'ques
   const out = new Map<string, { url: string; title: string; ends: string | null }>()
   for (const m of markets) {
     if (out.has(m.url) || /^https?:\/\/(www\.)?polymarket\.us\//.test(m.url)) continue
-    // Words only: matching ignores punctuation, and "by...?" would trip the API's path-traversal filter for the whole batch.
+    // Words only: the server matches titles without punctuation, so nothing else needs to travel.
     out.set(m.url, { url: m.url, title: (m.eventTitle || m.question).replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), ends: m.ends })
   }
   return [...out.values()]

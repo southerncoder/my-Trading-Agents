@@ -222,7 +222,7 @@ describe('which bets are looked up on the US site', () => {
     const r = usLinkRequests([m({ eventTitle: null, question: 'Will it?' }), m({ url: 'https://polymarket.us/event/x' })])
     expect(r).toEqual([{ url: 'https://polymarket.com/event/a', title: 'Will it', ends: '2027-03-17' }])
   })
-  it('sends only the words of a title: the server compares titles without punctuation, and an ellipsis ("by...?") trips the API\'s path-traversal filter for the whole batch', () => {
+  it('sends only the words of a title: the server compares titles without punctuation', () => {
     const r = usLinkRequests([m({ eventTitle: 'Crude Oil all time high by...?' }), m({ url: 'https://polymarket.com/event/c', eventTitle: 'NVIDIA below low ($125.53) by...?' })])
     expect(r.map((x) => x.title)).toEqual(['Crude Oil all time high by', 'NVIDIA below low 125 53 by'])
     expect(JSON.stringify(r)).not.toContain('..')
