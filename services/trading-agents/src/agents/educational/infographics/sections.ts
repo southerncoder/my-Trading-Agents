@@ -42,21 +42,3 @@ export const SECTIONS: Section[] = [
   { id: 'trend', reviewKey: null, task: trendTask,
     example: { ...common, forecast: 'sunny|partly_cloudy|cloudy|stormy|foggy', callouts: [{ note_index: 'whole number', caption: 'string, max 70 characters' }] } },
 ];
-
-/** The example shape as a JSON Schema, for servers that constrain output to one. */
-export function jsonSchema(example: unknown, key = ''): Record<string, unknown> {
-  if (Array.isArray(example)) return { type: 'array', items: jsonSchema(example[0], key) };
-  if (typeof example === 'object' && example !== null) {
-    const entries = Object.entries(example);
-    return {
-      type: 'object',
-      properties: Object.fromEntries(entries.map(([k, v]) => [k, jsonSchema(v, k)])),
-      required: entries.map(([k]) => k),
-      additionalProperties: false,
-    };
-  }
-  const text = String(example);
-  if (text.startsWith('whole number')) return { type: 'integer' };
-  if (key === 'value_ref') return { type: ['string', 'null'] };
-  return /^[a-z_]+(\|[a-z_]+)+$/.test(text) ? { type: 'string', enum: text.split('|') } : { type: 'string' };
-}

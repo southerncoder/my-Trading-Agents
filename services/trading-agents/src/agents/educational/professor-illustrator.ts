@@ -9,7 +9,7 @@ import { AgentState, AgentStateHelpers } from '../../types/agent-states';
 import type { EducationalReview } from './professor';
 import { buildCallCard, loadHistory, sectionMessage, type CallCard, type Quote } from './infographics/facts';
 import { PROMPT_VERSION, SHARED_PROMPT } from './infographics/prompts/shared';
-import { jsonSchema, SECTIONS, type Section } from './infographics/sections';
+import { SECTIONS, type Section } from './infographics/sections';
 import type { Infographics, SectionSpec } from './infographics/spec';
 import type { HistoryPoint } from './infographics/trend-notes';
 import { digitFields, extractJson, validateSection } from './infographics/validate';
@@ -40,13 +40,13 @@ export function liveDeps(config: TradingAgentsConfig): IllustratorDeps {
 export class ProfessorIllustrator extends AbstractAgent {
   private readonly logger = createLogger('agent', 'ProfessorIllustrator');
   private readonly resilientLLM: BaseChatModel;
-  private readonly constrains: boolean;
+  private readonly jsonMode: boolean;
 
   constructor(llm: BaseChatModel, private readonly modelName: string, private readonly deps: IllustratorDeps) {
     super('ProfessorIllustrator', "Designs infographic slides that explain the Professor's review", llm, []);
-    // OpenAI-compatible servers (Ollama included) take a JSON Schema; not every model honours it,
-    // so the reply is still parsed and validated.
-    this.constrains = llm.constructor.name === 'ChatOpenAI';
+    // JSON mode on OpenAI-compatible servers (Ollama included). Not a JSON Schema: cloud models ignore it and
+    // LangChain then rejects the reply. The reply is parsed and validated here either way.
+    this.jsonMode = llm.constructor.name === 'ChatOpenAI';
     this.resilientLLM = createResilientLLM(llm, {
       ...OPENAI_LLM_CONFIG,
       maxRetries: 1,
@@ -112,9 +112,7 @@ export class ProfessorIllustrator extends AbstractAgent {
     ];
     const options = {
       signal: AbortSignal.timeout(SECTION_TIMEOUT_MS),
-      ...(this.constrains && {
-        response_format: { type: 'json_schema', json_schema: { name: section.id, schema: jsonSchema(section.example) } },
-      }),
+      ...(this.jsonMode && { response_format: { type: 'json_object' } }),
     };
 
     for (let attempt = 1; ; attempt++) {

@@ -5,7 +5,6 @@ import { FACT_KEYS, SECTION_IDS } from '../../src/agents/educational/infographic
 import { AIMessage } from '@langchain/core/messages';
 import { ProfessorIllustrator } from '../../src/agents/educational/professor-illustrator';
 import { buildCallCard, confidenceBucket, sectionMessage } from '../../src/agents/educational/infographics/facts';
-import { jsonSchema, SECTIONS } from '../../src/agents/educational/infographics/sections';
 import { trendNotes } from '../../src/agents/educational/infographics/trend-notes';
 import { digitFields, extractJson, validateSection, type ValidateContext } from '../../src/agents/educational/infographics/validate';
 
@@ -95,12 +94,6 @@ assert.equal(confidenceBucket(0.45), 'medium');
 // the header the model reads carries no price
 const header = sectionMessage(wait, 'Wait for proof.', 'TASK', {}).replace(/2026-12-02|ma50|ma200/g, '');
 assert.ok(!/\b(100|108|92|110|120)\b/.test(header), header);
-
-// the JSON Schema sent to servers that constrain output
-const riskSchema: any = jsonSchema(SECTIONS.find((x) => x.id === 'risk')!.example);
-assert.deepEqual(riskSchema.properties.level, { type: 'string', enum: ['conservative', 'moderate', 'aggressive'] });
-assert.deepEqual(riskSchema.properties.score, { type: 'integer' });
-assert.equal(riskSchema.properties.quiz.properties.choices.type, 'array');
 
 // the trend notes match the stock page's, so a callout's note_index points at the same note
 const webTrend = new URL('../../../web-frontend/src/components/stock/trend.ts', import.meta.url).href;
