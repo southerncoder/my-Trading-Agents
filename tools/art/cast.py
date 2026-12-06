@@ -15,76 +15,73 @@ import io
 import json
 import math
 
-# The wording follows the tuned slide style: leading with the owl is what keeps the model from drawing a person with an owl head.
+# A true owl, not a person with an owl head: describe the bird's anatomy (round feathered body, wings at its sides
+# rather than arms, two taloned feet) and the clothing as small items on that body. "chibi" and bare "student" both
+# steer the model to an anime kid with owl ears, so they are avoided.
+_BODY = ('a single whole owl standing on two taloned bird feet, round owl body covered in feathers, two feathered '
+         'wings at its sides (not arms), big round glasses, full body visible head to feet, (plain flat cream '
+         'background:1.3), flat vector illustration, thick clean outlines, warm muted palette of navy mustard sage '
+         'and cream, children\'s book mascot')
 CHARACTERS = {
     'professor': {
-        'prompt': '(cute cartoon owl:1.4), (owl professor wearing round glasses:1.3) and a tweed jacket, an owl standing on the ground '
-                  'facing the viewer, whole owl from head to feet, (solid flat bright green background:1.3), flat vector illustration, thick '
-                  'clean outlines, warm muted palette of navy mustard sage and cream, children\'s book style',
-        'wears': 'wearing round glasses and a jacket',
+        'prompt': f'(cartoon owl:1.5), {_BODY}, a tiny tweed jacket and bow tie on its feathered body, wise and friendly',
+        'wears': 'an owl in a jacket and glasses',
     },
     'professor_point': {
-        'prompt': '(cute cartoon owl:1.4), (owl professor wearing round glasses:1.3) and a tweed jacket, an owl standing on the ground facing '
-                  'the viewer with one wing raised and pointing to the right, whole owl from head to feet, (solid flat bright green background:1.3), '
-                  'flat vector illustration, thick clean outlines, warm muted palette of navy mustard sage and cream, children\'s book style',
-        'wears': 'wearing round glasses and a jacket',
+        'prompt': f'(cartoon owl:1.5), {_BODY}, a tiny tweed jacket and bow tie, one feathered wing raised and pointing to the side',
+        'wears': 'an owl in a jacket and glasses',
     },
     'ivy': {
-        'prompt': '(cute cartoon owl:1.4), (young owl student with bright orange head feathers:1.3) and a small orange backpack, an owl '
-                  'standing on the ground facing the viewer with wide excited eyes, whole owl from head to feet, (solid flat bright green '
-                  'background:1.3), flat vector illustration, thick clean outlines, warm muted palette of navy mustard sage and cream, children\'s book style',
-        'wears': 'an owl with orange feathers',
+        'prompt': f'(cartoon owl:1.5), {_BODY.replace("big round glasses, ", "")}, bright orange head and chest feathers, '
+                  'a small orange backpack on its back, wide excited eyes, no glasses',
+        'wears': 'an owl with orange feathers and a backpack',
     },
     'cal': {
-        'prompt': '(cute cartoon owl:1.4), (young owl student wearing a green scarf:1.3), an owl standing on the ground facing the viewer '
-                  'with calm eyes and a small notebook under one wing, whole owl from head to feet, (solid flat bright magenta background:1.3), '
-                  'flat vector illustration, thick clean outlines, warm muted palette of navy mustard sage and cream, children\'s book style',
+        'prompt': f'(cartoon owl:1.5), {_BODY.replace("big round glasses, ", "").replace("plain flat cream", "plain flat magenta")}, '
+                  'a green scarf around its neck, calm eyes, no glasses',
         'wears': 'an owl wearing a green scarf',
     },
 }
 
 
-def cutout(png):
-    """The character without its backdrop, trimmed to its edges: an RGBA image, or None when nothing solid is left.
-    The backdrop is whatever flat color fills the corners (the model is asked for a bright green or magenta one
-    but often paints a muted one), removed by its distance from that corner color; inside closed outlines nothing is removed."""
+def cutout(png, edge=26):
+    """The character without its background, trimmed to its edges: an RGBA image, or None when the cut failed.
+    The character is drawn in this style with a thick dark outline, so the background (any color, even a two-tone
+    spotlight) is flooded from the border and stops at that outline, whatever color fills behind the owl."""
     import numpy as np
     from PIL import Image, ImageFilter
     image = Image.open(io.BytesIO(png)).convert('RGB')
     a = np.asarray(image).astype(float)
     h, w = a.shape[:2]
-    strip = 4
-    corners = np.concatenate([a[:strip, :strip].reshape(-1, 3), a[:strip, -strip:].reshape(-1, 3), a[-strip:, :strip].reshape(-1, 3), a[-strip:, -strip:].reshape(-1, 3)])
-    spread = float(np.abs(corners - corners.mean(axis=0)).max())
-    if spread > 28:
-        return None  # not a flat backdrop: the model drew a scene
-    distance = np.sqrt(((a - corners.mean(axis=0)) ** 2).sum(axis=-1))
-    far = distance > 34
-    # flood from the border over the near-backdrop pixels, so only the outside is taken (a lazy sweep, edge after edge)
+    # edge strength: how much each pixel differs from its right and lower neighbour (the owl's outline is a strong edge)
+    gx = np.zeros((h, w)); gy = np.zeros((h, w))
+    gx[:, :-1] = np.abs(a[:, 1:] - a[:, :-1]).sum(-1)
+    gy[:-1, :] = np.abs(a[1:, :] - a[:-1, :]).sum(-1)
+    passable = (np.maximum(gx, gy) < edge)  # a pixel the flood may cross: not on a strong edge
+    # flood from the border across passable pixels; the owl's outline blocks it, so only the background is reached
     outside = np.zeros((h, w), bool)
     outside[0, :] = outside[-1, :] = True
     outside[:, 0] = outside[:, -1] = True
-    near = ~far
-    for _ in range(w + h):
+    outside &= True
+    for _ in range(h + w):
         grown = outside.copy()
         grown[1:, :] |= outside[:-1, :]
         grown[:-1, :] |= outside[1:, :]
         grown[:, 1:] |= outside[:, :-1]
         grown[:, :-1] |= outside[:, 1:]
-        new = grown & near & ~outside
-        if not new.any():
+        grown &= passable
+        grown[0, :] = grown[-1, :] = grown[:, 0] = grown[:, -1] = True  # the border is always outside
+        if grown.sum() == outside.sum():
             break
         outside = grown
     keep = ~outside
-    if keep.mean() < 0.04 or keep.mean() > 0.9:
-        return None
-    spill = keep & ~far  # soft edges: fade them out instead of keeping a rim of the backdrop's color
-    alpha = np.where(far, 255.0, 0.0)
-    alpha[spill] = np.clip((distance[spill] - 8) / 34, 0, 1) * 255
-    rgba = np.dstack([a, alpha]).astype('uint8')
-    out = Image.fromarray(rgba, 'RGBA')
-    out.putalpha(out.getchannel('A').filter(ImageFilter.GaussianBlur(0.8)))
-    box = out.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox()
+    if not 0.03 < keep.mean() < 0.92:
+        return None  # nothing solid, or the flood leaked through a gap in the outline and ate the owl
+    alpha = Image.fromarray((keep * 255).astype('uint8'), 'L')
+    # pull the matte in by one pixel so no rim of background colour is kept, then soften the edge
+    alpha = alpha.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(1.0))
+    out = Image.fromarray(np.dstack([a, np.asarray(alpha)]).astype('uint8'), 'RGBA')
+    box = alpha.point(lambda v: 255 if v > 40 else 0).getbbox()
     return out.crop(box) if box else None
 
 
@@ -119,8 +116,13 @@ def ensure_cast(names, tries, draw_one, http, ollama='', model=''):
         spec = CHARACTERS[name]
         first = None
         for attempt in range(max(1, tries)):
-            png = draw_one(name, 100 + attempt)
-            image = cutout(png) if png else None
+            try:
+                png = draw_one(name, 100 + attempt)
+                image = cutout(png) if png else None
+            except ImportError:
+                return made  # NumPy (or Pillow) is missing: no cut-outs this run; the slides use the code-drawn owl
+            except Exception:
+                continue
             if image is None:
                 continue
             first = first or image

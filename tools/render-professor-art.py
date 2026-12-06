@@ -39,8 +39,11 @@ try:
     _spec = importlib.util.spec_from_file_location('art_sketch', ROOT / 'tools' / 'art' / 'sketch.py')
     sketch = importlib.util.module_from_spec(_spec)
     _spec.loader.exec_module(sketch)
+    _cspec = importlib.util.spec_from_file_location('art_cast', ROOT / 'tools' / 'art' / 'cast.py')
+    cast = importlib.util.module_from_spec(_cspec)
+    _cspec.loader.exec_module(cast)
 except ImportError:  # Pillow is not installed: pictures come from the text prompt
-    sketch = None
+    sketch = cast = None
 
 
 def http_call(method, url, body=None, timeout=10):
@@ -130,6 +133,73 @@ def sketch_for(row, section, closes, size):
     except Exception as error:
         print(f'ART: sketch failed for {row.get("ticker")} {section}: {error}')
         return None
+
+
+def load_or_make_cast(profile, out_dir, backend, http, ollama, roles=('professor',)):
+    """{role: RGBA cut-out} for the illustrated owls the code-drawn slides paste in. For each role, in order: a
+    machine-local cut-out at <out_dir>/cast/<role>.png (regenerated here); the mascot bundled with the repo at
+    tools/art/cast/<role>.png (so a clone with Pillow but no image backend still shows the owl); otherwise, only
+    when an image backend is up, one is generated, its background removed, and cached under <out_dir>/cast. A role
+    with none of these is left out and its slide falls back to the code-drawn owl. Any failure here is non-fatal:
+    the worst case is the code-drawn owl, so a missing Pillow/NumPy or a backend error never stops the night."""
+    if not sketch:
+        return {}
+    from PIL import Image
+    cached = out_dir / 'cast'
+    bundled = ROOT / 'tools' / 'art' / 'cast'
+    have, missing = {}, []
+    for role in roles:
+        try:
+            for folder in (cached, bundled):
+                picture = folder / f'{role}.png'
+                if picture.exists():
+                    have[role] = Image.open(picture).convert('RGBA')
+                    break
+            else:
+                if backend == 'forge' and cast:
+                    missing.append(role)
+                else:
+                    print(f'ART: no cast owl for {role}; its slides use the code-drawn owl')
+        except Exception as error:
+            print(f'ART: cast {role} could not be loaded ({error}); its slides use the code-drawn owl')
+    if missing:
+        cached.mkdir(parents=True, exist_ok=True)
+        settings = profile.get('cast_art', {})
+
+        def draw_one(role, seed):
+            return generate_cast(profile, cast.CHARACTERS[role]['prompt'], seed, http)
+
+        checker = profile.get('text_check') or {}
+        try:
+            made = cast.ensure_cast(missing, settings.get('tries', 8), draw_one, http,
+                                    ollama=ollama, model=checker.get('model', '') if checker else '')
+        except Exception as error:  # a missing NumPy or a backend error: the slides use the code-drawn owl
+            print(f'ART: cast generation failed ({error}); those slides use the code-drawn owl')
+            made = {}
+        for role in missing:
+            if role in made:
+                made[role].save(cached / f'{role}.png')
+                have[role] = made[role]
+                print(f'ART: cast {role} drawn')
+            else:
+                print(f'ART: cast {role} not made; its slides use the code-drawn owl')
+    return have
+
+
+def generate_cast(profile, prompt, seed, http):
+    """One portrait of a character on a plain backdrop, for a cut-out (txt2img, taller than a slide)."""
+    s = profile['backends']['forge']
+    cast_cfg = profile.get('cast_art', {})
+    negative = profile['negative'] + (', human, human body, human arms, human hands, human legs, human torso, person, '
+                                      'shoulders, trousers, anime girl, chibi kid, owl ears on a human, cropped, cut off, '
+                                      'out of frame, border, frame, two owls, second owl, owl on head, multiple characters, '
+                                      'scenery, landscape, shadow')
+    body = {'prompt': prompt, 'negative_prompt': negative, 'seed': seed, 'steps': s['steps'], 'cfg_scale': cast_cfg.get('cfg', 7),
+            'sampler_name': s['sampler'], 'width': cast_cfg.get('width', 512), 'height': cast_cfg.get('height', 640)}
+    if not placeholder(s.get('checkpoint')):
+        body['override_settings'] = {'sd_model_checkpoint': s['checkpoint']}
+    reply = json.loads(http('POST', s['url'] + '/sdapi/v1/txt2img', body, timeout=profile['timeout_s']))
+    return base64.b64decode(reply['images'][0].split(',')[-1])
 
 
 def story_prompt(profile, panel):
@@ -310,6 +380,9 @@ def render(rows, date, out_dir, profile, http=http_call, model_profile='', ollam
     out_dir = Path(out_dir)
     cache = out_dir / 'cache'
     cache.mkdir(parents=True, exist_ok=True)
+    if final and sketch:  # the code-drawn slides paste an illustrated owl cut-out where they can
+        roles = profile.get('cast_art', {}).get('roles') or ['professor']
+        sketch.set_cast(load_or_make_cast(profile, out_dir, backend, http, ollama, roles=roles))
     manifests, made, reused, failed = {}, 0, 0, 0
     if profile.get('text_check'):
         profile = {**profile, 'text_check': {'url': ollama, **profile['text_check']}}

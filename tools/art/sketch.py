@@ -1,4 +1,5 @@
-"""Sketches: each slide's picture, drawn entirely by code from the night's real numbers.
+"""Sketches: each slide's picture, drawn by code from the night's real numbers (the owl mascot is an illustrated
+cut-out from tools/art/cast.py, pasted in by owl(); everything else — layout, levels, numbers — is code-drawn).
 
 The ground is the stock's real price path, the ball is today's price, the flag or clock is the trigger, the red
 line is the walk-away floor, and the other slides have a staircase, a risk dial, lockers or cards. The real numbers
@@ -11,7 +12,17 @@ marks maps a name (price, trigger, floor, ma50 ...) to its position in the pictu
 width and height, so the app can add to what is already drawn.
 """
 import math
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+
+# Illustrated owl cut-outs keyed by role ('professor', 'ivy', 'cal'), set once per run by the renderer. When a role
+# has one, owl() pastes it instead of drawing the geometric owl; empty means every owl is code-drawn.
+CAST = {}
+
+
+def set_cast(images):
+    """images: {role: RGBA PIL image}. Replaces the cut-outs owl() will paste."""
+    global CAST
+    CAST = dict(images or {})
 
 CREAM = (243, 236, 222)
 PALE = (252, 248, 238)
@@ -144,10 +155,24 @@ class Canvas:
         return self.im, self.marks
 
 
-def owl(c, fx, fy):
-    """The small owl professor, standing on the ground at (fx, fy)."""
+def owl(c, fx, fy, role='professor', height=None):
+    """The owl standing on the ground at (fx, fy). Pastes the illustrated cut-out for its role when one is set
+    (sized so the geometric and illustrated owls occupy the same space), otherwise draws the geometric owl."""
     R = 30 * c.u
     x, ground = fx * c.w, fy * c.h
+    cut = CAST.get(role)
+    if cut is not None:
+        px = max(1, round((height or 3.5 * R)))
+        owl_img = cut.resize((max(1, round(cut.width * px / cut.height)), px))
+        left, top = round(x - owl_img.width / 2), round(ground - owl_img.height)
+        shadow = Image.new('RGBA', c.im.size, (0, 0, 0, 0))
+        sr = owl_img.width * 0.33
+        ImageDraw.Draw(shadow).ellipse([x - sr, ground - 0.06 * px, x + sr, ground + 0.05 * px], fill=(28, 44, 78, 70))
+        c.im.paste(Image.alpha_composite(c.im.convert('RGBA'), shadow.filter(ImageFilter.GaussianBlur(c.lw(5)))))
+        c.im.paste(owl_img, (left, top), owl_img)
+        c.d = ImageDraw.Draw(c.im)
+        c.mark('owl', fx, (ground - owl_img.height * 0.5) / c.h)
+        return x, ground - owl_img.height * 0.6
     c.d.rectangle([x - 0.75 * R, ground - 1.5 * R, x + 0.75 * R, ground], fill=TWEED, outline=NAVY, width=c.lw(3))
     hy = ground - 2.25 * R
     for sign in (-1, 1):  # ear tufts
