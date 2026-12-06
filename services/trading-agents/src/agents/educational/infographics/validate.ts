@@ -52,6 +52,12 @@ export function scrubNames(prompt: string, ticker: string, company?: string): st
   return out.replace(/\s{2,}/g, ' ').trim();
 }
 
+/** Words that mean the model described the picture's setting or another object. The software draws the setting from the stock's real data, so the art prompt may only say what the owl does with a small hand prop. */
+const SETTING = /\b(landscape|mountains?|hills?|valley|cliffs?|slopes?|roads?|paths?|bridge|river|rooms?|classroom|hallway|library|desks?|tables?|kitchen|rooftops?|roofs?|buildings?|school|campus|playground|signs?|banner|chalkboard|charts?|graphs?|crosswalk|bus stop|machines?|thermometer|pots?|weather|rain|snow|sky|city|forest|garden|fields?|street|town|market|suitcases?|luggage|backpacks?|boxes|crates?|ladders?|fences?|doors?|houses?|towers?|cars?|boats?|trees?)\b/gi;
+
+/** The setting words in an art prompt: empty when it only says what the owl does. */
+export const settingWords = (artPrompt: string): string[] => (artPrompt.match(SETTING) ?? []).map((w) => w.toLowerCase());
+
 const LIGHT: Record<CallTiming, 'green' | 'amber' | 'red'> = { now: 'green', trigger: 'amber', wait: 'amber', exit: 'red' };
 const SCORE_RANGE = { conservative: [1, 2], moderate: [3, 3], aggressive: [4, 5] } as const;
 

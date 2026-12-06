@@ -1,5 +1,9 @@
 """Draws the owl-professor illustration for each infographic slide with the host's ComfyUI or Forge.
 
+The layout of each slide's picture is drawn by code from the night's real numbers (tools/art/sketch.py: the ground
+is the stock's price path, the ball is today's price, the flag is the trigger). Forge then redraws that sketch in
+the illustration style (img2img). Without a sketch (ComfyUI, or no Pillow) the picture comes from the text prompt.
+
 Reads the night's rows (read only), writes data/infographics/<date>/<ticker>/<section>.webp and manifest.json.
 The art is derived and can be regenerated at any time; the ledger is never touched. With no image backend
 listening it prints a line and exits 0, so it can never fail a night.
@@ -11,6 +15,7 @@ Names, URLs and ports live only in tools/art-profiles.json (override in the giti
 import argparse
 import base64
 import hashlib
+import importlib.util
 import io
 import json
 import os
@@ -20,6 +25,7 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+from datetime import date as _date, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -27,6 +33,14 @@ SECTIONS = ('summary', 'timing', 'figures', 'buy_low', 'risk', 'portfolio', 'tre
 TICKER_RE = re.compile(r'^[A-Z][A-Z0-9.\-]{0,9}$')
 DATE_RE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
 PROBE = {'comfyui': '/system_stats', 'forge': '/sdapi/v1/options'}
+SKETCH_BACKENDS = ('forge',)  # the backends that can redraw a sketch
+
+try:
+    _spec = importlib.util.spec_from_file_location('art_sketch', ROOT / 'tools' / 'art' / 'sketch.py')
+    sketch = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(sketch)
+except ImportError:  # Pillow is not installed: pictures come from the text prompt
+    sketch = None
 
 
 def http_call(method, url, body=None, timeout=10):
@@ -74,6 +88,50 @@ def full_prompt(profile, art_prompt):
     return style.replace('{scene}', scene) if '{scene}' in style else f'{style}, {scene}'
 
 
+def render_prompt(profile, art_prompt):
+    """The prompt for redrawing a code-drawn sketch: what the owl does goes in at {scene}."""
+    style = profile.get('render_style', '')
+    scene = art_prompt.strip()
+    return style.replace('{scene}', scene) if '{scene}' in style else f'{style}, {scene}'.strip(', ')
+
+
+def load_closes(profile, ticker, date, http):
+    """Recent daily closes, oldest first, from the price-history service: empty when it is not configured or fails."""
+    template = profile.get('history_url')
+    if not template:
+        return []
+    end = _date.fromisoformat(date)
+    url = template.format(ticker=urllib.parse.quote(ticker), start=(end - timedelta(days=profile.get('history_days', 90))).isoformat(), end=end.isoformat())
+    try:
+        lines = http('GET', url, timeout=10).decode('utf-8-sig').splitlines()
+    except Exception as error:
+        print(f'ART: no price history for {ticker} ({error}); the ground is drawn from tonight\'s levels only')
+        return []
+    closes = []
+    for line in lines:
+        parts = line.split(',')
+        if len(parts) > 4 and DATE_RE.match(parts[0]):
+            try:
+                value = float(parts[4])
+            except ValueError:
+                continue
+            if value > 0:
+                closes.append(value)
+    return closes
+
+
+def sketch_for(row, section, closes, size):
+    """(picture, marks) for a slide's layout, or None when it cannot be drawn."""
+    if not sketch:
+        return None
+    spec = ((row.get('educational_infographics') or {}).get('sections') or {}).get(section) or {}
+    try:
+        return sketch.sketch_slide(section, spec, row, closes, size)
+    except Exception as error:
+        print(f'ART: sketch failed for {row.get("ticker")} {section}: {error}')
+        return None
+
+
 def story_prompt(profile, panel):
     """One comic panel: the cast member's look and the scene dropped into the story style."""
     cast = profile.get('cast', {}).get(panel.get('who'), '')
@@ -86,10 +144,12 @@ def seed_for(ticker, date, section):
     return int(hashlib.sha256(f'{ticker}|{date}|{section}'.encode()).hexdigest()[:8], 16)
 
 
-def cache_key(profile, backend, prompt, seed):
-    checkpoint = profile['backends'][backend].get('checkpoint', '')
+def cache_key(profile, backend, prompt, seed, plan=None):
+    checkpoint = profile['backends'].get(backend, {}).get('checkpoint', '')
     size = f"{profile['width']}x{profile['height']}>{profile['out_width']}"
-    parts = [profile['style_version'], prompt, profile['negative'], seed, backend, checkpoint, size]
+    # A sketch goes in the key too: the same prompt redraws a different picture when the price path differs.
+    plan_id = f"sketch:{hashlib.sha256(plan[0].tobytes()).hexdigest()}" if plan else 'text'
+    parts = [profile['style_version'], prompt, profile['negative'], seed, backend, checkpoint, size, plan_id]
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
 
 
@@ -113,13 +173,20 @@ def pick_backend(profile, http):
     return None
 
 
-def generate_forge(profile, prompt, seed, http):
+def generate_forge(profile, prompt, seed, http, plan=None):
     s = profile['backends']['forge']
     body = {'prompt': prompt, 'negative_prompt': profile['negative'], 'seed': seed, 'steps': s['steps'], 'cfg_scale': s['cfg'],
             'sampler_name': s['sampler'], 'width': profile['width'], 'height': profile['height']}
     if not placeholder(s.get('checkpoint')):
         body['override_settings'] = {'sd_model_checkpoint': s['checkpoint']}
-    reply = json.loads(http('POST', s['url'] + '/sdapi/v1/txt2img', body, timeout=profile['timeout_s']))
+    if plan is None:
+        endpoint, payload = '/txt2img', {}
+    else:  # start from the code-drawn sketch; how far it may wander from it is the denoise strength
+        png = io.BytesIO()
+        plan[0].save(png, 'PNG')
+        endpoint = '/img2img'
+        payload = {'init_images': [base64.b64encode(png.getvalue()).decode()], 'denoising_strength': profile.get('sketch', {}).get('denoise', 0.7)}
+    reply = json.loads(http('POST', s['url'] + '/sdapi/v1' + endpoint, {**body, **payload}, timeout=profile['timeout_s']))
     return base64.b64decode(reply['images'][0].split(',')[-1])
 
 
@@ -160,6 +227,13 @@ def shrink(png, width):
     return out.getvalue(), 'webp'
 
 
+def final_art(plan, width):
+    """The code-drawn sketch as the picture itself: a WebP at the sketch's own size when Pillow is there, else a PNG."""
+    png = io.BytesIO()
+    plan[0].save(png, 'PNG')
+    return shrink(png.getvalue(), width)
+
+
 QUESTIONS = (
     'Does this picture contain any readable letters, words, numbers or signs? Answer with exactly one word: YES or NO.',
     'Is there a human being (a person, not an owl or other animal) anywhere in this picture? Answer with exactly one word: YES or NO.',
@@ -178,11 +252,11 @@ def has_flaw(settings, png, http, question):
     return reply.strip().upper().startswith('YES')
 
 
-def draw(profile, backend, prompt, seed, http, checker):
+def draw(profile, backend, prompt, seed, http, checker, plan=None):
     """One image; when it shows text, try again on the next seeds. (bytes, ext), or None if every try showed text."""
     settings = profile.get('text_check') or {}
     for attempt in range(max(1, settings.get('attempts', 3)) if checker['on'] else 1):
-        png = GENERATE[backend](profile, prompt, (seed + attempt) % 2 ** 32, http)
+        png = GENERATE[backend](profile, prompt, (seed + attempt) % 2 ** 32, http, plan) if backend in SKETCH_BACKENDS else GENERATE[backend](profile, prompt, (seed + attempt) % 2 ** 32, http)
         found = False
         for question in QUESTIONS if checker['on'] else ():
             found = has_flaw(settings, png, http, question)
@@ -216,18 +290,21 @@ def render(rows, date, out_dir, profile, http=http_call, model_profile='', ollam
         for s in SECTIONS:
             spec = sections.get(s) or {}
             if spec.get('art_prompt'):
-                jobs.append((ticker, s, full_prompt(profile, spec['art_prompt'])))
+                jobs.append((ticker, r, s, spec))
             panels = (spec.get('story') or {}).get('panels') or []
             if profile.get('story_style') and len(panels) == 3:
-                jobs += [(ticker, f'{s}-{n}', story_prompt(profile, p)) for n, p in enumerate(panels, 1) if p.get('scene')]
+                jobs += [(ticker, r, f'{s}-{n}', {'story_panel': p}) for n, p in enumerate(panels, 1) if p.get('scene')]
     if not jobs:
         print('ART: nothing to draw')
         return
+    final = bool(sketch and profile.get('sketch', {}).get('final'))  # the code-drawn sketch is the picture itself
     backend = pick_backend(profile, http)
-    if not backend:
+    if not backend and not final:
         print('ART: skipped (no image backend)')
         return
-    if model_profile in ('local', 'hybrid'):
+    if backend is None:
+        print('ART: story panels and slides without a sketch skipped (no image backend)')
+    elif model_profile in ('local', 'hybrid'):
         free_vram(ollama.rstrip('/'), http)
 
     out_dir = Path(out_dir)
@@ -237,18 +314,40 @@ def render(rows, date, out_dir, profile, http=http_call, model_profile='', ollam
     if profile.get('text_check'):
         profile = {**profile, 'text_check': {'url': ollama, **profile['text_check']}}
     checker = {'on': bool((profile.get('text_check') or {}).get('model'))}
-    for ticker, section, prompt in jobs:
+    history = {}  # each ticker's price path is fetched once, and only when a sketch needs it
+    size = (profile.get('sketch', {}).get('width', profile['width']), profile.get('sketch', {}).get('height', profile['height']))
+
+    def closes(ticker, row):
+        if ticker not in history:
+            history[ticker] = load_closes(profile, ticker, str(row.get('date', '')), http)
+        return history[ticker]
+
+    for ticker, row, section, spec in jobs:
+        if 'story_panel' in spec:
+            plan, prompt = None, story_prompt(profile, spec['story_panel'])
+        else:
+            prompt = full_prompt(profile, spec['art_prompt'])
+            plan = None
+            if sketch and (final or backend in SKETCH_BACKENDS):
+                plan = sketch_for(row, section, closes(ticker, row), size)
+                if plan and not final:
+                    prompt = render_prompt(profile, spec['art_prompt'])
         seed = seed_for(ticker, date, section)
-        key = cache_key(profile, backend, prompt, seed)
+        key = cache_key(profile, backend or 'code', prompt, seed, plan)
         started = time.monotonic()
         hit = next((p for p in (cache / f'{key}.webp', cache / f'{key}.png') if p.exists()), None)
         if hit:
             reused += 1
         elif made >= profile['max_images_per_night']:
             continue
+        elif final and plan:
+            data, ext = final_art(plan, profile.get('sketch', {}).get('out_width', size[0]))
+            hit = cache / f'{key}.{ext}'
+            hit.write_bytes(data)
+            made += 1
         else:
             try:
-                drawn = draw(profile, backend, prompt, seed, http, checker)
+                drawn = draw(profile, backend, prompt, seed, http, checker, plan)
             except Exception as error:
                 failed += 1
                 print(f'ART: {ticker} {section} failed: {error}')
@@ -264,8 +363,10 @@ def render(rows, date, out_dir, profile, http=http_call, model_profile='', ollam
         folder = out_dir / date / ticker
         folder.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(hit, folder / f'{section}{hit.suffix}')
-        manifests.setdefault(folder, {})[section] = {
-            'file': f'{section}{hit.suffix}', 'key': key, 'backend': backend, 'seconds': round(time.monotonic() - started, 1)}
+        entry = {'file': f'{section}{hit.suffix}', 'key': key, 'backend': backend or 'code', 'seconds': round(time.monotonic() - started, 1)}
+        if plan:
+            entry.update(mode='sketch', marks=plan[1])  # where each level sits, for anything the app adds
+        manifests.setdefault(folder, {})[section] = entry
     for folder, manifest in manifests.items():
         (folder / 'manifest.json').write_text(json.dumps(manifest, indent=1), encoding='utf-8')
     print(f'ART: {backend}: {made} drawn, {reused} from cache, {failed} failed')

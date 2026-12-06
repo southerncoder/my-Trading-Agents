@@ -21,7 +21,7 @@ const common = {
   headline: 'string, max 60 characters, playful',
   takeaway: 'string, max 90 characters: if you remember one thing',
   alt: 'string, max 200 characters: plain description of the slide for a screen reader',
-  art_prompt: 'string, max 300 characters: the cartoon scene',
+  art_prompt: 'string, max 120 characters: only what the small owl professor does in the picture (action, one prop, mood)',
   quiz: { question: 'string', choices: ['string', 'string', 'string'], answer_index: 'whole number: position of the right choice, counting from zero', why: 'string' },
 };
 const panel = (stage: string) => ({ stage, icon: ICONS, caption: 'string, max 80 characters', value_ref: 'a FACTS key or null' });

@@ -7,7 +7,7 @@ import { ProfessorIllustrator } from '../../src/agents/educational/professor-ill
 import { buildCallCard, confidenceBucket, sectionMessage } from '../../src/agents/educational/infographics/facts';
 import { trendNotes } from '../../src/agents/educational/infographics/trend-notes';
 import { STORY_SECTIONS, storyDigitFields, validateStory } from '../../src/agents/educational/infographics/story';
-import { digitFields, extractJson, validateSection, type ValidateContext } from '../../src/agents/educational/infographics/validate';
+import { digitFields, extractJson, settingWords, validateSection, type ValidateContext } from '../../src/agents/educational/infographics/validate';
 
 const sample = JSON.parse(readFileSync(new URL('../fixtures/professor-infographics.sample.json', import.meta.url), 'utf8'));
 const ctx: ValidateContext = {
@@ -86,6 +86,11 @@ assert.deepEqual(ok('trend', sample.sections.trend, { ...ctx, noteCount: 1 }).ca
 const art = ok('summary', { ...sample.sections.summary, art_prompt: 'owl with an ACME crate at Acme Widgets headquarters' }).art_prompt;
 assert.ok(!/acme/i.test(art), art);
 
+// the art prompt says what the owl does; a description of the setting (which the software draws) is sent back
+assert.deepEqual(settingWords('holding a stopwatch, calmly watching the orange ball'), []);
+assert.deepEqual(settingWords('The owl waits at a campus bus stop in light rain'), ['campus', 'bus stop', 'rain']);
+assert.deepEqual(settingWords('waving goodbye with a small suitcase'), ['suitcase'], 'a large prop would redraw the lockers');
+
 // digit lint, with the allowed averages and fact-key fields exempt
 assert.deepEqual(digitFields(sample.sections.figures), []);
 assert.deepEqual(digitFields({ caption: 'Below the 200-day average and the 50 day average', levels: ['ma50'] }), []);
@@ -151,8 +156,10 @@ const llm: any = {
     asked.push(id);
     if (id === 'buy_low') throw new Error('model unavailable');
     const spec = sample.sections[id];
-    const bad = (id === 'timing' && messages.length === 2) || id === 'portfolio';
-    return new AIMessage('```json\n' + JSON.stringify(bad ? { ...spec, headline: 'Up 5%' } : spec) + '\n```');
+    // timing (first ask) and portfolio answer with a digit; summary (first ask) describes the setting instead of the owl
+    const bad = (id === 'timing' && messages.length === 2) || id === 'portfolio' || (id === 'summary' && messages.length === 2);
+    const wrong = id === 'summary' ? { art_prompt: 'the owl on a mountain top' } : { headline: 'Up 5%' };
+    return new AIMessage('```json\n' + JSON.stringify(bad ? { ...spec, ...wrong } : spec) + '\n```');
   },
 };
 const agent = new ProfessorIllustrator(llm, 'mock-model', { quote: async () => quote, history: async () => history });
@@ -164,6 +171,8 @@ assert.deepEqual(Object.keys(out.sections).sort(), ['figures', 'risk', 'summary'
 assert.deepEqual(Object.keys(out.errors).sort(), ['buy_low', 'portfolio']);
 assert.match(out.errors.portfolio, /digits in headline/);
 assert.equal(out.sections.timing.headline, sample.sections.timing.headline);
+assert.equal(out.sections.summary.art_prompt, sample.sections.summary.art_prompt, 'a setting description is asked again');
+assert.equal(asked.filter((a) => a === 'summary').length, 2);
 assert.equal(asked.filter((a) => a === 'timing').length, 2);
 assert.equal(out.model, 'mock-model');
 // stories ride on the slides that have one; a failing story costs only itself

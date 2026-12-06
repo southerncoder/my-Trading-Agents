@@ -9,20 +9,21 @@ import { accent, tint } from './theme'
 import type { Specs } from './spec'
 
 /**
- * The slide's title over its illustration. While the picture loads the banner shows a dark base so the title stays
- * readable; a night with no picture gets a plain heading instead.
+ * The slide's title above its picture. The picture is a diagram drawn from the night's real numbers, so it is shown
+ * whole (never cropped, nothing printed over it). While it loads the frame shows a dark base; a night with no picture
+ * gets a plain heading.
  */
 export function SlideBanner({ ticker, id, date, alt, title }: { ticker: string; id: SectionId; date: string; alt: string; title: string }) {
   const src = `/api/nightly/stock/${encodeURIComponent(ticker)}/art/${id}?date=${encodeURIComponent(date)}`
   const [failed, setFailed] = useState<string | null>(null)
   if (failed === src) return <h3 className="text-lg font-bold">{title}</h3>
   return (
-    <div className="relative aspect-[5/3] w-full overflow-hidden rounded-2xl @md:aspect-[5/2]" style={{ background: '#1e293b' }}>
-      <img src={src} alt={alt} width={640} height={384} onError={() => setFailed(src)} className="absolute inset-0 h-full w-full object-cover object-[50%_30%]" />
-      <div className="absolute inset-x-0 bottom-0 px-4 pb-3 pt-16" style={{ background: 'linear-gradient(to top, rgba(15,23,42,0.88), rgba(15,23,42,0))' }}>
+    <figure className="m-0 overflow-hidden rounded-2xl border border-slate-200 bg-slate-900 dark:border-slate-700">
+      <figcaption className="px-4 py-3">
         <h3 className="text-xl font-bold leading-tight text-white @md:text-2xl" style={{ textShadow: '0 1px 3px rgba(0,0,0,0.6)' }}>{title}</h3>
-      </div>
-    </div>
+      </figcaption>
+      <img src={src} alt={alt} width={1280} height={768} onError={() => setFailed(src)} className="aspect-[5/3] w-full" />
+    </figure>
   )
 }
 

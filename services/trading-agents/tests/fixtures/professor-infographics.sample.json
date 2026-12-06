@@ -7,7 +7,7 @@
       "headline": "Wait for the green light",
       "takeaway": "A good company is not always a good price today.",
       "alt": "A three panel comic: wait today, watch the trigger, leave if the floor breaks.",
-      "art_prompt": "an owl professor holding a stopwatch beside a quiet crosswalk on campus",
+      "art_prompt": "holding a stopwatch, calmly watching the orange ball",
       "quiz": {
         "question": "What should you do today?",
         "choices": [
@@ -44,7 +44,7 @@
       "headline": "Let the bus arrive first",
       "takeaway": "Waiting for proof is a choice, not a delay.",
       "alt": "A price ladder with the current price below the trigger.",
-      "art_prompt": "an owl professor waiting patiently at a campus bus stop in light rain",
+      "art_prompt": "pointing at the mustard flag with a ruler, patient",
       "quiz": {
         "question": "Why wait for the trigger?",
         "choices": [
@@ -104,7 +104,7 @@
       "headline": "Your trading card deck",
       "takeaway": "Each number answers one question about the price.",
       "alt": "Three cards explaining the price, the 50-day average and the walk-away floor.",
-      "art_prompt": "an owl professor fanning out blank collectible cards on a lecture desk",
+      "art_prompt": "fanning out blank cards with one wing, proud",
       "quiz": {
         "question": "What does an average smooth out?",
         "choices": [
@@ -146,7 +146,7 @@
       "headline": "Cheap is not the same as ready",
       "takeaway": "A falling price can keep falling.",
       "alt": "A seesaw comparing a tempting myth with what the call does.",
-      "art_prompt": "an owl professor balancing on a playground seesaw with a pile of books",
+      "art_prompt": "holding the rail on the low step, looking up at the flag",
       "quiz": {
         "question": "Is a lower price always better?",
         "choices": [
@@ -198,7 +198,7 @@
       "headline": "Medium heat",
       "takeaway": "Know your exit before you enter.",
       "alt": "A gauge pointing to moderate risk with two reasons.",
-      "art_prompt": "an owl professor checking a kitchen thermometer over a simmering pot",
+      "art_prompt": "holding a small shield, watching the dial",
       "quiz": {
         "question": "What limits the damage?",
         "choices": [
@@ -259,7 +259,7 @@
       "headline": "File it under growth",
       "takeaway": "Match the idea to the money you can leave alone.",
       "alt": "Five lockers with the growth locker open.",
-      "art_prompt": "an owl professor opening one locker in a bright school hallway",
+      "art_prompt": "holding a key, standing beside the open locker",
       "quiz": {
         "question": "Who fits this idea?",
         "choices": [
@@ -279,7 +279,7 @@
       "headline": "Cloudy with a chance of change",
       "takeaway": "One night is a snapshot, the trend is the story.",
       "alt": "A weather card showing partly cloudy with short captions.",
-      "art_prompt": "an owl professor reading the sky from a campus rooftop with an umbrella",
+      "art_prompt": "holding an umbrella, looking upward",
       "quiz": {
         "question": "What do frequent call changes mean?",
         "choices": [

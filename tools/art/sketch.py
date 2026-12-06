@@ -1,0 +1,536 @@
+"""Sketches: each slide's picture, drawn entirely by code from the night's real numbers.
+
+The ground is the stock's real price path, the ball is today's price, the flag or clock is the trigger, the red
+line is the walk-away floor, and the other slides have a staircase, a risk dial, lockers or cards. The real numbers
+are written next to what they name, so nothing has to be trusted to an image model. The model is still used for the
+story panels, and for slides when this drawing is switched off.
+
+    sketch_slide(section, spec, row, closes, size) -> (PIL image, marks) | None
+
+marks maps a name (price, trigger, floor, ma50 ...) to its position in the picture as [x, y] fractions of the
+width and height, so the app can add to what is already drawn.
+"""
+import math
+from PIL import Image, ImageDraw, ImageFont
+
+CREAM = (243, 236, 222)
+PALE = (252, 248, 238)
+WHITE = (255, 255, 255)
+NAVY = (28, 44, 78)
+DARK = (84, 96, 110)
+TWEED = (124, 96, 70)
+WING = (100, 76, 54)
+MUSTARD = (214, 158, 46)
+SAGE = (138, 162, 138)
+SAGE_LIGHT = (170, 190, 170)
+GREEN = (92, 160, 96)
+RED = (196, 70, 60)
+ORANGE = (236, 120, 40)
+GREY = (150, 150, 150)
+LIT = (255, 238, 176)
+PANEL = 0.77  # the column of number cards starts here, as a fraction of the width
+
+LOCKERS = {'conservative': SAGE, 'balanced': (186, 168, 112), 'growth': ORANGE, 'speculative': RED}
+# buy_low verdicts: (shape of the stairs, the step the ball sits on, the step with a flag and its color)
+VERDICTS = {
+    'wait_for_proof': ('up', 1, (5, MUSTARD)),
+    'cheap_can_get_cheaper': ('down', 3, None),
+    'strength_can_continue': ('up', 4, (5, GREEN)),
+    'take_profits': ('peak', 3, None),
+    'fair_price': ('flat', 2, None),
+}
+DIAL = (SAGE, SAGE, MUSTARD, ORANGE, RED)
+ICONS = {
+    'price': 'magnifier', 'trigger_price': 'target', 'walk_away': 'door', 'ma50': 'calendar', 'ma200': 'calendar',
+    'atr': 'wave', 'confidence': 'check', 'downside_pct': 'gap', 'trigger_gap_pct': 'gap', 'price_change_pct': 'arrow',
+    'nights_tracked': 'moon',
+}
+FONT_ORDER = (('seguisb.ttf', 'segoeuib.ttf', 'arialbd.ttf'), ('segoeui.ttf', 'arial.ttf', 'DejaVuSans.ttf'))
+
+
+def number(value):
+    """A positive number, or None for anything else (missing, zero, text)."""
+    try:
+        n = float(value)
+    except (TypeError, ValueError):
+        return None
+    return n if n > 0 and math.isfinite(n) else None
+
+
+def money(value):
+    return f'${value:,.2f}'
+
+
+def trigger_kind(trigger, price, stated):
+    """breakout (the price must rise to it), pullback (fall to it), event (no price) or None."""
+    if not trigger or not price:
+        return stated if stated == 'event' else (None if not trigger else 'breakout')
+    return 'breakout' if trigger >= price else 'pullback'
+
+
+class Canvas:
+    def __init__(self, size):
+        self.w, self.h = size
+        self.u = self.w / 640.0  # line widths, type sizes and small parts are sized for a 640-wide picture
+        self.im = Image.new('RGB', size, CREAM)
+        self.d = ImageDraw.Draw(self.im)
+        self.marks = {}
+        self.fonts = {}
+
+    def lw(self, n):
+        return max(1, round(n * self.u))
+
+    def box(self, x0, y0, x1, y1):
+        """A pixel box from fractions of the width and height."""
+        return [x0 * self.w, y0 * self.h, x1 * self.w, y1 * self.h]
+
+    def mark(self, name, x, y):
+        """Note where something was drawn, as fractions of the width and height."""
+        self.marks[name] = [round(x, 3), round(y, 3)]
+
+    def font(self, size, bold=False):
+        key = (size, bold)
+        if key not in self.fonts:
+            names = FONT_ORDER[0] if bold else FONT_ORDER[1]
+            for name in names + ('segoeuib.ttf',):
+                try:
+                    self.fonts[key] = ImageFont.truetype(name, max(8, round(size * self.u)))
+                    break
+                except OSError:
+                    continue
+            else:
+                self.fonts[key] = ImageFont.load_default(size=max(8, round(size * self.u)))
+        return self.fonts[key]
+
+    def text(self, fx, fy, s, size=13, bold=False, fill=NAVY, anchor='la', max_width=None):
+        """One line; with max_width (a fraction of the width) its size shrinks until the line fits."""
+        px = size
+        font = self.font(px, bold)
+        if max_width:
+            while px > 8 and self.d.textlength(s, font=font) > max_width * self.w:
+                px -= 1
+                font = self.font(px, bold)
+        self.d.text((fx * self.w, fy * self.h), s, font=font, fill=fill, anchor=anchor)
+
+    def chip(self, fx, fy, title, value, color, width=0.21):
+        """A small card with a colored dot, the name of a level and its real value. Left edge fx, middle fy."""
+        x, y, wd, h = fx * self.w, fy * self.h, width * self.w, 40 * self.u
+        self.d.rounded_rectangle([x, y - h / 2, x + wd, y + h / 2], radius=8 * self.u, fill=WHITE, outline=NAVY, width=self.lw(1.5))
+        self.d.ellipse([x + 7 * self.u, y - 4 * self.u, x + 15 * self.u, y + 4 * self.u], fill=color)
+        if title is None:
+            self.text(fx + 0.031, fy, value, 14, True, anchor='lm', max_width=width - 0.04)
+        else:
+            self.text(fx + 0.031, fy - 8 * self.u / self.h, title, 10, fill=DARK, anchor='lm', max_width=width - 0.04)
+            self.text(fx + 0.031, fy + 9 * self.u / self.h, value, 15, True, anchor='lm', max_width=width - 0.04)
+
+    def panel(self, items, leader_from=0.745):
+        """Number cards down the right-hand column, each beside the height of its own level and nudged apart
+        where two would touch; a thin line leads from the picture to each card."""
+        ch, gap = 40 * self.u, 6 * self.u
+        top, bottom = ch / 2 + 6 * self.u, self.h - ch / 2 - 6 * self.u
+        rows = sorted((item for item in items if item[3] in self.marks), key=lambda item: self.marks[item[3]][1])
+        ys = []
+        for item in rows:
+            wanted = min(max(self.marks[item[3]][1] * self.h, top), bottom)
+            ys.append(max(wanted, ys[-1] + ch + gap) if ys else wanted)
+        if ys and ys[-1] > bottom:  # ran off the bottom: slide the column up
+            ys = [y - (ys[-1] - bottom) for y in ys]
+        for (title, value, color, name), y in zip(rows, ys):
+            my = self.marks[name][1] * self.h
+            self.d.line([(leader_from * self.w, my), ((PANEL + 0.008) * self.w, y)], fill=color, width=self.lw(1.5))
+            self.chip(PANEL + 0.008, y / self.h, title, value, color)
+
+    def finish(self):
+        return self.im, self.marks
+
+
+def owl(c, fx, fy):
+    """The small owl professor, standing on the ground at (fx, fy)."""
+    R = 30 * c.u
+    x, ground = fx * c.w, fy * c.h
+    c.d.rectangle([x - 0.75 * R, ground - 1.5 * R, x + 0.75 * R, ground], fill=TWEED, outline=NAVY, width=c.lw(3))
+    hy = ground - 2.25 * R
+    for sign in (-1, 1):  # ear tufts
+        c.d.polygon([(x + sign * 0.3 * R, hy - 0.7 * R), (x + sign * 0.55 * R, hy - 1.2 * R), (x + sign * 0.8 * R, hy - 0.55 * R)], fill=TWEED, outline=NAVY)
+    c.d.ellipse([x - 0.85 * R, hy - 0.85 * R, x + 0.85 * R, hy + 0.85 * R], fill=CREAM, outline=NAVY, width=c.lw(3))
+    ey = hy - 0.22 * R
+    for dx in (-0.36, 0.36):  # round glasses with an eye in each
+        gx = x + dx * R
+        c.d.ellipse([gx - 0.3 * R, ey - 0.3 * R, gx + 0.3 * R, ey + 0.3 * R], outline=NAVY, width=c.lw(2))
+        c.d.ellipse([gx - 0.08 * R, ey - 0.08 * R, gx + 0.08 * R, ey + 0.08 * R], fill=NAVY)
+    c.d.line([(x - 0.06 * R, ey), (x + 0.06 * R, ey)], fill=NAVY, width=c.lw(2))
+    c.d.polygon([(x - 0.12 * R, hy + 0.08 * R), (x + 0.12 * R, hy + 0.08 * R), (x, hy + 0.4 * R)], fill=MUSTARD)
+    c.mark('owl', fx, hy / c.h)
+    return x, hy
+
+
+def ball(c, fx, fy, name='price', color=ORANGE):
+    """Today's price as a ball resting on the ground at (fx, fy)."""
+    r = 0.032 * c.w
+    x, y = fx * c.w, fy * c.h
+    c.d.ellipse([x - r, y - 2 * r, x + r, y], fill=color, outline=NAVY, width=c.lw(3))
+    c.mark(name, fx, (y - r) / c.h)
+
+
+def flag(c, fx, top, base, color, name):
+    """A flag on a pole that stands on the ground at fy = base and reaches up to fy = top."""
+    x, y0, y1 = fx * c.w, top * c.h, base * c.h
+    c.d.line([(x, y1), (x, y0)], fill=NAVY, width=c.lw(5))
+    c.d.polygon([(x, y0), (x + 0.04 * c.w, y0 + 0.03 * c.h), (x, y0 + 0.06 * c.h)], fill=color, outline=NAVY)
+    c.mark(name, fx, top)
+
+
+def symbol(c, name, cx, cy, r, mark=None):
+    """One level as an object at pixel (cx, cy) with radius r: a ball, a flag, a target, a clock, a door or an up arrow.
+    The door is noted as `mark` (the floor by default)."""
+    x, y = cx * c.w, cy * c.h
+    if name == 'ball':
+        c.d.ellipse([x - r * 0.8, y - r * 0.8, x + r * 0.8, y + r * 0.8], fill=ORANGE, outline=NAVY, width=c.lw(3))
+        c.mark('price', cx, cy)
+    elif name == 'flag':
+        c.d.line([(x, y + r), (x, y - r * 0.7)], fill=NAVY, width=c.lw(5))
+        c.d.polygon([(x, y - r * 0.7), (x + 1.5 * r, y - r * 0.35), (x, y)], fill=MUSTARD, outline=NAVY)
+        c.mark('trigger', cx, cy)
+    elif name == 'target':
+        c.d.ellipse([x - r * 0.9, y - r * 0.9, x + r * 0.9, y + r * 0.9], outline=NAVY, width=c.lw(4))
+        c.d.ellipse([x - r * 0.45, y - r * 0.45, x + r * 0.45, y + r * 0.45], outline=MUSTARD, width=c.lw(5))
+        c.d.ellipse([x - r * 0.15, y - r * 0.15, x + r * 0.15, y + r * 0.15], fill=MUSTARD)
+        c.mark('trigger', cx, cy)
+    elif name == 'clock':
+        c.d.ellipse([x - r * 0.9, y - r * 0.9, x + r * 0.9, y + r * 0.9], fill=WHITE, outline=NAVY, width=c.lw(3))
+        c.d.line([(x, y), (x, y - r * 0.6)], fill=NAVY, width=c.lw(4))
+        c.d.line([(x, y), (x + r * 0.5, y + r * 0.2)], fill=NAVY, width=c.lw(4))
+        c.mark('clock', cx, cy)
+    elif name == 'door':
+        c.d.rectangle([x - r * 0.7, y - r, x + r * 0.7, y + r], fill=PALE, outline=NAVY, width=c.lw(4))
+        c.d.ellipse([x + r * 0.25, y - r * 0.1, x + r * 0.45, y + r * 0.1], fill=NAVY)
+        c.mark(mark or 'floor', cx, cy)
+    else:  # an up arrow
+        c.d.line([(x, y + r), (x, y - r * 0.4)], fill=GREEN, width=c.lw(7))
+        c.d.polygon([(x, y - r), (x - r * 0.6, y - r * 0.35), (x + r * 0.6, y - r * 0.35)], fill=GREEN)
+
+
+def figure_value(key, row, price, trigger, floor):
+    """The real value of one figure in words a student can read; '' when the call has no such number."""
+    named = {'trigger_price': 'trigger_price', 'walk_away': 'walk_away'}.get(key, key)
+    value = number(row.get(named))
+    if key in ('price', 'trigger_price', 'walk_away', 'ma50', 'ma200', 'atr') and value:
+        return money(value)
+    if key == 'confidence' and value:
+        return f'{round(value * 100)}% confident'
+    if key == 'downside_pct' and floor and price:
+        return f'{(price - floor) / price:.1%} down to the floor'
+    if key == 'trigger_gap_pct' and trigger and price:
+        return f'{trigger / price - 1:+.1%} up to the trigger'
+    return ''
+
+
+def workflow(c, row, price, trigger, kind, floor):
+    """The game plan as three frames side by side: what happens now, what to watch for, and when to leave."""
+    action = row.get('action_now')
+    leave = ('door', money(floor) if floor else 'The reason to own it breaks')
+    if action == 'exit':
+        now, watch = ('door', 'Get out'), ('arrow', 'A change in the facts')
+    elif action == 'enter_now':
+        now, watch = ('ball', money(price)), ('arrow', 'The price keeps rising')
+    else:
+        now, watch = ('ball', money(price)), ('clock', 'Wait for news' if kind == 'event' else 'No price level yet')
+        if trigger:
+            watch = ('flag' if kind == 'breakout' else 'target', money(trigger))
+    frames = [('Now', now), ('Watch for', watch), ('Leave if', leave)]
+    edges = ((0.02, 0.30), (0.36, 0.64), (0.70, 0.98))
+    for i, (title, (name, value)) in enumerate(frames):
+        x0, x1 = edges[i]
+        c.d.rounded_rectangle(c.box(x0, 0.10, x1, 0.70), radius=0.02 * c.w, fill=PALE, outline=NAVY, width=c.lw(3))
+        c.d.rectangle(c.box(x0 + 0.006, 0.11, x1 - 0.006, 0.20), fill=NAVY)
+        c.text((x0 + x1) / 2, 0.155, title, 16, True, fill=WHITE, anchor='mm')
+        symbol(c, name, (x0 + x1) / 2, 0.40, 40 * c.u, ('exit' if i == 0 else 'floor' if floor else 'leave') if name == 'door' else None)
+        c.text((x0 + x1) / 2, 0.58, value, 17, True, anchor='mm', max_width=x1 - x0 - 0.02)
+        if i < 2:  # the plan runs left to right
+            ax = x1 + 0.03
+            c.d.polygon([((ax - 0.022) * c.w, 0.37 * c.h), ((ax + 0.022) * c.w, 0.42 * c.h), ((ax - 0.022) * c.w, 0.47 * c.h)], fill=NAVY)
+    owl(c, 0.5, 0.985)
+    c.text(0.02, 0.03, 'The plan in three steps', 14, True)
+
+
+def dashed(c, y, color, x0=0.01, x1=PANEL - 0.015, width=3):
+    for x in [x0 + i * 0.05 for i in range(int((x1 - x0) / 0.05))]:
+        c.d.line([(x * c.w, y * c.h), (min(x + 0.028, x1) * c.w, y * c.h)], fill=color, width=c.lw(width))
+
+
+def cloud(c, fx, fy, s, fill=WHITE, outline=GREY):
+    r = 0.035 * c.w * s
+    x, y = fx * c.w, fy * c.h
+    for dx, dy, k in ((-0.5, 0, 1.0), (0.15, -0.25, 1.25), (0.8, 0.05, 0.85)):
+        cx, cy, rr = x + dx * r, y + dy * r, r * k
+        c.d.ellipse([cx - rr, cy - rr * 0.8, cx + rr, cy + rr * 0.8], fill=fill, outline=outline, width=c.lw(3))
+
+
+def sky(c, forecast):
+    """The forecast's weather above the ground."""
+    if forecast in ('sunny', 'partly_cloudy'):
+        x, y, r = 0.10 * c.w, 0.13 * c.h, 0.04 * c.w
+        c.d.ellipse([x - r, y - r, x + r, y + r], fill=MUSTARD, outline=NAVY, width=c.lw(3))
+        for k in range(8):
+            a = k * math.pi / 4
+            c.d.line([(x + 1.25 * r * math.cos(a), y + 1.25 * r * math.sin(a)), (x + 1.7 * r * math.cos(a), y + 1.7 * r * math.sin(a))], fill=NAVY, width=c.lw(3))
+    if forecast in ('partly_cloudy', 'cloudy'):
+        cloud(c, 0.32, 0.15, 1)
+        if forecast == 'cloudy':
+            cloud(c, 0.56, 0.22, 0.8)
+    if forecast == 'stormy':
+        cloud(c, 0.36, 0.14, 1.1, fill=GREY, outline=NAVY)
+        x, y = 0.36 * c.w, 0.24 * c.h
+        c.d.polygon([(x, y), (x + 0.03 * c.w, y + 0.05 * c.h), (x + 0.005 * c.w, y + 0.05 * c.h), (x + 0.035 * c.w, y + 0.12 * c.h), (x, y + 0.06 * c.h), (x - 0.03 * c.w, y + 0.06 * c.h)], fill=MUSTARD, outline=NAVY)
+    if forecast == 'foggy':
+        for fy in (0.14, 0.24, 0.34):
+            c.d.line([(0.03 * c.w, fy * c.h), (0.70 * c.w, fy * c.h)], fill=GREY, width=c.lw(7))
+
+
+def terrain(c, closes, price, levels, action, stated, top, forecast=None):
+    """The stock's real price path as ground seen from the side, with today's price, the call's levels and their numbers."""
+    path = list(closes[-60:])
+    if path and abs(path[-1] - price) > 0.15 * price:
+        path = []  # tonight's price is nowhere near the last close (a split, or a stale quote): the closes cannot be drawn with it
+    elif not path or abs(path[-1] - price) > 0.005 * price:
+        path.append(price)
+    if len(path) < 3:
+        # No history: a shelf at the average farthest from today's price, then a straight slide to today.
+        far = [v for v in (levels['ma200'], levels['ma50']) if v]
+        start = max(far, key=lambda v: abs(v - price)) if far else price * (1.2 if action == 'wait_for_trigger' else 0.85)
+        path = [start] * 6 + [start + (price - start) * i / 8 for i in range(1, 9)]
+    n = len(path)
+    xs = [i * 0.66 / (n - 1) for i in range(n)]  # oldest close at the left edge, tonight at two thirds
+    bottom = 0.80
+    known = [v for v in [*path, *(levels[k] for k in ('ma50', 'ma200', 'trigger', 'floor') if levels[k])] if v]
+    lo, hi = min(known), max(known)
+    pad = ((hi - lo) or abs(hi) * 0.1 or 1) * 0.08
+
+    def fy(v):
+        return bottom - (v - lo + pad) / (hi - lo + 2 * pad) * (bottom - top)
+
+    ground = fy(price)
+    if forecast:
+        sky(c, forecast)
+    pts = [(x * c.w, fy(v) * c.h) for x, v in zip(xs, path)]
+    c.d.polygon([(0, bottom * c.h), *pts, (PANEL - 0.015) * c.w, pts[-1][1], (PANEL - 0.015) * c.w, c.h, (0, c.h)], fill=SAGE)
+    c.d.polygon([(px, py + 12 * c.u) for px, py in pts] + list(reversed(pts)), fill=SAGE_LIGHT)  # a lighter band just under the surface
+    c.d.line([(0, pts[0][1]), *pts, ((PANEL - 0.015) * c.w, pts[-1][1])], fill=NAVY, width=c.lw(4), joint='curve')
+    for k in ('ma50', 'ma200'):  # the two averages as dashed lines; where they sit against the ground is the call
+        if levels[k]:
+            dashed(c, fy(levels[k]), NAVY)
+            c.mark(k, 0.5, fy(levels[k]))
+    if levels['floor']:
+        c.d.line([(0.01 * c.w, fy(levels['floor']) * c.h), ((PANEL - 0.015) * c.w, fy(levels['floor']) * c.h)], fill=RED, width=c.lw(5))
+        c.mark('floor', 0.5, fy(levels['floor']))
+
+    ball(c, xs[-1], ground)
+    owl(c, xs[-1] - 0.075, ground)
+    cards = [('Now', money(price), ORANGE, 'price')]
+    if levels['floor']:
+        cards.append(('Floor (walk away)', money(levels['floor']), RED, 'floor'))
+    for k, label in (('ma50', '50-day average'), ('ma200', '200-day average')):
+        if levels[k]:
+            cards.append((label, money(levels[k]), NAVY, k))
+
+    kind = trigger_kind(levels['trigger'], price, stated)
+    if kind == 'breakout':
+        # The pole reaches the trigger level, but never so short that the flag would sit on the ground
+        flag(c, 0.735, min(fy(levels['trigger']), ground - 0.1), ground, MUSTARD, 'trigger')
+        cards.append(('Trigger (buy above)', money(levels['trigger']), MUSTARD, 'trigger'))
+    elif kind == 'pullback':  # a target ring below today's price: the price has to fall to it
+        x, y, r = 0.735 * c.w, fy(levels['trigger']) * c.h, 0.03 * c.w
+        c.d.ellipse([x - r, y - r, x + r, y + r], outline=MUSTARD, width=c.lw(4))
+        c.d.ellipse([x - 0.3 * r, y - 0.3 * r, x + 0.3 * r, y + 0.3 * r], fill=MUSTARD)
+        c.mark('trigger', 0.735, fy(levels['trigger']))
+        cards.append(('Trigger (buy below)', money(levels['trigger']), MUSTARD, 'trigger'))
+    if kind in (None, 'event') and action == 'wait_for_trigger':  # a call that waits for news or for a level we do not have: a clock
+        x, y, r = 0.735 * c.w, (ground - 0.07) * c.h, 0.035 * c.w
+        c.d.ellipse([x - r, y - r, x + r, y + r], fill=WHITE, outline=NAVY, width=c.lw(3))
+        c.d.line([(x, y), (x, y - 0.7 * r)], fill=NAVY, width=c.lw(3))
+        c.d.line([(x, y), (x + 0.6 * r, y + 0.2 * r)], fill=NAVY, width=c.lw(3))
+        c.mark('clock', 0.735, ground - 0.07)
+        cards.append(('Next step', 'Wait for news' if kind == 'event' else 'No price level', GREY, 'clock'))
+    if action in ('enter_now', 'exit'):  # a green flag beside the ball for a buy today, a red one to leave
+        flag(c, xs[-1] + 0.05, ground - 0.17, ground, GREEN if action == 'enter_now' else RED, 'now' if action == 'enter_now' else 'exit')
+        cards.append(('Today', 'Buy now' if action == 'enter_now' else 'Exit', GREEN if action == 'enter_now' else RED, 'now' if action == 'enter_now' else 'exit'))
+    c.panel(cards)
+
+
+def stairs(c, verdict, floor, price, trigger):
+    """The 'buy low, sell high' verdict as a staircase with today's price on it."""
+    shape, on, with_flag = VERDICTS.get(verdict, ('up', 2, None))
+    heights = {
+        'up': [0.10 * (i + 1) for i in range(6)],
+        'down': [0.10 * (6 - i) for i in range(6)],
+        'flat': [0.30] * 6,
+        'peak': [0.10 * (i + 1) if i <= 3 else 0.10 * (6 - i) for i in range(6)],
+    }[shape]
+    base = 0.84
+    tops = []
+    for i, h in enumerate(heights):
+        x = 0.05 + i * 0.15
+        c.d.rectangle(c.box(x, base - h, x + 0.15, base), fill=SAGE, outline=NAVY, width=c.lw(3))
+        tops.append((x, base - h))
+    x, top = tops[on]
+    ball(c, x + 0.105, top)
+    owl(c, x + 0.04, top)
+    c.chip(x + 0.095, top - 0.075, None, f'Now {money(price)}', ORANGE)  # above the ball
+    if with_flag:
+        step, color = with_flag
+        flag(c, tops[step][0] + 0.075, tops[step][1] - 0.15, tops[step][1], color, 'trigger')
+        value = money(trigger) if trigger else 'Proof of strength'
+        c.chip(tops[step][0] + 0.075 - 0.23, tops[step][1] - 0.2, 'Trigger' if trigger else 'Buy only after', value, color)
+    if shape == 'flat':  # a fair price: the ball sits level with the rest
+        dashed(c, top, MUSTARD, x0=0.05, x1=0.95)
+    if shape == 'peak':  # profits are taken: the way out leads down
+        c.d.line([((x + 0.16) * c.w, (top - 0.03) * c.h), (0.9 * c.w, (base - 0.04) * c.h)], fill=RED, width=c.lw(6))
+        c.d.polygon([(0.93 * c.w, (base - 0.02) * c.h), (0.88 * c.w, (base - 0.02) * c.h), (0.9 * c.w, (base - 0.1) * c.h)], fill=RED)
+        c.mark('exit', 0.9, base - 0.06)
+    if floor:
+        c.d.line([(0.02 * c.w, 0.95 * c.h), (0.98 * c.w, 0.95 * c.h)], fill=RED, width=c.lw(5))
+        c.mark('floor', 0.5, 0.95)
+        c.chip(0.77, 0.895, None, f'Floor {money(floor)}', RED)
+
+
+def gauge(c, score, level):
+    """The risk score as a dial from calm (left) to wild (right)."""
+    score = min(5, max(1, int(number(score) or 3)))
+    cx, cy, r = 0.5 * c.w, 0.78 * c.h, 0.36 * c.w
+    box = [cx - r, cy - r, cx + r, cy + r]
+    for i, color in enumerate(DIAL):
+        c.d.pieslice(box, 180 - (i + 1) * 36, 180 - i * 36, fill=color, outline=NAVY, width=c.lw(3))
+    a = math.radians(180 - (score - 1) * 36 - 18)
+    tip = (cx + 0.82 * r * math.cos(a), cy - 0.82 * r * math.sin(a))
+    c.d.line([(cx, cy), tip], fill=NAVY, width=c.lw(6))
+    c.d.ellipse([cx - 0.05 * r, cy - 0.05 * r, cx + 0.05 * r, cy + 0.05 * r], fill=NAVY)
+    c.d.line([(0.04 * c.w, cy), (0.96 * c.w, cy)], fill=NAVY, width=c.lw(4))
+    c.mark('score', tip[0] / c.w, tip[1] / c.h)
+    c.d.rounded_rectangle(c.box(0.07, cy / c.h - 0.12, 0.19, cy / c.h + 0.04), radius=0.02 * c.w, fill=SAGE, outline=NAVY, width=c.lw(3))  # a shield
+    c.d.line([(0.13 * c.w, (cy / c.h - 0.1) * c.h), (0.13 * c.w, (cy / c.h + 0.02) * c.h)], fill=NAVY, width=c.lw(3))
+    owl(c, 0.9, cy / c.h + 0.05)
+    c.text(0.08, cy / c.h - 0.28, 'Calm', 12, fill=DARK, anchor='mm')
+    c.text(0.92, cy / c.h - 0.28, 'Wild', 12, fill=DARK, anchor='mm')
+    value = f'{score} of 5' + (f', {str(level).lower()}' if level else '')
+    c.chip(0.5 - 0.105, 0.05, 'Risk of this idea', value, DIAL[score - 1])
+
+
+def lockers(c, chosen):
+    """Four lockers; the one this idea belongs in stands open."""
+    for i, (name, color) in enumerate(LOCKERS.items()):
+        x0 = 0.05 + i * 0.235
+        door = tuple(round(v + (255 - v) * 0.6) for v in color)
+        c.d.rectangle(c.box(x0, 0.2, x0 + 0.2, 0.8), fill=door, outline=NAVY, width=c.lw(3))
+        c.d.rectangle(c.box(x0, 0.2, x0 + 0.2, 0.26), fill=color, outline=NAVY, width=c.lw(2))
+        if name == chosen:
+            c.d.rectangle(c.box(x0 + 0.025, 0.29, x0 + 0.175, 0.77), fill=LIT, outline=NAVY, width=c.lw(2))
+        else:
+            c.d.rectangle(c.box(x0 + 0.16, 0.49, x0 + 0.18, 0.53), fill=NAVY)
+        c.text(x0 + 0.1, 0.855, name.capitalize(), 13, bold=(name == chosen), fill=NAVY if name == chosen else DARK, anchor='mm')
+    c.d.line([(0.02 * c.w, 0.95 * c.h), (0.98 * c.w, 0.95 * c.h)], fill=NAVY, width=c.lw(3))
+    if chosen in LOCKERS:
+        i = list(LOCKERS).index(chosen)
+        x = 0.05 + i * 0.235 + 0.1
+        c.mark('locker', x, 0.55)
+        c.chip(0.5 - 0.105, 0.06, 'This idea goes in', chosen.capitalize(), LOCKERS[chosen])
+        owl(c, x + (0.13 if i < 3 else -0.13), 0.95)
+    else:
+        c.chip(0.5 - 0.105, 0.06, 'This idea', 'Too risky for any locker right now', RED)
+        owl(c, 0.5, 0.95)
+
+
+def icon(c, name, x, y, r):
+    """One figure as a simple object: its center is (x, y) in pixels, r its radius."""
+    w = c.lw(5)
+    if name == 'magnifier':
+        c.d.ellipse([x - 0.9 * r, y - 0.9 * r, x + 0.5 * r, y + 0.5 * r], outline=NAVY, width=w)
+        c.d.line([(x + 0.35 * r, y + 0.35 * r), (x + r, y + r)], fill=NAVY, width=w)
+    elif name == 'target':
+        c.d.ellipse([x - r, y - r, x + r, y + r], outline=NAVY, width=w)
+        c.d.ellipse([x - 0.55 * r, y - 0.55 * r, x + 0.55 * r, y + 0.55 * r], outline=NAVY, width=w)
+        c.d.ellipse([x - 0.2 * r, y - 0.2 * r, x + 0.2 * r, y + 0.2 * r], fill=MUSTARD)
+    elif name == 'door':
+        c.d.rectangle([x - 0.7 * r, y - r, x + 0.7 * r, y + r], outline=NAVY, width=w)
+        c.d.ellipse([x + 0.25 * r, y + 0.05 * r, x + 0.45 * r, y + 0.25 * r], fill=NAVY)
+    elif name == 'calendar':
+        c.d.rectangle([x - r, y - 0.85 * r, x + r, y + 0.85 * r], fill=PALE, outline=NAVY, width=w)
+        c.d.rectangle([x - r, y - 0.85 * r, x + r, y - 0.35 * r], fill=NAVY)
+        for dx in (-0.5, 0, 0.5):
+            for dy in (0.05, 0.5):
+                c.d.ellipse([x + dx * r - 0.1 * r, y + dy * r - 0.1 * r, x + dx * r + 0.1 * r, y + dy * r + 0.1 * r], fill=NAVY)
+    elif name == 'wave':
+        c.d.line([(x + k * 0.2 * r, y + math.sin(k / 2.5 * math.pi) * 0.5 * r) for k in range(-5, 6)], fill=NAVY, width=w, joint='curve')
+    elif name == 'check':
+        c.d.line([(x - 0.6 * r, y), (x - 0.15 * r, y + 0.45 * r), (x + 0.7 * r, y - 0.5 * r)], fill=GREEN, width=c.lw(7), joint='curve')
+    elif name == 'gap':
+        for dx in (-0.8, 0.8):
+            c.d.line([(x + dx * r, y - 0.8 * r), (x + dx * r, y + 0.8 * r)], fill=NAVY, width=w)
+        c.d.line([(x - 0.4 * r, y), (x + 0.3 * r, y)], fill=MUSTARD, width=w)
+        c.d.polygon([(x + 0.55 * r, y), (x + 0.15 * r, y - 0.25 * r), (x + 0.15 * r, y + 0.25 * r)], fill=MUSTARD)
+    elif name == 'arrow':
+        c.d.line([(x - 0.5 * r, y + 0.8 * r), (x - 0.5 * r, y - 0.3 * r)], fill=GREEN, width=w)
+        c.d.line([(x + 0.5 * r, y - 0.8 * r), (x + 0.5 * r, y + 0.3 * r)], fill=RED, width=w)
+        c.d.polygon([(x - 0.5 * r, y - r), (x - 0.85 * r, y - 0.3 * r), (x - 0.15 * r, y - 0.3 * r)], fill=GREEN)
+        c.d.polygon([(x + 0.5 * r, y + r), (x + 0.85 * r, y + 0.3 * r), (x + 0.15 * r, y + 0.3 * r)], fill=RED)
+    elif name == 'moon':
+        c.d.ellipse([x - r, y - r, x + r, y + r], fill=MUSTARD, outline=NAVY, width=w)
+        c.d.ellipse([x - 0.5 * r, y - 0.75 * r, x + 1.1 * r, y + 0.85 * r], fill=PALE)
+    else:
+        c.d.polygon([(x, y - r), (x + r, y), (x, y + r), (x - r, y)], fill=MUSTARD, outline=NAVY)
+
+
+def tiles(c, cards, values):
+    """The figures of the call as a row of cards: an object, its plain name and, where the call has it, its real value."""
+    cards = [card for card in cards if card.get('figure_key') in ICONS][:5] or [{'figure_key': 'price', 'plain_name': 'Price now'}]
+    side, n = 0.17, len(cards)
+    gap = (0.94 - n * side) / (n + 1)
+    top, bottom = 0.10, 0.10 + side * c.w / c.h
+    for i, card in enumerate(cards):
+        x0 = gap + i * (side + gap)
+        key = card['figure_key']
+        c.d.rounded_rectangle(c.box(x0, top, x0 + side, bottom), radius=0.03 * c.w, fill=PALE, outline=NAVY, width=c.lw(3))
+        icon(c, ICONS[key], (x0 + side / 2) * c.w, (top + bottom) / 2 * c.h, 0.055 * c.w)
+        c.mark(key, x0 + side / 2, (top + bottom) / 2)
+        name = str(card.get('plain_name') or key.replace('_', ' ')).strip()
+        value = values.get(key, '')
+        room = side - 0.015
+        c.text(x0 + side / 2, bottom + 0.05, name, 12, True, anchor='mm', max_width=room)
+        if value:
+            c.text(x0 + side / 2, bottom + 0.105, value, 13, fill=ORANGE if key == 'price' else DARK, anchor='mm', max_width=room)
+    c.text(0.03, 0.955, 'Each figure is explained on the slide below.', 12, fill=DARK, anchor='lm')
+    owl(c, 0.9, 0.97)
+
+
+def sketch_slide(section, spec, row, closes, size):
+    """(picture, marks) for one slide, or None when the call has no price to place."""
+    price = number(row.get('price'))
+    if not price:
+        return None
+    c = Canvas(size)
+    levels = {
+        'ma50': number(row.get('ma50')), 'ma200': number(row.get('ma200')),
+        'trigger': number(row.get('trigger_price')) if row.get('action_now') == 'wait_for_trigger' else None,
+        'floor': number(row.get('walk_away')),
+    }
+    stated = str(row.get('trigger_type') or '').lower() or None
+    kind = trigger_kind(levels['trigger'], price, stated)
+    if section == 'summary':
+        workflow(c, row, price, levels['trigger'], kind, levels['floor'])
+    elif section in ('timing', 'trend'):
+        forecast = spec.get('forecast') if section == 'trend' else None
+        terrain(c, closes, price, levels, row.get('action_now'), stated, top=0.36 if section == 'trend' else 0.16, forecast=forecast)
+        if forecast:
+            c.text(0.37, 0.03, f'Outlook: {str(forecast).replace("_", " ")}', 14, True, anchor='ma')
+    elif section == 'buy_low':
+        stairs(c, spec.get('verdict'), levels['floor'], price, levels['trigger'])
+    elif section == 'risk':
+        gauge(c, spec.get('score'), spec.get('level'))
+    elif section == 'portfolio':
+        lockers(c, spec.get('locker'))
+    elif section == 'figures':
+        cards = spec.get('cards') or []
+        values = {card['figure_key']: figure_value(card['figure_key'], row, price, levels['trigger'], levels['floor']) for card in cards}
+        tiles(c, cards, values)
+    else:
+        return None
+    return c.finish()

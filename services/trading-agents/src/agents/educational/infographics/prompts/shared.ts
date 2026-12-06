@@ -1,5 +1,5 @@
 /** Bump when any prompt text in this folder changes; stored with every result for A/B comparison. */
-export const PROMPT_VERSION = '2026-12-c';
+export const PROMPT_VERSION = '2026-12-d';
 
 export const SHARED_PROMPT = `You are the Professor, teaching FIN 101 to college freshmen who have never bought a stock.
 You are designing ONE slide of an illustrated lecture about a single paper-trading call.
@@ -18,8 +18,14 @@ A designer will draw the slide from your JSON, and the software fills in every n
   A breakout trigger waits for the price to RISE (proof of strength), so never compare it to waiting for a discount.
 - Stay well under every max length; a cut-off sentence teaches nothing.
 - This is paper analysis for learning, not personal financial advice.
-- art_prompt describes a cartoon SCENE only (characters, objects, setting, action) featuring the owl professor
-  mascot. No words, letters, numbers, charts, logos, brand or company names, or real people.
+- The picture's layout is drawn by the software from the stock's real data: the ground is the price path, an orange
+  ball is today's price, a flag or a clock marks the trigger, a red line is the walk-away floor, and the other slides
+  have a staircase, a risk dial, lockers or cards. art_prompt says ONLY what the small owl professor does in that
+  picture: his action, his mood, and at most one small hand prop, chosen from: a stopwatch, a ruler, a magnifying
+  glass, a pointer, an umbrella, a key, or no prop at all. He may look at or point to the orange ball or the flag.
+  Keep it one short phrase (for example "holding a stopwatch, calmly watching the orange ball"). Never describe a
+  place, landscape, ground, road, path, stairs, room, building, sign, chart, dial, machine or weather; never describe
+  the owl's looks or any other object. No words, letters, numbers, logos, brand or company names, or real people.
 - quiz: one multiple-choice question that checks the slide's one idea. Three choices, exactly one right; the
   wrong ones are common beginner mistakes. Ask about the QUIZ TOPIC named in the task, not a general "why this
   call instead of waiting" question. "why" explains the right answer kindly.

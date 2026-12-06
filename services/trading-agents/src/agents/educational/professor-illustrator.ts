@@ -14,7 +14,7 @@ import { STORY_SECTIONS, storyDigitFields, validateStory, type Story } from './i
 import { STORY_TASK } from './infographics/prompts/story';
 import type { Infographics, SectionSpec } from './infographics/spec';
 import type { HistoryPoint } from './infographics/trend-notes';
-import { digitFields, extractJson, validateSection } from './infographics/validate';
+import { digitFields, extractJson, settingWords, validateSection } from './infographics/validate';
 
 const CONCURRENCY = 3; // cloud rate limits
 const STORY_EXAMPLE = {
@@ -146,7 +146,7 @@ export class ProfessorIllustrator extends AbstractAgent {
     }
   }
 
-  /** One slide: ask, validate, and ask once more if the words contain digits. */
+  /** One slide: ask, validate, and ask once more if the words contain digits or the art prompt describes the setting. */
   private async illustrate(section: Section, card: CallCard, review: EducationalReview): Promise<SectionSpec> {
     const said = section.reviewKey ? review[section.reviewKey] : '';
     if (section.reviewKey && !said) throw new Error('the Professor wrote nothing for this part');
@@ -174,9 +174,16 @@ export class ProfessorIllustrator extends AbstractAgent {
       });
       if (!checked.ok) throw new Error(checked.error);
       const digits = digitFields(checked.spec);
-      if (digits.length === 0) return checked.spec;
-      if (attempt === 2) throw new Error(`digits in ${digits.join(', ')}`);
-      messages.push(new AIMessage(reply), new HumanMessage(`Your JSON had digits in: ${digits.join(', ')}. Rewrite those fields in words. Return the whole JSON again.`));
+      const setting = settingWords(String(checked.spec.art_prompt ?? ''));
+      if (digits.length === 0 && setting.length === 0) return checked.spec;
+      if (attempt === 2) {
+        throw new Error(digits.length > 0 ? `digits in ${digits.join(', ')}` : `art_prompt describes the setting: ${setting.join(', ')}`);
+      }
+      const fixes = [
+        digits.length > 0 ? `Your JSON has digits in: ${digits.join(', ')}. Rewrite those fields in words.` : '',
+        setting.length > 0 ? `Your art_prompt describes the setting (${setting.join(', ')}). The software draws the setting. Write only what the small owl professor does: his action, one prop, his mood.` : '',
+      ].filter(Boolean);
+      messages.push(new AIMessage(reply), new HumanMessage(`${fixes.join(' ')} Return the whole JSON again.`));
     }
   }
 }

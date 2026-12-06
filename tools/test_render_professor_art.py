@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from PIL import Image
 
 HERE = Path(__file__).parent
 spec = importlib.util.spec_from_file_location('render_art', HERE / 'render-professor-art.py')
@@ -26,10 +27,11 @@ PROFILE = {
 
 
 class FakeHttp:
-    def __init__(self, up=('forge',), text=(), human=()):
+    def __init__(self, up=('forge',), text=(), human=(), history=None):
         self.up = up
         self.text = list(text)  # what the vision model answers to 'any text?', one per picture; 'down' = unavailable
         self.human = list(human)  # ... and to 'any human?'
+        self.history = history  # the price-history service's CSV, or None when it is not reachable
         self.calls = []
 
     def __call__(self, method, url, body=None, timeout=10):
@@ -44,6 +46,10 @@ class FakeHttp:
             return json.dumps({'message': {'content': answer}}).encode()
         if host == 'ollama':
             return json.dumps({'models': [{'name': 'big:1'}]}).encode() if url.endswith('/api/ps') else b'{}'
+        if host == 'yahoo' and self.history is not None:
+            return self.history.encode()
+        if host == 'forge' and 'forge' in self.up:
+            return json.dumps({'images': [base64.b64encode(PNG).decode()]}).encode() if method == 'POST' else b'{}'
         if host == 'forge' and 'forge' in self.up:
             return json.dumps({'images': [base64.b64encode(PNG).decode()]}).encode() if method == 'POST' else b'{}'
         if host == 'comfy' and 'comfyui' in self.up:
@@ -55,12 +61,16 @@ class FakeHttp:
         raise OSError('connection refused')
 
     def generated(self):
-        return [c for c in self.calls if c[1].endswith(('/txt2img', '/prompt'))]
+        return [c for c in self.calls if c[1].endswith(('/txt2img', '/img2img', '/prompt'))]
 
 
-def row(ticker='KO', sections=('summary', 'timing')):
-    return {'date': '2026-12-01', 'ticker': ticker, 'educational_infographics': {
-        'schema_version': 1, 'sections': {s: {'art_prompt': f'owl doing {s}'} for s in sections}}}
+SKETCH = {**PROFILE, 'render_style': 'drawn: {scene}', 'sketch': {'denoise': 0.7}, 'history_url': 'http://yahoo/h/{ticker}?{start}&{end}'}
+HISTORY = '# Stock data\n# fetched today\n\n2026-12-03,105.6,110.1,104.5,107.69,107.69,26880700\n2026-12-04,101.4,102.5,96.6,97.52,97.52,56511500\n'
+
+
+def row(ticker='KO', sections=('summary', 'timing'), **facts):
+    return {'date': '2026-12-01', 'ticker': ticker, **facts,
+            'educational_infographics': {'schema_version': 1, 'sections': {s: {'art_prompt': f'owl doing {s}'} for s in sections}}}
 
 
 class RenderTests(unittest.TestCase):
@@ -71,11 +81,64 @@ class RenderTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def run_render(self, http, rows, profile='cloud'):
+    def run_render(self, http, rows, profile='cloud', art_profile=PROFILE):
         out = io.StringIO()
         with redirect_stdout(out):
-            art.render(rows, '2026-12-01', self.root, PROFILE, http=http, model_profile=profile, ollama='http://ollama')
+            art.render(rows, '2026-12-01', self.root, art_profile, http=http, model_profile=profile, ollama='http://ollama')
         return out.getvalue()
+
+    def test_the_sketch_is_sent_to_the_backend_for_redrawing(self):
+        http = FakeHttp(history=HISTORY)
+        r = row(sections=('timing', 'risk'), price=100, ma50=110, ma200=120, walk_away=90, action_now='wait_for_trigger', trigger_price=108)
+        self.run_render(http, [r], art_profile=SKETCH)
+        sent = [c for c in http.calls if c[1].endswith('/img2img')]
+        self.assertEqual(len(sent), 2, 'no text-to-image call: the layout comes from the sketch')
+        self.assertEqual(http.generated(), sent)
+        body = sent[0][2]
+        self.assertEqual(body['denoising_strength'], 0.7)
+        self.assertTrue(body['init_images'][0])
+        self.assertEqual(body['prompt'], 'drawn: owl doing timing')
+        manifest = json.loads((self.root / '2026-12-01' / 'KO' / 'manifest.json').read_text(encoding='utf-8'))
+        self.assertEqual(manifest['timing']['mode'], 'sketch')
+        for mark in ('price', 'trigger', 'floor', 'ma50', 'ma200'):
+            self.assertEqual(len(manifest['timing']['marks'][mark]), 2, mark)
+        self.assertIn('score', manifest['risk']['marks'])
+        self.assertEqual(sum(1 for c in http.calls if c[1].startswith('http://yahoo/')), 1, 'the price path is read once')
+        # another day's price path is another picture, never a cache hit
+        other = FakeHttp(history=HISTORY)
+        self.run_render(other, [{**r, 'price': 80}], art_profile=SKETCH)
+        again = json.loads((self.root / '2026-12-01' / 'KO' / 'manifest.json').read_text(encoding='utf-8'))
+        self.assertNotEqual(again['timing']['key'], manifest['timing']['key'])
+
+    def test_the_code_drawing_can_be_the_picture_itself(self):
+        http = FakeHttp(up=(), history=HISTORY)  # no image backend at all
+        r = row(sections=('timing',), price=100, ma50=110, ma200=120, walk_away=90, action_now='wait_for_trigger', trigger_price=108)
+        r['educational_infographics']['sections']['timing']['story'] = {'panels': [{'who': 'ivy', 'scene': 'runs'}] * 3}
+        out = self.run_render(http, [r], art_profile={**SKETCH, 'sketch': {'final': True, 'width': 320, 'height': 192}})
+        self.assertIn('story panels and slides without a sketch skipped', out)
+        self.assertEqual(http.generated(), [])
+        manifest = json.loads((self.root / '2026-12-01' / 'KO' / 'manifest.json').read_text(encoding='utf-8'))
+        self.assertEqual(sorted(manifest), ['timing'])
+        self.assertEqual([manifest['timing']['mode'], manifest['timing']['backend']], ['sketch', 'code'])
+        self.assertIn('trigger', manifest['timing']['marks'])
+        picture = Image.open(self.root / '2026-12-01' / 'KO' / manifest['timing']['file'])
+        self.assertEqual(picture.size, (320, 192), 'drawn at the sketch size, not shrunk')
+        self.assertEqual(sum(1 for c in http.calls if c[1].startswith('http://yahoo/')), 1)
+
+    def test_the_text_prompt_is_used_when_nothing_can_be_sketched(self):
+        http = FakeHttp()
+        out = self.run_render(http, [row(sections=('timing',))], art_profile=SKETCH)  # no price: nothing to place
+        self.assertTrue(http.generated()[0][1].endswith('/txt2img'))
+        manifest = json.loads((self.root / '2026-12-01' / 'KO' / 'manifest.json').read_text(encoding='utf-8'))
+        self.assertNotIn('mode', manifest['timing'])
+
+    def test_a_missing_price_history_only_loses_the_price_path(self):
+        out = self.run_render(FakeHttp(), [row(sections=('timing',), price=100)], art_profile=SKETCH)
+        self.assertIn('no price history', out)
+        http = FakeHttp(history=HISTORY)
+        closes = art.load_closes(SKETCH, 'ORCL', '2026-12-04', http)
+        self.assertEqual(closes, [107.69, 97.52])
+        self.assertTrue(http.calls[0][1].endswith('/ORCL?2026-09-05&2026-12-04'), http.calls[0][1])
 
     def test_prompt_and_seed_are_deterministic(self):
         self.assertEqual(art.full_prompt(PROFILE, ' owl reading '), 'owl style, owl reading')
