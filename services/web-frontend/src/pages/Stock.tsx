@@ -15,6 +15,8 @@ import { extractDecision } from '../components/stock/decision'
 import { stockLinkTargets } from '../components/insight/pageLinks'
 import { PriceChart } from '../components/stock/PriceChart'
 import { LevelsBar } from '../components/stock/LevelsBar'
+import { NightPicker } from '../components/stock/NightPicker'
+import { validDate } from '../components/stock/nights'
 import { CallTimeline } from '../components/stock/CallTimeline'
 import { FinancialsChart } from '../components/stock/FinancialsChart'
 import { RegulatoryWatch } from '../components/stock/RegulatoryWatch'
@@ -65,10 +67,18 @@ export function Stock() {
   const { ticker = '' } = useParams()
   // A link may open a given night (?date=YYYY-MM-DD), e.g. from the scorecard's best and worst calls.
   const [params, setParams] = useSearchParams()
-  const [date, setDate] = useState<string | undefined>(() => {
-    const d = params.get('date')
-    return d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : undefined
-  })
+  // The night shown lives in the URL (?date=), so it can be linked, survives a reload and works with Back.
+  const date = validDate(params.get('date'))
+  const setDate = (d: string | undefined) =>
+    setParams(
+      (p) => {
+        const n = new URLSearchParams(p)
+        if (d) n.set('date', d)
+        else n.delete('date')
+        return n
+      },
+      { replace: false },
+    )
   const [result, setResult] = useState<Result | null>(null)
   const [extras, setExtras] = useState<Extras | null>(null)
   const [media, setMedia] = useState<Media | null>(null)
@@ -190,6 +200,7 @@ export function Stock() {
               {company ? `${company}${industry ? ` · ${industry}` : ''} · ` : ''}night of {data.date} · models: {point.profile}
             </div>
             {notice && <div className="text-sm" style={muted}>{notice}</div>}
+            <NightPicker history={data.history} date={data.date} onPick={setDate} />
           </div>
           <div className="text-right">
             <div className="text-5xl font-bold">{fmtPrice(point.price)}</div>
