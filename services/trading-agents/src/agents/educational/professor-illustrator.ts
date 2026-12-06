@@ -10,11 +10,21 @@ import type { EducationalReview } from './professor';
 import { buildCallCard, loadHistory, sectionMessage, type CallCard, type Quote } from './infographics/facts';
 import { PROMPT_VERSION, SHARED_PROMPT } from './infographics/prompts/shared';
 import { SECTIONS, type Section } from './infographics/sections';
+import { STORY_SECTIONS, storyDigitFields, validateStory, type Story } from './infographics/story';
+import { STORY_TASK } from './infographics/prompts/story';
 import type { Infographics, SectionSpec } from './infographics/spec';
 import type { HistoryPoint } from './infographics/trend-notes';
 import { digitFields, extractJson, validateSection } from './infographics/validate';
 
 const CONCURRENCY = 3; // cloud rate limits
+const STORY_EXAMPLE = {
+  panels: [
+    { who: 'ivy|cal', scene: 'string, max 240 characters: the cartoon scene', bubble: 'string, max 80 characters: what the character says', proof: 'a FACTS key or null' },
+    { who: 'ivy|cal', scene: 'string', bubble: 'string', proof: 'a FACTS key or null' },
+    { who: 'professor', scene: 'string', bubble: 'string', proof: 'a FACTS key (required)' },
+  ],
+  predict: { question: 'string, max 100 characters', choices: ['string', 'string', 'string'], answer_index: 'whole number: position of the right choice, counting from zero', why: 'string' },
+};
 const SECTION_TIMEOUT_MS = 60_000;
 
 export interface IllustratorDeps {
@@ -82,7 +92,16 @@ export class ProfessorIllustrator extends AbstractAgent {
       for (let section = queue.shift(); section; section = queue.shift()) {
         const started = Date.now();
         try {
-          result.sections[section.id] = await this.illustrate(section, card, review);
+          const spec = await this.illustrate(section, card, review);
+          // The storybook is a bonus: a slide whose story fails keeps its infographic.
+          if (STORY_SECTIONS.includes(section.id)) {
+            const story = await this.tell(spec, card, section.reviewKey ? review[section.reviewKey] : '').catch((error) => {
+              this.logger.warn('process', 'Story dropped', { ticker, section: section.id, reason: String(error).slice(0, 120) });
+              return null;
+            });
+            if (story) spec.story = story;
+          }
+          result.sections[section.id] = spec;
           this.logger.info('process', 'Slide ready', { ticker, section: section.id, ms: Date.now() - started });
         } catch (error) {
           const reason = (error instanceof Error ? error.message : String(error)).slice(0, 120);
@@ -98,6 +117,33 @@ export class ProfessorIllustrator extends AbstractAgent {
 
   getSystemPrompt(): string {
     return SHARED_PROMPT;
+  }
+
+  private async ask(messages: BaseMessage[], options: object): Promise<string> {
+    const response = await this.resilientLLM.invoke(messages, options);
+    return typeof response.content === 'string'
+      ? response.content
+      : response.content.map((c) => ('text' in c ? String(c.text) : '')).join('\n');
+  }
+
+  /** The three-panel comic for a finished slide: ask, validate, and ask once more if the words contain digits. */
+  private async tell(spec: SectionSpec, card: CallCard, said: string): Promise<Story> {
+    const slide = Object.fromEntries(['headline', 'takeaway', 'caption', 'analogy', 'must_happen', 'myth', 'reality', 'verdict', 'level', 'sleep_test'].flatMap((k) => (typeof spec[k] === 'string' ? [[k, spec[k]]] : [])));
+    const messages: BaseMessage[] = [
+      new SystemMessage(this.getSystemPrompt()),
+      new HumanMessage(sectionMessage(card, said, `${STORY_TASK}\nSLIDE: ${JSON.stringify(slide)}`, STORY_EXAMPLE)),
+    ];
+    const options = { signal: AbortSignal.timeout(SECTION_TIMEOUT_MS), ...(this.jsonMode && { response_format: { type: 'json_object' } }) };
+    for (let attempt = 1; ; attempt++) {
+      const reply = await this.ask(messages, options);
+      const raw = extractJson(reply) as { story?: unknown } | null;
+      const checked = validateStory(raw && 'panels' in raw ? raw : raw?.story, card.factKeys, { ticker: card.ticker, company: card.company });
+      if (!checked.ok) throw new Error(checked.error);
+      const digits = storyDigitFields(checked.story);
+      if (digits.length === 0) return checked.story;
+      if (attempt === 2) throw new Error(`digits in story ${digits.join(', ')}`);
+      messages.push(new AIMessage(reply), new HumanMessage(`Your JSON had digits in: ${digits.join(', ')}. Rewrite those fields in words. Return the whole JSON again.`));
+    }
   }
 
   /** One slide: ask, validate, and ask once more if the words contain digits. */
@@ -116,10 +162,7 @@ export class ProfessorIllustrator extends AbstractAgent {
     };
 
     for (let attempt = 1; ; attempt++) {
-      const response = await this.resilientLLM.invoke(messages, options);
-      const reply = typeof response.content === 'string'
-        ? response.content
-        : response.content.map((c) => ('text' in c ? String(c.text) : '')).join('\n');
+      const reply = await this.ask(messages, options);
       const checked = validateSection(section.id, extractJson(reply), {
         ticker: card.ticker,
         company: card.company,

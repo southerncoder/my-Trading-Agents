@@ -43,7 +43,7 @@ export function digitFields(value: unknown, path = ''): string[] {
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** The image model must not be asked to draw a ticker or a brand. */
-function scrubNames(prompt: string, ticker: string, company?: string): string {
+export function scrubNames(prompt: string, ticker: string, company?: string): string {
   const full = company?.replace(/[,.]?\s+(inc|corp|corporation|co|company|ltd|plc|holdings|group)\b\.?/gi, '').trim();
   const names = [company, full].filter((n): n is string => !!n && n.length > 2);
   let out = names.reduce((s, n) => s.replace(new RegExp(escapeRe(n), 'gi'), ''), prompt);

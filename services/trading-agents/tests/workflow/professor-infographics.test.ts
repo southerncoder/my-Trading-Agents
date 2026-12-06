@@ -6,6 +6,7 @@ import { AIMessage } from '@langchain/core/messages';
 import { ProfessorIllustrator } from '../../src/agents/educational/professor-illustrator';
 import { buildCallCard, confidenceBucket, sectionMessage } from '../../src/agents/educational/infographics/facts';
 import { trendNotes } from '../../src/agents/educational/infographics/trend-notes';
+import { STORY_SECTIONS, storyDigitFields, validateStory } from '../../src/agents/educational/infographics/story';
 import { digitFields, extractJson, validateSection, type ValidateContext } from '../../src/agents/educational/infographics/validate';
 
 const sample = JSON.parse(readFileSync(new URL('../fixtures/professor-infographics.sample.json', import.meta.url), 'utf8'));
@@ -25,7 +26,24 @@ const ok = (id: (typeof SECTION_IDS)[number], raw: unknown, c: ValidateContext =
 };
 
 // every fixture section survives unchanged
-for (const id of SECTION_IDS) assert.deepEqual(ok(id, sample.sections[id]), sample.sections[id], id);
+const bare = (spec: any) => { const { story, ...rest } = spec; return rest; };
+for (const id of SECTION_IDS) assert.deepEqual(ok(id, bare(sample.sections[id])), bare(sample.sections[id]), id);
+
+// the storybook: three panels, the Professor closes on a real figure, no digits, names scrubbed
+assert.deepEqual([...STORY_SECTIONS].sort(), Object.keys(sample.sections).filter((k) => sample.sections[k].story).sort());
+const story = sample.sections.timing.story;
+const told = (raw: unknown, keys: any = ctx.factKeys, names = { ticker: 'ACME', company: 'Acme Widgets, Inc.' }) => validateStory(raw, keys, names);
+assert.ok(told(story).ok);
+assert.deepEqual((told(story) as any).story, story);
+assert.equal(told({ ...story, panels: story.panels.slice(0, 2) }).ok, false, 'three panels exactly');
+assert.equal(told({ ...story, panels: story.panels.map((p: any, i: number) => (i === 2 ? { ...p, proof: null } : p)) }).ok, false, 'last panel names a figure');
+assert.equal(told(story, ['price']).ok, false, 'its figure must exist for this call');
+const closing = told({ ...story, panels: story.panels.map((p: any, i: number) => (i === 2 ? { ...p, who: 'ivy', scene: 'ACME owl at Acme Widgets' } : p)) }) as any;
+assert.equal(closing.story.panels[2].who, 'professor');
+assert.ok(!/acme/i.test(closing.story.panels[2].scene));
+assert.equal(told({ ...story, predict: { ...story.predict, answer_index: 3 } }).ok, false);
+assert.deepEqual(storyDigitFields(story), []);
+assert.deepEqual(storyDigitFields({ ...story, panels: [{ ...story.panels[0], bubble: 'Up 5%' }] }), ['panels.0.bubble']);
 
 // fenced parse, with the LaTeX-style escape models add
 assert.deepEqual(extractJson('noise\n```json\n{"a": {"b": "5\\% off"}}\n```\ntail'), { a: { b: '5% off' } });
@@ -115,6 +133,12 @@ const marks = {
 const llm: any = {
   async invoke(messages: any[]) {
     const first = String(messages[1].content);
+    if (first.includes('3-panel comic that PROVES')) {
+      asked.push('story');
+      const slide = JSON.parse(first.match(/SLIDE: (.*)/)![1]!);
+      if (slide.headline === sample.sections.risk.headline) throw new Error('story model unavailable');
+      return new AIMessage('```json\n' + JSON.stringify(sample.sections.timing.story) + '\n```');
+    }
     const id = SECTION_IDS.find((k) => first.includes(marks[k]))!;
     asked.push(id);
     if (id === 'buy_low') throw new Error('model unavailable');
@@ -134,6 +158,11 @@ assert.match(out.errors.portfolio, /digits in headline/);
 assert.equal(out.sections.timing.headline, sample.sections.timing.headline);
 assert.equal(asked.filter((a) => a === 'timing').length, 2);
 assert.equal(out.model, 'mock-model');
+// stories ride on the slides that have one; a failing story costs only itself
+assert.deepEqual(out.sections.timing.story, sample.sections.timing.story);
+assert.equal(out.sections.risk.story, undefined);
+assert.ok(out.sections.risk.headline, 'the slide survives its story');
+assert.equal(out.sections.summary.story, undefined);
 assert.equal(agent.canProcess({ ...state, metadata: { ...state.metadata, educational_infographics: out } }), false);
 process.env.PROFESSOR_INFOGRAPHICS = '0';
 assert.equal(agent.canProcess(state), false);

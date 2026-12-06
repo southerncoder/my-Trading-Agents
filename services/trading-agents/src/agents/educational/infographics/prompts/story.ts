@@ -1,0 +1,6 @@
+/** Task text for the storybook pass: three comic panels that prove one slide's point. */
+export const STORY_TASK = `Now write a 3-panel comic that PROVES this slide's point by acting it out. The slide you already wrote is under SLIDE.
+Cast: ivy = Impatient Ivy, a student owl who acts on hype and hates waiting. cal = Cautious Cal, a student owl who wants proof first. professor = the Professor.
+Arc: panel 1 (ivy or cal) shows the beginner's instinct about this call. Panel 2 (ivy or cal) shows what happens next, honestly: if the instinct is a mistake, the consequence; if it is sound, why it works. Panel 3 is always the professor, tying it back to THIS call. The story must agree with the call and with the Professor's text; never second-guess it.
+scene: what the image shows (characters, objects, setting, action), one or two sentences, no words or signs in the picture. bubble: what the character says, one short line in words, no digits. proof: on panel 3 the FACTS key of the real figure that settles the point (e.g. trigger_price, walk_away, price); on panels 1 and 2 it may be null. Never imply anything is guaranteed, never push urgency.
+predict: a "what happens next?" question asked after panel 2, whose right answer is panel 3's lesson. Three short choices, one right, the wrong two the mistakes Ivy would make. why: one kind sentence.`;

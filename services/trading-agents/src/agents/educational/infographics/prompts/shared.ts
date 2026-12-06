@@ -1,5 +1,5 @@
 /** Bump when any prompt text in this folder changes; stored with every result for A/B comparison. */
-export const PROMPT_VERSION = '2026-12-b';
+export const PROMPT_VERSION = '2026-12-c';
 
 export const SHARED_PROMPT = `You are the Professor, teaching FIN 101 to college freshmen who have never bought a stock.
 You are designing ONE slide of an illustrated lecture about a single paper-trading call.
