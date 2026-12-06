@@ -1,0 +1,141 @@
+import { HumanMessage, SystemMessage, AIMessage, type BaseMessage } from '@langchain/core/messages';
+import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
+import { createLogger } from '../../utils/enhanced-logger';
+import { createResilientLLM, OPENAI_LLM_CONFIG } from '../../utils/resilient-llm';
+import { YahooFinanceAPI } from '../../dataflows/yahoo-finance';
+import type { TradingAgentsConfig } from '../../types/config';
+import { AbstractAgent } from '../base';
+import { AgentState, AgentStateHelpers } from '../../types/agent-states';
+import type { EducationalReview } from './professor';
+import { buildCallCard, loadHistory, sectionMessage, type CallCard, type Quote } from './infographics/facts';
+import { PROMPT_VERSION, SHARED_PROMPT } from './infographics/prompts/shared';
+import { jsonSchema, SECTIONS, type Section } from './infographics/sections';
+import type { Infographics, SectionSpec } from './infographics/spec';
+import type { HistoryPoint } from './infographics/trend-notes';
+import { digitFields, extractJson, validateSection } from './infographics/validate';
+
+const CONCURRENCY = 3; // cloud rate limits
+const SECTION_TIMEOUT_MS = 60_000;
+
+export interface IllustratorDeps {
+  quote: (ticker: string, tradeDate: string) => Promise<Quote>;
+  history: (ticker: string) => Promise<HistoryPoint[]>;
+}
+
+/** The live quote only describes a recent trade date (same rule as the market analyst). */
+export function liveDeps(config: TradingAgentsConfig): IllustratorDeps {
+  const yahoo = new YahooFinanceAPI(config);
+  return {
+    async quote(ticker, tradeDate) {
+      const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+      if (tradeDate < yesterday) return {};
+      const q = await yahoo.getQuote(ticker);
+      return { price: q?.regularMarketPrice, ma50: q?.fiftyDayAverage, ma200: q?.twoHundredDayAverage, company: q?.displayName ?? q?.shortName };
+    },
+    history: loadHistory,
+  };
+}
+
+/** Turns the Professor's review into seven slide specs, one prompt per slide. */
+export class ProfessorIllustrator extends AbstractAgent {
+  private readonly logger = createLogger('agent', 'ProfessorIllustrator');
+  private readonly resilientLLM: BaseChatModel;
+  private readonly constrains: boolean;
+
+  constructor(llm: BaseChatModel, private readonly modelName: string, private readonly deps: IllustratorDeps) {
+    super('ProfessorIllustrator', "Designs infographic slides that explain the Professor's review", llm, []);
+    // OpenAI-compatible servers (Ollama included) take a JSON Schema; not every model honours it,
+    // so the reply is still parsed and validated.
+    this.constrains = llm.constructor.name === 'ChatOpenAI';
+    this.resilientLLM = createResilientLLM(llm, {
+      ...OPENAI_LLM_CONFIG,
+      maxRetries: 1,
+      timeout: SECTION_TIMEOUT_MS,
+      circuitBreakerConfig: { ...OPENAI_LLM_CONFIG.circuitBreakerConfig!, timeout: SECTION_TIMEOUT_MS, name: 'professor-infographics' },
+    });
+  }
+
+  canProcess(state: AgentState): boolean {
+    return (
+      process.env.PROFESSOR_INFOGRAPHICS !== '0' &&
+      super.canProcess(state) &&
+      AgentStateHelpers.hasFinalDecision(state) &&
+      !!(state.metadata?.educational_review as EducationalReview | undefined)?.summary &&
+      !state.metadata?.educational_infographics
+    );
+  }
+
+  async process(state: AgentState): Promise<Partial<AgentState>> {
+    if (!this.canProcess(state)) return { sender: this.name };
+    const review = state.metadata!.educational_review as EducationalReview;
+    const ticker = state.company_of_interest;
+    const quote = await this.deps.quote(ticker, state.trade_date).catch((error) => {
+      this.logger.warn('process', 'No quote for the slides; price facts omitted', { ticker, error: String(error) });
+      return {} as Quote;
+    });
+    const history = await this.deps.history(ticker).catch(() => [] as HistoryPoint[]);
+    const card = buildCallCard({ ticker, date: state.trade_date, pmText: String(state.final_trade_decision ?? ''), quote, history });
+
+    const result: Infographics = { schema_version: 1, prompt_version: PROMPT_VERSION, model: this.modelName, sections: {} };
+    const queue = [...SECTIONS];
+    const worker = async () => {
+      for (let section = queue.shift(); section; section = queue.shift()) {
+        const started = Date.now();
+        try {
+          result.sections[section.id] = await this.illustrate(section, card, review);
+          this.logger.info('process', 'Slide ready', { ticker, section: section.id, ms: Date.now() - started });
+        } catch (error) {
+          const reason = (error instanceof Error ? error.message : String(error)).slice(0, 120);
+          (result.errors ??= {})[section.id] = reason;
+          this.logger.warn('process', 'Slide dropped', { ticker, section: section.id, ms: Date.now() - started, reason });
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+
+    return { metadata: { ...state.metadata, educational_infographics: result }, sender: this.name };
+  }
+
+  getSystemPrompt(): string {
+    return SHARED_PROMPT;
+  }
+
+  /** One slide: ask, validate, and ask once more if the words contain digits. */
+  private async illustrate(section: Section, card: CallCard, review: EducationalReview): Promise<SectionSpec> {
+    const said = section.reviewKey ? review[section.reviewKey] : '';
+    if (section.reviewKey && !said) throw new Error('the Professor wrote nothing for this part');
+    if (section.id === 'trend' && card.notes.length === 0) throw new Error('no trend notes');
+
+    const messages: BaseMessage[] = [
+      new SystemMessage(this.getSystemPrompt()),
+      new HumanMessage(sectionMessage(card, said, section.task(card.notes), section.example)),
+    ];
+    const options = {
+      signal: AbortSignal.timeout(SECTION_TIMEOUT_MS),
+      ...(this.constrains && {
+        response_format: { type: 'json_schema', json_schema: { name: section.id, schema: jsonSchema(section.example) } },
+      }),
+    };
+
+    for (let attempt = 1; ; attempt++) {
+      const response = await this.resilientLLM.invoke(messages, options);
+      const reply = typeof response.content === 'string'
+        ? response.content
+        : response.content.map((c) => ('text' in c ? String(c.text) : '')).join('\n');
+      const checked = validateSection(section.id, extractJson(reply), {
+        ticker: card.ticker,
+        company: card.company,
+        factKeys: card.factKeys,
+        timing: card.timing,
+        triggerType: card.triggerType,
+        professorText: said,
+        noteCount: card.notes.length,
+      });
+      if (!checked.ok) throw new Error(checked.error);
+      const digits = digitFields(checked.spec);
+      if (digits.length === 0) return checked.spec;
+      if (attempt === 2) throw new Error(`digits in ${digits.join(', ')}`);
+      messages.push(new AIMessage(reply), new HumanMessage(`Your JSON had digits in: ${digits.join(', ')}. Rewrite those fields in words. Return the whole JSON again.`));
+    }
+  }
+}

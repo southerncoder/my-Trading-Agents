@@ -365,6 +365,7 @@ export class EnhancedTradingAgentsGraph {
     positionSize?: any;
     governmentData?: any;
     educationalReview?: any;
+    educationalInfographics?: any;
   }> {
     let memoryInsights: any = null;
     let riskAssessment: any = null;
@@ -633,6 +634,8 @@ export class EnhancedTradingAgentsGraph {
       reasoning.push(`Professor Review: ${educationalReview.summary || 'No summary provided'}`);
     }
 
+    const educationalInfographics = execution.result?.metadata?.educational_infographics ?? null;
+
     return {
       decision,
       reasoning,
@@ -643,7 +646,8 @@ export class EnhancedTradingAgentsGraph {
       ensembleSignal,
       positionSize,
       governmentData,
-      educationalReview
+      educationalReview,
+      educationalInfographics
     };
   }
 

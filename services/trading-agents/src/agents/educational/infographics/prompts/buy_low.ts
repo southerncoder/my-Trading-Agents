@@ -1,0 +1,1 @@
+export const BUY_LOW_TASK = `Students think 'buy low, sell high' is the whole game. myth: the tempting thought a beginner would have about this stock right now. reality: why the call does something different. analogy: a student-life comparison. verdict: pick the one that fits.`;

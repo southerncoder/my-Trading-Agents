@@ -1,0 +1,1 @@
+export const TIMING_TASK = `Explain why THIS timing is right (see CALL TIMING). caption: the reason in one or two sentences. analogy: a student-life comparison (e.g. waiting for the bus to actually arrive before running out in the rain). must_happen: what the price has to do, in words. levels: which price levels belong on the ladder.`;

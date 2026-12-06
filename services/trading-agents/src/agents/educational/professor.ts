@@ -41,7 +41,7 @@ export function callTiming(pmText: string): CallTiming {
   return decision === 'BUY' ? 'now' : 'wait';
 }
 
-const TIMING_QUESTION: Record<CallTiming, string> = {
+export const TIMING_QUESTION: Record<CallTiming, string> = {
   now: 'The call is to BUY NOW, with no trigger. In why_not_before_flag, explain why acting now rather than waiting for a lower price is the advice: what makes this the moment, and what waiting could cost or save. Do not describe a trigger or a wait.',
   trigger: 'The call is to WAIT FOR THE TRIGGER price before buying. In why_not_before_flag, explain why waiting for that price is better than buying right away, and what reaching it would show.',
   exit: 'The call is to SELL, TRIM or EXIT. In why_not_before_flag, explain why getting out now is the advice rather than holding for a rebound.',
