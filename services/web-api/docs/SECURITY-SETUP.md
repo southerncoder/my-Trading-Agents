@@ -310,5 +310,5 @@ curl -v http://localhost:3001/api/health
 
 - [OWASP Web Application Security Testing Guide](https://owasp.org/www-project-web-security-testing-guide/)
 - [Mozilla Web Security Guidelines](https://infosec.mozilla.org/guidelines/web_security)
-- [Node.js Security Best Practices](https://nodejs.org/en/docs/guides/security/)
+- [Node.js Security Best Practices](https://nodejs.org/en/learn/getting-started/security-best-practices/)
 - [Express.js Security Best Practices](https://expressjs.com/en/advanced/best-practice-security.html)
