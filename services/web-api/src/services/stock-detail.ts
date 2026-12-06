@@ -29,6 +29,7 @@ export interface HistoryPoint {
   walk_away?: number
   ma50?: number
   ma200?: number
+  atr?: number
 }
 
 export const REVIEW_KEYS = [
@@ -43,6 +44,13 @@ export const REVIEW_KEYS = [
 export type EducationalReview = Partial<Record<(typeof REVIEW_KEYS)[number], string>>
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
+
+/** The slide specs on a ledger row, shape-checked only; the web app validates each slide before drawing it. */
+export function pickInfographics(v: unknown): Record<string, unknown> | null {
+  const o = typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null
+  const sections = o?.sections
+  return o && o.schema_version === 1 && typeof sections === 'object' && sections !== null && !Array.isArray(sections) ? o : null
+}
 
 /** The Professor's review stored on a ledger row: only its known, non-empty text fields, or null. */
 export function pickReview(v: unknown): EducationalReview | null {
@@ -79,6 +87,7 @@ export function stockHistory(byDate: Map<string, LedgerRow[]>, ticker: string): 
       walk_away: r.walk_away,
       ma50: num(r.ma50),
       ma200: num(r.ma200),
+      atr: num(r.atr),
     })
   }
   return out

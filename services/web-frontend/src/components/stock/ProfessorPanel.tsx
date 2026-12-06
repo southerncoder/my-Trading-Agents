@@ -5,16 +5,22 @@ import type { HistoryPoint } from '../../services/nightly'
 import { card, muted } from '../today/format'
 import { trendNotes } from './trend'
 import { BODY_SECTIONS, titleOf } from './professorSections'
+import { InfographicSlide } from './infographics/InfographicSlide'
+import { parseInfographics } from './infographics/spec'
 import { InsightText } from '../insight/InsightText'
 import type { InsightLink } from '../insight/links'
 
 const accent = 'var(--color-primary, #2563eb)'
 
 /** The Professor's plain-English review of the night's call, plus notes on how the call has trended. */
-export function ProfessorPanel({ review, history, date, label, links, beforeJump }: { review?: EducationalReview | null; history: HistoryPoint[]; date: string; label?: string; links?: InsightLink[]; beforeJump?: (id: string) => void }) {
+export function ProfessorPanel({ review, history, date, label, links, beforeJump, infographics, ticker = '' }: { infographics?: unknown; ticker?: string; review?: EducationalReview | null; history: HistoryPoint[]; date: string; label?: string; links?: InsightLink[]; beforeJump?: (id: string) => void }) {
   const [open, setOpen] = useState<string | null>('why_not_before_flag')
   const notes = trendNotes(history, date)
-  const sections = BODY_SECTIONS.filter((s) => review?.[s.reviewKey]).map((s) => ({ key: s.reviewKey, icon: s.icon, title: titleOf(s.title, label) }))
+  // Slides saved for this night; a night without them, or a slide missing from the set, keeps the plain text.
+  const slides = parseInfographics(infographics)?.sections
+  const data = { history, date, notes }
+  const words = (text: string) => <p><InsightText text={text} links={links} beforeJump={beforeJump} /></p>
+  const sections = BODY_SECTIONS.filter((s) => review?.[s.reviewKey]).map((s) => ({ id: s.id, key: s.reviewKey, icon: s.icon, title: titleOf(s.title, label) }))
 
   return (
     <section aria-labelledby="professor-heading" className="space-y-4 rounded-2xl p-5 md:p-6" style={{ ...card, borderLeft: `4px solid ${accent}` }}>
@@ -23,7 +29,9 @@ export function ProfessorPanel({ review, history, date, label, links, beforeJump
         <h2 id="professor-heading" className="section-title text-2xl font-bold">Professor&apos;s take</h2>
       </div>
 
-      {review?.summary ? (
+      {slides?.summary ? (
+        <InfographicSlide key={`summary-${date}`} id="summary" spec={slides.summary} ticker={ticker} data={data} words={review?.summary ? words(review.summary) : undefined} />
+      ) : review?.summary ? (
         <p className="text-lg leading-relaxed"><InsightText text={review.summary} links={links} beforeJump={beforeJump} /></p>
       ) : (
         <p className="text-sm" style={muted}>
@@ -48,7 +56,15 @@ export function ProfessorPanel({ review, history, date, label, links, beforeJump
                   <span className="flex-1">{s.title}</span>
                   <span className="chevron text-xs" data-open={on} style={muted} aria-hidden="true">▼</span>
                 </button>
-                {on && <p className="px-4 pb-4 text-base leading-relaxed"><InsightText text={String(review?.[s.key] ?? '')} links={links} beforeJump={beforeJump} /></p>}
+                {on && (
+                  <div className="px-4 pb-4 text-base leading-relaxed">
+                    {slides?.[s.id] ? (
+                      <InfographicSlide key={`${s.id}-${date}`} id={s.id} spec={slides[s.id]!} ticker={ticker} data={data} words={words(String(review?.[s.key] ?? ''))} />
+                    ) : (
+                      words(String(review?.[s.key] ?? ''))
+                    )}
+                  </div>
+                )}
               </div>
             )
           })}
@@ -60,6 +76,7 @@ export function ProfessorPanel({ review, history, date, label, links, beforeJump
           <div className="flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wide" style={muted}>
             <TrendingUp className="h-4 w-4" aria-hidden="true" /> What the trend says
           </div>
+          {slides?.trend && <InfographicSlide key={`trend-${date}`} id="trend" spec={slides.trend} ticker={ticker} data={data} />}
           <div className="grid gap-3 md:grid-cols-2">
             {notes.map((n, i) => (
               <div key={n} className="flex gap-3 rounded-xl p-4 text-base leading-snug" style={{ border: '1px solid var(--color-border, #e2e8f0)' }}>

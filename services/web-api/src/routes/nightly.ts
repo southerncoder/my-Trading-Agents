@@ -4,7 +4,7 @@ import { join } from 'path'
 import { loadLedger } from '../services/ledger-reader.js'
 import { httpSnapshotStore, partFor } from '../services/snapshots.js'
 import { deriveRows, summarize, expectedNightDate } from '../services/nightly-derive.js'
-import { stockHistory, loadStages, pickReview, stockRow } from '../services/stock-detail.js'
+import { stockHistory, loadStages, pickInfographics, pickReview, stockRow } from '../services/stock-detail.js'
 import { loadOndemandStages, ondemandRows, pickRows, pickStages, withOndemand, type JournalGet } from '../services/ondemand.js'
 import { loadRunStatus } from '../services/run-status.js'
 import { loadStockExtras } from '../services/stock-extras.js'
@@ -244,13 +244,14 @@ router.get('/stock/:ticker', async (req, res) => {
     const stages = await stockStages(date, ticker)
     const row = stockRow(byDate, ticker, date)
     const review = pickReview(row?.educational_review)
+    const infographics = pickInfographics(row?.educational_infographics)
     // Per-stage timing lean the nightly script recorded (market, rm, trader, pm: "now" or "wait").
     const rawStance = (row as { stance?: unknown } | undefined)?.stance
     const stance: Record<string, string> = {}
     if (rawStance && typeof rawStance === 'object') {
       for (const [k, v] of Object.entries(rawStance)) if (typeof v === 'string' && /^[a-z_]{1,20}$/.test(k)) stance[k] = v
     }
-    return res.json({ success: true, data: { ticker, date, history, stages, review, stance } })
+    return res.json({ success: true, data: { ticker, date, history, stages, review, infographics, stance } })
   } catch {
     return fail(res, 500, 'Failed to read nightly data')
   }
