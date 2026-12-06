@@ -12,6 +12,7 @@ import { loadAlertBadges } from '../services/alert-badges.js'
 import { loadStockMedia } from '../services/stock-media.js'
 import { loadBrands } from '../services/brands.js'
 import { loadCompanyOdds, loadOdds, type OddsMarket, type OddsResult } from '../services/odds.js'
+import { loadUsLinks } from '../services/usLinks.js'
 import { loadBook, loadOutcomes, loadPriceHistory, type Book, type PricePoint } from '../services/oddsExtras.js'
 import { loadSparks } from '../services/sparks.js'
 import { checkServices, nightStats, runMinutes } from '../services/platform.js'
@@ -399,6 +400,23 @@ router.get('/odds/book', async (req, res) => {
     return res.json({ success: true, data: book })
   } catch {
     return fail(res, 502, 'Could not load the order book')
+  }
+})
+
+/** The polymarket.us page of each bet the US site has. Body: { bets: [{ url, title, ends }] } (at most 300); the reply maps a bet's url to its US page, leaving out bets with none. */
+router.post('/odds/us-links', async (req, res) => {
+  const list = (req.body as { bets?: unknown } | undefined)?.bets
+  if (!Array.isArray(list) || list.length > 300) return fail(res, 400, 'Send up to 300 bets')
+  const bets = list.flatMap((b: unknown) => {
+    const x = b as { url?: unknown; title?: unknown; ends?: unknown }
+    return typeof x?.url === 'string' && typeof x?.title === 'string' && x.title.length > 0 && x.title.length <= 300
+      ? [{ url: x.url, title: x.title, ends: typeof x.ends === 'string' ? x.ends : null }]
+      : []
+  })
+  try {
+    return res.json({ success: true, data: { links: await loadUsLinks({ fetchText }, bets) } })
+  } catch {
+    return fail(res, 502, 'Could not look the bets up on polymarket.us')
   }
 })
 

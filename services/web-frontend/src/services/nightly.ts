@@ -556,6 +556,19 @@ export type OddsBook = z.infer<typeof bookSchema>
 export async function fetchOddsBook(token: string): Promise<OddsBook> {
   return bookSchema.parse(await getJson(`odds/book?token=${encodeURIComponent(token)}`))
 }
+/** The polymarket.us page of each bet the US site has, keyed by the bet's polymarket.com address. Bets with no US page are left out. */
+export async function fetchUsLinks(bets: Array<{ url: string; title: string; ends: string | null }>): Promise<Record<string, string>> {
+  if (bets.length === 0) return {}
+  const res = await fetch(`${API_BASE_URL}/nightly/odds/us-links`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ bets: bets.slice(0, 300) }),
+  })
+  const body = (await res.json().catch(() => null)) as { success?: boolean; data?: unknown } | null
+  if (!res.ok || !body || body.success === false) throw new Error(`Request failed (${res.status})`)
+  return z.object({ links: z.record(z.string(), z.string()) }).parse(body.data).links
+}
+
 /** Polymarket questions that name this company (usually none). */
 export async function fetchStockOdds(ticker: string): Promise<Odds['topics'][number]['markets']> {
   const body = z.object({ markets: oddsSchema.shape.topics.element.shape.markets }).parse(await getJson(`stock/${encodeURIComponent(ticker)}/odds`))

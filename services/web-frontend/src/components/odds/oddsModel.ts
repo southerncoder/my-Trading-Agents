@@ -151,16 +151,21 @@ export function nightParam(v: string | null | undefined): string | undefined {
   return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v ? undefined : v
 }
 
-/**
- * Where a bet's link opens. Readers here browse the US site, so the link goes there. A .com event page often has no
- * twin on polymarket.us (the two catalogues use different slugs), so the link searches the US site for the question.
- * The stored .com address stays as the bet's identity (saved history is keyed by it); only what is clicked changes.
- */
-export function usBrowseUrl(m: { question: string; url: string }): string {
-  try {
-    if (new URL(m.url).hostname.replace(/^www\./, '') === 'polymarket.us') return m.url
-  } catch {
-    /* not a URL: fall through to the search link */
+/** Bets to look up on the US site: one per event (its address, title and the day it ends), leaving out links already on polymarket.us. */
+export function usLinkRequests(markets: Array<Pick<OddsMarketLike, 'url' | 'question' | 'ends' | 'eventTitle'>>): Array<{ url: string; title: string; ends: string | null }> {
+  const out = new Map<string, { url: string; title: string; ends: string | null }>()
+  for (const m of markets) {
+    if (out.has(m.url) || /^https?:\/\/(www\.)?polymarket\.us\//.test(m.url)) continue
+    // Words only: matching ignores punctuation, and "by...?" would trip the API's path-traversal filter for the whole batch.
+    out.set(m.url, { url: m.url, title: (m.eventTitle || m.question).replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), ends: m.ends })
   }
-  return `https://polymarket.us/search?q=${encodeURIComponent(m.question)}`
+  return [...out.values()]
+}
+
+/**
+ * Where a bet's link opens: its polymarket.us page when the US site has the bet (readers are in the US), otherwise the
+ * direct polymarket.com page. Always the bet itself, never a search. The stored .com address stays as the bet's identity.
+ */
+export function browseUrl(m: { url: string }, us?: Record<string, string>): string {
+  return us?.[m.url] ?? m.url
 }
