@@ -23,6 +23,15 @@ export const ICON_NAMES = [
 
 export const RISK_LEVELS = ['conservative', 'moderate', 'aggressive'] as const;
 
+/** Where the right answer sits: spread over the three slots by the question, not always where a model puts it. */
+export function placeAnswer<T extends { question: string; choices: string[]; answer_index: number }>(q: T): T {
+  const slot = [...q.question].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 3;
+  const right = q.choices[q.answer_index]!;
+  const others = q.choices.filter((_, i) => i !== q.answer_index);
+  others.splice(slot, 0, right);
+  return { ...q, choices: others, answer_index: slot };
+}
+
 /** Trim over-long text with an ellipsis rather than rejecting the slide. */
 const text = (max: number) =>
   z.string().trim().min(1).transform((s) => (s.length <= max ? s : `${s.slice(0, max - 1).trimEnd()}…`));

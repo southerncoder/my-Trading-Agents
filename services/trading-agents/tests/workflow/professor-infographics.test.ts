@@ -1,7 +1,7 @@
 // Professor infographics: the spec-from-model contract (parsing, clamping, digit lint, code-derived fields).
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { FACT_KEYS, SECTION_IDS } from '../../src/agents/educational/infographics/spec';
+import { FACT_KEYS, SECTION_IDS, placeAnswer } from '../../src/agents/educational/infographics/spec';
 import { AIMessage } from '@langchain/core/messages';
 import { ProfessorIllustrator } from '../../src/agents/educational/professor-illustrator';
 import { buildCallCard, confidenceBucket, sectionMessage } from '../../src/agents/educational/infographics/facts';
@@ -28,6 +28,14 @@ const ok = (id: (typeof SECTION_IDS)[number], raw: unknown, c: ValidateContext =
 // every fixture section survives unchanged
 const bare = (spec: any) => { const { story, ...rest } = spec; return rest; };
 for (const id of SECTION_IDS) assert.deepEqual(ok(id, bare(sample.sections[id])), bare(sample.sections[id]), id);
+
+// the right answer is spread over the three slots by question, and placing it twice changes nothing
+const q = { question: 'Why wait?', choices: ['right', 'wrong a', 'wrong b'], answer_index: 0 };
+const placed = placeAnswer(q);
+assert.equal(placed.choices[placed.answer_index], 'right');
+assert.deepEqual([...placed.choices].sort(), ['right', 'wrong a', 'wrong b']);
+assert.deepEqual(placeAnswer(placed), placed);
+assert.ok(new Set(['Why wait?', 'What is a floor?', 'Who is Ivy?', 'Is it cheap?', 'When to exit?', 'What does Cal do?'].map((question) => placeAnswer({ ...q, question }).answer_index)).size > 1);
 
 // the storybook: three panels, the Professor closes on a real figure, no digits, names scrubbed
 assert.deepEqual([...STORY_SECTIONS].sort(), Object.keys(sample.sections).filter((k) => sample.sections[k].story).sort());

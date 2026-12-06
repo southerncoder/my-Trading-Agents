@@ -11,11 +11,11 @@
       "quiz": {
         "question": "What should you do today?",
         "choices": [
-          "Wait for the signal",
           "Buy right away",
+          "Wait for the signal",
           "Sell everything"
         ],
-        "answer_index": 0,
+        "answer_index": 1,
         "why": "The plan only acts once the price proves itself."
       },
       "mood": "cautious",
@@ -48,11 +48,11 @@
       "quiz": {
         "question": "Why wait for the trigger?",
         "choices": [
-          "It shows buyers are in charge",
           "Prices always fall first",
-          "It makes profit certain"
+          "It makes profit certain",
+          "It shows buyers are in charge"
         ],
-        "answer_index": 0,
+        "answer_index": 2,
         "why": "A climb past the level is evidence, not a promise."
       },
       "caption": "The price has not yet shown it can climb past recent selling.",
@@ -92,10 +92,10 @@
           "question": "What does Cal wait for before stepping on the bus?",
           "choices": [
             "The bus to be cheaper",
-            "The bus to actually pull up",
-            "A friend to say it is fine"
+            "A friend to say it is fine",
+            "The bus to actually pull up"
           ],
-          "answer_index": 1,
+          "answer_index": 2,
           "why": "A trigger is proof the plan is working, like the bus arriving."
         }
       }
@@ -108,11 +108,11 @@
       "quiz": {
         "question": "What does an average smooth out?",
         "choices": [
-          "Daily noise",
           "All risk",
-          "Company debt"
+          "Company debt",
+          "Daily noise"
         ],
-        "answer_index": 0,
+        "answer_index": 2,
         "why": "Averaging many days hides single-day jumps."
       },
       "cards": [
@@ -150,11 +150,11 @@
       "quiz": {
         "question": "Is a lower price always better?",
         "choices": [
-          "No, it can keep dropping",
           "Yes, always",
+          "No, it can keep dropping",
           "Only on weekends"
         ],
-        "answer_index": 0,
+        "answer_index": 1,
         "why": "Cheap can get cheaper while sellers are in control."
       },
       "myth": "It dropped, so it must be a bargain.",
@@ -186,10 +186,10 @@
           "question": "Why did Ivy get flattened?",
           "choices": [
             "Cheap prices never fall",
-            "She caught something still falling",
-            "The shelf was too tall"
+            "The shelf was too tall",
+            "She caught something still falling"
           ],
-          "answer_index": 1,
+          "answer_index": 2,
           "why": "A low price can keep dropping; wait for proof it has stopped."
         }
       }
@@ -246,11 +246,11 @@
         "predict": {
           "question": "What does the walk-away floor do?",
           "choices": [
-            "Guarantees a profit",
             "Keeps a bad day small",
+            "Guarantees a profit",
             "Makes the price rise"
           ],
-          "answer_index": 1,
+          "answer_index": 0,
           "why": "It is where the idea is dropped, limiting the damage."
         }
       }
@@ -283,11 +283,11 @@
       "quiz": {
         "question": "What do frequent call changes mean?",
         "choices": [
-          "The evidence is mixed",
           "Profit is guaranteed",
-          "The company closed"
+          "The company closed",
+          "The evidence is mixed"
         ],
-        "answer_index": 0,
+        "answer_index": 2,
         "why": "Flip-flopping means the signals disagree."
       },
       "forecast": "partly_cloudy",

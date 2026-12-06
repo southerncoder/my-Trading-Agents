@@ -4,7 +4,7 @@
  * draws the speech bubbles and fills in the number. Mirrored in services/web-frontend/src/components/stock/infographics/spec.ts.
  */
 import { z } from 'zod';
-import { FACT_KEYS, type FactKey, type SectionId } from './spec';
+import { FACT_KEYS, placeAnswer, type FactKey, type SectionId } from './spec';
 import { scrubNames } from './validate';
 
 /** Slides whose point is an argument that a short story can prove; the rest are plain exposition. */
@@ -59,6 +59,7 @@ export function validateStory(raw: unknown, factKeys: readonly FactKey[], names:
   for (const panel of story.panels) panel.scene = scrubNames(panel.scene, names.ticker, names.company);
   // The Professor closes every story; the students act it out before.
   story.panels[2]!.who = 'professor';
+  story.predict = placeAnswer(story.predict);
   // Panel three lands on a real number, so it must name one.
   if (!story.panels[2]!.proof) return { ok: false, error: 'story.panels.2.proof: the last panel must name a figure' };
   return { ok: true, story };

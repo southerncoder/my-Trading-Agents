@@ -2,6 +2,7 @@ import { createElement, useState, type ReactNode } from 'react'
 import { PROFESSOR_SECTIONS, type SectionId } from '../professorSections'
 import { useViewMode } from '../../learn/viewModeContext'
 import { QuizCard } from './QuizCard'
+import { Storybook } from './Storybook'
 import { TEMPLATES } from './templates'
 import { type SlideData } from './parts'
 import { accent, tint } from './theme'
@@ -54,6 +55,7 @@ export function InfographicSlide<K extends SectionId>({ id, spec, ticker, data, 
       <SlideBanner ticker={ticker} id={id} date={data.date} alt={spec.alt} title={spec.headline} />
       {detailed && text}
       {createElement(TEMPLATES[template], { spec: spec as never, data })}
+      {spec.story && <Storybook key={`story-${data.date}`} story={spec.story} ticker={ticker} id={id} data={data} />}
       <p className="rounded-xl p-3 font-medium" style={{ background: tint(accent) }}>
         If you remember one thing: {spec.takeaway}
       </p>

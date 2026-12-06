@@ -14,7 +14,12 @@ export type FactKey = (typeof FACT_KEYS)[number]
 
 const fact = z.enum(FACT_KEYS)
 const quiz = z.object({ question: z.string(), choices: z.array(z.string()).length(3), answer_index: z.number().int().min(0).max(2), why: z.string() })
-const common = { headline: z.string(), takeaway: z.string(), alt: z.string(), art_prompt: z.string(), quiz }
+const story = z.object({
+  panels: z.array(z.object({ who: z.enum(['ivy', 'cal', 'professor']), scene: z.string(), bubble: z.string(), proof: fact.nullable().catch(null) })).length(3),
+  predict: quiz,
+})
+// A story that does not parse is dropped; the slide keeps its infographic.
+const common = { headline: z.string(), takeaway: z.string(), alt: z.string(), art_prompt: z.string(), quiz, story: story.optional().catch(undefined) }
 const icon = z.string()
 
 const schemas = {
@@ -66,6 +71,7 @@ const schemas = {
 
 export type Specs = { [K in SectionId]: z.infer<(typeof schemas)[K]> }
 export type Quiz = z.infer<typeof quiz>
+export type Story = z.infer<typeof story>
 export interface Infographics {
   model: string
   prompt_version: string

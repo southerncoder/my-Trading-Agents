@@ -1,5 +1,5 @@
 import type { CallTiming } from '../professor';
-import { RISK_LEVELS, sectionSchema, type FactKey, type SectionId, type SectionSpec } from './spec';
+import { RISK_LEVELS, placeAnswer, sectionSchema, type FactKey, type SectionId, type SectionSpec } from './spec';
 
 export interface ValidateContext {
   ticker: string;
@@ -81,5 +81,6 @@ export function validateSection(id: SectionId, raw: unknown, ctx: ValidateContex
   const spec = parsed.data as any;
   spec.art_prompt = scrubNames(spec.art_prompt, ctx.ticker, ctx.company);
   derive(id, spec, ctx);
+  spec.quiz = placeAnswer(spec.quiz);
   return { ok: true, spec };
 }
