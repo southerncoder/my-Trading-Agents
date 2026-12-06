@@ -6,6 +6,7 @@ import { card, muted } from '../today/format'
 import { trendNotes } from './trend'
 import { BODY_SECTIONS, titleOf } from './professorSections'
 import { InfographicSlide } from './infographics/InfographicSlide'
+import { LectureSlides } from './infographics/LectureSlides'
 import { parseInfographics } from './infographics/spec'
 import { InsightText } from '../insight/InsightText'
 import type { InsightLink } from '../insight/links'
@@ -15,6 +16,7 @@ const accent = 'var(--color-primary, #2563eb)'
 /** The Professor's plain-English review of the night's call, plus notes on how the call has trended. */
 export function ProfessorPanel({ review, history, date, label, links, beforeJump, infographics, ticker = '' }: { infographics?: unknown; ticker?: string; review?: EducationalReview | null; history: HistoryPoint[]; date: string; label?: string; links?: InsightLink[]; beforeJump?: (id: string) => void }) {
   const [open, setOpen] = useState<string | null>('why_not_before_flag')
+  const [lecture, setLecture] = useState(false)
   const notes = trendNotes(history, date)
   // Slides saved for this night; a night without them, or a slide missing from the set, keeps the plain text.
   const slides = parseInfographics(infographics)?.sections
@@ -27,6 +29,11 @@ export function ProfessorPanel({ review, history, date, label, links, beforeJump
       <div className="flex items-center gap-2">
         <GraduationCap className="h-6 w-6" style={{ color: accent }} aria-hidden="true" />
         <h2 id="professor-heading" className="section-title text-2xl font-bold">Professor&apos;s take</h2>
+        {slides && (
+          <button type="button" onClick={() => setLecture(true)} className="ml-auto rounded-full px-4 py-1.5 text-sm font-semibold text-white" style={{ background: accent }}>
+            Walk me through it
+          </button>
+        )}
       </div>
 
       {slides?.summary ? (
@@ -94,6 +101,7 @@ export function ProfessorPanel({ review, history, date, label, links, beforeJump
           <p className="text-xs" style={muted}>Worked out from <InsightText text="the history table" links={[{ match: 'the history table', href: '#history-heading' }]} beforeJump={beforeJump} />, up to the night shown.</p>
         </div>
       )}
+      {lecture && slides && <LectureSlides slides={slides} ticker={ticker} data={data} label={label} onClose={() => setLecture(false)} />}
     </section>
   )
 }

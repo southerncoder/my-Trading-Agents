@@ -1,6 +1,7 @@
 import { createElement, useState, type ReactNode } from 'react'
 import { PROFESSOR_SECTIONS, type SectionId } from '../professorSections'
 import { useViewMode } from '../../learn/viewModeContext'
+import { QuizCard } from './QuizCard'
 import { TEMPLATES } from './templates'
 import { type SlideData } from './parts'
 import { accent, tint } from './theme'
@@ -47,6 +48,7 @@ export function InfographicSlide<K extends SectionId>({ id, spec, ticker, data, 
       <p className="rounded-xl p-3 font-medium" style={{ background: tint(accent) }}>
         If you remember one thing: {spec.takeaway}
       </p>
+      <QuizCard key={data.date} quiz={spec.quiz} />
       {!detailed && text}
     </div>
   )
