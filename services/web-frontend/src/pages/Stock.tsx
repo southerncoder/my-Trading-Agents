@@ -12,7 +12,8 @@ import { arrow, card, fmtPct, fmtPrice, moveColor, muted } from '../components/t
 import { ProfessorPanel } from '../components/stock/ProfessorPanel'
 import { DecisionCard, decisionColor } from '../components/stock/DecisionCard'
 import { extractDecision } from '../components/stock/decision'
-import { stockLinkTargets } from '../components/insight/pageLinks'
+import { stockAnchorTab, stockLinkTargets } from '../components/insight/pageLinks'
+import { jumpTo } from '../components/insight/jump'
 import { PriceChart } from '../components/stock/PriceChart'
 import { LevelsBar } from '../components/stock/LevelsBar'
 import { NightPicker } from '../components/stock/NightPicker'
@@ -166,6 +167,11 @@ export function Stock() {
   const toTrigger = point.trigger_price != null && point.price ? ((point.trigger_price - point.price) / point.price) * 100 : null
   const decision = data.stages?.pm ? extractDecision(data.stages.pm) : null
   const stockLinks = stockLinkTargets()
+  // A link in the written text may point at a chart on another tab: switch there first.
+  const beforeJump = (id: string) => {
+    const t = stockAnchorTab(id)
+    if (!scroll && t && t !== tab) setTab(t as StockTab)
+  }
   const color = decisionColor(point.decision.toUpperCase())
   const company = x?.profile?.name ?? x?.fundamentals?.name
   const m = media?.key === key ? media.data : undefined
@@ -258,10 +264,21 @@ export function Stock() {
           </Section>
         </div>
 
+        <Section id="trail-heading" title="Opinion trail" icon={MessagesSquare} sub="Every analyst's write-up for this night, in the order they ran.">
+          {data.stages ? (
+            <StageTabs key={data.date} stages={data.stages} stance={data.stance} onFinalCall={() => jumpTo('call-heading')} ctx={{ ticker: data.ticker, company: short, media: m, extras: x }} />
+          ) : (
+            <p style={muted}>The write-ups for this night aren&rsquo;t available.</p>
+          )}
+        </Section>
+
+        <Section id="history-heading" title="How the call changed" icon={Gavel} sub="Every night on record for this stock. Pick a row to load that night.">
+          <HistoryTable history={data.history} selected={data.date} onSelect={setDate} />
+        </Section>
       </StockPanel>
 
       <StockPanel id="reasoning" scroll={scroll} show={scroll || tab === 'reasoning'}>
-        <ProfessorPanel review={data.review} history={data.history} date={data.date} label={point.label} />
+        <ProfessorPanel review={data.review} history={data.history} date={data.date} label={point.label} links={stockLinks} beforeJump={beforeJump} />
       </StockPanel>
 
       <StockPanel id="notices" scroll={scroll} show={scroll || tab === 'notices'}>
@@ -297,19 +314,6 @@ export function Stock() {
           !scroll && <p style={muted}>{xLoading ? 'Loading financials...' : 'No financial filings for this stock yet.'}</p>
         )}
       </StockPanel>
-
-      <StockPanel id="nights" scroll={scroll} show={scroll || tab === 'nights'}>
-        <Section id="history-heading" title="How the call changed" icon={Gavel}>
-          <HistoryTable history={data.history} selected={data.date} onSelect={setDate} />
-        </Section>
-
-        <Section id="trail-heading" title="Opinion trail" icon={MessagesSquare} sub="Every analyst's write-up for this night, in the order they ran.">
-          {data.stages ? (
-            <StageTabs key={data.date} stages={data.stages} stance={data.stance} onFinalCall={scroll ? undefined : () => setTab('overview')} ctx={{ ticker: data.ticker, company: short, media: m, extras: x }} />
-          ) : (
-            <p style={muted}>The write-ups for this night aren&rsquo;t available.</p>
-          )}
-        </Section>
-      </StockPanel>    </div>
+    </div>
   )
 }

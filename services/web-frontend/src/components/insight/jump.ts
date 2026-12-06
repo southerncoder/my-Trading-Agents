@@ -1,3 +1,9 @@
+/** Like jumpTo, for a target that is not on the page yet (its tab was just switched): tries again for a moment. */
+export function jumpWhenReady(id: string, tries = 20): void {
+  if (jumpTo(id) || tries <= 0) return
+  requestAnimationFrame(() => jumpWhenReady(id, tries - 1))
+}
+
 /** Scrolls to an element by id, first opening any folded section it sits in. Returns false when there is no such element. */
 export function jumpTo(id: string): boolean {
   const el = document.getElementById(id)

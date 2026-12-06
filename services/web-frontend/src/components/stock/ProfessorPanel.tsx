@@ -5,6 +5,8 @@ import type { HistoryPoint } from '../../services/nightly'
 import { card, muted } from '../today/format'
 import { trendNotes } from './trend'
 import { timingTitle } from '../learn/glossary'
+import { InsightText } from '../insight/InsightText'
+import type { InsightLink } from '../insight/links'
 
 const SECTIONS: Array<{ key: keyof EducationalReview; title: string; icon: React.ElementType }> = [
   { key: 'why_not_before_flag', title: 'Why not buy before the trigger?', icon: Clock },
@@ -17,7 +19,7 @@ const SECTIONS: Array<{ key: keyof EducationalReview; title: string; icon: React
 const accent = 'var(--color-primary, #2563eb)'
 
 /** The Professor's plain-English review of the night's call, plus notes on how the call has trended. */
-export function ProfessorPanel({ review, history, date, label }: { review?: EducationalReview | null; history: HistoryPoint[]; date: string; label?: string }) {
+export function ProfessorPanel({ review, history, date, label, links, beforeJump }: { review?: EducationalReview | null; history: HistoryPoint[]; date: string; label?: string; links?: InsightLink[]; beforeJump?: (id: string) => void }) {
   const [open, setOpen] = useState<string | null>('why_not_before_flag')
   const notes = trendNotes(history, date)
   const sections = SECTIONS.filter((s) => review?.[s.key]).map((s) => (s.key === 'why_not_before_flag' ? { ...s, title: timingTitle(label) } : s))
@@ -30,7 +32,7 @@ export function ProfessorPanel({ review, history, date, label }: { review?: Educ
       </div>
 
       {review?.summary ? (
-        <p className="text-lg leading-relaxed">{review.summary}</p>
+        <p className="text-lg leading-relaxed"><InsightText text={review.summary} links={links} beforeJump={beforeJump} /></p>
       ) : (
         <p className="text-sm" style={muted}>
           No Professor review was saved for this night (it is written for runs made after the Professor was added). The trend notes below
@@ -54,7 +56,7 @@ export function ProfessorPanel({ review, history, date, label }: { review?: Educ
                   <span className="flex-1">{s.title}</span>
                   <span className="chevron text-xs" data-open={on} style={muted} aria-hidden="true">▼</span>
                 </button>
-                {on && <p className="px-4 pb-4 text-base leading-relaxed">{review?.[s.key]}</p>}
+                {on && <p className="px-4 pb-4 text-base leading-relaxed"><InsightText text={String(review?.[s.key] ?? '')} links={links} beforeJump={beforeJump} /></p>}
               </div>
             )
           })}
@@ -80,7 +82,7 @@ export function ProfessorPanel({ review, history, date, label }: { review?: Educ
               </div>
             ))}
           </div>
-          <p className="text-xs" style={muted}>Worked out from the history table below, up to the night shown.</p>
+          <p className="text-xs" style={muted}>Worked out from <InsightText text="the history table" links={[{ match: 'the history table', href: '#history-heading' }]} beforeJump={beforeJump} />, up to the night shown.</p>
         </div>
       )}
     </section>

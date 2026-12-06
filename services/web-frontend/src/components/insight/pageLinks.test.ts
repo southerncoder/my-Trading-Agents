@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { rowLinkTargets, stockLinkTargets } from './pageLinks'
+import { rowLinkTargets, stockAnchorTab, stockLinkTargets } from './pageLinks'
 
 describe('stockLinkTargets', () => {
   it('sends trigger and walk-away words to the levels, confidence to the night-by-night chart', () => {
@@ -19,5 +19,12 @@ describe('rowLinkTargets', () => {
   it('links "risks" only when the row has a risks block to land on', () => {
     expect(rowLinkTargets('p', true).find((l) => l.match === 'risks')?.href).toBe('#p-risks')
     expect(rowLinkTargets('p', false).find((l) => l.match === 'risks')).toBeUndefined()
+  })
+})
+
+describe('stockAnchorTab', () => {
+  it('names the tab each stock-page anchor lives on, so a link from another tab can switch first', () => {
+    for (const id of ['call-heading', 'price-heading', 'levels-heading', 'timeline-heading', 'trail-heading', 'history-heading']) expect(stockAnchorTab(id)).toBe('overview')
+    expect(stockAnchorTab('nope')).toBeUndefined()
   })
 })

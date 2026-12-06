@@ -10,6 +10,20 @@ export function stockLinkTargets(): InsightLink[] {
   ]
 }
 
+const ANCHOR_TAB: Record<string, string> = {
+  'call-heading': 'overview',
+  'price-heading': 'overview',
+  'levels-heading': 'overview',
+  'timeline-heading': 'overview',
+  'history-heading': 'overview',
+  'trail-heading': 'overview',
+}
+
+/** The stock-page tab an anchor lives on, so a link followed from another tab can switch there before it scrolls. */
+export function stockAnchorTab(id: string): string | undefined {
+  return ANCHOR_TAB[id]
+}
+
 /** A Today row's detail. Rows can be open side by side, so every anchor carries the row's own prefix. */
 export function rowLinkTargets(prefix: string, hasRisks: boolean): InsightLink[] {
   const levels = `#${prefix}-levels`

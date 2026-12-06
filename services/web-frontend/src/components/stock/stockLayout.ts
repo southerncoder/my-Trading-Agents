@@ -1,7 +1,7 @@
 import type { KeyValueStore } from '../learn/introSeen'
 import type { ViewMode } from '../learn/viewMode'
 
-/** The stock page's seven tabs, in reading order. Each groups the sections the long page used to stack. */
+/** The stock page's six tabs, in reading order. Each groups the sections the long page used to stack. */
 export const STOCK_TABS = [
   { id: 'overview', label: 'Overview' },
   { id: 'reasoning', label: 'Reasoning' },
@@ -9,7 +9,6 @@ export const STOCK_TABS = [
   { id: 'street', label: 'Street' },
   { id: 'company', label: 'Company' },
   { id: 'financials', label: 'Financials' },
-  { id: 'nights', label: 'Nights' },
 ] as const
 
 export type StockTab = (typeof STOCK_TABS)[number]['id']

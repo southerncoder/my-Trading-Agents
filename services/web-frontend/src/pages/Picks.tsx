@@ -88,6 +88,8 @@ function PickCard({ p, portfolioId, shares, onTraded, closes = [] }: { p: Pick; 
         </span>
         <span className="font-medium">{p.label}{p.confidence !== null && <span className="text-xs" style={muted}> &middot; confidence {p.confidence.toFixed(2)}</span>}</span>
       </div>
+      {p.rationale && <p className="line-clamp-3">{p.rationale}</p>}
+      <Link to={`/picks/${p.id}`} className="inline-block text-sm underline">See the plan, the Professor&rsquo;s review and all the analysis &rarr;</Link>
       <div className="flex flex-wrap gap-x-3 text-xs" style={muted}>
         <span>price {money(p.price)}</span>
         {p.trigger_price !== null && <span>trigger {money(p.trigger_price)}{p.trigger_type ? ` (${p.trigger_type})` : ''}</span>}
@@ -110,8 +112,6 @@ function PickCard({ p, portfolioId, shares, onTraded, closes = [] }: { p: Pick; 
           </div>
         )}
       </div>
-      {p.rationale && <p className="line-clamp-3">{p.rationale}</p>}
-      <Link to={`/picks/${p.id}`} className="inline-block text-sm underline">See the plan, the Professor&rsquo;s review and all the analysis &rarr;</Link>
       {risks.length > 0 && (
         <div className="space-y-1.5 pt-1">
           {risks.map((r) => (
