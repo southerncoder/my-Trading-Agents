@@ -34,7 +34,8 @@ export function LectureSlides({ slides, ticker, data, label, onClose }: { slides
       }}
       aria-label={`The Professor's lecture on ${ticker}`}
       className="m-auto max-h-[92vh] w-[min(52rem,96vw)] overflow-y-auto rounded-2xl p-5 backdrop:bg-black/60"
-      style={card}
+      // Some themes have a see-through card surface; a dialog floats over the page, so it needs a solid base.
+      style={{ ...card, background: 'linear-gradient(var(--color-surface, #fff), var(--color-surface, #fff)), var(--color-background, #fff)' }}
     >
       <div className="mb-3 flex items-center gap-3">
         <span className="flex-1 text-sm font-semibold uppercase tracking-wide" style={{ color: accent }}>{titleOf(part.title, label)}</span>
