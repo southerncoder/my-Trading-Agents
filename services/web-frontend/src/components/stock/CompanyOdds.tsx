@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { fetchStockOdds } from '../../services/nightly'
-import { fmtMoney, fmtOddsPct, fmtPoints } from '../odds/oddsModel'
+import { fmtMoney, fmtOddsPct, fmtPoints, usBrowseUrl } from '../odds/oddsModel'
 import { card, muted } from '../today/format'
 
 type Market = Awaited<ReturnType<typeof fetchStockOdds>>[number]
@@ -21,7 +21,7 @@ export function CompanyOdds({ ticker }: { ticker: string }) {
       <ul className="pt-2">
         {found.markets.map((m) => (
           <li key={m.url + m.question} className="py-2 text-sm" style={{ borderTop: '1px solid var(--color-border, #e2e8f0)' }}>
-            <a href={m.url} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline">{m.question}</a>
+            <a href={usBrowseUrl(m)} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline">{m.question}</a>
             <span className="ml-2 font-semibold tabular-nums">{fmtOddsPct(m.probability)}</span>
             <span className="ml-2 text-xs" style={muted}>week {fmtPoints(m.change1w)} · traded {fmtMoney(m.volume)}{m.thin ? ' · thin' : ''}</span>
           </li>

@@ -150,3 +150,17 @@ export function nightParam(v: string | null | undefined): string | undefined {
   const d = new Date(v + 'T00:00:00Z')
   return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v ? undefined : v
 }
+
+/**
+ * Where a bet's link opens. Readers here browse the US site, so the link goes there. A .com event page often has no
+ * twin on polymarket.us (the two catalogues use different slugs), so the link searches the US site for the question.
+ * The stored .com address stays as the bet's identity (saved history is keyed by it); only what is clicked changes.
+ */
+export function usBrowseUrl(m: { question: string; url: string }): string {
+  try {
+    if (new URL(m.url).hostname.replace(/^www\./, '') === 'polymarket.us') return m.url
+  } catch {
+    /* not a URL: fall through to the search link */
+  }
+  return `https://polymarket.us/search?q=${encodeURIComponent(m.question)}`
+}

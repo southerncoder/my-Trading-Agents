@@ -4,7 +4,7 @@ import { fetchOdds, fetchOddsBook, type Odds, type OddsBook } from '../services/
 import { Link, useSearchParams } from 'react-router-dom'
 import { fetchOddsCalibration, fetchOddsCompanies, fetchOddsNight, fetchOddsPrices, fetchOddsTrends } from '../services/portfolio'
 import {
-  calibrate, filterTopics, fmtMoney, matchesQuery, fmtOddsPct, fmtPoints, groupMarkets, marketLine, nightParam, pointsMove, summarizeOdds, topMovers, trendIndex, trendKey, type MoveWindow, type TrendPoint,
+  calibrate, filterTopics, fmtMoney, matchesQuery, fmtOddsPct, fmtPoints, groupMarkets, marketLine, nightParam, pointsMove, summarizeOdds, topMovers, trendIndex, trendKey, usBrowseUrl, type MoveWindow, type TrendPoint,
 } from '../components/odds/oddsModel'
 import { card, moveColor, muted } from '../components/today/format'
 import { Card, PageHeader, SectionTitle, Sparkline } from '../components/viz'
@@ -99,7 +99,7 @@ function Single({ m, eyebrow, line }: { m: Market; eyebrow: string; line?: Line 
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-1.5">
           <p className="text-[10px] uppercase tracking-wider" style={muted}>{eyebrow}</p>
-          <a href={m.url} target="_blank" rel="noopener noreferrer" className="font-semibold leading-snug underline underline-offset-2">{m.question}</a>
+          <a href={usBrowseUrl(m)} target="_blank" rel="noopener noreferrer" className="font-semibold leading-snug underline underline-offset-2">{m.question}</a>
           {m.leading !== 'Yes' && <p className="text-xs" style={muted}>Crowd leans: {m.leading}</p>}
         </div>
         <Ring p={m.probability} label={m.question + ': ' + said} />
@@ -163,7 +163,7 @@ function Ladder({ title, url, items, lines }: { title: string; url: string; item
   return (
     <li className="space-y-3 py-5" style={divider}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <a href={url} target="_blank" rel="noopener noreferrer" className="font-medium underline-offset-2 hover:underline">{title}</a>
+        <a href={usBrowseUrl({ question: title, url })} target="_blank" rel="noopener noreferrer" className="font-medium underline-offset-2 hover:underline">{title}</a>
         <span className="text-xs" style={muted}>
           {head.eventVolume != null && <>Event traded {fmtMoney(head.eventVolume)}</>}
           {head.openInterest != null && <> &middot; Open bets {fmtMoney(head.openInterest)}</>}
@@ -213,7 +213,7 @@ function Movers({ markets }: { markets: Market[] }) {
         <ol className="space-y-2 pt-3">
           {top.map((m) => (
             <li key={m.url + m.question} className="flex items-baseline gap-3 text-sm">
-              <a href={m.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 leading-snug underline underline-offset-2">{m.question}</a>
+              <a href={usBrowseUrl(m)} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 leading-snug underline underline-offset-2">{m.question}</a>
               <b className="tabular-nums" style={{ color: moveColor(pointsMove(m[field])) }}>{fmtPoints(m[field])}</b>
               <span className="w-12 text-right tabular-nums" style={muted}>{fmtOddsPct(m.probability)}</span>
             </li>

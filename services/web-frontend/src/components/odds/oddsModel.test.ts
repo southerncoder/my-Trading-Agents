@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { trendKey, fmtMoney, fmtOddsPct, fmtPoints, trendIndex, trendSummary, pointsMove, groupMarkets, summarizeOdds, filterTopics, matchesQuery, topMovers, calibrate, marketLine, nightParam, type OddsMarketLike, type OddsTopicLike } from './oddsModel'
+import { trendKey, fmtMoney, fmtOddsPct, fmtPoints, trendIndex, trendSummary, pointsMove, groupMarkets, summarizeOdds, filterTopics, matchesQuery, topMovers, calibrate, marketLine, nightParam, usBrowseUrl, type OddsMarketLike, type OddsTopicLike } from './oddsModel'
 
 describe('odds formatting', () => {
   it('shows a probability as a whole percent, with the rare ends not rounded to certainty', () => {
@@ -195,5 +195,20 @@ describe('which night the page was asked for', () => {
     expect(nightParam('yesterday')).toBeUndefined()
     expect(nightParam('2026-13-45')).toBeUndefined()
     expect(nightParam('2026-02-30')).toBeUndefined()
+  })
+})
+
+describe('where a bet link opens', () => {
+  it('sends the reader to the US site, searching for the question, since a .com page may not exist there', () => {
+    const u = usBrowseUrl({ question: 'Will the Fed hike in December?', url: 'https://polymarket.com/event/fed-decision' })
+    expect(u).toBe('https://polymarket.us/search?q=Will%20the%20Fed%20hike%20in%20December%3F')
+    expect(new URL(u).hostname).toBe('polymarket.us')
+  })
+  it('keeps a link that already points at the US site', () => {
+    expect(usBrowseUrl({ question: 'Q?', url: 'https://polymarket.us/event/usfed-fomc-2027-03-17' })).toBe('https://polymarket.us/event/usfed-fomc-2027-03-17')
+  })
+  it('never opens the .com site, even for an odd or empty question', () => {
+    expect(new URL(usBrowseUrl({ question: '', url: 'https://polymarket.com/event/x' })).hostname).toBe('polymarket.us')
+    expect(new URL(usBrowseUrl({ question: 'A & B? #1', url: 'not a url' })).search).toBe('?q=A%20%26%20B%3F%20%231')
   })
 })
