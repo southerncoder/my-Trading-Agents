@@ -147,7 +147,7 @@
   },
   "devDependencies": {
     "@types/cli-progress": "^3.11.6",
-    "@types/inquirer": "^9.0.9",
+    "@types/inquirer": "^10.0.0",
     "@types/jest": "^30.0.0",
     "@types/lodash": "^4.17.20",
     "@types/node": "^24.19.4",
