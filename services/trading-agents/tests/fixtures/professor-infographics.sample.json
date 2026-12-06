@@ -188,9 +188,9 @@
         "panels": [
           {
             "who": "ivy",
-            "scene": "A young owl in an orange hoodie reaches up to grab a heavy box that is tipping off a shelf in a cartoon store.",
+            "scene": "A young owl in an orange hoodie reaches up toward a kitchen knife that is tipping point-down off a shelf in a cartoon store.",
             "action": "reach",
-            "object": "box_falling",
+            "object": "knife",
             "bubble": "It is so cheap, it has to be a bargain!",
             "proof": null
           },
