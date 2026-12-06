@@ -1,20 +1,12 @@
 import { useState } from 'react'
-import { BarChart3, Clock, GraduationCap, Scale, Shield, Briefcase, TrendingUp } from 'lucide-react'
+import { GraduationCap, TrendingUp } from 'lucide-react'
 import type { EducationalReview } from '../../services/portfolio'
 import type { HistoryPoint } from '../../services/nightly'
 import { card, muted } from '../today/format'
 import { trendNotes } from './trend'
-import { timingTitle } from '../learn/glossary'
+import { BODY_SECTIONS, titleOf } from './professorSections'
 import { InsightText } from '../insight/InsightText'
 import type { InsightLink } from '../insight/links'
-
-const SECTIONS: Array<{ key: keyof EducationalReview; title: string; icon: React.ElementType }> = [
-  { key: 'why_not_before_flag', title: 'Why not buy before the trigger?', icon: Clock },
-  { key: 'figures_explained', title: 'The figures, explained', icon: BarChart3 },
-  { key: 'buy_low_sell_high', title: 'Buy low, sell high?', icon: Scale },
-  { key: 'risk_temperament', title: 'How risky is this?', icon: Shield },
-  { key: 'portfolio_fit', title: 'Which portfolio it suits', icon: Briefcase },
-]
 
 const accent = 'var(--color-primary, #2563eb)'
 
@@ -22,7 +14,7 @@ const accent = 'var(--color-primary, #2563eb)'
 export function ProfessorPanel({ review, history, date, label, links, beforeJump }: { review?: EducationalReview | null; history: HistoryPoint[]; date: string; label?: string; links?: InsightLink[]; beforeJump?: (id: string) => void }) {
   const [open, setOpen] = useState<string | null>('why_not_before_flag')
   const notes = trendNotes(history, date)
-  const sections = SECTIONS.filter((s) => review?.[s.key]).map((s) => (s.key === 'why_not_before_flag' ? { ...s, title: timingTitle(label) } : s))
+  const sections = BODY_SECTIONS.filter((s) => review?.[s.reviewKey]).map((s) => ({ key: s.reviewKey, icon: s.icon, title: titleOf(s.title, label) }))
 
   return (
     <section aria-labelledby="professor-heading" className="space-y-4 rounded-2xl p-5 md:p-6" style={{ ...card, borderLeft: `4px solid ${accent}` }}>

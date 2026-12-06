@@ -1,22 +1,14 @@
 import { useState } from 'react'
-import { BarChart3, Briefcase, Clock, GraduationCap, Scale, Shield } from 'lucide-react'
+import { GraduationCap } from 'lucide-react'
 import { muted } from './format'
-import { timingTitle } from '../learn/glossary'
-
-const PARTS: Array<{ key: string; title: string; icon: React.ElementType }> = [
-  { key: 'why_not_before_flag', title: 'Why not buy before the trigger?', icon: Clock },
-  { key: 'figures_explained', title: 'The figures, explained', icon: BarChart3 },
-  { key: 'buy_low_sell_high', title: 'Buy low, sell high?', icon: Scale },
-  { key: 'risk_temperament', title: 'How risky is this?', icon: Shield },
-  { key: 'portfolio_fit', title: 'Which portfolio it suits', icon: Briefcase },
-]
+import { BODY_SECTIONS, titleOf } from '../stock/professorSections'
 
 const accent = 'var(--color-primary, #2563eb)'
 const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
 
 /** The Professor's review of one call, compact: the summary, then each part as a tab. Nothing when there is no review. */
 export function ProfessorNote({ review, label }: { review?: Record<string, unknown> | null; label?: string }) {
-  const parts = PARTS.filter((p) => text(review?.[p.key])).map((p) => (p.key === 'why_not_before_flag' ? { ...p, title: timingTitle(label) } : p))
+  const parts = BODY_SECTIONS.filter((s) => text(review?.[s.reviewKey])).map((s) => ({ key: s.reviewKey, icon: s.icon, title: titleOf(s.title, label) }))
   const [open, setOpen] = useState<string | null>(parts[0]?.key ?? null)
   const summary = text(review?.summary)
   if (!summary && !parts.length) return null
