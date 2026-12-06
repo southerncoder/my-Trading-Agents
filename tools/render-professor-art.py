@@ -211,6 +211,33 @@ def story_prompt(profile, panel):
     return profile['story_style'].replace('{cast}', cast).replace('{scene}', scene)
 
 
+def panel_prompt(profile, panel):
+    """The fully detailed prompt for one typed story panel, generated from what the model chose: the engine never
+    decides what the picture is. The character, the action's sentence, the object's description and the panel's
+    scene are slotted into story_template (art-profiles.json, all cloner-editable); a night with different choices
+    gets a different prompt without any change here."""
+    cast = profile.get('cast', {}).get(panel.get('who'), '')
+    pose = (profile.get('panel_actions') or {}).get(panel.get('action') or '', '')
+    focus = (profile.get('panel_objects') or {}).get(panel.get('object') or '', '')
+    template = profile.get('story_template') or ''
+    if not (template and pose and focus):
+        return story_prompt(profile, panel)
+    scene = re.sub(r'\bstudents?\b', lambda m: 'owls' if m.group().endswith('s') else 'owl', str(panel['scene']).strip(), flags=re.I)
+    return template.replace('{cast}', cast).replace('{pose}', pose).replace('{focus}', focus).replace('{scene}', scene)
+
+
+def story_facts(row, panel):
+    """The panel's proof figure in words a reader sees, {key: value} for the chip drawn into the picture."""
+    key = (panel or {}).get('proof')
+    if not key or not sketch:
+        return None
+    price = sketch.number(row.get('price'))
+    trigger = sketch.number(row.get('trigger_price')) if row.get('action_now') == 'wait_for_trigger' else None
+    floor = sketch.number(row.get('walk_away'))
+    text = sketch.figure_value(key, row, price, trigger, floor)
+    return {key: text} if text else None
+
+
 def seed_for(ticker, date, section):
     return int(hashlib.sha256(f'{ticker}|{date}|{section}'.encode()).hexdigest()[:8], 16)
 
@@ -381,7 +408,8 @@ def render(rows, date, out_dir, profile, http=http_call, model_profile='', ollam
     out_dir = Path(out_dir)
     cache = out_dir / 'cache'
     cache.mkdir(parents=True, exist_ok=True)
-    if final and sketch:  # the code-drawn slides paste an illustrated owl cut-out where they can
+    if final and sketch:  # the code-drawn slides take their colours and cast from the profile
+        sketch.set_palette(profile.get('palette'))
         roles = profile.get('cast_art', {}).get('roles') or ['professor']
         sketch.set_cast(load_or_make_cast(profile, out_dir, backend, http, ollama, roles=roles))
     manifests, made, reused, failed = {}, 0, 0, 0
@@ -398,15 +426,14 @@ def render(rows, date, out_dir, profile, http=http_call, model_profile='', ollam
 
     for ticker, row, section, spec in jobs:
         if 'story_panel' in spec:
-            prompt = story_prompt(profile, spec['story_panel'])
+            panel = spec['story_panel']
             plan = None
-            if final and sketch and spec['story_panel'].get('action') and spec['story_panel'].get('object'):
+            if final and sketch and panel.get('action') and panel.get('object'):
                 try:
-                    plan = sketch.sketch_story(spec['story_panel'], size)
+                    plan = sketch.sketch_story(panel, size, facts=story_facts(row, panel))
                 except Exception as error:
                     print(f'ART: {ticker} {section} story sketch failed: {error}')
-                if plan:
-                    prompt = None
+            prompt = None if plan else panel_prompt(profile, panel)
         else:
             prompt = full_prompt(profile, spec['art_prompt'])
             plan = None

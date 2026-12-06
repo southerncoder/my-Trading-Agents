@@ -26,6 +26,26 @@ def set_cast(images):
     global CAST
     CAST = dict(images or {})
 
+
+# The palette is cloner-editable: art-profiles.json "palette" maps these same keys, and set_palette() swaps the
+# module colours in place and rebuilds the colour sets derived from them (the risk dial, the lockers).
+PALETTE_KEYS = ['background', 'paper', 'white', 'ink', 'ink_soft', 'tweed', 'mustard', 'sage', 'sage_light', 'green', 'red', 'orange', 'grey', 'lit']
+
+
+def set_palette(palette):
+    """palette: {key: [r, g, b]} as art-profiles.json spells it, or None/empty to restore the module defaults."""
+    global PALETTE_KEYS, DIAL, LOCKERS
+    defaults = dict(zip(PALETTE_KEYS, (CREAM, PALE, WHITE, NAVY, DARK, TWEED, MUSTARD, SAGE, SAGE_LIGHT, GREEN, RED, ORANGE, GREY, LIT)))
+    if palette:
+        for key, value in palette.items():
+            if key in defaults and isinstance(value, (list, tuple)) and len(value) == 3:
+                defaults[key] = tuple(int(c) for c in value)
+    globals().update(CREAM=defaults['background'], PALE=defaults['paper'], WHITE=defaults['white'], NAVY=defaults['ink'], DARK=defaults['ink_soft'],
+                     TWEED=defaults['tweed'], MUSTARD=defaults['mustard'], SAGE=defaults['sage'], SAGE_LIGHT=defaults['sage_light'],
+                     GREEN=defaults['green'], RED=defaults['red'], ORANGE=defaults['orange'], GREY=defaults['grey'], LIT=defaults['lit'])
+    DIAL = (SAGE, SAGE, MUSTARD, ORANGE, RED)
+    LOCKERS = {'conservative': SAGE, 'moderate': (186, 168, 112), 'aggressive': ORANGE, 'none': RED}
+
 CREAM = (243, 236, 222)
 PALE = (252, 248, 238)
 WHITE = (255, 255, 255)
@@ -567,20 +587,27 @@ PANEL_POSE = {'reach': 'lean', 'push': 'lean', 'run': 'run', 'wait': 'stand', 'p
 GROUND = 0.68  # the speech bubble covers the bottom, so the ground sits high
 
 
-def story_object(c, name, fx, ground, r=0.052):
-    """The one object of a story panel, drawn beside the owl on the ground."""
+def story_object(c, name, fx, ground, r=0.07, action=None, who='professor'):
+    """The one object of a story panel, drawn beside the owl on the ground — large enough to read, with the state
+    of the story painted on it: what is falling casts a shadow, what has landed is dented, a stoplight shows which
+    lamp is lit, an open door spills light. The engine draws nothing; these marks ARE the content."""
     x, s, gy = fx * c.w, r * c.w, ground * c.h
     if name == 'door_closed':
-        c.d.rectangle([x - 0.5 * s, gy - 1.8 * s, x + 0.5 * s, gy], fill=PALE, outline=NAVY, width=c.lw(4))
+        c.d.rectangle([x - 0.5 * s, gy - 1.7 * s, x + 0.5 * s, gy], fill=PALE, outline=NAVY, width=c.lw(4))
         c.d.ellipse([x + 0.2 * s, gy - 0.9 * s, x + 0.34 * s, gy - 0.7 * s], fill=NAVY)
     elif name == 'door_open':
-        c.d.line([(x - 0.5 * s, gy - 1.8 * s), (x - 0.5 * s, gy)], fill=NAVY, width=c.lw(4))
-        c.d.polygon([(x - 0.5 * s, gy - 1.8 * s), (x + 1.3 * s, gy - 3.1 * s), (x + 2.5 * s, gy - 0.8 * s), (x + 0.7 * s, gy)], fill=LIT, outline=NAVY)
+        c.d.line([(x - 0.5 * s, gy - 1.7 * s), (x - 0.5 * s, gy)], fill=NAVY, width=c.lw(4))
+        c.d.polygon([(x - 0.5 * s, gy - 1.7 * s), (x + 1.3 * s, gy - 2.9 * s), (x + 2.3 * s, gy - 0.8 * s), (x + 0.7 * s, gy)], fill=LIT, outline=NAVY)
     elif name == 'box_falling':
+        c.d.ellipse([x - 0.9 * s, gy + 0.08 * s, x + 1.0 * s, gy + 0.3 * s], fill=(168, 178, 168))  # where it will land, a gap of air above it
         c.d.polygon([(x - 0.9 * s, gy - 2.6 * s), (x + 0.7 * s, gy - 2.3 * s), (x + 1.0 * s, gy - 1.3 * s), (x - 0.6 * s, gy - 1.6 * s)], fill=(186, 168, 112), outline=NAVY, width=c.lw(4))
+        for i in range(3):  # speed streaks: it is moving, fast
+            c.d.line([(x - 0.2 * s + i * 0.3 * s, gy - 2.9 * s - i * 0.2 * s), (x - 0.2 * s + i * 0.3 * s, gy - 3.5 * s - i * 0.2 * s)], fill=GREY, width=c.lw(3))
     elif name == 'box_grounded':
         c.d.rectangle([x - 0.8 * s, gy - 1.5 * s, x + 0.8 * s, gy], fill=(186, 168, 112), outline=NAVY, width=c.lw(4))
         c.d.line([(x - 0.8 * s, gy - 1.1 * s), (x + 0.8 * s, gy - 1.1 * s)], fill=NAVY, width=c.lw(2))
+        for dx, dy in ((-0.7, -1.6), (0.1, -1.8), (0.7, -1.5)):  # the impact, still ringing
+            c.d.line([(x + dx * s, gy + dy * s), (x + (dx + 0.35) * s, gy + (dy - 0.4) * s)], fill=ORANGE, width=c.lw(4))
     elif name == 'flag':
         c.d.line([(x, gy), (x, gy - 3 * s)], fill=NAVY, width=c.lw(5))
         c.d.polygon([(x, gy - 3 * s), (x + 1.4 * s, gy - 2.6 * s), (x, gy - 2.2 * s)], fill=MUSTARD, outline=NAVY)
@@ -591,7 +618,7 @@ def story_object(c, name, fx, ground, r=0.052):
     elif name == 'target':
         for k, color in ((1.0, WHITE), (0.6, RED), (0.22, MUSTARD)):
             rr = s * k
-            c.d.ellipse([x - rr, gy - rr * 2, x + rr, gy - rr * 2 + 2 * rr], fill=color, outline=NAVY, width=c.lw(3))
+            c.d.ellipse([x - rr, gy - rr * 2, x + rr, gy], fill=color, outline=NAVY, width=c.lw(3))
     elif name == 'wall':
         c.d.rectangle([x - 1.1 * s, gy - 1.5 * s, x + 1.1 * s, gy], fill=SAGE_LIGHT, outline=NAVY, width=c.lw(4))
         for yy in (-1.1, -0.5):
@@ -604,8 +631,8 @@ def story_object(c, name, fx, ground, r=0.052):
             c.d.line([(x - 0.48 * s + i * 0.04 * s, y), (x + 0.88 * s - i * 0.04 * s, y)], fill=NAVY, width=c.lw(3))
     elif name == 'wave':
         for i in range(3):
-            off = i * 0.7 * s
-            c.d.arc([x - 1.3 * s + off, gy - 1.2 * s, x + 0.4 * s + off, gy - 0.4 * s], 200, 340, fill=NAVY, width=c.lw(4))
+            off = i * 0.9 * s
+            c.d.arc([x - 1.6 * s + off, gy - 1.4 * s, x + 0.4 * s + off, gy - 0.5 * s], 200, 340, fill=NAVY, width=c.lw(5))
     elif name.startswith('stoplight'):
         c.d.line([(x, gy), (x, gy - 3 * s)], fill=NAVY, width=c.lw(5))
         c.d.rounded_rectangle([x - 0.45 * s, gy - 4 * s, x + 0.45 * s, gy - 2 * s], radius=0.25 * s, fill=PALE, outline=NAVY, width=c.lw(3))
@@ -613,25 +640,54 @@ def story_object(c, name, fx, ground, r=0.052):
             lit = (name == 'stoplight_red' and i == 0) or (name == 'stoplight_green' and i == 2)
             yy = gy - 3.65 * s + i * 0.65 * s
             c.d.ellipse([x - 0.28 * s, yy - 0.28 * s, x + 0.28 * s, yy + 0.28 * s], fill=color if lit else SAGE_LIGHT, outline=NAVY, width=c.lw(2))
+        if action == 'run' and name == 'stoplight_red':  # the mistake in the act: skid marks under the owl
+            for dx in (0.0, 0.35):
+                c.d.arc([x - 3.2 * s + dx * s, gy - 0.8 * s, x - 1.4 * s + dx * s, gy], 20, 160, fill=GREY, width=c.lw(4))
     elif name == 'bus':
         c.d.rounded_rectangle([x - 1.4 * s, gy - 1.7 * s, x + 1.4 * s, gy - 0.25 * s], radius=0.3 * s, fill=MUSTARD, outline=NAVY, width=c.lw(4))
         for dx in (-0.9, -0.2, 0.5):
             c.d.rectangle([x + dx * s, gy - 1.35 * s, x + (dx + 0.6) * s, gy - 0.85 * s], fill=PALE, outline=NAVY, width=c.lw(2))
         for dx in (-0.8, 0.8):
             c.d.ellipse([x + dx * s - 0.28 * s, gy - 0.35 * s, x + dx * s + 0.28 * s, gy + 0.2 * s], fill=DARK, outline=NAVY, width=c.lw(2))
+        c.d.rectangle([x + 0.5 * s, gy - 1.35 * s, x + 0.62 * s, gy - 0.85 * s], fill=GREEN, outline=NAVY, width=c.lw(1))  # the open door of the bus
     c.mark('object', fx, (gy - 1.2 * s) / c.h)
 
 
-def sketch_story(panel, size):
+def sketch_story(panel, size, facts=None):
     """One comic panel for the storybook, composed by code from the model's choice: ONE owl, its action's pose and
-    ONE object on a plain ground. (picture, marks), or None when the panel has no action and object to compose from."""
+    ONE object on a plain ground. (picture, marks), or None when the panel has no action and object to compose from.
+    `facts` holds the proof figure's real value as {key: words}, drawn beside what the professor points at."""
     who, action, name = panel.get('who'), panel.get('action'), panel.get('object')
     if who not in ('ivy', 'cal', 'professor') or action not in ACTIONS or name not in OBJECTS:
         return None
+    pose = PANEL_POSE[action]
     c = Canvas(size)
-    c.d.line([(0.03 * c.w, GROUND * c.h), (0.97 * c.w, GROUND * c.h)], fill=SAGE, width=c.lw(6))
-    story_object(c, name, 0.64, GROUND)
-    owl(c, 0.26, GROUND, role=who, height=0.26 * c.h, pose=PANEL_POSE[action])
+    gy, s = GROUND * c.h, 0.07 * c.w
+    c.d.rectangle([0.02 * c.w, gy, 0.98 * c.w, min(0.78 * c.h, gy + 0.1 * c.h)], fill=SAGE_LIGHT)  # a ground band, not a hairline
+    c.d.line([(0.03 * c.w, gy), (0.97 * c.w, gy)], fill=SAGE, width=c.lw(6))
+    owl_x, object_x = 0.25, 0.66
+    owl(c, owl_x, GROUND, role=who, height=0.3 * c.h, pose=pose)
+    # the relation between the two: how the owl's act touches what it acts on
+    if action in ('reach', 'point'):
+        c.d.line([((owl_x + 0.03) * c.w, gy - (2.1 * s if action == 'reach' else 2.8 * s)), ((object_x - 0.05) * c.w, gy - 1.2 * s)], fill=NAVY, width=c.lw(3))
+        if action == 'point':  # the eye is drawn to what the lesson names
+            c.d.ellipse([((object_x - 0.08) * c.w), gy - 3.4 * s, (object_x + 0.12) * c.w, gy + 0.3 * s], outline=MUSTARD, width=c.lw(3))
+    elif action == 'push':
+        for i in range(3):  # the shove, and its streaks
+            c.d.line([((owl_x + 0.12 + i * 0.06) * c.w, gy - (0.8 + i * 0.4) * s), ((owl_x + 0.3 + i * 0.06) * c.w, gy - (0.8 + i * 0.4) * s)], fill=GREY, width=c.lw(3))
+    elif action == 'run':
+        for i in range(3):  # dust behind the runner
+            c.d.ellipse([((owl_x - 0.06 - i * 0.03) * c.w, gy - (0.25 + i * 0.12) * s), ((owl_x + 0.02 - i * 0.03) * c.w, gy - (0.05 + i * 0.12) * s)], fill=GREY)
+    elif action == 'wait':
+        for i in range(3):  # time passing, in ticks
+            c.d.line([((owl_x - 0.05 - i * 0.05) * c.w, gy - 0.3 * s - i * 0.2 * s), ((owl_x - 0.05 - i * 0.05) * c.w, gy - 0.1 * s - i * 0.2 * s)], fill=GREY, width=c.lw(3))
+    elif action == 'turn_away':  # the owl no longer faces it: a small leaving-arc, and the object is behind the owl
+        c.d.arc([(owl_x + 0.06) * c.w, gy - 3.4 * s, (owl_x + 0.16) * c.w, gy - 2.4 * s], 240, 20, fill=GREY, width=c.lw(4))
+    story_object(c, name, object_x, GROUND, action=action, who=who)
+    proof = (facts or {}).get(str(panel.get('proof') or ''))
+    if proof:  # the panel's lesson, in the very picture: the figure that settles the point
+        c.chip(object_x - 0.31, GROUND - 0.26, None, proof, NAVY, width=0.24)
+        c.mark('proof', object_x - 0.19, GROUND - 0.26)
     c.mark('ground', 0.5, GROUND)
     return c.finish()
 

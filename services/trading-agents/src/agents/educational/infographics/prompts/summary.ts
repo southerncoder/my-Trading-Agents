@@ -1,3 +1,0 @@
-export const SUMMARY_CONCEPT = 'the parts of a trading plan';
-
-export const SUMMARY_TASK = `CONCEPT: this slide teaches ${SUMMARY_CONCEPT}. Turn the call into a 3-panel comic strip that acts those parts out. NOW = what to do today. WATCH = the signal that would change the plan (for a buy-now call: what would show it is working). EXIT = when the idea is dropped (for an exit call: what would show getting out was wrong). Pick an icon and, where a number belongs, a value_ref for each panel. headline is the strip's title; mood is how a calm investor should feel. QUIZ TOPIC: which signal would change the plan.`;

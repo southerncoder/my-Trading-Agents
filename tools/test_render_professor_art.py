@@ -202,6 +202,19 @@ class RenderTests(unittest.TestCase):
         profile = dict(PROFILE, story_style='{cast}: {scene}', cast={'ivy': 'owl'})
         self.assertEqual(art.story_prompt(profile, {'who': 'ivy', 'scene': 'A student and other Students queue'}), 'owl: A owl and other owls queue')
 
+    def test_typed_panels_get_a_fully_detailed_generated_prompt(self):
+        profile = dict(PROFILE,
+                       story_template='one owl. {cast}. {pose}. {focus}. about: {scene}. no other owls.',
+                       panel_actions={'run': 'sprinting hard'},
+                       panel_objects={'bus': 'a mustard school bus'}, cast={'ivy': 'an excited owl'})
+        typed = art.panel_prompt(profile, {'who': 'ivy', 'action': 'run', 'object': 'bus', 'scene': 'A student runs toward a bus'})
+        self.assertEqual(typed, 'one owl. an excited owl. sprinting hard. a mustard school bus. about: A owl runs toward a bus. no other owls.')
+        # untyped panels keep the old rich-enough path; empty templates fall back to it too
+        bare = art.panel_prompt(dict(PROFILE, story_style='{cast}: {scene}', cast={'ivy': 'owl'}), {'who': 'ivy', 'scene': 'runs'})
+        self.assertEqual(bare, 'owl: runs')
+        missing = art.panel_prompt(dict(PROFILE, story_style='{cast}: {scene}', story_template='{cast}. {pose}', cast={'ivy': 'owl'}), {'who': 'ivy', 'scene': 'runs'})
+        self.assertEqual(missing, 'owl: runs', 'a panel with no typed action falls back to the old path')
+
     def test_drops_the_slide_art_when_every_try_shows_text(self):
         out = self.run_checked(FakeHttp(text=['YES'] * 3))
         self.assertIn('every try showed text', out)

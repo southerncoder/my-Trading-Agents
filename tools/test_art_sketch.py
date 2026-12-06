@@ -117,6 +117,14 @@ class SketchTests(unittest.TestCase):
         self.assertNotEqual(plain.tobytes(), pointing.tobytes(), 'a pointing pose prefers the professor_point cut-out')
         sketch.set_cast({})
 
+    def test_the_palette_comes_from_the_profile(self):
+        sketch.set_palette({'background': [10, 20, 30], 'orange': [1, 2, 3]})
+        picture, _ = draw('summary', {}, WAITS)
+        self.assertEqual(picture.getpixel((5, 5)), (10, 20, 30), 'the background is the profile’s colour')
+        self.assertEqual(sketch.LOCKERS['aggressive'], (1, 2, 3), 'derived sets rebuild from the palette')
+        sketch.set_palette(None)  # back to the module defaults for the other tests
+        self.assertEqual(draw('summary', {}, WAITS)[0].getpixel((5, 5)), sketch.CREAM)
+
     def test_the_geometric_owls_come_in_three_roles(self):
         plain = sketch.sketch_story({'who': 'professor', 'action': 'wait', 'object': 'flag'}, SIZE)[0]
         ivy = sketch.sketch_story({'who': 'ivy', 'action': 'wait', 'object': 'flag'}, SIZE)[0]
@@ -124,6 +132,25 @@ class SketchTests(unittest.TestCase):
         self.assertNotEqual(plain.tobytes(), ivy.tobytes())
         self.assertNotEqual(plain.tobytes(), cal.tobytes())
         self.assertNotEqual(ivy.tobytes(), cal.tobytes())
+
+    def test_panels_act_and_show_their_consequences(self):
+        acted = [('reach', 'box_falling'), ('push', 'door_closed'), ('run', 'bus'), ('wait', 'clock'),
+                 ('push', 'target'), ('turn_away', 'ladder'), ('run', 'stoplight_red'), ('reach', 'door_open')]
+        for action, name in acted:
+            idle = sketch.sketch_story({'who': 'ivy', 'action': 'point', 'object': name}, SIZE)[0]
+            doing = sketch.sketch_story({'who': 'ivy', 'action': action, 'object': name}, SIZE)[0]
+            self.assertNotEqual(idle.tobytes(), doing.tobytes(), f'the act leaves marks on the picture: {action} {name}')
+        falling = sketch.sketch_story({'who': 'ivy', 'action': 'reach', 'object': 'box_falling'}, SIZE)[0]
+        landed = sketch.sketch_story({'who': 'ivy', 'action': 'reach', 'object': 'box_grounded'}, SIZE)[0]
+        self.assertNotEqual(falling.tobytes(), landed.tobytes(), 'state carries the consequence between panels')
+
+    def test_the_proof_figure_is_drawn_into_the_picture(self):
+        panel = {'who': 'professor', 'action': 'point', 'object': 'flag', 'proof': 'trigger_price'}
+        bare, marks = sketch.sketch_story(panel, SIZE)
+        self.assertNotIn('proof', marks)
+        with_chip, marks = sketch.sketch_story(panel, SIZE, facts={'trigger_price': '$98.50'})
+        self.assertIn('proof', marks, 'the real figure is drawn beside what the professor points at')
+        self.assertNotEqual(bare.tobytes(), with_chip.tobytes())
 
     def test_unknown_values_and_empty_calls_never_raise(self):
         self.assertIsNone(draw('timing', {}, {'ticker': 'X'}), 'no price: nothing can be placed')

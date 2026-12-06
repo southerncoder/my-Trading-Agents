@@ -20,8 +20,9 @@ import math
 # steer the model to an anime kid with owl ears, so they are avoided.
 _BODY = ('a single whole owl standing on two taloned bird feet, round owl body covered in feathers, two feathered '
          'wings at its sides (not arms), big round glasses, full body visible head to feet, (plain flat cream '
-         'background:1.3), flat vector illustration, thick clean outlines, warm muted palette of navy mustard sage '
-         'and cream, children\'s book mascot')
+         'background:1.3), flat editorial vector illustration, clean corporate mascot for an adult finance course, '
+         'thick even outlines, restrained navy mustard sage and cream palette, campus-professional look, no childish '
+         'decoration, no baby toys')
 CHARACTERS = {
     'professor': {
         'prompt': f'(cartoon owl:1.5), {_BODY}, a tiny tweed jacket and bow tie on its feathered body, wise and friendly',
@@ -33,13 +34,13 @@ CHARACTERS = {
     },
     'ivy': {
         'prompt': f'(cartoon owl:1.5), {_BODY.replace("big round glasses, ", "")}, bright orange head and chest feathers, '
-                  'a small orange backpack on its back, wide excited eyes, no glasses',
-        'wears': 'an owl with orange feathers and a backpack',
+                  'a canvas cross-shoulder bag strap across its chest, wide curious eyes, no glasses',
+        'wears': 'an owl with orange feathers and a cross-shoulder bag',
     },
     'cal': {
         'prompt': f'(cartoon owl:1.5), {_BODY.replace("big round glasses, ", "").replace("plain flat cream", "plain flat magenta")}, '
-                  'a green scarf around its neck, calm eyes, no glasses',
-        'wears': 'an owl wearing a green scarf',
+                  'a green scarf around its neck, calm observant eyes, a slim notebook held under one wing, no glasses',
+        'wears': 'an owl wearing a green scarf and carrying a notebook',
     },
 }
 
