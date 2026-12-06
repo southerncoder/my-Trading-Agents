@@ -20,7 +20,7 @@ export type StoryAction = (typeof ACTIONS)[number];
 
 /** The one thing in a panel besides the owl. */
 export const OBJECTS = [
-  'door_closed', 'door_open', 'box_falling', 'box_grounded', 'flag', 'clock', 'target', 'wall', 'ladder', 'wave',
+  'door_closed', 'door_open', 'box_falling', 'box_grounded', 'knife', 'flag', 'clock', 'target', 'wall', 'ladder', 'wave',
   'stoplight_red', 'stoplight_green', 'bus',
 ] as const;
 export type StoryObject = (typeof OBJECTS)[number];

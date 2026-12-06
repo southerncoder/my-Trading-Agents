@@ -581,7 +581,7 @@ def tiles(c, cards, values):
 
 # A story panel's choices (mirrors ACTIONS and OBJECTS in the TS contract), and how an action poses the owl.
 ACTIONS = ('reach', 'push', 'run', 'wait', 'point', 'turn_away')
-OBJECTS = ('door_closed', 'door_open', 'box_falling', 'box_grounded', 'flag', 'clock', 'target', 'wall', 'ladder', 'wave',
+OBJECTS = ('door_closed', 'door_open', 'box_falling', 'box_grounded', 'knife', 'flag', 'clock', 'target', 'wall', 'ladder', 'wave',
            'stoplight_red', 'stoplight_green', 'bus')
 PANEL_POSE = {'reach': 'lean', 'push': 'lean', 'run': 'run', 'wait': 'stand', 'point': 'point', 'turn_away': 'stand'}
 GROUND = 0.68  # the speech bubble covers the bottom, so the ground sits high
@@ -598,6 +598,13 @@ def story_object(c, name, fx, ground, r=0.07, action=None, who='professor'):
     elif name == 'door_open':
         c.d.line([(x - 0.5 * s, gy - 1.7 * s), (x - 0.5 * s, gy)], fill=NAVY, width=c.lw(4))
         c.d.polygon([(x - 0.5 * s, gy - 1.7 * s), (x + 1.3 * s, gy - 2.9 * s), (x + 2.3 * s, gy - 0.8 * s), (x + 0.7 * s, gy)], fill=LIT, outline=NAVY)
+    elif name == 'knife':  # the falling knife: a blade tumbling point-down, its own shadow far below
+        c.d.ellipse([x - 0.5 * s, gy + 0.08 * s, x + 0.6 * s, gy + 0.3 * s], fill=(168, 178, 168))
+        c.d.polygon([(x - 0.12 * s, gy - 2.0 * s), (x + 0.5 * s, gy - 2.55 * s), (x + 0.75 * s, gy - 2.15 * s), (x + 0.25 * s, gy - 1.65 * s)], fill=(196, 198, 202), outline=NAVY, width=c.lw(4))
+        c.d.line([(x - 0.02 * s, gy - 1.95 * s), (x + 0.6 * s, gy - 2.42 * s)], fill=WHITE, width=c.lw(2))
+        c.d.polygon([(x - 0.12 * s, gy - 2.0 * s), (x - 0.55 * s, gy - 1.5 * s), (x + 0.25 * s, gy - 1.65 * s)], fill=(150, 110, 60), outline=NAVY, width=c.lw(4))
+        for i in range(3):
+            c.d.line([(x + i * 0.25 * s, gy - 2.9 * s - i * 0.18 * s), (x + i * 0.25 * s, gy - 3.5 * s - i * 0.18 * s)], fill=GREY, width=c.lw(3))
     elif name == 'box_falling':
         c.d.ellipse([x - 0.9 * s, gy + 0.08 * s, x + 1.0 * s, gy + 0.3 * s], fill=(168, 178, 168))  # where it will land, a gap of air above it
         c.d.polygon([(x - 0.9 * s, gy - 2.6 * s), (x + 0.7 * s, gy - 2.3 * s), (x + 1.0 * s, gy - 1.3 * s), (x - 0.6 * s, gy - 1.6 * s)], fill=(186, 168, 112), outline=NAVY, width=c.lw(4))

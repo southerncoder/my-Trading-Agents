@@ -20,7 +20,7 @@ const story = z.object({
     scene: z.string(),
     // The picture is composed from these two; nights saved before them were drawn from the scene text.
     action: z.enum(['reach', 'push', 'run', 'wait', 'point', 'turn_away']).optional().catch(undefined),
-    object: z.enum(['door_closed', 'door_open', 'box_falling', 'box_grounded', 'flag', 'clock', 'target', 'wall', 'ladder', 'wave', 'stoplight_red', 'stoplight_green', 'bus']).optional().catch(undefined),
+    object: z.enum(['door_closed', 'door_open', 'box_falling', 'box_grounded', 'knife', 'flag', 'clock', 'target', 'wall', 'ladder', 'wave', 'stoplight_red', 'stoplight_green', 'bus']).optional().catch(undefined),
     bubble: z.string(),
     proof: fact.nullable().catch(null),
   })).length(3),

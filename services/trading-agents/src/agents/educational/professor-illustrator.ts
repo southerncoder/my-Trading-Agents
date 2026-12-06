@@ -20,9 +20,9 @@ import { digitFields, extractJson, softProblems, validateSection } from './infog
 const CONCURRENCY = 3; // cloud rate limits
 const STORY_EXAMPLE = {
   panels: [
-    { who: 'ivy|cal', action: 'pick from reach|push|run|wait|point|turn_away', object: 'pick from door_closed|door_open|box_falling|box_grounded|flag|clock|target|wall|ladder|wave|stoplight_red|stoplight_green|bus', scene: 'string, max 240 characters: the cartoon scene, also the panel’s image description', bubble: 'string, max 80 characters: what the character says', proof: 'a FACTS key or null' },
-    { who: 'ivy|cal', action: 'pick from reach|push|run|wait|point|turn_away', object: 'pick from door_closed|door_open|box_falling|box_grounded|flag|clock|target|wall|ladder|wave|stoplight_red|stoplight_green|bus', scene: 'string', bubble: 'string', proof: 'a FACTS key or null' },
-    { who: 'professor', action: 'pick from reach|push|run|wait|point|turn_away', object: 'pick from door_closed|door_open|box_falling|box_grounded|flag|clock|target|wall|ladder|wave|stoplight_red|stoplight_green|bus', scene: 'string', bubble: 'string', proof: 'a FACTS key (required)' },
+    { who: 'ivy|cal', action: 'pick from reach|push|run|wait|point|turn_away', object: 'pick from door_closed|door_open|box_falling|box_grounded|knife|flag|clock|target|wall|ladder|wave|stoplight_red|stoplight_green|bus', scene: 'string, max 240 characters: the cartoon scene, also the panel’s image description', bubble: 'string, max 80 characters: what the character says', proof: 'a FACTS key or null' },
+    { who: 'ivy|cal', action: 'pick from reach|push|run|wait|point|turn_away', object: 'pick from door_closed|door_open|box_falling|box_grounded|knife|flag|clock|target|wall|ladder|wave|stoplight_red|stoplight_green|bus', scene: 'string', bubble: 'string', proof: 'a FACTS key or null' },
+    { who: 'professor', action: 'pick from reach|push|run|wait|point|turn_away', object: 'pick from door_closed|door_open|box_falling|box_grounded|knife|flag|clock|target|wall|ladder|wave|stoplight_red|stoplight_green|bus', scene: 'string', bubble: 'string', proof: 'a FACTS key (required)' },
   ],
   predict: { question: 'string, max 100 characters', choices: ['string', 'string', 'string'], answer_index: 'whole number: position of the right choice, counting from zero', why: 'string' },
 };
