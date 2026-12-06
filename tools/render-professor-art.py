@@ -74,6 +74,12 @@ def full_prompt(profile, art_prompt):
     return style.replace('{scene}', scene) if '{scene}' in style else f'{style}, {scene}'
 
 
+def story_prompt(profile, panel):
+    """One comic panel: the cast member's look and the scene dropped into the story style."""
+    cast = profile.get('cast', {}).get(panel.get('who'), '')
+    return profile['story_style'].replace('{cast}', cast).replace('{scene}', str(panel['scene']).strip())
+
+
 def seed_for(ticker, date, section):
     return int(hashlib.sha256(f'{ticker}|{date}|{section}'.encode()).hexdigest()[:8], 16)
 
@@ -194,8 +200,15 @@ def render(rows, date, out_dir, profile, http=http_call, model_profile='', ollam
     for r in rows:
         ticker = str(r.get('ticker', ''))
         sections = (r.get('educational_infographics') or {}).get('sections') or {}
-        if TICKER_RE.match(ticker):
-            jobs += [(ticker, s, sections[s]['art_prompt']) for s in SECTIONS if (sections.get(s) or {}).get('art_prompt')]
+        if not TICKER_RE.match(ticker):
+            continue
+        for s in SECTIONS:
+            spec = sections.get(s) or {}
+            if spec.get('art_prompt'):
+                jobs.append((ticker, s, full_prompt(profile, spec['art_prompt'])))
+            panels = (spec.get('story') or {}).get('panels') or []
+            if profile.get('story_style') and len(panels) == 3:
+                jobs += [(ticker, f'{s}-{n}', story_prompt(profile, p)) for n, p in enumerate(panels, 1) if p.get('scene')]
     if not jobs:
         print('ART: nothing to draw')
         return
@@ -213,8 +226,7 @@ def render(rows, date, out_dir, profile, http=http_call, model_profile='', ollam
     if profile.get('text_check'):
         profile = {**profile, 'text_check': {'url': ollama, **profile['text_check']}}
     checker = {'on': bool((profile.get('text_check') or {}).get('model'))}
-    for ticker, section, art_prompt in jobs:
-        prompt = full_prompt(profile, art_prompt)
+    for ticker, section, prompt in jobs:
         seed = seed_for(ticker, date, section)
         key = cache_key(profile, backend, prompt, seed)
         started = time.monotonic()

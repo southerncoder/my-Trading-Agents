@@ -1,9 +1,15 @@
 {
   "_comment": "Image backend names, URLs and ports live only here. Put real checkpoint names in tools/art-profiles.local.json (gitignored). The prompts are tuned for an SD 1.5 illustration checkpoint such as DreamShaper 8; tag-trained SDXL anime models ignore sentences and draw no owl. Forge (or Forge Neo) uses its loaded model while the checkpoint is a placeholder; ComfyUI is skipped until it has one. text_check asks a vision model whether a picture shows letters or numbers and redraws on a new seed (it never edits the picture).",
   "default": "forge",
-  "style_version": 2,
+  "style_version": 3,
   "style": "(cute cartoon owl:1.4), (owl professor wearing round glasses:1.3) and a tweed jacket, {scene}, flat vector illustration, thick clean outlines, warm muted palette of navy mustard sage and cream, simple uncluttered background, children's book style",
-  "negative": "human, person, man, woman, boy, girl, human face, text, letters, words, numbers, writing, signs, signboard, poster, banner, license plate, label, caption, subtitle, watermark, signature, logo, photo, photorealistic, realistic, 3d render, sketch, lineart, deformed, extra fingers, blurry, cluttered",
+  "negative": "human, person, man, woman, boy, girl, human face, text, letters, words, numbers, writing, signs, signboard, poster, banner, license plate, label, caption, subtitle, watermark, signature, logo, photo, photorealistic, realistic, 3d render, sketch, lineart, deformed, extra fingers, blurry, cluttered, hoodie, girl, boy, anime",
+  "story_style": "(cute cartoon owl:1.4), {cast}, {scene}, flat vector illustration, thick clean outlines, warm muted palette of navy mustard sage and cream, simple uncluttered background, children's book style",
+  "cast": {
+    "ivy": "(young owl student:1.3) with bright orange head feathers and an orange backpack, messy ruffled feathers, wide excited eyes, no glasses",
+    "cal": "(young owl student wearing a green scarf:1.3), neat smooth feathers, calm half-closed eyes, small notebook",
+    "professor": "(owl professor wearing round glasses:1.3) and a tweed jacket"
+  },
   "width": 640,
   "height": 384,
   "out_width": 640,

@@ -113,6 +113,20 @@ class RenderTests(unittest.TestCase):
         self.assertEqual(len(http.generated()), 1)
         self.assertTrue(any((self.root / '2026-12-01' / 'KO').glob('timing.*')))
 
+    def test_story_panels_are_drawn_with_their_cast(self):
+        profile = dict(PROFILE, story_style='owl, {cast}, {scene}', cast={'ivy': 'orange backpack', 'professor': 'tweed'})
+        panels = [{'who': 'ivy', 'scene': 'runs'}, {'who': 'ivy', 'scene': 'trips'}, {'who': 'professor', 'scene': 'points'}]
+        r = row(sections=('timing',))
+        r['educational_infographics']['sections']['timing']['story'] = {'panels': panels}
+        http = FakeHttp()
+        out = io.StringIO()
+        with redirect_stdout(out):
+            art.render([r], '2026-12-01', self.root, profile, http=http, ollama='http://ollama')
+        prompts = [c[2]['prompt'] for c in http.generated()]
+        self.assertEqual(prompts, ['owl style, owl doing timing', 'owl, orange backpack, runs', 'owl, orange backpack, trips', 'owl, tweed, points'])
+        folder = self.root / '2026-12-01' / 'KO'
+        self.assertEqual(sorted(p.stem for p in folder.glob('*.*') if p.suffix != '.json'), ['timing', 'timing-1', 'timing-2', 'timing-3'])
+
     def test_writes_images_and_manifest(self):
         http = FakeHttp()
         self.run_render(http, [row()])
