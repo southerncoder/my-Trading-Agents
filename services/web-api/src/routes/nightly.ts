@@ -268,14 +268,15 @@ async function fetchText(url: string): Promise<string> {
 }
 
 const DEFAULT_ART_PATH = '/app/data/infographics'
-const ART_SECTIONS = new Set(['summary', 'timing', 'figures', 'buy_low', 'risk', 'portfolio', 'trend'])
+// A slide's banner, or one of its three storybook panels (timing-1 to timing-3).
+const ART_SECTION = /^(summary|timing|figures|buy_low|risk|portfolio|trend)(-[1-3])?$/
 
 /** The illustration for one slide of a night (tools/render-professor-art.py writes them); 404 when there is none. */
 router.get('/stock/:ticker/art/:section', async (req, res) => {
   const { ticker, section } = req.params
   const date = req.query.date
   if (!TICKER_RE.test(ticker)) return fail(res, 400, 'Invalid ticker')
-  if (!ART_SECTIONS.has(section)) return fail(res, 400, 'Invalid section')
+  if (!ART_SECTION.test(section)) return fail(res, 400, 'Invalid section')
   if (typeof date !== 'string' || !isRealDate(date)) return fail(res, 400, 'Date must be YYYY-MM-DD')
 
   const root = resolve(process.env.NIGHTLY_ART_PATH || DEFAULT_ART_PATH)

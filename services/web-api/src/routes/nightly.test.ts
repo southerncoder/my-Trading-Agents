@@ -208,6 +208,7 @@ describe('slide art', () => {
   const art = mkdtempSync(join(tmpdir(), 'art-'))
   mkdirSync(join(art, '2026-11-20', 'KO'), { recursive: true })
   writeFileSync(join(art, '2026-11-20', 'KO', 'timing.webp'), 'image-bytes')
+  writeFileSync(join(art, '2026-11-20', 'KO', 'timing-2.webp'), 'panel-bytes')
   beforeAll(() => {
     process.env.NIGHTLY_ART_PATH = art
   })
@@ -219,6 +220,13 @@ describe('slide art', () => {
     expect(res.headers.get('content-type')).toContain('image/webp')
     expect(res.headers.get('cache-control')).toContain('max-age=')
     expect(await res.text()).toBe('image-bytes')
+  })
+  it('serves a storybook panel', async () => {
+    const res = await art404('KO/art/timing-2?date=2026-11-20')
+    expect(res.status).toBe(200)
+    expect(await res.text()).toBe('panel-bytes')
+    expect((await art404('KO/art/timing-3?date=2026-11-20')).status).toBe(404)
+    expect((await art404('KO/art/timing-4?date=2026-11-20')).status).toBe(400)
   })
   it('answers 404 when that slide or night has none', async () => {
     expect((await art404('KO/art/risk?date=2026-11-20')).status).toBe(404)
