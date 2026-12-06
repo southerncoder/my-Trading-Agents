@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "prompt_version": "2026-12-a",
+  "model": "sample-model",
+  "sections": {
+    "summary": {
+      "headline": "Wait for the green light",
+      "takeaway": "A good company is not always a good price today.",
+      "alt": "A three panel comic: wait today, watch the trigger, leave if the floor breaks.",
+      "art_prompt": "an owl professor holding a stopwatch beside a quiet crosswalk on campus",
+      "quiz": { "question": "What should you do today?", "choices": ["Wait for the signal", "Buy right away", "Sell everything"], "answer_index": 0, "why": "The plan only acts once the price proves itself." },
+      "mood": "cautious",
+      "panels": [
+        { "stage": "now", "icon": "pause", "caption": "Today you watch and do nothing.", "value_ref": "price" },
+        { "stage": "watch", "icon": "flag", "caption": "A climb past the trigger changes the plan.", "value_ref": "trigger_price" },
+        { "stage": "exit", "icon": "door", "caption": "Falling through the floor ends the idea.", "value_ref": "walk_away" }
+      ]
+    },
+    "timing": {
+      "headline": "Let the bus arrive first",
+      "takeaway": "Waiting for proof is a choice, not a delay.",
+      "alt": "A price ladder with the current price below the trigger.",
+      "art_prompt": "an owl professor waiting patiently at a campus bus stop in light rain",
+      "quiz": { "question": "Why wait for the trigger?", "choices": ["It shows buyers are in charge", "Prices always fall first", "It makes profit certain"], "answer_index": 0, "why": "A climb past the level is evidence, not a promise." },
+      "caption": "The price has not yet shown it can climb past recent selling.",
+      "analogy": "You wait for the bus to actually pull up before stepping into the rain.",
+      "must_happen": "The price has to climb past the trigger and stay there.",
+      "levels": ["price", "trigger_price", "walk_away", "ma50", "ma200"],
+      "light": "amber",
+      "arrow": "up"
+    },
+    "figures": {
+      "headline": "Your trading card deck",
+      "takeaway": "Each number answers one question about the price.",
+      "alt": "Three cards explaining the price, the 50-day average and the walk-away floor.",
+      "art_prompt": "an owl professor fanning out blank collectible cards on a lecture desk",
+      "quiz": { "question": "What does an average smooth out?", "choices": ["Daily noise", "All risk", "Company debt"], "answer_index": 0, "why": "Averaging many days hides single-day jumps." },
+      "cards": [
+        { "figure_key": "price", "plain_name": "Today's price tag", "one_liner": "What one share costs right now.", "why_here": "It sits under the level the plan wants.", "analogy": "The sticker on a used textbook.", "emoji": "🏷️" },
+        { "figure_key": "ma50", "plain_name": "Recent average", "one_liner": "The 50-day average of the price.", "why_here": "The price is under it, so the mood is soft.", "analogy": "Your average grade this semester.", "emoji": "📊" },
+        { "figure_key": "walk_away", "plain_name": "The floor", "one_liner": "The price where the idea is dropped.", "why_here": "It limits how wrong you can be.", "analogy": "The last bus home.", "emoji": "🚪" }
+      ]
+    },
+    "buy_low": {
+      "headline": "Cheap is not the same as ready",
+      "takeaway": "A falling price can keep falling.",
+      "alt": "A seesaw comparing a tempting myth with what the call does.",
+      "art_prompt": "an owl professor balancing on a playground seesaw with a pile of books",
+      "quiz": { "question": "Is a lower price always better?", "choices": ["No, it can keep dropping", "Yes, always", "Only on weekends"], "answer_index": 0, "why": "Cheap can get cheaper while sellers are in control." },
+      "myth": "It dropped, so it must be a bargain.",
+      "reality": "The call waits for buyers to show up before paying anything.",
+      "analogy": "A half price concert ticket is no deal if the band cancels.",
+      "verdict": "wait_for_proof"
+    },
+    "risk": {
+      "headline": "Medium heat",
+      "takeaway": "Know your exit before you enter.",
+      "alt": "A gauge pointing to moderate risk with two reasons.",
+      "art_prompt": "an owl professor checking a kitchen thermometer over a simmering pot",
+      "quiz": { "question": "What limits the damage?", "choices": ["The walk-away floor", "Hoping hard", "Checking more often"], "answer_index": 0, "why": "A floor set ahead of time keeps losses bounded." },
+      "level": "moderate",
+      "score": 3,
+      "reasons": [
+        { "icon": "shield", "text": "There is a clear floor where you leave." },
+        { "icon": "bolt", "text": "The price still swings noticeably day to day." }
+      ],
+      "sleep_test": "Could you sleep at night if it slid to the floor before recovering?"
+    },
+    "portfolio": {
+      "headline": "File it under growth",
+      "takeaway": "Match the idea to the money you can leave alone.",
+      "alt": "Five lockers with the growth locker open.",
+      "art_prompt": "an owl professor opening one locker in a bright school hallway",
+      "quiz": { "question": "Who fits this idea?", "choices": ["Someone who can wait and take bumps", "Someone who needs rent money soon", "Someone who wants a sure thing"], "answer_index": 0, "why": "Money you need soon should not ride swings." },
+      "locker": "growth",
+      "reason": "The idea aims for growth and accepts some bumps.",
+      "who_its_for": "A student investing spare job earnings for years.",
+      "not_for": "Anyone saving for next month's rent."
+    },
+    "trend": {
+      "headline": "Cloudy with a chance of change",
+      "takeaway": "One night is a snapshot, the trend is the story.",
+      "alt": "A weather card showing partly cloudy with short captions.",
+      "art_prompt": "an owl professor reading the sky from a campus rooftop with an umbrella",
+      "quiz": { "question": "What do frequent call changes mean?", "choices": ["The evidence is mixed", "Profit is guaranteed", "The company closed"], "answer_index": 0, "why": "Flip-flopping means the signals disagree." },
+      "forecast": "partly_cloudy",
+      "callouts": [
+        { "note_index": 0, "caption": "The price has drifted over these nights." },
+        { "note_index": 1, "caption": "The system has kept its mind steady." }
+      ]
+    }
+  }
+}
