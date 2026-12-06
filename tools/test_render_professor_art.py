@@ -26,16 +26,19 @@ PROFILE = {
 
 
 class FakeHttp:
-    def __init__(self, up=('forge',), text=()):
+    def __init__(self, up=('forge',), text=(), human=()):
         self.up = up
-        self.text = list(text)  # what the vision model answers, one per picture; 'down' = unavailable
+        self.text = list(text)  # what the vision model answers to 'any text?', one per picture; 'down' = unavailable
+        self.human = list(human)  # ... and to 'any human?'
         self.calls = []
 
     def __call__(self, method, url, body=None, timeout=10):
         self.calls.append((method, url, body))
         host = url.split('//')[1].split('/')[0]
         if host == 'ollama' and url.endswith('/api/chat'):
-            answer = self.text.pop(0) if self.text else 'NO'
+            asked_human = 'human being' in body['messages'][0]['content']
+            answers = self.human if asked_human else self.text
+            answer = answers.pop(0) if answers else 'NO'
             if answer == 'down':
                 raise OSError('model unavailable')
             return json.dumps({'message': {'content': answer}}).encode()
@@ -99,6 +102,15 @@ class RenderTests(unittest.TestCase):
         self.assertEqual(seeds[1], seeds[0] + 1)
         self.assertIn('1 drawn', out)
         self.assertTrue(any((self.root / '2026-12-01' / 'KO').glob('timing.*')))
+
+    def test_redraws_when_a_human_shows_up_instead_of_an_owl(self):
+        http = FakeHttp(human=['YES'])
+        self.run_checked(http)
+        self.assertEqual(len(http.generated()), 2)
+
+    def test_students_become_owls_in_a_scene(self):
+        profile = dict(PROFILE, story_style='{cast}: {scene}', cast={'ivy': 'owl'})
+        self.assertEqual(art.story_prompt(profile, {'who': 'ivy', 'scene': 'A student and other Students queue'}), 'owl: A owl and other owls queue')
 
     def test_drops_the_slide_art_when_every_try_shows_text(self):
         out = self.run_checked(FakeHttp(text=['YES'] * 3))

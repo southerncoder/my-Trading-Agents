@@ -40,15 +40,18 @@ export function Storybook({ story, ticker, id, data }: { story: Story; ticker: s
   const [step, setStep] = useState<StoryStep>(0)
   const view = storyView(step)
   const art = (n: number) => `/api/nightly/stock/${encodeURIComponent(ticker)}/art/${id}-${n}?date=${encodeURIComponent(data.date)}`
-  const shown = story.panels.slice(0, view.panels)
   const last = story.panels[2]!
   return (
     <section aria-label="The story" className="space-y-3 rounded-2xl p-3" style={{ border: `1px dashed ${line}` }}>
       <div className="text-xs font-semibold uppercase tracking-wide" style={{ color: accent }}>The story</div>
       <ol className="grid gap-3 @2xl:grid-cols-3">
-        {shown.map((p, i) => (
-          <li key={i} className="min-w-0">
-            <Panel src={art(i + 1)} who={p.who} bubble={p.bubble} number={i + 1} />
+        {story.panels.map((p, i) => (
+          <li key={i} className={`min-w-0 ${i < view.panels ? '' : 'hidden @2xl:block'}`}>
+            {i < view.panels ? (
+              <Panel src={art(i + 1)} who={p.who} bubble={p.bubble} number={i + 1} />
+            ) : (
+              <div aria-hidden="true" className="flex aspect-[5/3] items-center justify-center rounded-2xl text-5xl font-bold" style={{ border: `2px dashed ${line}`, color: line }}>?</div>
+            )}
           </li>
         ))}
       </ol>

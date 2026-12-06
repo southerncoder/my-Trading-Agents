@@ -77,7 +77,9 @@ def full_prompt(profile, art_prompt):
 def story_prompt(profile, panel):
     """One comic panel: the cast member's look and the scene dropped into the story style."""
     cast = profile.get('cast', {}).get(panel.get('who'), '')
-    return profile['story_style'].replace('{cast}', cast).replace('{scene}', str(panel['scene']).strip())
+    # Image models turn 'students' into human kids; the cast are owls.
+    scene = re.sub(r'\bstudents?\b', lambda m: 'owls' if m.group().endswith('s') else 'owl', str(panel['scene']).strip(), flags=re.I)
+    return profile['story_style'].replace('{cast}', cast).replace('{scene}', scene)
 
 
 def seed_for(ticker, date, section):
@@ -158,9 +160,14 @@ def shrink(png, width):
     return out.getvalue(), 'webp'
 
 
-def has_text(settings, png, http):
-    """True when a vision model sees letters, words or numbers in the picture. None when it cannot tell."""
-    question = 'Does this picture contain any readable letters, words, numbers or signs? Answer with exactly one word: YES or NO.'
+QUESTIONS = (
+    'Does this picture contain any readable letters, words, numbers or signs? Answer with exactly one word: YES or NO.',
+    'Is there a human being (a person, not an owl or other animal) anywhere in this picture? Answer with exactly one word: YES or NO.',
+)
+
+
+def has_flaw(settings, png, http, question):
+    """True when a vision model answers YES to a question about a flaw (text, a human). None when it cannot tell."""
     body = {'model': settings['model'], 'stream': False, 'think': False, 'options': {'temperature': 0, 'num_predict': 8},
             'messages': [{'role': 'user', 'content': question, 'images': [base64.b64encode(png).decode()]}]}
     try:
@@ -176,10 +183,14 @@ def draw(profile, backend, prompt, seed, http, checker):
     settings = profile.get('text_check') or {}
     for attempt in range(max(1, settings.get('attempts', 3)) if checker['on'] else 1):
         png = GENERATE[backend](profile, prompt, (seed + attempt) % 2 ** 32, http)
-        found = has_text(settings, png, http) if checker['on'] else False
-        if found is None:
-            checker['on'] = False
-        if not found:
+        found = False
+        for question in QUESTIONS if checker['on'] else ():
+            found = has_flaw(settings, png, http, question)
+            if found is None:
+                checker['on'] = False
+            if found is not False:
+                break
+        if not found:  # clean, or the check is unavailable
             return shrink(png, profile['out_width'])
     return None
 
