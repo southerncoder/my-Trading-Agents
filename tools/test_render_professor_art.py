@@ -26,13 +26,19 @@ PROFILE = {
 
 
 class FakeHttp:
-    def __init__(self, up=('forge',)):
+    def __init__(self, up=('forge',), text=()):
         self.up = up
+        self.text = list(text)  # what the vision model answers, one per picture; 'down' = unavailable
         self.calls = []
 
     def __call__(self, method, url, body=None, timeout=10):
         self.calls.append((method, url, body))
         host = url.split('//')[1].split('/')[0]
+        if host == 'ollama' and url.endswith('/api/chat'):
+            answer = self.text.pop(0) if self.text else 'NO'
+            if answer == 'down':
+                raise OSError('model unavailable')
+            return json.dumps({'message': {'content': answer}}).encode()
         if host == 'ollama':
             return json.dumps({'models': [{'name': 'big:1'}]}).encode() if url.endswith('/api/ps') else b'{}'
         if host == 'forge' and 'forge' in self.up:
@@ -74,6 +80,38 @@ class RenderTests(unittest.TestCase):
         self.assertEqual(seed, art.seed_for('KO', '2026-12-01', 'timing'))
         self.assertNotEqual(seed, art.seed_for('KO', '2026-12-01', 'risk'))
         self.assertTrue(0 <= seed < 2 ** 32)
+
+    def test_scene_goes_where_the_style_asks(self):
+        self.assertEqual(art.full_prompt({'style': 'cute owl, {scene}, flat'}, ' reading '), 'cute owl, reading, flat')
+
+    def run_checked(self, http, attempts=3):
+        profile = dict(PROFILE, text_check={'model': 'vision', 'attempts': attempts})
+        out = io.StringIO()
+        with redirect_stdout(out):
+            art.render([row(sections=('timing',))], '2026-12-01', self.root, profile, http=http, ollama='http://ollama')
+        return out.getvalue()
+
+    def test_redraws_when_the_picture_shows_text(self):
+        http = FakeHttp(text=['YES', 'NO'])
+        out = self.run_checked(http)
+        seeds = [c[2]['seed'] for c in http.generated()]
+        self.assertEqual(len(seeds), 2)
+        self.assertEqual(seeds[1], seeds[0] + 1)
+        self.assertIn('1 drawn', out)
+        self.assertTrue(any((self.root / '2026-12-01' / 'KO').glob('timing.*')))
+
+    def test_drops_the_slide_art_when_every_try_shows_text(self):
+        out = self.run_checked(FakeHttp(text=['YES'] * 3))
+        self.assertIn('every try showed text', out)
+        self.assertIn('1 failed', out)
+        self.assertFalse(list((self.root / '2026-12-01').glob('KO/timing.*')))
+
+    def test_keeps_images_when_the_vision_model_is_unavailable(self):
+        http = FakeHttp(text=['down'])
+        out = self.run_checked(http)
+        self.assertIn('text check unavailable', out)
+        self.assertEqual(len(http.generated()), 1)
+        self.assertTrue(any((self.root / '2026-12-01' / 'KO').glob('timing.*')))
 
     def test_writes_images_and_manifest(self):
         http = FakeHttp()

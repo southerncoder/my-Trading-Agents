@@ -1,16 +1,17 @@
 {
-  "_comment": "Image backend names, URLs and ports live only here. Put real checkpoint names in tools/art-profiles.local.json (gitignored). Forge (or Forge Neo) uses its loaded model while the checkpoint is a placeholder; ComfyUI is skipped until it has one.",
+  "_comment": "Image backend names, URLs and ports live only here. Put real checkpoint names in tools/art-profiles.local.json (gitignored). The prompts are tuned for an SD 1.5 illustration checkpoint such as DreamShaper 8; tag-trained SDXL anime models ignore sentences and draw no owl. Forge (or Forge Neo) uses its loaded model while the checkpoint is a placeholder; ComfyUI is skipped until it has one. text_check asks a vision model whether a picture shows letters or numbers and redraws on a new seed (it never edits the picture).",
   "default": "forge",
-  "style_version": 1,
-  "style": "flat vector illustration, friendly cartoon owl professor with round glasses and a tweed jacket, college lecture hall with chalkboard, warm muted palette of navy, mustard, sage and cream, clean shapes, soft shadows, playful educational poster",
-  "negative": "text, letters, words, numbers, digits, captions, watermark, signature, logo, chart axes, ticker symbols, photorealistic, gore, distorted hands, extra fingers",
-  "width": 1024,
-  "height": 576,
-  "out_width": 768,
+  "style_version": 2,
+  "style": "(cute cartoon owl:1.4), (owl professor wearing round glasses:1.3) and a tweed jacket, {scene}, flat vector illustration, thick clean outlines, warm muted palette of navy mustard sage and cream, simple uncluttered background, children's book style",
+  "negative": "human, person, man, woman, boy, girl, human face, text, letters, words, numbers, writing, signs, signboard, poster, banner, license plate, label, caption, subtitle, watermark, signature, logo, photo, photorealistic, realistic, 3d render, sketch, lineart, deformed, extra fingers, blurry, cluttered",
+  "width": 640,
+  "height": 384,
+  "out_width": 640,
   "backends": {
-    "comfyui": { "url": "http://127.0.0.1:8188", "workflow": "tools/art/comfy-professor.json", "checkpoint": "<installed SDXL-class checkpoint>", "steps": 25, "cfg": 6 },
-    "forge": { "url": "http://127.0.0.1:7860", "checkpoint": "<installed SDXL-class checkpoint>", "sampler": "DPM++ 2M Karras", "steps": 25, "cfg": 6 }
+    "comfyui": { "url": "http://127.0.0.1:8188", "workflow": "tools/art/comfy-professor.json", "checkpoint": "<installed SD 1.5 illustration checkpoint>", "steps": 25, "cfg": 6 },
+    "forge": { "url": "http://127.0.0.1:7860", "checkpoint": "<installed SD 1.5 illustration checkpoint>", "sampler": "DPM++ 2M Karras", "steps": 25, "cfg": 6 }
   },
+  "text_check": { "model": "gemma4:31b-cloud", "attempts": 3 },
   "max_images_per_night": 200,
   "timeout_s": 120
 }

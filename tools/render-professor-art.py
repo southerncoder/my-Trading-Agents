@@ -68,7 +68,10 @@ def load_rows(path, date, tickers):
 
 
 def full_prompt(profile, art_prompt):
-    return f"{profile['style']}, {art_prompt.strip()}"
+    """The style with the slide's scene dropped in at {scene}; a style without it just gets the scene appended."""
+    scene = art_prompt.strip()
+    style = profile['style']
+    return style.replace('{scene}', scene) if '{scene}' in style else f'{style}, {scene}'
 
 
 def seed_for(ticker, date, section):
@@ -149,6 +152,32 @@ def shrink(png, width):
     return out.getvalue(), 'webp'
 
 
+def has_text(settings, png, http):
+    """True when a vision model sees letters, words or numbers in the picture. None when it cannot tell."""
+    question = 'Does this picture contain any readable letters, words, numbers or signs? Answer with exactly one word: YES or NO.'
+    body = {'model': settings['model'], 'stream': False, 'think': False, 'options': {'temperature': 0, 'num_predict': 8},
+            'messages': [{'role': 'user', 'content': question, 'images': [base64.b64encode(png).decode()]}]}
+    try:
+        reply = json.loads(http('POST', settings['url'].rstrip('/') + '/api/chat', body, timeout=120))['message']['content']
+    except Exception as error:
+        print(f'ART: text check unavailable ({error}); images are kept unchecked')
+        return None
+    return reply.strip().upper().startswith('YES')
+
+
+def draw(profile, backend, prompt, seed, http, checker):
+    """One image; when it shows text, try again on the next seeds. (bytes, ext), or None if every try showed text."""
+    settings = profile.get('text_check') or {}
+    for attempt in range(max(1, settings.get('attempts', 3)) if checker['on'] else 1):
+        png = GENERATE[backend](profile, prompt, (seed + attempt) % 2 ** 32, http)
+        found = has_text(settings, png, http) if checker['on'] else False
+        if found is None:
+            checker['on'] = False
+        if not found:
+            return shrink(png, profile['out_width'])
+    return None
+
+
 def free_vram(ollama, http):
     """Ask Ollama to unload its local models so the image model fits on the card."""
     try:
@@ -181,6 +210,9 @@ def render(rows, date, out_dir, profile, http=http_call, model_profile='', ollam
     cache = out_dir / 'cache'
     cache.mkdir(parents=True, exist_ok=True)
     manifests, made, reused, failed = {}, 0, 0, 0
+    if profile.get('text_check'):
+        profile = {**profile, 'text_check': {'url': ollama, **profile['text_check']}}
+    checker = {'on': bool((profile.get('text_check') or {}).get('model'))}
     for ticker, section, art_prompt in jobs:
         prompt = full_prompt(profile, art_prompt)
         seed = seed_for(ticker, date, section)
@@ -193,11 +225,16 @@ def render(rows, date, out_dir, profile, http=http_call, model_profile='', ollam
             continue
         else:
             try:
-                data, ext = shrink(GENERATE[backend](profile, prompt, seed, http), profile['out_width'])
+                drawn = draw(profile, backend, prompt, seed, http, checker)
             except Exception as error:
                 failed += 1
                 print(f'ART: {ticker} {section} failed: {error}')
                 continue
+            if drawn is None:
+                failed += 1
+                print(f'ART: {ticker} {section} dropped: every try showed text')
+                continue
+            data, ext = drawn
             hit = cache / f'{key}.{ext}'
             hit.write_bytes(data)
             made += 1
