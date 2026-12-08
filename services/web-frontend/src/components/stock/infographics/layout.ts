@@ -85,17 +85,18 @@ export function seesawTilt(verdict: Specs['buy_low']['verdict']): number {
   return { cheap_can_get_cheaper: 12, wait_for_proof: 8, strength_can_continue: 10, take_profits: 6, fair_price: 0 }[verdict]
 }
 
-/** A price line over the nights, with the y of each reference level on the same scale. */
+/** A price line over the nights, with the y of each reference level on the same scale and the x, y of every night. */
 export function sparkPath(points: number[], width: number, height: number, refs: Partial<Record<FactKey, number | null>> = {}) {
   const values = [...points, ...Object.values(refs).filter(finite)]
-  if (!values.length) return { path: '', refs: {} as Partial<Record<FactKey, number>> }
+  if (!values.length) return { path: '', refs: {} as Partial<Record<FactKey, number>>, dots: [] as { x: number; y: number }[] }
   const min = Math.min(...values)
   const span = Math.max(...values) - min
   const y = (v: number) => (span ? height - ((v - min) / span) * height : height / 2)
   const x = (i: number) => (points.length > 1 ? (i / (points.length - 1)) * width : width / 2)
   const path = points.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ')
   const placed = Object.fromEntries(Object.entries(refs).filter(([, v]) => finite(v)).map(([k, v]) => [k, y(v as number)]))
-  return { path, refs: placed as Partial<Record<FactKey, number>> }
+  const dots = points.map((v, i) => ({ x: x(i), y: y(v) }))
+  return { path, refs: placed as Partial<Record<FactKey, number>>, dots }
 }
 
 export type ProsePart = { kind: 'text'; text: string } | { kind: 'slot'; key: FactKey }

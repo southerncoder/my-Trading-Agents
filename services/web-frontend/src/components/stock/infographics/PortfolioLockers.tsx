@@ -1,4 +1,5 @@
 import { Box, Prose, type SlideData } from './parts'
+import { LOCKER_IDS, LOCKER_RULE, LOCKER_TEXT } from './teaching'
 import { accent, bad, good, ink, line, tint } from './theme'
 import type { Specs } from './spec'
 
@@ -30,6 +31,14 @@ export function PortfolioLockers({ spec, data }: { spec: Specs['portfolio']; dat
           )
         })}
       </svg>
+      <ul className="grid grid-cols-2 gap-2 @2xl:grid-cols-4">
+        {LOCKER_IDS.map((id) => (
+          <li key={id} className="min-w-0 rounded-lg p-2 text-xs leading-snug" style={{ border: `1px solid ${id === spec.locker ? accent : line}`, opacity: id === spec.locker ? 1 : 0.7 }}>
+            <strong>{LOCKER_TEXT[id].label}</strong>: {LOCKER_TEXT[id].holds.join(' ')}
+          </li>
+        ))}
+      </ul>
+      <Box title={LOCKER_RULE.title} color={bad}><p className="mt-1 leading-snug">{LOCKER_RULE.what}</p></Box>
       <p className="leading-relaxed"><Prose text={spec.reason} data={data} /></p>
       <div className="grid gap-3 @2xl:grid-cols-2">
         <Box title="Who it suits" color={good}><p className="mt-1 leading-snug"><Prose text={spec.who_its_for} data={data} /></p></Box>
