@@ -85,6 +85,10 @@ class SketchTests(unittest.TestCase):
         high = draw('risk', {'score': 5}, WAITS)[1]['score']
         self.assertLess(low[0], high[0], 'the needle moves from calm on the left to wild on the right')
         self.assertEqual(draw('risk', {'score': 5}, WAITS)[1]['score'], draw('risk', {'score': 99}, WAITS)[1]['score'], 'the dial stops at wild')
+        risk = draw('risk', {'score': 3}, WAITS)[1]
+        self.assertIn('floor', risk, 'the dial names how far down the walk-away floor sits')
+        self.assertGreater(risk['floor'][1], 0.7, 'the floor chip sits under the dial, clear of the owl')
+        self.assertLess(risk['floor'][0], 0.6, 'the owl stands on the right; the chip stays left of it')
         self.assertEqual(len(draw('portfolio', {'locker': 'aggressive'}, WAITS)[1]['locker']), 2)
         self.assertNotIn('locker', draw('portfolio', {'locker': 'zzz'}, WAITS)[1], 'an unknown locker is none of them')
         for forecast in ('sunny', 'partly_cloudy', 'cloudy', 'stormy', 'foggy'):

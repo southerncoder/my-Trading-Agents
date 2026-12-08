@@ -471,26 +471,46 @@ def stairs(c, verdict, floor, price, trigger):
         c.chip(0.77, 0.895, None, f'Floor {money(floor)}', RED)
 
 
-def gauge(c, score, level):
-    """The risk score as a dial from calm (left) to wild (right)."""
+def gauge(c, score, level, price=None, floor=None):
+    """The risk score as a readable dial. One scale for band and needle: they share the top half of a circle, so
+    the needle lands inside its level's band — conservative on the left, moderate up top, aggressive on the right.
+    The owl points at the needle, and the walk-away floor shows as a chip beside it."""
     score = min(5, max(1, int(number(score) or 3)))
-    cx, cy, r = 0.5 * c.w, 0.78 * c.h, 0.36 * c.w
+    cx, cy, r = 0.5 * c.w, 0.62 * c.h, 0.34 * c.w
+
+    def at(fraction, length):
+        theta = math.radians(180 + fraction * 180)  # the dial sweeps 9 o'clock clockwise over the top to 3
+        return cx + length * math.cos(theta), cy + length * math.sin(theta)
+
     box = [cx - r, cy - r, cx + r, cy + r]
-    for i, color in enumerate(DIAL):
-        c.d.pieslice(box, 180 - (i + 1) * 36, 180 - i * 36, fill=color, outline=NAVY, width=c.lw(3))
-    a = math.radians(180 - (score - 1) * 36 - 18)
-    tip = (cx + 0.82 * r * math.cos(a), cy - 0.82 * r * math.sin(a))
+    for i, color in enumerate(DIAL):  # conservative (1-2), moderate (3), aggressive (4-5)
+        c.d.pieslice(box, 180 + i * 36, 180 + (i + 1) * 36, fill=color, outline=NAVY, width=c.lw(2))
+    c.d.line([(cx - 1.06 * r, cy), (cx - 0.98 * r, cy)], fill=NAVY, width=c.lw(3))
+    c.d.line([(cx + 0.98 * r, cy), (cx + 1.06 * r, cy)], fill=NAVY, width=c.lw(3))
+    tip = at((score - 1) / 4, 0.8 * r)
     c.d.line([(cx, cy), tip], fill=NAVY, width=c.lw(6))
     c.d.ellipse([cx - 0.05 * r, cy - 0.05 * r, cx + 0.05 * r, cy + 0.05 * r], fill=NAVY)
-    c.d.line([(0.04 * c.w, cy), (0.96 * c.w, cy)], fill=NAVY, width=c.lw(4))
+    for i in range(5):  # the scores themselves, one tick each
+        x0, y0 = at(i / 4, 0.86 * r)
+        x1, y1 = at(i / 4, 1.0 * r)
+        c.d.line([(x0, y0), (x1, y1)], fill=NAVY, width=c.lw(2))
     c.mark('score', tip[0] / c.w, tip[1] / c.h)
-    c.d.rounded_rectangle(c.box(0.07, cy / c.h - 0.12, 0.19, cy / c.h + 0.04), radius=0.02 * c.w, fill=SAGE, outline=NAVY, width=c.lw(3))  # a shield
-    c.d.line([(0.13 * c.w, (cy / c.h - 0.1) * c.h), (0.13 * c.w, (cy / c.h + 0.02) * c.h)], fill=NAVY, width=c.lw(3))
-    owl(c, 0.9, cy / c.h + 0.05)
-    c.text(0.08, cy / c.h - 0.28, 'Calm', 12, fill=DARK, anchor='mm')
-    c.text(0.92, cy / c.h - 0.28, 'Wild', 12, fill=DARK, anchor='mm')
+    c.text(0.08, cy / c.h - 0.30, 'Calm', 12, fill=DARK, anchor='mm')
+    c.text(0.92, cy / c.h - 0.30, 'Wild', 12, fill=DARK, anchor='mm')
+    c.text(0.235, cy / c.h + 0.055, 'conservative', 11, fill=DARK, anchor='ma', max_width=0.2)
+    c.text(0.5, cy / c.h + 0.055, 'moderate', 11, fill=DARK, anchor='ma')
+    c.text(0.765, cy / c.h + 0.055, 'aggressive', 11, fill=DARK, anchor='ma', max_width=0.2)
     value = f'{score} of 5' + (f', {str(level).lower()}' if level else '')
     c.chip(0.5 - 0.105, 0.05, 'Risk of this idea', value, DIAL[score - 1])
+    down = ''
+    if price and floor:
+        down = f'{(price - floor) / price:.1%} down to the floor'
+    if down:
+        c.chip(0.36, 0.83, None, down, RED, width=0.27)
+        c.mark('floor', 0.36, 0.83)
+    c.text(0.03, 0.93, 'The walk-away floor keeps a bad day small.', 11, fill=DARK, anchor='lm')
+    c.d.line([(0.03 * c.w, 0.96 * c.h), (0.97 * c.w, 0.96 * c.h)], fill=SAGE, width=c.lw(5))
+    owl(c, 0.9, 0.96, role='professor', pose='point')
 
 
 def lockers(c, chosen):
@@ -722,7 +742,7 @@ def sketch_slide(section, spec, row, closes, size):
     elif section == 'buy_low':
         stairs(c, spec.get('verdict'), levels['floor'], price, levels['trigger'])
     elif section == 'risk':
-        gauge(c, spec.get('score'), spec.get('level'))
+        gauge(c, spec.get('score'), spec.get('level'), price=price, floor=levels['floor'])
     elif section == 'portfolio':
         lockers(c, spec.get('locker'))
     elif section == 'figures':
