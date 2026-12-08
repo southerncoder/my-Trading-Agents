@@ -5,6 +5,7 @@
  */
 
 import { loadShortVolume, type ShortDay } from './short-volume.js'
+import { cutText } from './text.js'
 
 export type { ShortDay }
 
@@ -242,7 +243,7 @@ export function pickTraders(body: unknown): Traders | null {
     out.push({
       id,
       user,
-      body: text.length > POST_LIMIT ? `${text.slice(0, POST_LIMIT).trimEnd()}…` : text,
+      body: text.length > POST_LIMIT ? `${cutText(text, POST_LIMIT).trimEnd()}…` : text,
       published: str(m.created_at) ?? '',
       stance,
       url: `https://stocktwits.com/${encodeURIComponent(user)}/message/${id}`,

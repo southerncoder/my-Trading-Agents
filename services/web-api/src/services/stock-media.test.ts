@@ -133,4 +133,12 @@ describe('pickTraders', () => {
     expect(pickTraders({ messages: [] })).toBeNull()
     expect(pickTraders({ errors: [{ message: 'rate limit' }] })).toBeNull()
   })
+  it('never cuts an emoji in half when it shortens a post: a lone surrogate made Postgres refuse the whole night', () => {
+    // 399 letters, then a two-unit emoji straddling the 400 limit, then more text: the old cut kept only its first half
+    const t = pickTraders({ messages: [msg(1, `${'a'.repeat(399)}\u{1F4C8} and a good deal more to say after it`, 'Bullish')] })!
+    const body = t.posts[0].body
+    expect(body.endsWith('…')).toBe(true)
+    expect(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(body)).toBe(false)
+    expect(JSON.stringify(t)).not.toMatch(/\\ud[89ab][0-9a-f]{2}(?!\\ud[c-f])/i)
+  })
 })

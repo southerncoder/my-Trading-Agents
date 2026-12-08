@@ -12,6 +12,8 @@
  * matter's stage and never makes it active on its own.
  */
 
+import { cutText } from './text.js'
+
 export type MatterKind = 'enforcement' | 'policy'
 
 export const ENFORCEMENT_STAGES = ['Reported', 'Investigation', 'Charges or suit filed', 'Decision or settlement', 'Appeal'] as const
@@ -159,7 +161,7 @@ export function sentences(text: string): string[] {
     .filter((s) => s.length >= 20)
 }
 
-const clip = (s: string, n = 320) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s)
+const clip = (s: string, n = 320) => (s.length > n ? `${cutText(s, n - 1).trimEnd()}…` : s)
 
 /** The Portfolio Manager's JSON decision inside its write-up, or null. */
 export function pmDecision(text: string | undefined): Record<string, unknown> | null {

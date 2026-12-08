@@ -9,6 +9,12 @@ const bodySchema = z
 
 const isObject = (v: unknown) => typeof v === 'object' && v !== null && !Array.isArray(v)
 
+// A text cut in the middle of an emoji leaves half of it, a lone surrogate. JSON.stringify writes that as \ud83d and
+// Postgres refuses the whole document ("invalid input syntax for type json"), so one clipped post would cost a stock
+// its night's snapshot. Whatever feed sent it, keep the night and show the broken character as U+FFFD instead.
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g
+const wellFormed = (_key: string, value: unknown) => (typeof value === 'string' ? value.replace(LONE_SURROGATE, '�') : value)
+
 export function snapshotsRouter(deps: ServiceDeps): Router {
   const { pool } = deps
   const r = Router()
@@ -20,8 +26,8 @@ export function snapshotsRouter(deps: ServiceDeps): Router {
     const b = bodySchema.parse(req.body)
     if ((b.media !== undefined && !isObject(b.media)) || (b.extras !== undefined && !isObject(b.extras))) throw new UserError('media and extras must be objects', 400)
     const at = b.savedAt ?? (deps.now ? deps.now() : new Date()).toISOString()
-    const media = b.media === undefined ? null : JSON.stringify(b.media)
-    const extras = b.extras === undefined ? null : JSON.stringify(b.extras)
+    const media = b.media === undefined ? null : JSON.stringify(b.media, wellFormed)
+    const extras = b.extras === undefined ? null : JSON.stringify(b.extras, wellFormed)
     await pool.query(
       `INSERT INTO input_snapshots (night, ticker, saved_at, media, extras, media_saved_at, extras_saved_at)
        VALUES ($1, $2, $3, $4, $5, CASE WHEN $4::jsonb IS NULL THEN NULL ELSE $3::timestamptz END, CASE WHEN $5::jsonb IS NULL THEN NULL ELSE $3::timestamptz END)

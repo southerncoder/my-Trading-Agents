@@ -58,4 +58,17 @@ describe('input snapshots in Postgres', () => {
     expect((await api.put('/snapshots/yesterday/NKE', { media: {} })).status).toBe(400)
     expect((await api.put('/snapshots/2026-12-03/NKE', {})).status).toBe(400)
   })
+
+  it('keeps the night when a text was cut in the middle of an emoji, showing the broken half as U+FFFD', async () => {
+    // "\ud83d" alone is half of an emoji: Postgres rejects it in jsonb, which used to fail the whole save
+    const cut = `Strong advance from the November low. ${'\ud83d'}…`
+    const put = await api.put('/snapshots/2026-12-03/CUT', { savedAt: '2026-12-04T01:00:00.000Z', media: { traders: { posts: [{ id: 1, body: cut }] } }, extras: { note: `lone low half ${'\udcc8'} too` } })
+    expect(put.status).toBe(200)
+    const got = (await api.get('/snapshots/2026-12-03/CUT')).data as { media: { traders: { posts: { body: string }[] } }; extras: { note: string } }
+    expect(got.media.traders.posts[0]!.body).toBe('Strong advance from the November low. �…')
+    expect(got.extras.note).toBe('lone low half � too')
+    // a whole emoji is untouched
+    await api.put('/snapshots/2026-12-03/WHOLE', { media: { body: 'up \u{1F4C8} today' } })
+    expect(((await api.get('/snapshots/2026-12-03/WHOLE')).data as { media: { body: string } }).media.body).toBe('up \u{1F4C8} today')
+  })
 })
