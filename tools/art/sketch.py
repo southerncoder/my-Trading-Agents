@@ -14,6 +14,7 @@ marks maps a name (price, trigger, floor, ma50 ...) to its position in the pictu
 width and height, so the app can add to what is already drawn.
 """
 import math
+import textwrap
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 # Illustrated owl cut-outs keyed by role ('professor', 'ivy', 'cal'), set once per run by the renderer. When a role
@@ -299,32 +300,111 @@ def figure_value(key, row, price, trigger, floor):
     return ''
 
 
-def workflow(c, row, price, trigger, kind, floor):
-    """The game plan as three frames side by side: what happens now, what to watch for, and when to leave."""
+PLAN_TEXT = {
+    'now_buy': 'Buy today at {price}.',
+    'now_exit': 'Get out today.',
+    'now_wait': 'Do nothing yet. The price is {price}.',
+    'watch_breakout': 'Act only if the price rises to {trigger}.',
+    'watch_pullback': 'Act only if the price falls to {trigger}.',
+    'watch_event': 'Wait for news, not a price.',
+    'watch_none': 'No price level yet. Keep watching.',
+    'watch_buy': 'Check that the price keeps rising.',
+    'watch_exit': 'Look for a change in the facts.',
+    'leave_floor': 'If the price falls to {floor}, drop the idea.',
+    'leave_none': 'If the reason to own it breaks, drop the idea.',
+    'caption': 'Read it left to right: today, the signal to watch, and the exit.',
+}
+
+
+def set_plan_text(info):
+    """info: {key: sentence} from art-profiles.json 'plan_text'; {price}, {trigger} and {floor} are filled in."""
+    global PLAN_TEXT
+    PLAN_TEXT = dict(PLAN_TEXT)
+    for key, text in (info or {}).items():
+        if key in PLAN_TEXT and isinstance(text, str):
+            PLAN_TEXT[key] = text
+
+
+def workflow(c, row, price, trigger, kind, floor, closes=()):
+    """The game plan as a timeline on the stock's real price path: today's price as the ball, what to watch for in a
+    shaded 'what could happen next' zone, and the exit as the red floor. The same numbers sit on three cards below,
+    each with a plain sentence saying what to do."""
     action = row.get('action_now')
-    leave = ('door', money(floor) if floor else 'The reason to own it breaks')
+    x0, x1, y0, y1 = 0.05, 0.95, 0.09, 0.52
+    now_x = 0.58
+    levels = {'ma50': None, 'ma200': None, 'trigger': trigger, 'floor': floor}
+    path = path_for(closes, price, levels, action)
+    n = len(path)
+    xs = [x0 + i * (now_x - x0) / (n - 1) for i in range(n)]
+    known = [v for v in [*path, trigger, floor] if v]
+    lo, hi = min(known), max(known)
+    pad = ((hi - lo) or abs(hi) * 0.1 or 1) * 0.15
+
+    def fy(v):
+        return y1 - (v - lo + pad) / (hi - lo + 2 * pad) * (y1 - y0)
+
+    c.d.rounded_rectangle(c.box(x0 - 0.01, y0 - 0.02, x1 + 0.01, y1 + 0.02), radius=0.015 * c.w, fill=PALE, outline=NAVY, width=c.lw(2))
+    c.d.rectangle(c.box(now_x, y0 - 0.015, x1, y1 + 0.015), fill=LIT)  # what could happen next
+    c.text((now_x + x1) / 2, y0 + 0.012, 'what could happen next', 11, fill=DARK, anchor='mm')
+    pts = [(x * c.w, fy(v) * c.h) for x, v in zip(xs, path)]
+    c.d.polygon([(xs[0] * c.w, (y1 + 0.02) * c.h), *pts, (xs[-1] * c.w, (y1 + 0.02) * c.h)], fill=SAGE_LIGHT)
+    c.d.line(pts, fill=NAVY, width=c.lw(4), joint='curve')
+    now_y = fy(price)
+    marks = {}
+    if floor:  # the exit: a red line across the whole chart
+        y = fy(floor)
+        c.d.line([(x0 * c.w, y * c.h), (x1 * c.w, y * c.h)], fill=RED, width=c.lw(3))
+        marks['floor'] = (x0 + 0.03, y)
+    watch_text = 'watch_buy' if action == 'enter_now' else 'watch_exit' if action == 'exit' else 'watch_none'
     if action == 'exit':
-        now, watch = ('door', 'Get out'), ('arrow', 'A change in the facts')
+        symbol(c, 'door', now_x + 0.10, now_y - 0.02, 26 * c.u, 'exit')
+        marks['exit'] = (now_x + 0.10, now_y - 0.02)
     elif action == 'enter_now':
-        now, watch = ('ball', money(price)), ('arrow', 'The price keeps rising')
+        symbol(c, 'arrow', now_x + 0.12, now_y + 0.03, 30 * c.u)
+        marks['watch'] = (now_x + 0.12, now_y + 0.03)
+    elif trigger:
+        y = fy(trigger)
+        for k in range(8):  # the signal level, dashed into the future
+            xa = now_x + 0.01 + k * 0.045
+            c.d.line([(xa * c.w, y * c.h), (min(xa + 0.025, x1 - 0.02) * c.w, y * c.h)], fill=MUSTARD, width=c.lw(3))
+        flag_x = 0.84
+        if kind == 'breakout':
+            c.d.line([(flag_x * c.w, y * c.h), (flag_x * c.w, (y - 0.12) * c.h)], fill=NAVY, width=c.lw(5))
+            c.d.polygon([(flag_x * c.w, (y - 0.12) * c.h), ((flag_x + 0.045) * c.w, (y - 0.095) * c.h), (flag_x * c.w, (y - 0.07) * c.h)], fill=MUSTARD, outline=NAVY)
+            watch_text = 'watch_breakout'
+        else:
+            r = 0.025 * c.w
+            c.d.ellipse([flag_x * c.w - r, y * c.h - r, flag_x * c.w + r, y * c.h + r], outline=MUSTARD, width=c.lw(4))
+            c.d.ellipse([flag_x * c.w - 0.35 * r, y * c.h - 0.35 * r, flag_x * c.w + 0.35 * r, y * c.h + 0.35 * r], fill=MUSTARD)
+            watch_text = 'watch_pullback'
+        marks['trigger'] = (flag_x, y)
     else:
-        now, watch = ('ball', money(price)), ('clock', 'Wait for news' if kind == 'event' else 'No price level yet')
-        if trigger:
-            watch = ('flag' if kind == 'breakout' else 'target', money(trigger))
-    frames = [('Now', now), ('Watch for', watch), ('Leave if', leave)]
-    edges = ((0.02, 0.30), (0.36, 0.64), (0.70, 0.98))
-    for i, (title, (name, value)) in enumerate(frames):
-        x0, x1 = edges[i]
-        c.d.rounded_rectangle(c.box(x0, 0.10, x1, 0.70), radius=0.02 * c.w, fill=PALE, outline=NAVY, width=c.lw(3))
-        c.d.rectangle(c.box(x0 + 0.006, 0.11, x1 - 0.006, 0.20), fill=NAVY)
-        c.text((x0 + x1) / 2, 0.155, title, 16, True, fill=WHITE, anchor='mm')
-        symbol(c, name, (x0 + x1) / 2, 0.40, 40 * c.u, ('exit' if i == 0 else 'floor' if floor else 'leave') if name == 'door' else None)
-        c.text((x0 + x1) / 2, 0.58, value, 17, True, anchor='mm', max_width=x1 - x0 - 0.02)
-        if i < 2:  # the plan runs left to right
-            ax = x1 + 0.03
-            c.d.polygon([((ax - 0.022) * c.w, 0.37 * c.h), ((ax + 0.022) * c.w, 0.42 * c.h), ((ax - 0.022) * c.w, 0.47 * c.h)], fill=NAVY)
-    owl(c, 0.5, 0.985)
-    c.text(0.02, 0.03, 'The plan in three steps', 14, True)
+        symbol(c, 'clock', (now_x + x1) / 2, 0.30, 34 * c.u)
+        marks['clock'] = ((now_x + x1) / 2, 0.30)
+        watch_text = 'watch_event' if kind == 'event' else 'watch_none'
+    c.d.ellipse([(now_x - 0.013) * c.w, now_y * c.h - 0.013 * c.w, (now_x + 0.013) * c.w, now_y * c.h + 0.013 * c.w], fill=ORANGE, outline=NAVY, width=c.lw(2))
+    marks['price'] = (now_x, now_y)
+    for key, (fx, fyy) in marks.items():
+        c.mark(key, fx, fyy)
+    steps = [
+        ('1', 'NOW', ORANGE, PLAN_TEXT['now_exit' if action == 'exit' else 'now_buy' if action == 'enter_now' else 'now_wait'], (now_x, now_y - 0.05)),
+        ('2', 'WATCH FOR', MUSTARD, PLAN_TEXT[watch_text], marks.get('trigger') or marks.get('watch') or marks.get('clock')),
+        ('3', 'LEAVE IF', RED, PLAN_TEXT['leave_floor' if floor else 'leave_none'], marks.get('floor')),
+    ]
+    fill = {'price': money(price) if price else '', 'trigger': money(trigger) if trigger else '', 'floor': money(floor) if floor else ''}
+    top, bottom = 0.58, 0.82
+    for i, (number, title, color, text, anchor) in enumerate(steps):
+        cx0 = 0.05 + i * 0.31
+        c.d.rounded_rectangle(c.box(cx0, top, cx0 + 0.29, bottom), radius=0.02 * c.w, fill=PALE, outline=color, width=c.lw(3))
+        c.d.rectangle(c.box(cx0 + 0.006, top + 0.008, cx0 + 0.284, top + 0.07), fill=color)
+        c.text(cx0 + 0.145, top + 0.039, f'{number}  {title}', 14, True, fill=WHITE, anchor='mm')
+        body = text.replace('{price}', fill['price']).replace('{trigger}', fill['trigger']).replace('{floor}', fill['floor'])
+        for k, line in enumerate(textwrap.wrap(body, 27)[:3]):
+            c.text(cx0 + 0.145, top + 0.115 + k * 0.045, line, 13, fill=NAVY, anchor='mm', max_width=0.27)
+        if anchor:  # a step with nothing to point at on the chart (an exit has no signal to watch) gets no badge
+            badge(c, anchor[0], anchor[1], number, color)
+    c.text(0.05, 0.955, PLAN_TEXT['caption'], 12, fill=DARK, anchor='lm', max_width=0.72)
+    owl(c, 0.94, 0.985, height=0.15 * c.h, pose='point')
 
 
 def dashed(c, y, color, x0=0.01, x1=PANEL - 0.015, width=3):
@@ -870,7 +950,7 @@ def sketch_slide(section, spec, row, closes, size):
     stated = str(row.get('trigger_type') or '').lower() or None
     kind = trigger_kind(levels['trigger'], price, stated)
     if section == 'summary':
-        workflow(c, row, price, levels['trigger'], kind, levels['floor'])
+        workflow(c, row, price, levels['trigger'], kind, levels['floor'], closes)
     elif section in ('timing', 'trend'):
         forecast = spec.get('forecast') if section == 'trend' else None
         terrain(c, closes, price, levels, row.get('action_now'), stated, top=0.36 if section == 'trend' else 0.16, forecast=forecast)

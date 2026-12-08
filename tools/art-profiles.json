@@ -5,6 +5,21 @@
   "style": "(owl professor wearing round glasses:1.3) in a tweed jacket, {scene}, flat editorial vector illustration, clean business-school infographic look, thick even outlines, restrained navy mustard sage and cream palette, uncluttered academic background, adult textbook illustration, no childish decoration",
   "render_style": "(the same picture redrawn as a neat flat vector diagram:1.3), (one small owl professor with round glasses and a tweed jacket:0.9), ({scene}:0.8), clean simple shapes, editorial infographic style, restrained navy mustard sage and cream palette, plain background",
   "sketch": { "final": true, "width": 1280, "height": 768, "denoise": 0.6 },
+  "plan_text": {
+    "_comment": "The sentences on the plan-in-three-steps slide: what to do now, what to watch for and when to leave, for each kind of call. {price}, {trigger} and {floor} are filled with the night's real numbers.",
+    "now_buy": "Buy today at {price}.",
+    "now_exit": "Get out today.",
+    "now_wait": "Do nothing yet. The price is {price}.",
+    "watch_breakout": "Act only if the price rises to {trigger}.",
+    "watch_pullback": "Act only if the price falls to {trigger}.",
+    "watch_event": "Wait for news, not a price.",
+    "watch_none": "No price level yet. Keep watching.",
+    "watch_buy": "Check that the price keeps rising.",
+    "watch_exit": "Look for a change in the facts.",
+    "leave_floor": "If the price falls to {floor}, drop the idea.",
+    "leave_none": "If the reason to own it breaks, drop the idea.",
+    "caption": "Read it left to right: today, the signal to watch, and the exit."
+  },
   "figure_text": {
     "_comment": "The sentences under the trading-cards chart: what the two averages say about the trend, and what the typical daily move means. {atr} is filled with the dollar move.",
     "up": "Above both averages: the recent trend is up.",

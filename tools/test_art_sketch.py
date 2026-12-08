@@ -156,6 +156,18 @@ class SketchTests(unittest.TestCase):
         sketch.set_figure_text({'down': 'Below both averages: the recent trend is down.'})
         self.assertNotEqual(edited, draw('figures', {'cards': cards}, WAITS, CANDLES)[0].tobytes(), 'the caption is editable in art-profiles.json')
 
+    def test_the_plan_is_a_timeline_with_a_sentence_per_step(self):
+        for row in (WAITS, BUYS, EXITS, {**WAITS, 'trigger_price': 90.5}, {**WAITS, 'trigger_price': None, 'trigger_type': 'event'}):
+            picture, marks = draw('summary', {}, row, CANDLES)
+            self.assertEqual(picture.size, SIZE)
+            self.assertIn('price', marks)
+        default = draw('summary', {}, WAITS, CANDLES)[0].tobytes()
+        self.assertNotEqual(default, draw('summary', {}, WAITS)[0].tobytes(), 'the real price path is the timeline')
+        sketch.set_plan_text({'watch_breakout': 'A cloner’s own sentence about {trigger}.'})
+        edited = draw('summary', {}, WAITS, CANDLES)[0].tobytes()
+        sketch.set_plan_text({'watch_breakout': 'Act only if the price rises to {trigger}.'})
+        self.assertNotEqual(default, edited, 'the step sentences are editable in art-profiles.json')
+
     def test_the_geometric_owls_come_in_three_roles(self):
         plain = sketch.sketch_story({'who': 'professor', 'action': 'wait', 'object': 'flag'}, SIZE)[0]
         ivy = sketch.sketch_story({'who': 'ivy', 'action': 'wait', 'object': 'flag'}, SIZE)[0]
