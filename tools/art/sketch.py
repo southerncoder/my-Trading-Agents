@@ -456,7 +456,7 @@ def path_for(closes, price, levels, action):
     return path
 
 
-def terrain(c, closes, price, levels, action, stated, top, forecast=None):
+def terrain(c, closes, price, levels, action, stated, top, forecast=None, with_owl=True):
     """The stock's real price path as ground seen from the side, with today's price, the call's levels and their numbers."""
     path = path_for(closes, price, levels, action)
     n = len(path)
@@ -487,7 +487,8 @@ def terrain(c, closes, price, levels, action, stated, top, forecast=None):
         c.mark('floor', 0.5, fy(levels['floor']))
 
     ball(c, xs[-1], ground)
-    owl(c, xs[-1] - 0.075, ground)
+    if with_owl:
+        owl(c, xs[-1] - 0.075, ground)
     cards = [('Now', money(price), ORANGE, 'price')]
     if levels['floor']:
         cards.append(('Floor (walk away)', money(levels['floor']), RED, 'floor'))
@@ -517,6 +518,8 @@ def terrain(c, closes, price, levels, action, stated, top, forecast=None):
         flag(c, xs[-1] + 0.05, ground - 0.17, ground, GREEN if action == 'enter_now' else RED, 'now' if action == 'enter_now' else 'exit')
         cards.append(('Today', 'Buy now' if action == 'enter_now' else 'Exit', GREEN if action == 'enter_now' else RED, 'now' if action == 'enter_now' else 'exit'))
     c.panel(cards)
+    real = len(closes) >= 2 and abs(closes[-1] - price) <= 0.15 * price  # drawn from real closes, not the made-up shelf
+    return {'xs': xs, 'fy': fy, 'path': path, 'real': real}
 
 
 def stairs(c, verdict, floor, price, trigger):
@@ -936,6 +939,100 @@ def sketch_story(panel, size, facts=None):
     return c.finish()
 
 
+TREND_TEXT = {
+    'forecast': {
+        'sunny': 'the signals agree and point up',
+        'partly_cloudy': 'the signals mostly agree, with one doubt',
+        'cloudy': 'mixed signals, no clear direction',
+        'stormy': 'the signals clash; expect a bumpy ride',
+        'foggy': 'too little evidence to call it',
+    },
+    'legend': {'buy': 'bought', 'watch': 'waiting for a signal', 'exit': 'exit', 'hold': 'held'},
+    'heading': 'The call each night:',
+    'notes': 'What the notes say:',
+}
+
+
+def set_trend_text(info):
+    """info: {'forecast': {weather: meaning}, 'legend': {kind: word}, 'heading': str, 'notes': str} from art-profiles.json 'trend_text'."""
+    global TREND_TEXT
+    TREND_TEXT = {k: (dict(v) if isinstance(v, dict) else v) for k, v in TREND_TEXT.items()}
+    for key, value in (info or {}).items():
+        if key in ('forecast', 'legend') and isinstance(value, dict):
+            TREND_TEXT[key].update({k: str(v) for k, v in value.items() if k in TREND_TEXT[key]})
+        elif key in ('heading', 'notes') and isinstance(value, str):
+            TREND_TEXT[key] = value
+
+
+def night_kind(label, action):
+    """What a night's call was, in four kinds: bought, waiting for a signal, exit, or held."""
+    s = str(label or '').lower()
+    if action == 'exit' or s.startswith(('exit', 'sell', 'short')):
+        return 'exit'
+    if action == 'enter_now' or s.startswith('buy now'):
+        return 'buy'
+    if 'trigger' in s or 'wait' in s:
+        return 'watch'
+    return 'hold'
+
+
+def night_color(kind):
+    return {'buy': GREEN, 'watch': MUSTARD, 'exit': RED}.get(kind, GREY)
+
+
+def trend_marks(c, geom, row, closes):
+    """One dot on the real price path for each earlier night the ledger holds, coloured by that night's call.
+    Returns ({kind: count} including tonight's call, number of dots drawn); nothing is drawn when the closes carry
+    no dates or the path is not made of real closes."""
+    seen = {night_kind(row.get('label'), row.get('action_now')): 1}
+    dates = list(row.get('close_dates') or [])
+    window = dates[-60:] if len(dates) == len(closes) else []
+    if not (geom and geom['real'] and window):
+        return seen, 0
+    drawn = 0
+    for night in row.get('nights') or []:
+        d = night.get('date')
+        if d not in window:
+            continue
+        i = window.index(d)
+        x, y = geom['xs'][i] * c.w, geom['fy'](geom['path'][i]) * c.h
+        kind = night_kind(night.get('label'), night.get('action_now'))
+        r = 0.0065 * c.w
+        c.d.ellipse([x - r, y - r, x + r, y + r], fill=night_color(kind), outline=NAVY, width=c.lw(1.5))
+        seen[kind] = seen.get(kind, 0) + 1
+        drawn += 1
+    return seen, drawn
+
+
+def trend_caption(c, spec, seen, had_nights):
+    """A caption panel under the ground: the legend of the dots, then the model's own notes in short lines."""
+    callouts = [str(item.get('caption') or '').strip() for item in (spec.get('callouts') or []) if isinstance(item, dict)][:2]
+    legend = [k for k in ('buy', 'watch', 'exit', 'hold') if had_nights and k in seen]
+    if not callouts and not legend:
+        return
+    top = 0.862
+    c.d.rounded_rectangle(c.box(0.01, top, PANEL - 0.015, 0.985), radius=0.012 * c.w, fill=PALE, outline=NAVY, width=c.lw(2))
+    y = top + 0.028
+    if legend:
+        heading = TREND_TEXT['heading']
+        x = 0.025
+        c.text(x, y, heading, 11, True, anchor='lm')
+        x += c.d.textlength(heading, font=c.font(11, True)) / c.w + 0.015
+        for kind in legend:
+            r = 0.008 * c.w
+            c.d.ellipse([x * c.w - r, y * c.h - r, x * c.w + r, y * c.h + r], fill=night_color(kind), outline=NAVY, width=c.lw(1.5))
+            word = TREND_TEXT['legend'][kind]
+            c.text(x + 0.012, y, word, 11, fill=DARK, anchor='lm')
+            x += 0.012 + c.d.textlength(word, font=c.font(11)) / c.w + 0.02
+        y += 0.036
+    elif callouts:
+        c.text(0.025, y, TREND_TEXT['notes'], 11, True, anchor='lm')
+        y += 0.036
+    for caption in callouts:
+        c.text(0.025, y, f'• {caption}', 11, fill=NAVY, anchor='lm', max_width=0.72)
+        y += 0.036
+
+
 def sketch_slide(section, spec, row, closes, size):
     """(picture, marks) for one slide, or None when the call has no price to place."""
     price = number(row.get('price'))
@@ -953,9 +1050,15 @@ def sketch_slide(section, spec, row, closes, size):
         workflow(c, row, price, levels['trigger'], kind, levels['floor'], closes)
     elif section in ('timing', 'trend'):
         forecast = spec.get('forecast') if section == 'trend' else None
-        terrain(c, closes, price, levels, row.get('action_now'), stated, top=0.36 if section == 'trend' else 0.16, forecast=forecast)
+        geom = terrain(c, closes, price, levels, row.get('action_now'), stated, top=0.36 if section == 'trend' else 0.16, forecast=forecast, with_owl=(section != 'trend'))
         if forecast:
-            c.text(0.37, 0.03, f'Outlook: {str(forecast).replace("_", " ")}', 14, True, anchor='ma')
+            name = str(forecast)
+            meaning = TREND_TEXT['forecast'].get(name, '')
+            color = {'sunny': GREEN, 'partly_cloudy': MUSTARD, 'cloudy': GREY, 'stormy': RED, 'foggy': SAGE}.get(name, GREY)
+            c.chip(0.40, 0.05, f'Outlook: {name.replace("_", " ")}', meaning or name.replace('_', ' '), color, width=0.36)
+            c.mark('outlook', 0.46, 0.05)
+            seen, drawn = trend_marks(c, geom, row, closes)
+            trend_caption(c, spec, seen, had_nights=drawn > 0)
     elif section == 'buy_low':
         stairs(c, spec.get('verdict'), levels['floor'], price, levels['trigger'])
     elif section == 'risk':

@@ -98,8 +98,9 @@ def render_prompt(profile, art_prompt):
     return style.replace('{scene}', scene) if '{scene}' in style else f'{style}, {scene}'.strip(', ')
 
 
-def load_closes(profile, ticker, date, http):
-    """Recent daily closes, oldest first, from the price-history service: empty when it is not configured or fails."""
+def load_dated_closes(profile, ticker, date, http):
+    """Recent daily closes as [(date, close)], oldest first, from the price-history service: empty when it is not
+    configured or fails."""
     template = profile.get('history_url')
     if not template:
         return []
@@ -119,8 +120,45 @@ def load_closes(profile, ticker, date, http):
             except ValueError:
                 continue
             if value > 0:
-                closes.append(value)
+                closes.append((parts[0], value))
     return closes
+
+
+def load_closes(profile, ticker, date, http):
+    """Recent daily closes, oldest first, without their dates."""
+    return [value for _, value in load_dated_closes(profile, ticker, date, http)]
+
+
+def load_nights(path, tickers, date, limit=40):
+    """The earlier nights of each ticker from the ledger (read only): {ticker: [{date, price, label, action_now}]},
+    oldest first, a later line for the same night replacing the earlier one. {} when the file cannot be read."""
+    try:
+        text = Path(path).read_text(encoding='utf-8-sig')
+    except OSError:
+        return {}
+    try:
+        parsed = json.loads(text)
+        records = parsed if isinstance(parsed, list) else [parsed]
+    except ValueError:
+        records = []
+        for line in text.splitlines():
+            try:
+                records.append(json.loads(line))
+            except ValueError:
+                continue
+    by = {}
+    for r in records:
+        if not isinstance(r, dict):
+            continue
+        ticker, day = r.get('ticker'), r.get('date')
+        try:
+            price = float(r.get('price'))
+        except (TypeError, ValueError):
+            continue
+        if (tickers and ticker not in tickers) or not (isinstance(day, str) and DATE_RE.match(day) and day < date) or price <= 0:
+            continue
+        by.setdefault(ticker, {})[day] = {'date': day, 'price': price, 'label': str(r.get('label') or ''), 'action_now': str(r.get('action_now') or '')}
+    return {ticker: [nights[d] for d in sorted(nights)][-limit:] for ticker, nights in by.items()}
 
 
 def sketch_for(row, section, closes, size):
@@ -426,7 +464,7 @@ def free_vram(ollama, http):
         print(f'ART: could not unload Ollama models ({error})')
 
 
-def render(rows, date, out_dir, profile, http=http_call, model_profile='', ollama='http://127.0.0.1:11434'):
+def render(rows, date, out_dir, profile, http=http_call, model_profile='', ollama='http://127.0.0.1:11434', nights=None):
     if not DATE_RE.match(date):
         raise ValueError('date must be YYYY-MM-DD')
     jobs = []
@@ -463,19 +501,27 @@ def render(rows, date, out_dir, profile, http=http_call, model_profile='', ollam
         sketch.set_lockers(profile.get('locker_text'))
         sketch.set_figure_text(profile.get('figure_text'))
         sketch.set_plan_text(profile.get('plan_text'))
+        sketch.set_trend_text(profile.get('trend_text'))
         roles = profile.get('cast_art', {}).get('roles') or ['professor']
         sketch.set_cast(load_or_make_cast(profile, out_dir, backend, http, ollama, roles=roles))
     manifests, made, reused, failed = {}, 0, 0, 0
     if profile.get('text_check'):
         profile = {**profile, 'text_check': {'url': ollama, **profile['text_check']}}
     checker = {'on': bool((profile.get('text_check') or {}).get('model'))}
-    history = {}  # each ticker's price path is fetched once, and only when a sketch needs it
+    history = {}  # each ticker's dated closes are fetched once, and only when a sketch needs them
     size = (profile.get('sketch', {}).get('width', profile['width']), profile.get('sketch', {}).get('height', profile['height']))
 
-    def closes(ticker, row):
+    def dated(ticker, row):
         if ticker not in history:
-            history[ticker] = load_closes(profile, ticker, str(row.get('date', '')), http)
+            history[ticker] = load_dated_closes(profile, ticker, str(row.get('date', '')), http)
         return history[ticker]
+
+    def closes(ticker, row):
+        return [value for _, value in dated(ticker, row)]
+
+    def sketch_row(ticker, row):
+        """The row the code-drawn slides see: tonight's call plus the dates of the closes and the ticker's earlier nights."""
+        return {**row, 'close_dates': [day for day, _ in dated(ticker, row)], 'nights': (nights or {}).get(ticker, [])}
 
     for ticker, row, section, spec in jobs:
         if 'story_panel' in spec:
@@ -491,7 +537,7 @@ def render(rows, date, out_dir, profile, http=http_call, model_profile='', ollam
             prompt = full_prompt(profile, spec['art_prompt'])
             plan = None
             if sketch and (final or backend in SKETCH_BACKENDS):
-                plan = sketch_for(row, section, closes(ticker, row), size)
+                plan = sketch_for(sketch_row(ticker, row), section, closes(ticker, row), size)
                 if plan and not final:
                     prompt = render_prompt(profile, spec['art_prompt'])
         seed = seed_for(ticker, date, section)
@@ -539,6 +585,7 @@ def main(argv=None):
     parser.add_argument('--date', required=True)
     parser.add_argument('--tickers', default='', help='comma separated; default every ticker of the night')
     parser.add_argument('--rows', help='a JSON array or JSON-lines file; default data/ledger/decisions.jsonl')
+    parser.add_argument('--history', help='the ledger to read earlier nights from (read only); default the rows file')
     parser.add_argument('--profile', default='', help='model profile of the run; local and hybrid free VRAM first')
     args = parser.parse_args(argv)
     source = Path(args.rows) if args.rows else ROOT / 'data' / 'ledger' / 'decisions.jsonl'
@@ -546,8 +593,10 @@ def main(argv=None):
         print(f'ART: skipped (no rows at {source.name})')
         return 0
     tickers = [t.strip().upper() for t in args.tickers.split(',') if t.strip()]
+    ledger = Path(args.history) if args.history else source
     render(load_rows(source, args.date, tickers), args.date, ROOT / 'data' / 'infographics', load_profile(),
-           model_profile=args.profile, ollama=os.environ.get('OLLAMA_HOST_URL', 'http://127.0.0.1:11434'))
+           model_profile=args.profile, ollama=os.environ.get('OLLAMA_HOST_URL', 'http://127.0.0.1:11434'),
+           nights=load_nights(ledger, tickers, args.date))
     return 0
 
 

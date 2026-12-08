@@ -168,6 +168,29 @@ class SketchTests(unittest.TestCase):
         sketch.set_plan_text({'watch_breakout': 'Act only if the price rises to {trigger}.'})
         self.assertNotEqual(default, edited, 'the step sentences are editable in art-profiles.json')
 
+    def test_the_trend_shows_each_earlier_night_on_the_real_path(self):
+        days = [f'2026-{10 + (i // 28):02d}-{1 + i % 28:02d}' for i in range(60)]
+        spec = {'forecast': 'foggy', 'callouts': [{'note_index': 0, 'caption': 'The price has drifted.'}, {'note_index': 1, 'caption': 'The call has held steady.'}]}
+        base = {**WAITS, 'close_dates': days, 'label': 'Buy if price reaches trigger'}
+        none = draw('trend', spec, base, CANDLES)
+        self.assertIn('outlook', none[1], 'the forecast is a chip that says what the weather means')
+        nights = [{'date': days[i], 'price': CANDLES[i], 'label': label, 'action_now': action}
+                  for i, (label, action) in zip((40, 46, 52, 56), (('Wait', 'wait'), ('Buy now', 'enter_now'), ('Exit', 'exit'), ('Keep', 'hold')))]
+        with_nights = draw('trend', spec, {**base, 'nights': nights}, CANDLES)
+        self.assertNotEqual(none[0].tobytes(), with_nights[0].tobytes(), 'each earlier night is a dot on the path')
+        # nights outside the drawn closes, a ticker with no dated closes, and the made-up path draw no dots at all
+        stray = {**base, 'nights': [{'date': '2025-01-01', 'price': 100, 'label': 'Wait'}]}
+        self.assertEqual(draw('trend', spec, stray, CANDLES)[0].tobytes(), none[0].tobytes())
+        undated = {**WAITS, 'label': 'Wait', 'nights': nights}
+        self.assertEqual(draw('trend', spec, undated, CANDLES)[0].size, SIZE)
+        self.assertEqual(draw('trend', spec, {**base, 'nights': nights}, [])[0].size, SIZE, 'no history: still a picture')
+        self.assertEqual([sketch.night_kind(*pair) for pair in (('Exit', 'exit'), ('Buy now', 'enter_now'), ('Buy if price reaches trigger', 'wait_for_trigger'), ('Keep', 'hold'), ('', ''))], ['exit', 'buy', 'watch', 'hold', 'hold'])
+        # the words are a cloner's to change
+        sketch.set_trend_text({'forecast': {'foggy': 'a cloner’s own meaning'}})
+        edited = draw('trend', spec, {**base, 'nights': nights}, CANDLES)[0].tobytes()
+        sketch.set_trend_text({'forecast': {'foggy': 'too little evidence to call it'}})
+        self.assertNotEqual(edited, draw('trend', spec, {**base, 'nights': nights}, CANDLES)[0].tobytes())
+
     def test_the_geometric_owls_come_in_three_roles(self):
         plain = sketch.sketch_story({'who': 'professor', 'action': 'wait', 'object': 'flag'}, SIZE)[0]
         ivy = sketch.sketch_story({'who': 'ivy', 'action': 'wait', 'object': 'flag'}, SIZE)[0]

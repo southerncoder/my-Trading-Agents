@@ -198,6 +198,40 @@ class RenderTests(unittest.TestCase):
         self.run_checked(http)
         self.assertEqual(len(http.generated()), 2)
 
+    def test_earlier_nights_come_from_the_ledger_read_only(self):
+        ledger = self.root / 'decisions.jsonl'
+        lines = [
+            {'date': '2026-11-30', 'ticker': 'KO', 'price': 60.0, 'label': 'Wait', 'action_now': 'wait_for_trigger'},
+            {'date': '2026-12-01', 'ticker': 'KO', 'price': 61.0, 'label': 'Buy now', 'action_now': 'enter_now'},
+            {'date': '2026-12-01', 'ticker': 'KO', 'price': 62.0, 'label': 'Buy now again', 'action_now': 'enter_now'},
+            {'date': '2026-12-02', 'ticker': 'KO', 'price': 63.0, 'label': 'tonight itself', 'action_now': 'hold'},
+            {'date': '2026-11-29', 'ticker': 'PEP', 'price': 150.0, 'label': 'Exit', 'action_now': 'exit'},
+            {'date': '2026-11-28', 'ticker': 'KO', 'price': 'bad', 'label': 'skipped'},
+        ]
+        ledger.write_text('﻿' + '\n'.join(json.dumps(r) for r in lines) + '\nnot json', encoding='utf-8')
+        nights = art.load_nights(ledger, ['KO'], '2026-12-02')
+        self.assertEqual(sorted(nights), ['KO'], 'only the tickers asked for')
+        self.assertEqual([n['date'] for n in nights['KO']], ['2026-11-30', '2026-12-01'], 'tonight and bad lines are left out, oldest first')
+        self.assertEqual(nights['KO'][1]['price'], 62.0, 'a later line for the same night wins')
+        self.assertEqual(art.load_nights(ledger, [], '2026-12-02').keys(), {'KO', 'PEP'})
+        self.assertEqual(art.load_nights(self.root / 'missing.jsonl', [], '2026-12-02'), {}, 'an unreadable ledger is no nights, not a crash')
+        self.assertEqual(len(art.load_nights(ledger, ['KO'], '2026-12-02', limit=1)['KO']), 1)
+
+    def test_the_trend_slide_gets_the_nights_and_the_dates_of_the_closes(self):
+        closes_csv = '# fetched\n\n' + '\n'.join(f'2026-11-{d:02d},1,1,1,{100 + d},1,1' for d in range(1, 31)) + '\n'
+        r = row(sections=('trend',), price=130.0, action_now='enter_now', label='Buy now')
+        r['educational_infographics']['sections']['trend']['forecast'] = 'sunny'
+        nights = {'KO': [{'date': '2026-11-20', 'price': 120.0, 'label': 'Wait', 'action_now': 'wait_for_trigger'}]}
+        profile = {**SKETCH, 'sketch': {'final': True, 'width': 320, 'height': 192}}
+        plain, withnights = FakeHttp(up=(), history=closes_csv), FakeHttp(up=(), history=closes_csv)
+        self.run_render(plain, [r], art_profile=profile)
+        first = (self.root / '2026-12-01' / 'KO' / 'trend.webp').read_bytes()
+        out = io.StringIO()
+        with redirect_stdout(out):
+            art.render([r], '2026-12-01', self.root / 'again', profile, http=withnights, ollama='http://ollama', nights=nights)
+        second = (self.root / 'again' / '2026-12-01' / 'KO' / 'trend.webp').read_bytes()
+        self.assertNotEqual(first, second, 'the night’s dot is drawn on the path')
+
     def test_students_become_owls_in_a_scene(self):
         profile = dict(PROFILE, story_style='{cast}: {scene}', cast={'ivy': 'owl'})
         self.assertEqual(art.story_prompt(profile, {'who': 'ivy', 'scene': 'A student and other Students queue'}), 'owl: A owl and other owls queue')

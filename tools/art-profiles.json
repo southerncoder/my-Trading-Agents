@@ -5,6 +5,19 @@
   "style": "(owl professor wearing round glasses:1.3) in a tweed jacket, {scene}, flat editorial vector illustration, clean business-school infographic look, thick even outlines, restrained navy mustard sage and cream palette, uncluttered academic background, adult textbook illustration, no childish decoration",
   "render_style": "(the same picture redrawn as a neat flat vector diagram:1.3), (one small owl professor with round glasses and a tweed jacket:0.9), ({scene}:0.8), clean simple shapes, editorial infographic style, restrained navy mustard sage and cream palette, plain background",
   "sketch": { "final": true, "width": 1280, "height": 768, "denoise": 0.6 },
+  "trend_text": {
+    "_comment": "The trend slide: what each forecast means in plain words, the legend for the dots (one per earlier night, coloured by that night's call, on the real price path) and the two headings above the captions.",
+    "forecast": {
+      "sunny": "the signals agree and point up",
+      "partly_cloudy": "the signals mostly agree, with one doubt",
+      "cloudy": "mixed signals, no clear direction",
+      "stormy": "the signals clash; expect a bumpy ride",
+      "foggy": "too little evidence to call it"
+    },
+    "legend": { "buy": "bought", "watch": "waiting for a signal", "exit": "exit", "hold": "held" },
+    "heading": "The call each night:",
+    "notes": "What the notes say:"
+  },
   "plan_text": {
     "_comment": "The sentences on the plan-in-three-steps slide: what to do now, what to watch for and when to leave, for each kind of call. {price}, {trigger} and {floor} are filled with the night's real numbers.",
     "now_buy": "Buy today at {price}.",
