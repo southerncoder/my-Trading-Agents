@@ -5,6 +5,14 @@
   "style": "(owl professor wearing round glasses:1.3) in a tweed jacket, {scene}, flat editorial vector illustration, clean business-school infographic look, thick even outlines, restrained navy mustard sage and cream palette, uncluttered academic background, adult textbook illustration, no childish decoration",
   "render_style": "(the same picture redrawn as a neat flat vector diagram:1.3), (one small owl professor with round glasses and a tweed jacket:0.9), ({scene}:0.8), clean simple shapes, editorial infographic style, restrained navy mustard sage and cream palette, plain background",
   "sketch": { "final": true, "width": 1280, "height": 768, "denoise": 0.6 },
+  "figure_text": {
+    "_comment": "The sentences under the trading-cards chart: what the two averages say about the trend, and what the typical daily move means. {atr} is filled with the dollar move.",
+    "up": "Above both averages: the recent trend is up.",
+    "down": "Below both averages: the recent trend is down.",
+    "mixed": "Between the averages: the trend is mixed.",
+    "none": "Averages smooth out daily noise; the daily move shows how bumpy the ride is.",
+    "move": "A typical day moves about {atr}, so swings of that size are normal."
+  },
   "locker_text": {
     "_comment": "What the lockers slide says on the picture: each locker's label and two short lines about the money that belongs in it, plus the rule chip for money that goes in none. Edit to teach your own course; keep lines short (they are drawn inside a narrow door).",
     "lockers": {

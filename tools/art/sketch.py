@@ -361,18 +361,24 @@ def sky(c, forecast):
             c.d.line([(0.03 * c.w, fy * c.h), (0.70 * c.w, fy * c.h)], fill=GREY, width=c.lw(7))
 
 
-def terrain(c, closes, price, levels, action, stated, top, forecast=None):
-    """The stock's real price path as ground seen from the side, with today's price, the call's levels and their numbers."""
+def path_for(closes, price, levels, action):
+    """The price path a slide draws: the last 60 real closes ending at today's price; with none usable, a shelf at
+    the average farthest from today's price and a straight slide to it. Shared by the ground and the mini chart."""
     path = list(closes[-60:])
     if path and abs(path[-1] - price) > 0.15 * price:
         path = []  # tonight's price is nowhere near the last close (a split, or a stale quote): the closes cannot be drawn with it
     elif not path or abs(path[-1] - price) > 0.005 * price:
         path.append(price)
     if len(path) < 3:
-        # No history: a shelf at the average farthest from today's price, then a straight slide to today.
         far = [v for v in (levels['ma200'], levels['ma50']) if v]
         start = max(far, key=lambda v: abs(v - price)) if far else price * (1.2 if action == 'wait_for_trigger' else 0.85)
         path = [start] * 6 + [start + (price - start) * i / 8 for i in range(1, 9)]
+    return path
+
+
+def terrain(c, closes, price, levels, action, stated, top, forecast=None):
+    """The stock's real price path as ground seen from the side, with today's price, the call's levels and their numbers."""
+    path = path_for(closes, price, levels, action)
     n = len(path)
     xs = [i * 0.66 / (n - 1) for i in range(n)]  # oldest close at the left edge, tonight at two thirds
     bottom = 0.80
@@ -609,26 +615,125 @@ def icon(c, name, x, y, r):
         c.d.polygon([(x, y - r), (x + r, y), (x, y + r), (x - r, y)], fill=MUSTARD, outline=NAVY)
 
 
-def tiles(c, cards, values):
-    """The figures of the call as a row of cards: an object, its plain name and, where the call has it, its real value."""
+FIGURE_TEXT = {
+    'up': 'Above both averages: the recent trend is up.',
+    'down': 'Below both averages: the recent trend is down.',
+    'mixed': 'Between the averages: the trend is mixed.',
+    'none': 'Averages smooth out daily noise; the daily move shows how bumpy the ride is.',
+    'move': 'A typical day moves about {atr}, so swings of that size are normal.',
+}
+def chart_color(key):
+    """The colour a figure wears on the chart and on its card, from the current palette."""
+    return {'price': ORANGE, 'ma50': NAVY, 'ma200': NAVY, 'atr': MUSTARD, 'trigger_price': MUSTARD, 'walk_away': RED}.get(key, NAVY)
+
+
+def set_figure_text(info):
+    """info: {'up'|'down'|'mixed'|'none'|'move': sentence} from art-profiles.json 'figure_text'; {atr} is the dollar move."""
+    global FIGURE_TEXT
+    FIGURE_TEXT = dict(FIGURE_TEXT)
+    for key, text in (info or {}).items():
+        if key in FIGURE_TEXT and isinstance(text, str):
+            FIGURE_TEXT[key] = text
+
+
+def mini_chart(c, closes, price, levels, atr, action):
+    """The stock's real price path with the figures drawn where they sit: the two averages as dashed lines, today's
+    price as the ball, and the typical daily move as a bracket around it. Returns {key: (fx, fy)} of what it drew so
+    each card can point at the thing it measures."""
+    x0, x1, y0, y1 = 0.05, 0.93, 0.10, 0.54
+    path = path_for(closes, price, levels, action)
+    n = len(path)
+    xs = [x0 + i * 0.70 * (x1 - x0) / (n - 1) for i in range(n)]  # tonight at 70% of the width: room for labels beside it
+    known = [v for v in [*path, *(levels[k] for k in ('ma50', 'ma200', 'trigger', 'floor') if levels[k])] if v]
+    if atr:
+        known += [price + atr, price - atr]
+    lo, hi = min(known), max(known)
+    pad = ((hi - lo) or abs(hi) * 0.1 or 1) * 0.1
+
+    def fy(v):
+        return y1 - (v - lo + pad) / (hi - lo + 2 * pad) * (y1 - y0)
+
+    now_x, now_y = xs[-1], fy(price)
+    c.d.rounded_rectangle(c.box(x0 - 0.01, y0 - 0.02, x1 + 0.01, y1 + 0.02), radius=0.015 * c.w, fill=PALE, outline=NAVY, width=c.lw(2))
+    pts = [(x * c.w, fy(v) * c.h) for x, v in zip(xs, path)]
+    c.d.polygon([(xs[0] * c.w, (y1 + 0.02) * c.h), *pts, (xs[-1] * c.w, (y1 + 0.02) * c.h)], fill=SAGE_LIGHT)
+    c.d.line(pts, fill=NAVY, width=c.lw(4), joint='curve')
+    seen = {}
+    for key, label in (('ma50', '50-day average'), ('ma200', '200-day average')):
+        if levels[key]:
+            y = fy(levels[key])
+            for k in range(int((x1 - x0) / 0.04)):
+                xa = x0 + k * 0.04
+                c.d.line([(xa * c.w, y * c.h), (min(xa + 0.022, x1) * c.w, y * c.h)], fill=NAVY, width=c.lw(2))
+            c.text(x1 - 0.005, y - 0.018, label, 10, fill=DARK, anchor='rm')
+            seen[key] = (x0 + 0.03, y)
+    if levels['floor']:
+        y = fy(levels['floor'])
+        c.d.line([(x0 * c.w, y * c.h), (x1 * c.w, y * c.h)], fill=RED, width=c.lw(3))
+        c.text(x1 - 0.005, y - 0.018, 'walk-away floor', 10, fill=RED, anchor='rm')
+        seen['walk_away'] = (x0 + 0.03, y)
+    if levels['trigger']:
+        y = fy(levels['trigger'])
+        for k in range(int((now_x - x0) / 0.05) + 1):
+            xa = x0 + k * 0.05
+            c.d.line([(xa * c.w, y * c.h), (min(xa + 0.025, now_x + 0.02) * c.w, y * c.h)], fill=MUSTARD, width=c.lw(3))
+        seen['trigger_price'] = (x0 + 0.03, y)
+    if atr:  # the typical daily move: a bracket one ATR above and below today's price
+        top_y, bot_y = fy(price + atr), fy(price - atr)
+        bx = now_x + 0.035
+        c.d.rectangle([bx * c.w, top_y * c.h, (bx + 0.012) * c.w, bot_y * c.h], fill=LIT, outline=MUSTARD, width=c.lw(2))
+        c.text(bx + 0.02, top_y - 0.012, 'typical daily move', 10, fill=DARK, anchor='lm')
+        seen['atr'] = (bx + 0.006, top_y)
+    c.d.ellipse([(now_x - 0.012) * c.w, (now_y * c.h - 0.012 * c.w), (now_x + 0.012) * c.w, (now_y * c.h + 0.012 * c.w)], fill=ORANGE, outline=NAVY, width=c.lw(2))
+    seen['price'] = (now_x - 0.035, now_y - 0.04)
+    return seen
+
+
+def badge(c, fx, fy, number, color):
+    """A small numbered disc: the same number sits on the chart and on the card that explains it."""
+    r = 0.013 * c.w
+    x, y = fx * c.w, fy * c.h
+    c.d.ellipse([x - r, y - r, x + r, y + r], fill=color, outline=WHITE, width=c.lw(2))
+    c.text(fx, fy, str(number), 11, True, fill=WHITE, anchor='mm')
+
+
+def tiles(c, cards, values, closes=(), price=None, levels=None, atr=None, action=None):
+    """The figures slide as a lesson in how they relate: the stock's real price path on top with the averages and
+    the typical daily move drawn where they sit, then a card per figure carrying the same number as its place on the
+    chart, and one plain sentence about what the averages say about the trend."""
+    levels = levels or {'ma50': None, 'ma200': None, 'trigger': None, 'floor': None}
     cards = [card for card in cards if card.get('figure_key') in ICONS][:5] or [{'figure_key': 'price', 'plain_name': 'Price now'}]
-    side, n = 0.17, len(cards)
-    gap = (0.94 - n * side) / (n + 1)
-    top, bottom = 0.10, 0.10 + side * c.w / c.h
+    chart = mini_chart(c, closes, price, levels, atr, action) if price else {}
+    side, gap, n = 0.13, 0.035, len(cards)
+    top, bottom = 0.61, 0.79
     for i, card in enumerate(cards):
-        x0 = gap + i * (side + gap)
+        x0 = 0.05 + i * (side + gap)
         key = card['figure_key']
-        c.d.rounded_rectangle(c.box(x0, top, x0 + side, bottom), radius=0.03 * c.w, fill=PALE, outline=NAVY, width=c.lw(3))
-        icon(c, ICONS[key], (x0 + side / 2) * c.w, (top + bottom) / 2 * c.h, 0.055 * c.w)
-        c.mark(key, x0 + side / 2, (top + bottom) / 2)
+        cx = x0 + side / 2
+        c.d.rounded_rectangle(c.box(x0, top, x0 + side, bottom), radius=0.02 * c.w, fill=PALE, outline=chart_color(key), width=c.lw(3))
+        icon(c, ICONS[key], cx * c.w, (top + bottom) / 2 * c.h, 0.035 * c.w)
+        c.mark(key, *(chart.get(key) or (cx, (top + bottom) / 2)))
+        if key in chart:  # the same number on the chart and on the card
+            badge(c, *chart[key], i + 1, chart_color(key))
+            badge(c, x0 + 0.012, top + 0.02, i + 1, chart_color(key))
         name = str(card.get('plain_name') or key.replace('_', ' ')).strip()
         value = values.get(key, '')
-        room = side - 0.015
-        c.text(x0 + side / 2, bottom + 0.05, name, 12, True, anchor='mm', max_width=room)
+        c.text(cx, bottom + 0.04, name, 12, True, anchor='mm', max_width=side)
         if value:
-            c.text(x0 + side / 2, bottom + 0.105, value, 13, fill=ORANGE if key == 'price' else DARK, anchor='mm', max_width=room)
-    c.text(0.03, 0.955, 'Each figure is explained on the slide below.', 12, fill=DARK, anchor='lm')
-    owl(c, 0.9, 0.97)
+            c.text(cx, bottom + 0.085, value, 13, fill=ORANGE if key == 'price' else DARK, anchor='mm', max_width=side)
+    for key, position in chart.items():  # figures the cards do not show still have a place the app can point at
+        if key not in c.marks:
+            c.mark(key, *position)
+    ma50, ma200 = levels.get('ma50'), levels.get('ma200')
+    if price and ma50 and ma200:
+        read = 'up' if price >= ma50 and price >= ma200 else 'down' if price < ma50 and price < ma200 else 'mixed'
+    else:
+        read = 'none'
+    sentence = FIGURE_TEXT[read]
+    if atr:
+        sentence = f"{sentence} {FIGURE_TEXT['move'].replace('{atr}', money(atr))}"
+    c.text(0.05, 0.955, sentence, 12, fill=DARK, anchor='lm', max_width=0.75)
+    owl(c, 0.92, 0.985, height=0.2 * c.h, pose='point')
 
 
 # A story panel's choices (mirrors ACTIONS and OBJECTS in the TS contract), and how an action poses the owl.
@@ -780,7 +885,7 @@ def sketch_slide(section, spec, row, closes, size):
     elif section == 'figures':
         cards = spec.get('cards') or []
         values = {card['figure_key']: figure_value(card['figure_key'], row, price, levels['trigger'], levels['floor']) for card in cards}
-        tiles(c, cards, values)
+        tiles(c, cards, values, closes, price, levels, number(row.get('atr')), row.get('action_now'))
     else:
         return None
     return c.finish()

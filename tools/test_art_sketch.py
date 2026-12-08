@@ -140,6 +140,22 @@ class SketchTests(unittest.TestCase):
         self.assertIn('rule', draw('portfolio', {'locker': 'none'}, WAITS)[1], 'the rule stays when no locker fits')
         sketch.set_lockers({'lockers': {'moderate': {'label': 'Steady', 'holds': ['money for goals', 'five or more years off']}}, 'rule': ['Never in any locker', 'tuition, rent, emergency money']})
 
+    def test_the_cards_chart_places_each_figure_where_it_sits(self):
+        cards = [{'figure_key': k, 'plain_name': k} for k in ('price', 'ma50', 'ma200', 'atr')]
+        marks = draw('figures', {'cards': cards}, WAITS, CANDLES)[1]
+        # the price path ends below both averages here, so the averages sit above the price on the chart
+        self.assertLess(marks['ma200'][1], marks['ma50'][1], 'the 200-day line is above the 50-day line')
+        self.assertLess(marks['ma50'][1], marks['price'][1], 'the price sits under its 50-day average')
+        self.assertIn('atr', marks, 'the typical daily move is drawn around today’s price')
+        # a figure with no chart position (confidence) still gets its card's mark
+        self.assertIn('confidence', draw('figures', {'cards': [{'figure_key': 'confidence'}]}, WAITS)[1])
+        # real history changes the chart; the caption follows the data
+        self.assertNotEqual(draw('figures', {'cards': cards}, WAITS, CANDLES)[0].tobytes(), draw('figures', {'cards': cards}, WAITS)[0].tobytes())
+        sketch.set_figure_text({'down': 'A cloner’s own sentence.'})
+        edited = draw('figures', {'cards': cards}, WAITS, CANDLES)[0].tobytes()
+        sketch.set_figure_text({'down': 'Below both averages: the recent trend is down.'})
+        self.assertNotEqual(edited, draw('figures', {'cards': cards}, WAITS, CANDLES)[0].tobytes(), 'the caption is editable in art-profiles.json')
+
     def test_the_geometric_owls_come_in_three_roles(self):
         plain = sketch.sketch_story({'who': 'professor', 'action': 'wait', 'object': 'flag'}, SIZE)[0]
         ivy = sketch.sketch_story({'who': 'ivy', 'action': 'wait', 'object': 'flag'}, SIZE)[0]

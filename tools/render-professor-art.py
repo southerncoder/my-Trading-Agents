@@ -461,6 +461,7 @@ def render(rows, date, out_dir, profile, http=http_call, model_profile='', ollam
     if final and sketch:  # the code-drawn slides take their colours and cast from the profile
         sketch.set_palette(profile.get('palette'))
         sketch.set_lockers(profile.get('locker_text'))
+        sketch.set_figure_text(profile.get('figure_text'))
         roles = profile.get('cast_art', {}).get('roles') or ['professor']
         sketch.set_cast(load_or_make_cast(profile, out_dir, backend, http, ollama, roles=roles))
     manifests, made, reused, failed = {}, 0, 0, 0
