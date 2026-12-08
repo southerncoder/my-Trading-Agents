@@ -513,28 +513,60 @@ def gauge(c, score, level, price=None, floor=None):
     owl(c, 0.9, 0.96, role='professor', pose='point')
 
 
+LOCKER_INFO = {
+    'conservative': ('Careful', ['slow, steady money', 'for goals years off']),
+    'moderate': ('Steady', ['money for goals', 'five or more years off']),
+    'aggressive': ('Bold', ['spare money you can', 'leave alone for years']),
+    'none': ('None yet', ['not ready: wait', 'or skip this one']),
+}
+LOCKER_RULE = ('Never in any locker', 'tuition, rent, emergency money')
+
+
+def set_lockers(info):
+    """info: {'lockers': {name: {'label': str, 'holds': [two short lines]}}, 'rule': [title, what]} from
+    art-profiles.json; anything missing keeps the module default."""
+    global LOCKER_INFO, LOCKER_RULE
+    LOCKER_INFO = dict(LOCKER_INFO)
+    for name, entry in ((info or {}).get('lockers') or {}).items():
+        if name in LOCKER_INFO and isinstance(entry, dict):
+            label, holds = LOCKER_INFO[name]
+            LOCKER_INFO[name] = (str(entry.get('label') or label), [str(s) for s in (entry.get('holds') or holds)][:3])
+    rule = (info or {}).get('rule')
+    if isinstance(rule, (list, tuple)) and len(rule) == 2:
+        LOCKER_RULE = (str(rule[0]), str(rule[1]))
+
+
 def lockers(c, chosen):
-    """Four lockers; the one this idea belongs in stands open."""
+    """Four lockers, each saying what money belongs in it; the one this idea belongs in stands open and lit. A rule
+    chip names the money that goes in none of them: tuition, rent and emergency money are never put at risk."""
     for i, (name, color) in enumerate(LOCKERS.items()):
         x0 = 0.05 + i * 0.235
+        label, holds = LOCKER_INFO.get(name, (name.capitalize(), []))
         door = tuple(round(v + (255 - v) * 0.6) for v in color)
-        c.d.rectangle(c.box(x0, 0.2, x0 + 0.2, 0.8), fill=door, outline=NAVY, width=c.lw(3))
-        c.d.rectangle(c.box(x0, 0.2, x0 + 0.2, 0.26), fill=color, outline=NAVY, width=c.lw(2))
+        c.d.rectangle(c.box(x0, 0.22, x0 + 0.2, 0.70), fill=door, outline=NAVY, width=c.lw(3))
+        c.d.rectangle(c.box(x0, 0.22, x0 + 0.2, 0.285), fill=color, outline=NAVY, width=c.lw(2))
         if name == chosen:
-            c.d.rectangle(c.box(x0 + 0.025, 0.29, x0 + 0.175, 0.77), fill=LIT, outline=NAVY, width=c.lw(2))
+            c.d.rectangle(c.box(x0 + 0.015, 0.31, x0 + 0.185, 0.685), fill=LIT, outline=NAVY, width=c.lw(2))
+            for k in range(3):  # coins stacked on the shelf: the money this locker holds
+                cy = 0.62 - k * 0.028
+                c.d.ellipse(c.box(x0 + 0.06, cy, x0 + 0.14, cy + 0.025), fill=MUSTARD, outline=NAVY, width=c.lw(2))
         else:
-            c.d.rectangle(c.box(x0 + 0.16, 0.49, x0 + 0.18, 0.53), fill=NAVY)
-        c.text(x0 + 0.1, 0.855, name.capitalize(), 13, bold=(name == chosen), fill=NAVY if name == chosen else DARK, anchor='mm')
-    c.d.line([(0.02 * c.w, 0.95 * c.h), (0.98 * c.w, 0.95 * c.h)], fill=NAVY, width=c.lw(3))
+            c.d.rectangle(c.box(x0 + 0.16, 0.46, x0 + 0.18, 0.50), fill=NAVY)
+        for k, line in enumerate(holds[:3]):
+            c.text(x0 + 0.1, 0.35 + k * 0.045, line, 10, bold=(name == chosen), fill=NAVY if name == chosen else DARK, anchor='mm', max_width=0.185)
+        c.text(x0 + 0.1, 0.2525, label, 13, bold=True, fill=NAVY, anchor='mm')
+    c.d.line([(0.02 * c.w, 0.975 * c.h), (0.98 * c.w, 0.975 * c.h)], fill=NAVY, width=c.lw(3))
+    c.chip(0.52, 0.06, LOCKER_RULE[0], LOCKER_RULE[1], RED, width=0.44)
+    c.mark('rule', 0.52, 0.06)
     if chosen in LOCKERS:
         i = list(LOCKERS).index(chosen)
         x = 0.05 + i * 0.235 + 0.1
         c.mark('locker', x, 0.55)
-        c.chip(0.5 - 0.105, 0.06, 'This idea goes in', chosen.capitalize(), LOCKERS[chosen])
-        owl(c, x + (0.13 if i < 3 else -0.13), 0.95)
+        c.chip(0.03, 0.06, 'This idea goes in', LOCKER_INFO.get(chosen, (chosen.capitalize(),))[0], LOCKERS[chosen], width=0.44)
+        owl(c, x, 0.975, pose='point')
     else:
-        c.chip(0.5 - 0.105, 0.06, 'This idea', 'Too risky for any locker right now', RED)
-        owl(c, 0.5, 0.95)
+        c.chip(0.03, 0.06, 'This idea', 'Too risky for any locker right now', RED, width=0.44)
+        owl(c, 0.5, 0.975)
 
 
 def icon(c, name, x, y, r):

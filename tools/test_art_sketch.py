@@ -129,6 +129,17 @@ class SketchTests(unittest.TestCase):
         sketch.set_palette(None)  # back to the module defaults for the other tests
         self.assertEqual(draw('summary', {}, WAITS)[0].getpixel((5, 5)), sketch.CREAM)
 
+    def test_the_lockers_say_what_money_belongs_in_them(self):
+        picture, marks = draw('portfolio', {'locker': 'moderate'}, WAITS)
+        self.assertIn('rule', marks, 'the money that goes in no locker is named on the picture')
+        self.assertIn('locker', marks)
+        default = picture.tobytes()
+        sketch.set_lockers({'lockers': {'moderate': {'label': 'Mid', 'holds': ['custom line one', 'custom line two']}}, 'rule': ['Never', 'rent']})
+        edited = draw('portfolio', {'locker': 'moderate'}, WAITS)[0].tobytes()
+        self.assertNotEqual(default, edited, 'a cloner edits the locker text in art-profiles.json')
+        self.assertIn('rule', draw('portfolio', {'locker': 'none'}, WAITS)[1], 'the rule stays when no locker fits')
+        sketch.set_lockers({'lockers': {'moderate': {'label': 'Steady', 'holds': ['money for goals', 'five or more years off']}}, 'rule': ['Never in any locker', 'tuition, rent, emergency money']})
+
     def test_the_geometric_owls_come_in_three_roles(self):
         plain = sketch.sketch_story({'who': 'professor', 'action': 'wait', 'object': 'flag'}, SIZE)[0]
         ivy = sketch.sketch_story({'who': 'ivy', 'action': 'wait', 'object': 'flag'}, SIZE)[0]
