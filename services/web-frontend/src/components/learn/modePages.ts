@@ -15,6 +15,7 @@ export const MODE_PAGES: Record<string, string> = {
   Scorecard: '/scorecard',
   Platform: '/platform',
   Backtesting: '/scorecard',
+  DevInfographics: '/dev/infographics', // development build only
 }
 
 const ROUTES = [...new Set(Object.values(MODE_PAGES))]

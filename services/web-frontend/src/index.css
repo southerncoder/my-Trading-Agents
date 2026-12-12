@@ -874,3 +874,8 @@ tr.clickable-row:hover { background: color-mix(in srgb, var(--color-primary, #25
 @supports (color: oklch(from red l c h)) {
   .seg-label { color: oklch(from var(--seg) clamp(0, (0.56 - l) * 1000, 1) 0 0); }
 }
+
+/* The last panel of a slide's story lands on a real number; it pops in once. */
+@keyframes proof-pop { from { transform: scale(0.92); opacity: 0.2; } 60% { transform: scale(1.04); } to { transform: scale(1); opacity: 1; } }
+.proof-beat { animation: proof-pop 0.6s ease-out; }
+@media (prefers-reduced-motion: reduce) { .proof-beat { animation: none; } }

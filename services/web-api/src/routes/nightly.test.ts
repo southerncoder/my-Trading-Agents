@@ -4,7 +4,7 @@ import type { AddressInfo } from 'net'
 import type { Server } from 'http'
 import { fileURLToPath } from 'url'
 import { join, dirname } from 'path'
-import { writeFileSync, mkdtempSync } from 'fs'
+import { writeFileSync, mkdtempSync, mkdirSync } from 'fs'
 import { tmpdir } from 'os'
 import { nightlyRoutes } from './nightly.js'
 
@@ -201,5 +201,43 @@ describe('macro route', () => {
   it('bad date -> 400; a failing government-data -> 502', async () => {
     expect((await get('/macro?date=2026-13-45')).status).toBe(400)
     expect((await get('/macro?date=2026-01-02')).status).toBe(502)
+  })
+})
+
+describe('slide art', () => {
+  const art = mkdtempSync(join(tmpdir(), 'art-'))
+  mkdirSync(join(art, '2026-11-20', 'KO'), { recursive: true })
+  writeFileSync(join(art, '2026-11-20', 'KO', 'timing.webp'), 'image-bytes')
+  writeFileSync(join(art, '2026-11-20', 'KO', 'timing-2.webp'), 'panel-bytes')
+  beforeAll(() => {
+    process.env.NIGHTLY_ART_PATH = art
+  })
+  const art404 = (path: string) => fetch(`${base}/stock/${path}`)
+
+  it('serves an existing illustration as a cacheable image', async () => {
+    const res = await art404('KO/art/timing?date=2026-11-20')
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-type')).toContain('image/webp')
+    expect(res.headers.get('cache-control')).toContain('max-age=')
+    expect(await res.text()).toBe('image-bytes')
+  })
+  it('serves a storybook panel', async () => {
+    const res = await art404('KO/art/timing-2?date=2026-11-20')
+    expect(res.status).toBe(200)
+    expect(await res.text()).toBe('panel-bytes')
+    expect((await art404('KO/art/timing-3?date=2026-11-20')).status).toBe(404)
+    expect((await art404('KO/art/timing-4?date=2026-11-20')).status).toBe(400)
+  })
+  it('answers 404 when that slide or night has none', async () => {
+    expect((await art404('KO/art/risk?date=2026-11-20')).status).toBe(404)
+    expect((await art404('KO/art/timing?date=2026-11-19')).status).toBe(404)
+  })
+  it('refuses a bad ticker, section or date, and path tricks', async () => {
+    for (const path of [
+      'ko/art/timing?date=2026-11-20', 'KO/art/manifest?date=2026-11-20', 'KO/art/..%2F..%2Ftiming?date=2026-11-20',
+      '..%2F..%2Fetc/art/timing?date=2026-11-20', 'KO/art/timing?date=..%2F..', 'KO/art/timing', 'KO/art/timing?date=2026-02-30',
+    ]) {
+      expect((await art404(path)).status, path).toBe(400)
+    }
   })
 })

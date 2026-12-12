@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, GraduationCap } from 'lucide-react'
 import { PageHeader, muted } from '../components/viz'
 import { Term } from '../components/learn/Learn'
-import { timingTitle } from '../components/learn/glossary'
+import { REVIEW_SECTIONS, titleOf } from '../components/stock/professorSections'
 import { Markdown } from '../components/portfolio/Markdown'
 import { InsightText } from '../components/insight/InsightText'
 import type { InsightLink } from '../components/insight/links'
@@ -92,14 +92,7 @@ function Review({ p, links }: { p: Pick; links: InsightLink[] }) {
   const [choice, setChoice] = useState<boolean | null>(null)
   const open = choice ?? detailed
   if (!r) return null
-  const rows: [string, string | undefined][] = [
-    ['In short', r.summary],
-    [timingTitle(p.label), r.why_not_before_flag],
-    ['What the numbers mean', r.figures_explained],
-    ['Buy low, sell high?', r.buy_low_sell_high],
-    ['How much risk this takes', r.risk_temperament],
-    ['Does it fit a portfolio?', r.portfolio_fit],
-  ]
+  const rows: [string, string | undefined][] = REVIEW_SECTIONS.map((s) => [titleOf(s.detailTitle, p.label), r[s.reviewKey]])
   return (
     <section id="review" className="scroll-mt-16 space-y-3 rounded-2xl p-5" style={card}>
       <h2 className="flex items-center gap-2 text-lg font-semibold"><GraduationCap className="h-5 w-5" aria-hidden="true" /> The Professor&rsquo;s review</h2>

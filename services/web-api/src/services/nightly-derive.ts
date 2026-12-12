@@ -16,6 +16,7 @@ export interface LedgerRow {
   ma50?: number
   ma200?: number
   educational_review?: unknown
+  educational_infographics?: unknown
   fast_model?: string
   decision_model?: string
   /** Wall-clock seconds the analysis of this stock took. */

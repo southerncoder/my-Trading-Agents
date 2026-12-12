@@ -51,7 +51,7 @@ export function RowDetail({ row, closes = [] }: { row: NightlyRow; closes?: Clos
     <div className="space-y-4 py-3 text-base">
       {row.pm.rationale && <p className="text-lg leading-relaxed"><InsightText text={row.pm.rationale} links={links} /></p>}
 
-      <ProfessorNote review={row.educational_review} label={row.label} />
+      <ProfessorNote review={row.educational_review} infographics={row.educational_infographics} label={row.label} />
 
       <div id={`${pre}-levels`} className="grid scroll-mt-16 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="rounded-xl p-3" style={box}>

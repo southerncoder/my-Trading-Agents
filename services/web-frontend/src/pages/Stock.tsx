@@ -278,7 +278,7 @@ export function Stock() {
       </StockPanel>
 
       <StockPanel id="reasoning" scroll={scroll} show={scroll || tab === 'reasoning'}>
-        <ProfessorPanel review={data.review} history={data.history} date={data.date} label={point.label} links={stockLinks} beforeJump={beforeJump} />
+        <ProfessorPanel ticker={data.ticker} infographics={data.infographics} review={data.review} history={data.history} date={data.date} label={point.label} links={stockLinks} beforeJump={beforeJump} />
       </StockPanel>
 
       <StockPanel id="notices" scroll={scroll} show={scroll || tab === 'notices'}>

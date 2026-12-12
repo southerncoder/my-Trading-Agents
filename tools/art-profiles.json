@@ -1,0 +1,117 @@
+{
+  "_comment": "Image backend names, URLs and ports live only here. Put real checkpoint names in tools/art-profiles.local.json (gitignored). The teaching prompts the LLM follows live in services/trading-agents/src/agents/educational/infographics/prompts.json (plain text, edit freely). The slide pictures are drawn entirely by code from the night's real numbers (tools/art/sketch.py: the ground is the price path, the ball is today's price, the flag or clock is the trigger, the red line is the walk-away floor, and the numbers are written beside them), at sketch.width x sketch.height; sketch.final true keeps that drawing as the picture. The owl mascot in those slides is an illustrated cut-out: cast_art lists the roles to draw (professor, professor_point, ivy and cal), each generated once on the backend, its background removed (tools/art/cast.py), and cached under data/infographics/cast/<role>.png; delete that file to redraw it. A role that cannot be made falls back to a code-drawn owl. Story panels whose LLM answered with an action and an object are also drawn by code (sketch_story), so they need no image backend. When an image backend IS used, it does not decide what the picture is: story_template + panel_actions + panel_objects below compose the fully detailed prompt from the panel's structured choices (who, action, object, scene) before anything is sent, per stock and per night; edit those sentences to restyle the pictures. Older nights whose panels named no action or object get them read back out of the panel's own scene text (fill_panel), with panel_defaults_by_section as the fallback. With sketch.final false Forge instead redraws the code sketch in the illustration style (img2img, render_style is its prompt and sketch.denoise how far it may wander from the layout). Without a sketch (untyped panels, ComfyUI, or no Pillow) the picture comes from style plus the art prompt, so keep that usable too: an SD 1.5 illustration checkpoint such as DreamShaper 8; tag-trained SDXL anime models ignore sentences and draw no owl. Forge (or Forge Neo) uses its loaded model while the checkpoint is a placeholder; ComfyUI is skipped until it has one. history_url is where the price path comes from. text_check asks a vision model whether a picture shows letters or numbers and redraws on a new seed (it never edits the picture). The nightly run starts Forge itself (tools/start-forge.ps1) when backends.forge.start names a launcher; leave it empty in this committed file and set the real path in the gitignored art-profiles.local.json, so a public clone starts nothing and the slides use the code-drawn owl.",
+  "default": "forge",
+  "style_version": 5,
+  "style": "(owl professor wearing round glasses:1.3) in a tweed jacket, {scene}, flat editorial vector illustration, clean business-school infographic look, thick even outlines, restrained navy mustard sage and cream palette, uncluttered academic background, adult textbook illustration, no childish decoration",
+  "render_style": "(the same picture redrawn as a neat flat vector diagram:1.3), (one small owl professor with round glasses and a tweed jacket:0.9), ({scene}:0.8), clean simple shapes, editorial infographic style, restrained navy mustard sage and cream palette, plain background",
+  "sketch": { "final": true, "width": 1280, "height": 768, "denoise": 0.6 },
+  "trend_text": {
+    "_comment": "The trend slide: what each forecast means in plain words, the legend for the dots (one per earlier night, coloured by that night's call, on the real price path) and the two headings above the captions.",
+    "forecast": {
+      "sunny": "the signals agree and point up",
+      "partly_cloudy": "the signals mostly agree, with one doubt",
+      "cloudy": "mixed signals, no clear direction",
+      "stormy": "the signals clash; expect a bumpy ride",
+      "foggy": "too little evidence to call it"
+    },
+    "legend": { "buy": "bought", "watch": "waiting for a signal", "exit": "exit", "hold": "held" },
+    "heading": "The call each night:",
+    "notes": "What the notes say:"
+  },
+  "plan_text": {
+    "_comment": "The sentences on the plan-in-three-steps slide: what to do now, what to watch for and when to leave, for each kind of call. {price}, {trigger} and {floor} are filled with the night's real numbers.",
+    "now_buy": "Buy today at {price}.",
+    "now_exit": "Get out today.",
+    "now_wait": "Do nothing yet. The price is {price}.",
+    "watch_breakout": "Act only if the price rises to {trigger}.",
+    "watch_pullback": "Act only if the price falls to {trigger}.",
+    "watch_event": "Wait for news, not a price.",
+    "watch_none": "No price level yet. Keep watching.",
+    "watch_buy": "Check that the price keeps rising.",
+    "watch_exit": "Look for a change in the facts.",
+    "leave_floor": "If the price falls to {floor}, drop the idea.",
+    "leave_none": "If the reason to own it breaks, drop the idea.",
+    "caption": "Read it left to right: today, the signal to watch, and the exit."
+  },
+  "figure_text": {
+    "_comment": "The sentences under the trading-cards chart: what the two averages say about the trend, and what the typical daily move means. {atr} is filled with the dollar move.",
+    "up": "Above both averages: the recent trend is up.",
+    "down": "Below both averages: the recent trend is down.",
+    "mixed": "Between the averages: the trend is mixed.",
+    "none": "Averages smooth out daily noise; the daily move shows how bumpy the ride is.",
+    "move": "A typical day moves about {atr}, so swings of that size are normal."
+  },
+  "locker_text": {
+    "_comment": "What the lockers slide says on the picture: each locker's label and two short lines about the money that belongs in it, plus the rule chip for money that goes in none. Edit to teach your own course; keep lines short (they are drawn inside a narrow door).",
+    "lockers": {
+      "conservative": { "label": "Careful", "holds": ["slow, steady money", "for goals years off"] },
+      "moderate": { "label": "Steady", "holds": ["money for goals", "five or more years off"] },
+      "aggressive": { "label": "Bold", "holds": ["spare money you can", "leave alone for years"] },
+      "none": { "label": "None yet", "holds": ["not ready: wait", "or skip this one"] }
+    },
+    "rule": ["Never in any locker", "tuition, rent, emergency money"]
+  },
+  "palette": {
+    "_comment": "Every colour of the code-drawn pictures, in one place for cloners: keys map straight onto the sketch module (background/paper/white/ink/ink_soft/tweed/mustard/sage/sage_light/green/red/orange/grey/lit); the risk dial and lockers rebuild from these. [r, g, b].",
+    "background": [245, 244, 240],
+    "paper": [255, 255, 255],
+    "white": [255, 255, 255],
+    "ink": [30, 41, 59],
+    "ink_soft": [100, 110, 122],
+    "tweed": [124, 96, 70],
+    "mustard": [198, 141, 41],
+    "sage": [146, 165, 146],
+    "sage_light": [178, 188, 178],
+    "green": [74, 148, 78],
+    "red": [188, 66, 56],
+    "orange": [224, 116, 44],
+    "grey": [150, 150, 150],
+    "lit": [255, 240, 190]
+  },
+  "cast_art": { "roles": ["professor", "professor_point", "ivy", "cal"], "tries": 8, "width": 512, "height": 640, "cfg": 7 },
+  "history_url": "http://127.0.0.1:38402/api/historical/{ticker}?startDate={start}&endDate={end}",
+  "history_days": 90,
+  "negative": "human, person, man, woman, boy, girl, human face, text, letters, words, numbers, writing, signs, signboard, poster, banner, license plate, label, caption, subtitle, watermark, signature, logo, photo, photorealistic, realistic, 3d render, sketch, lineart, portrait, close-up, face, bust, perch, branch, deformed, extra fingers, blurry, cluttered, hoodie, girl, boy, anime, multiple owls, flock",
+  "story_style": "(owl student or professor character:1.3), {cast}, {scene}, flat editorial vector illustration, clean business-school infographic look, thick even outlines, restrained navy mustard sage and cream palette, plain background, adult textbook illustration, no childish decoration, no baby toys",
+  "story_template": "one single owl of the cast in a flat editorial vector illustration, {cast}, {pose}, {focus}, {scene}, no other characters, no other owls, plain cream background, clean even outlines, restrained navy mustard sage and cream palette, campus-professional mood, adult textbook illustration — the owl and the object are large in the frame",
+  "panel_actions": {
+    "reach": "leaning forward with a wing stretched out toward the object, about to grab it",
+    "push": "both wings planted on the object, shoving it away",
+    "run": "sprinting, body tilted forward, small dust puffs behind its feet",
+    "wait": "standing still and patient, wings folded, watching",
+    "point": "one wing raised, pointing straight at the object",
+    "turn_away": "seen from behind, deliberately facing away from the object"
+  },
+  "panel_objects": {
+    "door_closed": "a closed panel door to a dark room, shut tight",
+    "door_open": "a door standing open with a bright wedge of light spilling out onto the ground",
+    "box_falling": "a heavy cardboard box tumbling in mid air, a clear gap of air between it and its own shadow on the ground, small speed streaks above it",
+    "box_grounded": "a heavy cardboard box landed on the ground with a starburst of impact marks around its top edge, slightly overturned",
+    "knife": "a kitchen knife tumbling in mid air point-down, a steel blade with a wooden handle, small speed streaks above it and its own soft shadow on the ground far below",
+    "flag": "a tall flagpole with a mustard pennant flag",
+    "clock": "a large round clock standing on the ground",
+    "target": "a round archery target on a small stand",
+    "wall": "a low brick garden wall",
+    "ladder": "a tall wooden ladder leaning against nothing",
+    "wave": "three small blue wave arcs rolling on the ground",
+    "stoplight_red": "a traffic stoplight on a post with the red lamp lit brightly",
+    "stoplight_green": "a traffic stoplight on a post with the green lamp lit brightly",
+    "bus": "a mustard city bus standing at a stop with visible windows and wheels"
+  },
+  "panel_defaults_by_section": { "timing": "flag", "figures": "target", "buy_low": "knife", "risk": "stoplight_red", "summary": "flag", "portfolio": "wall", "trend": "clock" },
+  "cast": {
+    "ivy": "(young owl student:1.3) with bright orange head feathers, a canvas cross-shoulder bag strap across its chest, neatly preened feathers, wide curious eyes, no glasses",
+    "cal": "(young owl student wearing a green scarf:1.3), smooth tidy feathers, calm observant eyes, a slim closed notebook held under one wing, no glasses",
+    "professor": "(owl professor wearing round glasses:1.3) and a tweed jacket"
+  },
+  "width": 640,
+  "height": 384,
+  "out_width": 640,
+  "backends": {
+    "comfyui": { "url": "http://127.0.0.1:8188", "workflow": "tools/art/comfy-professor.json", "checkpoint": "<installed SD 1.5 illustration checkpoint>", "steps": 25, "cfg": 6 },
+    "forge": { "url": "http://127.0.0.1:7860", "checkpoint": "<installed SD 1.5 illustration checkpoint>", "sampler": "DPM++ 2M Karras", "steps": 25, "cfg": 6, "start": "", "start_dir": "", "start_args": "", "start_wait_s": 300 }
+  },
+  "text_check": { "model": "gemma4:31b-cloud", "attempts": 3 },
+  "max_images_per_night": 200,
+  "timeout_s": 120
+}

@@ -76,6 +76,7 @@ $out = [ordered]@{
   price = $price; ma50 = $ma50; ma200 = $ma200; target = $target
   pm = $json
   educational_review = $review
+  educational_infographics = Read-ProfessorInfographics $text
   trigger_price = $trigger; trigger_type = $ttype; trigger_reason = (Cut $json.trigger_reason 140); walk_away = $walk
   seconds = [int]$sw.Elapsed.TotalSeconds
   log = $log
@@ -88,9 +89,12 @@ try {
 # Keep everything, every run (append-only archive; see tools/archive-run.py). Best effort: never block the answer.
 try {
   $rowFile = Join-Path $dir 'archive-rows.json'
-  ConvertTo-Json -InputObject @($out) -Depth 8 | Set-Content -Path $rowFile -Encoding utf8
+  ConvertTo-Json -InputObject @($out) -Depth 12 | Set-Content -Path $rowFile -Encoding utf8
   & python (Join-Path $PSScriptRoot 'archive-run.py') run --eval-dir $dir --date $Date --kind ondemand --rows $rowFile | Out-Null
 } catch { Write-Warning "Run archive failed: $($_.Exception.Message)" }
-$jsonOut = $out | ConvertTo-Json -Depth 8 -Compress
+# Slide illustrations (best effort). Write-Host keeps them out of this script's JSON output.
+try { & python (Join-Path $PSScriptRoot 'render-professor-art.py') --date $Date --tickers $Ticker --rows (Join-Path $dir 'archive-rows.json') | ForEach-Object { Write-Host $_ } }
+catch { Write-Warning "Slide art failed: $($_.Exception.Message)" }
+$jsonOut = $out | ConvertTo-Json -Depth 12 -Compress
 if ($OutFile) { [IO.File]::WriteAllText($OutFile, $jsonOut, (New-Object Text.UTF8Encoding($false))) }
 $jsonOut

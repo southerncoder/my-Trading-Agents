@@ -82,6 +82,7 @@ export function candidateToRow(c: Record<string, unknown>): LedgerRow | null {
     date: c.run_date, ticker: c.ticker, group: c.source, profile: 'pick', label: c.label, action_now: c.action_now, decision: c.decision,
     confidence: c.confidence, price: c.price, trigger_price: c.trigger_price, trigger_type: c.trigger_type, trigger_reason: inputs.trigger_reason,
     walk_away: c.walk_away, atr: inputs.atr, ma50: inputs.ma50, ma200: inputs.ma200, educational_review: c.educational_review,
+    educational_infographics: c.educational_infographics,
     stance: inputs.stance,
     pm: { ...pm, rationale: c.rationale ?? pm.rationale, key_risks: Array.isArray(c.key_risks) ? c.key_risks : pm.key_risks },
   })

@@ -253,6 +253,8 @@ services:
       - PORTFOLIO_MANAGER_LLM_MODEL=${PORTFOLIO_MANAGER_LLM_MODEL:-${DEFAULT_LLM_MODEL:-qwen3.5:9b}}
       - TRADER_LLM_MODEL=${TRADER_LLM_MODEL:-${DEFAULT_LLM_MODEL:-qwen3.5:9b}}
       - ANALYSIS_ADJUSTMENTS=${ANALYSIS_ADJUSTMENTS:-}
+      # Professor slide specs (1 on, 0 off); like the line above, read when the container is created.
+      - PROFESSOR_INFOGRAPHICS=${PROFESSOR_INFOGRAPHICS:-1}
       - EMBEDDING_MODEL=${EMBEDDING_MODEL:-qwen3-embedding:4b}
       - OLLAMA_NUM_CTX=${OLLAMA_NUM_CTX:-16384}
       - OLLAMA_THINK=${OLLAMA_THINK:-false}
@@ -278,6 +280,8 @@ services:
       - ./logs:/app/logs
       - ./exports:/app/exports
       - ./results:/app/results
+      # Read only: earlier nights, for the Professor's trend slide.
+      - ./data/ledger:/app/data/ledger:ro
     networks:
       - my-Trading-Agents
     healthcheck:
