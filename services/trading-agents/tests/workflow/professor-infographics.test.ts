@@ -269,7 +269,6 @@ assert.equal(out.model, 'mock-model');
 // stories ride on the slides that have one; a failing story costs only itself
 assert.deepEqual(out.sections.timing.story, sample.sections.timing.story);
 const riskStory = out.sections.risk.story as { panels: { bubble: string }[] } | undefined;
-console.log('DEBUG', JSON.stringify(asked), JSON.stringify(Object.keys(out.sections)), JSON.stringify(out.sections.risk).slice(0, 400));
 assert.ok(riskStory, 'the risk slide survives its story');
 assert.ok(riskStory.panels[0].bubble.endsWith('…'), 'an over-long bubble is kept over its limit, not dropped');
 assert.equal(out.sections.timing.story.panels[0].bubble.endsWith('…'), false);
