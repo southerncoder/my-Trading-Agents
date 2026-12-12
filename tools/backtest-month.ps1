@@ -21,7 +21,10 @@
 param(
   [Parameter(Mandatory)][ValidatePattern('^\d{4}-\d{2}$')][string]$Month,
   [string[]]$Tickers = @('NVDA', 'KO', 'XOM'),
-  [string]$ResumeDir   # continue an earlier run's folder: rows already in its results.csv are skipped
+  [string]$ResumeDir,   # continue an earlier run's folder: rows already in its results.csv are skipped
+  [switch]$ScoreOnly,   # with -ResumeDir: skip the analyses and only score that folder's results.csv
+  [string]$YahooUrl = 'http://localhost:38402',
+  [int]$ScoreDays = 5   # trading days ahead for the short-horizon return
 )
 $ErrorActionPreference = 'Continue'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
@@ -43,6 +46,47 @@ Set-Content -Path (Join-Path $outDir 'README.txt') -Encoding utf8 -Value @(
   "Replay of $Month for $($Tickers -join ', ') with every data source on.",
   'NOT point-in-time: news, social sentiment and Yahoo fundamentals are always the current ones, and the model may know what came after.'
   'Prices, SEC filings and macro are as of each date. The real ledger (data/ledger) is untouched.')
+
+function Write-BacktestScore([string]$csvPath, [string]$yahoo, [int]$ahead) {
+  $rows = @(Import-Csv $csvPath)
+  if (-not $rows) { return }
+  $bars = @{}
+  $start = ($rows.Date | Sort-Object | Select-Object -First 1)
+  $end = (Get-Date).AddDays(1).ToString('yyyy-MM-dd')
+  foreach ($t in ($rows.Ticker | Select-Object -Unique)) {
+    try {
+      $text = Invoke-RestMethod "$yahoo/api/historical/${t}?startDate=$start&endDate=$end" -TimeoutSec 40
+      $bars[$t] = @(foreach ($l in ($text -split "`n")) { if ($l -match '^\d{4}-\d\d-\d\d,') { $c = $l -split ','; [pscustomobject]@{ D = $c[0]; Close = [double]$c[4] } } })
+    } catch { Write-Host "No prices for ${t}: $($_.Exception.Message)" }
+  }
+  $scored = foreach ($r in $rows) {
+    $b = $bars[$r.Ticker]; if (-not $b) { continue }
+    $i = [array]::FindIndex($b, [Predicate[object]] { param($x) $x.D -eq $r.Date })
+    if ($i -lt 0 -or $i + $ahead -ge $b.Count) { continue }   # call date not a bar, or too recent to judge
+    $p0 = $b[$i].Close
+    [pscustomobject]@{ Ticker = $r.Ticker; Date = $r.Date; Decision = $r.Decision
+      RetAhead = [math]::Round(($b[$i + $ahead].Close / $p0 - 1) * 100, 2); RetToLast = [math]::Round(($b[-1].Close / $p0 - 1) * 100, 2) }
+  }
+  if (-not $scored) { Write-Host 'Nothing to score yet (calls are too recent).'; return }
+  $scored | Export-Csv -NoTypeInformation -Path (Join-Path (Split-Path $csvPath) 'scored.csv')
+  Write-Host "`n=== Scored against the prices that followed ($ahead trading days ahead, and to the last close) ==="
+  $scored | Group-Object Ticker, Decision | ForEach-Object {
+    $g = @($_.Group)
+    $right = @($g | Where-Object { ($_.Decision -eq 'BUY' -and $_.RetAhead -gt 0) -or ($_.Decision -eq 'SELL' -and $_.RetAhead -lt 0) }).Count
+    [pscustomobject]@{ Group = $_.Name; N = $g.Count; AvgAhead = [math]::Round(($g | Measure-Object RetAhead -Average).Average, 2)
+      RightAhead = if ($g[0].Decision -eq 'HOLD') { 'n/a' } else { '{0:P0}' -f ($right / $g.Count) }
+      AvgToLast = [math]::Round(($g | Measure-Object RetToLast -Average).Average, 2) }
+  } | Format-Table -AutoSize | Out-Host
+  Write-Host 'Every ticker/day, for comparison (a call should beat this):'
+  $scored | Group-Object Ticker | ForEach-Object { '{0}: {1}% average {2}-day return' -f $_.Name, [math]::Round(($_.Group | Measure-Object RetAhead -Average).Average, 2), $ahead }
+  Write-Host 'Small samples and not point-in-time: read this as a rough look, not proof.'
+}
+
+if ($ScoreOnly) {
+  if (-not $ResumeDir -or -not (Test-Path (Join-Path $ResumeDir 'results.csv'))) { Write-Host '-ScoreOnly needs -ResumeDir pointing at a folder with results.csv.'; exit 1 }
+  Write-BacktestScore (Join-Path $ResumeDir 'results.csv') $YahooUrl $ScoreDays
+  exit 0
+}
 
 $batch = (@($Tickers) | Select-Object -Unique) -join ','   # Marketstack's free plan is 100 requests a month: one request per ticker set
 $total = $days.Count * $Tickers.Count; $n = 0
@@ -75,3 +119,4 @@ foreach ($day in $days) {
   }
 }
 Write-Host "Done. Results: $csv"
+Write-BacktestScore $csv $YahooUrl $ScoreDays
