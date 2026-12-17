@@ -107,7 +107,7 @@
     "date-fns": "^4.1.0",
     "dotenv": "^18.0.10",
     "exponential-backoff": "^3.1.3",
-    "inquirer": "^14.3.1",
+    "inquirer": "^15.0.0",
     "langchain": "^1.6.9",
     "lodash": "^4.17.21",
     "lru-cache": "^11.5.4",
