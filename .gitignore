@@ -83,6 +83,10 @@ build/
 .vscode/settings.json
 .vscode/mcp.json
 .idea/
+# Agent tools not used here; their setup scripts write these folders on install
+.codebuddy/
+.cursor/
+.qoder/
 *.swp
 *.swo
 *~
