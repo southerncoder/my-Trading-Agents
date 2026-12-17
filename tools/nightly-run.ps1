@@ -72,8 +72,9 @@ if ($problems.Count -gt 0) {
   exit 1
 }
 # The quote service runs in Docker; bring it up if it is not answering.
+# Through compose.ps1: plain `docker compose` lacks the secrets and refuses to interpolate the file.
 if (-not (Test-Url "$YahooUrl/health")) {
-  & docker compose up -d yahoo-finance *> $null
+  & (Join-Path $PSScriptRoot 'compose.ps1') up -d yahoo-finance *> $null
   Start-Sleep -Seconds 20
 }
 
@@ -95,13 +96,17 @@ function Post-Portfolio([string]$path, $body, [int]$timeout = 600) {
   $bytes = [Text.Encoding]::UTF8.GetBytes(($body | ConvertTo-Json -Compress))
   (Invoke-RestMethod "$portfolioUrl$path" -Method Post -ContentType 'application/json; charset=utf-8' -Body $bytes -TimeoutSec $timeout).data
 }
+# Its /health answers only once Postgres does. After a cold Docker start, Postgres must be started with it (so no
+# --no-deps) and can take a few minutes; a fixed wait asked for the picks while the service still had no database.
 if (-not (Test-Url "$portfolioUrl/health")) {
-  & (Join-Path $PSScriptRoot 'compose.ps1') up -d --no-deps portfolio-service *> $null
-  Start-Sleep -Seconds 30
+  & (Join-Path $PSScriptRoot 'compose.ps1') up -d portfolio-service *> $null
+  $deadline = (Get-Date).AddMinutes(5)
+  while (-not (Test-Url "$portfolioUrl/health") -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 10 }
 }
 $extra = @()
 try {
-  $src = Post-Portfolio '/sources/tonight' @{ date = $date }
+  try { $src = Post-Portfolio '/sources/tonight' @{ date = $date } }
+  catch { Write-Host "Pick sources: first try failed ($($_.Exception.Message)); retrying in 60 s."; Start-Sleep -Seconds 60; $src = Post-Portfolio '/sources/tonight' @{ date = $date } }
   $extra = @(@($src.screen | ForEach-Object { "$($_.ticker):screen" }) + @($src.news | ForEach-Object { "$($_.ticker):news" }))
   if ($extra.Count) { $pfLines += "Extra picks tonight: $($extra -join ', ')" }
   foreach ($n in @($src.notes)) { if ($n -and $n -notmatch 'already chosen') { $pfLines += "Pick sources: $n" } }
