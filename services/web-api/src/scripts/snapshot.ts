@@ -59,7 +59,14 @@ try {
         ...(extras.status === 'fulfilled' && extras.value ? { extras: extras.value } : {}),
       }
       if (Object.keys(parts).length === 0) { failed.push(t); continue }
-      await store.save(date, t, parts)
+      // A save the portfolio service refuses must cost that stock its snapshot, not the rest of the night's job
+      // (the odds, price history and settled bets below used to be skipped when one save threw).
+      try {
+        await store.save(date, t, parts)
+      } catch (e) {
+        failed.push(`${t} (${e instanceof Error ? e.message : 'save failed'})`)
+        continue
+      }
       saved++
       if (media.status === 'rejected' || extras.status === 'rejected') failed.push(`${t} (partial)`)
     }
