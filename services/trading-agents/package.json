@@ -138,11 +138,12 @@
   "overrides": {
     "form-data": "^4.0.4",
     "glob": "^14.0.6",
+    "css-what": "^8.1.0",
     "test-exclude": {
-      "minimatch": "^11.0.8"
+      "minimatch": "^11.0.10"
     },
     "nodemon": {
-      "minimatch": "^11.0.8"
+      "minimatch": "^11.0.10"
     }
   },
   "devDependencies": {
