@@ -1,11 +1,12 @@
 /**
- * Polymarket odds, the rest of the free API: daily price history and order book (CLOB, public) and the outcome of a
+ * Polymarket odds, the rest of the free API: daily price history (Data API v2), order book (CLOB, public) and the outcome of a
  * settled market (Gamma). Pure readers plus loaders that take fetchText, so they test without the network.
  */
 import type { OddsDeps } from './odds.js'
 
 const CLOB = 'https://clob.polymarket.com'
 const GAMMA = 'https://gamma-api.polymarket.com'
+const DATA_API = 'https://data-api.polymarket.com'
 const isToken = (t: string) => /^\d{1,100}$/.test(t)
 const isId = (t: string) => /^\d{1,20}$/.test(t)
 const num = (v: unknown): number | null => {
@@ -15,23 +16,27 @@ const num = (v: unknown): number | null => {
 
 export interface PricePoint { day: string; p: number }
 
-/** CLOB history ({history:[{t,p}]}) as one probability per UTC day; unreadable points are dropped. */
+/**
+ * Data API v2 history ({data:[{timestamp,price}]}) as one probability per UTC day; unreadable points are dropped.
+ * The raw API sends epoch seconds and a number, the SDK docs say milliseconds and a string: both are read.
+ */
 export function readHistory(data: unknown): PricePoint[] {
-  const rows = (data as { history?: unknown } | null)?.history
+  const rows = (data as { data?: unknown } | null)?.data
   if (!Array.isArray(rows)) return []
   const byDay = new Map<string, number>()
-  for (const r of rows as { t?: unknown; p?: unknown }[]) {
-    const t = typeof r?.t === 'number' ? r.t : NaN
-    const p = num(r?.p)
-    if (!Number.isFinite(t) || p === null) continue
-    byDay.set(new Date(t * 1000).toISOString().slice(0, 10), p)
+  for (const r of rows as { timestamp?: unknown; price?: unknown }[]) {
+    const t = num(r?.timestamp)
+    const p = num(r?.price)
+    if (t === null || p === null) continue
+    byDay.set(new Date(t > 1e12 ? t : t * 1000).toISOString().slice(0, 10), p)
   }
   return [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([day, p]) => ({ day, p }))
 }
 
+/** A month of daily prices. The CLOB /prices-history route was retired (410 Gone) in favour of Data API v2. */
 export async function loadPriceHistory(deps: OddsDeps, token: string): Promise<PricePoint[]> {
   if (!isToken(token)) throw new Error('Bad token')
-  return readHistory(JSON.parse(await deps.fetchText(`${CLOB}/prices-history?market=${token}&interval=1m&fidelity=1440`)) as unknown)
+  return readHistory(JSON.parse(await deps.fetchText(`${DATA_API}/v2/prices-history?token_id=${token}&interval=1m&bucket_seconds=86400`)) as unknown)
 }
 
 export interface Book { bestBid: number | null; bestAsk: number | null; bidDepth: number; askDepth: number }

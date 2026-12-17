@@ -2,19 +2,23 @@ import { describe, expect, it } from 'vitest'
 import { loadBook, loadOutcomes, loadPriceHistory, readBook, readHistory, readOutcome } from './oddsExtras.js'
 
 describe('price history', () => {
-  it('turns the CLOB history into one probability per UTC day', () => {
-    const got = readHistory({ history: [{ t: 1793923243, p: 0.0065 }, { t: 1794009643, p: 0.0085 }, { t: 'x', p: 1 }, { t: 1794096052, p: 'bad' }] })
+  it('turns the Data API v2 history into one probability per UTC day', () => {
+    const got = readHistory({ data: [{ timestamp: 1793923243, price: 0.0065 }, { timestamp: 1794009643, price: '0.0085' }, { timestamp: 'x', price: 1 }, { timestamp: 1794096052, price: 'bad' }] })
     expect(got).toEqual([{ day: '2026-11-06', p: 0.0065 }, { day: '2026-11-07', p: 0.0085 }])
+  })
+  it('reads millisecond timestamps too (the SDK documents those)', () => {
+    expect(readHistory({ data: [{ timestamp: 1793923243000, price: 0.5 }] })).toEqual([{ day: '2026-11-06', p: 0.5 }])
   })
   it('gives nothing for an answer without history', () => {
     expect(readHistory({})).toEqual([])
+    expect(readHistory({ data: null })).toEqual([])
     expect(readHistory(null)).toEqual([])
   })
-  it('asks for daily points for a numeric token only', async () => {
+  it('asks the Data API v2 for daily points for a numeric token only', async () => {
     const seen: string[] = []
-    const fetchText = async (u: string) => { seen.push(u); return JSON.stringify({ history: [{ t: 1793923243, p: 0.5 }] }) }
+    const fetchText = async (u: string) => { seen.push(u); return JSON.stringify({ data: [{ timestamp: 1793923243, price: 0.5 }] }) }
     expect(await loadPriceHistory({ fetchText }, '12345')).toHaveLength(1)
-    expect(seen[0]).toContain('prices-history?market=12345&interval=1m&fidelity=1440')
+    expect(seen[0]).toBe('https://data-api.polymarket.com/v2/prices-history?token_id=12345&interval=1m&bucket_seconds=86400')
     await expect(loadPriceHistory({ fetchText }, '../x')).rejects.toThrow()
   })
 })
