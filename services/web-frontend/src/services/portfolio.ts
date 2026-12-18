@@ -295,6 +295,7 @@ export async function fetchOddsPrices(days = 30): Promise<Map<string, { day: str
 }
 const calibrationSchema = z.array(z.object({
   id: z.string(), question: z.string(), url: z.string(), leading: z.string(), probability: z.number(), won: z.boolean(), night: z.string(), ends: z.string().nullable(),
+  venue: z.enum(['polymarket', 'kalshi']).nullish(),
 }))
 /** Settled bets with the last odds we saved before they closed, and whether the side shown won. */
 export async function fetchOddsCalibration(): Promise<z.infer<typeof calibrationSchema>> {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { trendKey, fmtMoney, fmtOddsPct, fmtPoints, trendIndex, trendSummary, pointsMove, groupMarkets, summarizeOdds, filterTopics, matchesQuery, topMovers, calibrate, marketLine, nightParam, browseUrl, usLinkRequests, type OddsMarketLike, type OddsTopicLike } from './oddsModel'
+import { trendKey, fmtMoney, fmtOddsPct, fmtPoints, trendIndex, trendSummary, pointsMove, groupMarkets, summarizeOdds, filterTopics, matchesQuery, topMovers, calibrate, marketLine, nightParam, browseUrl, usLinkRequests, venueOf, onVenue, moneyLabels, fmtCount, calibrateByVenue, type OddsMarketLike, type OddsTopicLike } from './oddsModel'
 
 describe('odds formatting', () => {
   it('shows a probability as a whole percent, with the rare ends not rounded to certainty', () => {
@@ -226,5 +226,56 @@ describe('which bets are looked up on the US site', () => {
     const r = usLinkRequests([m({ eventTitle: 'Crude Oil all time high by...?' }), m({ url: 'https://polymarket.com/event/c', eventTitle: 'NVIDIA below low ($125.53) by...?' })])
     expect(r.map((x) => x.title)).toEqual(['Crude Oil all time high by', 'NVIDIA below low 125 53 by'])
     expect(JSON.stringify(r)).not.toContain('..')
+  })
+})
+
+describe('two venues', () => {
+  const bet = (o: Partial<OddsMarketLike>): OddsMarketLike => ({ question: 'Q?', leading: 'Yes', probability: 0.5, volume: 100_000, ends: null, url: 'https://polymarket.com/event/a', thin: false, ...o })
+  const k = bet({ venue: 'kalshi', question: 'K?', url: 'https://kalshi.com/markets/kxfed#kxfed-27jan' })
+  const p = bet({ venue: 'polymarket', question: 'P?' })
+  const old = bet({ question: 'Old?' })
+
+  it('reads a bet with no venue as Polymarket, the only venue before Kalshi', () => {
+    expect([venueOf(k), venueOf(p), venueOf(old)]).toEqual(['kalshi', 'polymarket', 'polymarket'])
+  })
+
+  it('filters topics by venue and drops a topic left empty', () => {
+    const topics: OddsTopicLike[] = [{ id: 'fed', title: 'Rates', markets: [p, k, old] }, { id: 'tariffs', title: 'Tariffs', markets: [p] }]
+    expect(filterTopics(topics, { topic: 'all', hideThin: false, venue: 'kalshi' }).map((t) => [t.id, t.markets.map((m) => m.question)])).toEqual([['fed', ['K?']]])
+    expect(filterTopics(topics, { topic: 'all', hideThin: false, venue: 'polymarket' })[0].markets.map((m) => m.question)).toEqual(['P?', 'Old?'])
+    expect(filterTopics(topics, { topic: 'all', hideThin: false, venue: 'all' })).toHaveLength(2)
+    expect([onVenue(k, 'all'), onVenue(k, 'polymarket'), onVenue(old, 'polymarket')]).toEqual([true, false, true])
+  })
+
+  it('labels the money in each venue\'s own terms: dollars and liquidity on Polymarket, contracts and open interest on Kalshi', () => {
+    expect(moneyLabels({ venue: 'polymarket', volume: 5_600_000 })).toMatchObject({ traded: '$5.6M', backingLabel: 'Backing it' })
+    expect(moneyLabels({ venue: 'kalshi', volume: 4_100_000 })).toMatchObject({ traded: '4.1M contracts', backingLabel: 'Open interest' })
+    expect(moneyLabels({ volume: 950 }).traded).toBe('$950')
+    expect(fmtCount(4_095)).toBe('4K')
+  })
+
+  it('opens a Kalshi bet on kalshi.com and never looks it up on the Polymarket US site', () => {
+    expect(browseUrl(k, { [k.url]: 'https://polymarket.us/event/x' })).toBe(k.url)
+    expect(usLinkRequests([k, p]).map((r) => r.url)).toEqual([p.url])
+  })
+
+  it('ranks the most traded bet in dollars, so Kalshi contracts are not counted as a dollar each', () => {
+    const cheap = bet({ venue: 'kalshi', question: 'Cheap?', volume: 3_000_000, probability: 0.1 })
+    const dear = bet({ venue: 'polymarket', question: 'Dear?', volume: 2_000_000 })
+    const best = (markets: OddsMarketLike[]) => summarizeOdds([{ id: 'x', title: 'X', markets }], '2026-12-18').mostTraded?.question
+    expect(best([cheap, dear])).toBe('Dear?')
+    expect(best([{ ...cheap, probability: 0.9 }, dear])).toBe('Cheap?')
+  })
+
+  it('grades each venue on its own', () => {
+    const rows = [
+      { probability: 0.9, won: true, venue: 'kalshi' as const },
+      { probability: 0.8, won: false },
+      { probability: 0.7, won: true, venue: 'polymarket' as const },
+    ]
+    const by = calibrateByVenue(rows)
+    expect(by.kalshi.n).toBe(1)
+    expect(by.polymarket.n).toBe(2)
+    expect(by.kalshi.brier).toBeCloseTo(0.01)
   })
 })

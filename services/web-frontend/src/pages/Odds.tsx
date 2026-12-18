@@ -4,9 +4,13 @@ import { fetchOdds, fetchOddsBook, type Odds, type OddsBook } from '../services/
 import { Link, useSearchParams } from 'react-router-dom'
 import { fetchOddsCalibration, fetchOddsCompanies, fetchOddsNight, fetchOddsPrices, fetchOddsTrends } from '../services/portfolio'
 import {
-  calibrate, filterTopics, fmtMoney, matchesQuery, fmtOddsPct, fmtPoints, groupMarkets, marketLine, nightParam, pointsMove, summarizeOdds, topMovers, trendIndex, trendKey, browseUrl, type MoveWindow, type TrendPoint,
+  calibrateByVenue, filterTopics, fmtMoney, matchesQuery, fmtOddsPct, fmtPoints, groupMarkets, marketLine, moneyLabels, nightParam, onVenue, pointsMove, summarizeOdds, topMovers, trendIndex, trendKey, browseUrl, venueOf,
+  VENUE_COLOR, VENUE_NAME, type Calibration, type MoveWindow, type TrendPoint, type Venue, type VenueFilter,
 } from '../components/odds/oddsModel'
 import { UsLinks, useUsLinks } from '../components/odds/useUsLinks'
+import { VenueBadge } from '../components/odds/VenueBadge'
+import { VenueComparison } from '../components/odds/VenueComparison'
+import { venuePairs } from '../components/odds/venuePairs'
 import { card, moveColor, muted } from '../components/today/format'
 import { Card, PageHeader, SectionTitle, Sparkline } from '../components/viz'
 
@@ -35,11 +39,13 @@ function Ring({ p, label }: { p: number; label: string }) {
 }
 
 function Facts({ m }: { m: Market }) {
+  const money = moneyLabels(m)
+  const kalshi = venueOf(m) === 'kalshi'
   return (
     <p className="flex flex-wrap gap-x-5 gap-y-1 text-xs leading-5" style={muted}>
-      <span>Traded {fmtMoney(m.volume)}</span>
-      {m.volume24h != null && <span>Last 24h {fmtMoney(m.volume24h)}</span>}
-      <span>Backing it {fmtMoney(m.liquidity)}</span>
+      <span>Traded {money.traded}</span>
+      {m.volume24h != null && <span>Last 24h {kalshi ? moneyLabels({ venue: 'kalshi', volume: m.volume24h }).traded : fmtMoney(m.volume24h)}</span>}
+      <span title={money.backingTip}>{money.backingLabel} {fmtMoney(m.liquidity)}</span>
       {m.spread != null && <span title="Gap between the best buy and sell price. Small means easy to trade.">Spread {(m.spread * 100).toFixed(1)}&cent;</span>}
       {m.contested != null && <span title="How evenly the crowd is split, 0 to 100. High means a live argument.">Contested {Math.round(m.contested * 100)}</span>}
       {m.ends && <span>Settles {m.ends}</span>}
@@ -96,6 +102,8 @@ function Single({ m, eyebrow, line }: { m: Market; eyebrow: string; line?: Line 
   const trend = line ?? null
   const said = (m.leading !== 'Yes' ? m.leading + ' ' : '') + fmtOddsPct(m.probability)
   const backing = Math.max(Math.min(m.liquidity / Math.max(m.volume, 1), 1), 0.02)
+  const money = moneyLabels(m)
+  const kalshi = venueOf(m) === 'kalshi'
   return (
     <li className="flex flex-col gap-3 rounded-lg p-4" style={pill}>
       <div className="flex items-start justify-between gap-3">
@@ -106,14 +114,15 @@ function Single({ m, eyebrow, line }: { m: Market; eyebrow: string; line?: Line 
         </div>
         <Ring p={m.probability} label={m.question + ': ' + said} />
       </div>
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <VenueBadge m={m} />
         <Chip label="Day" change={m.change1d} />
         <Chip label="Week" change={m.change1w} />
         {m.thin && <span className="rounded px-2 py-0.5 text-xs" style={{ border: '1px solid currentColor' }} title="Few dollars behind it, so it is easy to move.">Thin</span>}
       </div>
       <dl className="space-y-2">
-        <Row k="Traded"><b>{fmtMoney(m.volume)}</b></Row>
-        <Row k="Backing it">
+        <Row k="Traded"><b>{money.traded}</b></Row>
+        <Row k={money.backingLabel}>
           <span className="h-1.5 max-w-32 flex-1 overflow-hidden rounded-full" style={{ background: 'var(--color-border, #e2e8f0)' }} aria-hidden="true">
             <span className="block h-full rounded-full" style={{ width: backing * 100 + '%', background: 'var(--viz-1, #2a78d6)' }} />
           </span>
@@ -124,7 +133,7 @@ function Single({ m, eyebrow, line }: { m: Market; eyebrow: string; line?: Line 
       <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs leading-5" style={muted}>
         {m.change1m != null && <span>Month <b style={{ color: moveColor(pointsMove(m.change1m)) }}>{fmtPoints(m.change1m)}</b></span>}
         {trend && <span>Since {trend.since.slice(5)} <b style={{ color: moveColor(pointsMove(trend.change)) }}>{fmtPoints(trend.change)}</b></span>}
-        {m.volume24h != null && <span>Last 24h {fmtMoney(m.volume24h)}</span>}
+        {m.volume24h != null && <span>Last 24h {kalshi ? moneyLabels({ venue: 'kalshi', volume: m.volume24h }).traded : fmtMoney(m.volume24h)}</span>}
         {m.spread != null && <span title="Gap between the best buy and sell price. Small means easy to trade.">Spread {(m.spread * 100).toFixed(1)}&cent;</span>}
         {m.contested != null && <span title="How evenly the crowd is split, 0 to 100. High means a live argument.">Contested {Math.round(m.contested * 100)}</span>}
         {m.source && <span>Settled by {m.source}</span>}
@@ -140,13 +149,17 @@ function Single({ m, eyebrow, line }: { m: Market; eyebrow: string; line?: Line 
   )
 }
 
-/** A topic's markets: stacked events full width, then the single markets as a grid of small cards. */
+/** A topic's markets: bets on both venues side by side, then stacked events full width, then the single markets as a grid of small cards. */
 function TopicBody({ eyebrow, markets, lines }: { eyebrow: string; markets: Market[]; lines: Lines }) {
   const groups = groupMarkets(markets)
   const ladders = groups.filter((g) => g.kind === 'ladder')
   const singles = groups.filter((g) => g.kind === 'single')
+  const pairs = venuePairs(markets)
   return (
     <>
+      {pairs.length > 0 && (
+        <div className="grid gap-4 py-4 lg:grid-cols-2">{pairs.map((p) => <VenueComparison key={p.key} pair={p} />)}</div>
+      )}
       {ladders.length > 0 && (
         <ul>{ladders.map((g) => <Ladder key={g.url} title={g.title} url={g.url} items={g.items} lines={lines} />)}</ul>
       )}
@@ -166,9 +179,12 @@ function Ladder({ title, url, items, lines }: { title: string; url: string; item
   return (
     <li className="space-y-3 py-5" style={divider}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <a href={browseUrl({ url }, us)} target="_blank" rel="noopener noreferrer" className="font-medium underline-offset-2 hover:underline">{title}</a>
+        <span className="flex flex-wrap items-center gap-2">
+          <a href={browseUrl({ url, venue: head.venue }, us)} target="_blank" rel="noopener noreferrer" className="font-medium underline-offset-2 hover:underline">{title}</a>
+          <VenueBadge m={head} />
+        </span>
         <span className="text-xs" style={muted}>
-          {head.eventVolume != null && <>Event traded {fmtMoney(head.eventVolume)}</>}
+          {head.eventVolume != null && <>Event traded {moneyLabels({ venue: head.venue, volume: head.eventVolume }).traded}</>}
           {head.openInterest != null && <> &middot; Open bets {fmtMoney(head.openInterest)}</>}
         </span>
       </div>
@@ -217,6 +233,7 @@ function Movers({ markets }: { markets: Market[] }) {
         <ol className="space-y-2 pt-3">
           {top.map((m) => (
             <li key={m.url + m.question} className="flex items-baseline gap-3 text-sm">
+              <span className="w-24 shrink-0"><VenueBadge m={m} /></span>
               <a href={browseUrl(m, us)} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 leading-snug underline underline-offset-2">{m.question}</a>
               <b className="tabular-nums" style={{ color: moveColor(pointsMove(m[field])) }}>{fmtPoints(m[field])}</b>
               <span className="w-12 text-right tabular-nums" style={muted}>{fmtOddsPct(m.probability)}</span>
@@ -229,17 +246,29 @@ function Movers({ markets }: { markets: Market[] }) {
 }
 
 /** How often the crowd was right when it said, say, 90%: the saved odds just before each bet closed, against what happened. */
-function CalibrationCard({ rows }: { rows: { probability: number; won: boolean }[] }) {
-  const cal = calibrate(rows)
+function CalibrationCard({ rows, venue }: { rows: { probability: number; won: boolean; venue?: Venue | null }[]; venue: VenueFilter }) {
+  const byVenue = calibrateByVenue(rows)
+  const venues = (['polymarket', 'kalshi'] as const).filter((v) => venue === 'all' || venue === v)
   return (
     <section aria-labelledby="odds-calibration" className="rounded-lg p-4 sm:p-6" style={card}>
-      <SectionTitle id="odds-calibration" title="Was the crowd right?" sub="Odds we saved the night before each bet settled, graded against what happened." />
+      <SectionTitle id="odds-calibration" title="Was the crowd right?" sub="Odds we saved the night before each bet settled, graded against what happened. Each venue is scored on its own." />
+      <div className="grid gap-6 pt-3 lg:grid-cols-2">
+        {venues.map((v) => <VenueCalibration key={v} venue={v} cal={byVenue[v]} />)}
+      </div>
+    </section>
+  )
+}
+
+function VenueCalibration({ venue, cal }: { venue: Venue; cal: Calibration }) {
+  return (
+    <div className="space-y-2">
+      <VenueBadge m={{ venue }} />
       {cal.n < 5 ? (
-        <p className="pt-3 text-sm" style={muted}>Not enough settled bets yet ({cal.n} so far). This fills in as bets we have been saving reach their end date.</p>
+        <p className="text-sm" style={muted}>Not enough settled {VENUE_NAME[venue]} bets yet ({cal.n} so far). This fills in as bets we have been saving reach their end date.</p>
       ) : (
         <>
-          <p className="pt-3 text-sm" style={muted}>{cal.n} settled bets. Brier score <b style={{ color: 'inherit' }}>{cal.brier?.toFixed(3)}</b> (0 is perfect, 0.25 is a coin flip).</p>
-          <table className="mt-3 w-full text-sm tabular-nums">
+          <p className="text-sm" style={muted}>{cal.n} settled bets. Brier score <b style={{ color: 'inherit' }}>{cal.brier?.toFixed(3)}</b> (0 is perfect, 0.25 is a coin flip).</p>
+          <table className="w-full text-sm tabular-nums">
             <thead><tr className="text-left text-xs" style={muted}><th className="py-1 font-normal">Crowd said</th><th className="font-normal">Bets</th><th className="font-normal">Happened</th></tr></thead>
             <tbody>
               {cal.bins.map((b) => (
@@ -253,14 +282,17 @@ function CalibrationCard({ rows }: { rows: { probability: number; won: boolean }
           </table>
         </>
       )}
-    </section>
+    </div>
   )
 }
 
 function Stat({ title, m, value }: { title: string; m: Market | null; value: string }) {
   return (
     <div className="rounded-lg p-4" style={card}>
-      <p className="mb-1 text-xs uppercase tracking-wide" style={muted}>{title}</p>
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <p className="text-xs uppercase tracking-wide" style={muted}>{title}</p>
+        {m && <VenueBadge m={m} />}
+      </div>
       {m ? (
         <>
           <p className="line-clamp-2 text-sm font-medium" title={m.question}>{m.question}</p>
@@ -278,10 +310,11 @@ export function Odds() {
   const [state, setState] = useState<State>({ kind: 'loading' })
   const [trends, setTrends] = useState<Map<string, TrendPoint[]>>(new Map())
   const [prices, setPrices] = useState<Map<string, { day: string; p: number }[]>>(new Map())
-  const [graded, setGraded] = useState<{ probability: number; won: boolean }[]>([])
+  const [graded, setGraded] = useState<{ probability: number; won: boolean; venue?: Venue | null }[]>([])
   const [companyState, setCompanyState] = useState<{ night: string | undefined; rows: { ticker: string; markets: Market[] }[] }>({ night: undefined, rows: NO_COMPANIES })
   const companies = companyState.night === night ? companyState.rows : NO_COMPANIES
   const [topic, setTopic] = useState('all')
+  const [venue, setVenue] = useState<VenueFilter>('all')
   const [hideThin, setHideThin] = useState(false)
   const [query, setQuery] = useState('')
   useEffect(() => {
@@ -300,14 +333,16 @@ export function Odds() {
   }, [night])
 
   const data = state.kind === 'ready' && state.night === night ? state.data : null
-  const summary = useMemo(() => (data ? summarizeOdds(data.topics, data.fetchedAt.slice(0, 10)) : null), [data])
-  const shown = useMemo(() => (data ? filterTopics(data.topics, { topic, hideThin, query }) : []), [data, topic, hideThin, query])
+  // The tiles and totals follow the venue picked, like the lists below them.
+  const inVenue = useMemo(() => (data ? filterTopics(data.topics, { topic: 'all', hideThin: false, venue }) : []), [data, venue])
+  const summary = useMemo(() => (data ? summarizeOdds(inVenue, data.fetchedAt.slice(0, 10)) : null), [data, inVenue])
+  const shown = useMemo(() => (data ? filterTopics(data.topics, { topic, hideThin, query, venue }) : []), [data, topic, hideThin, query, venue])
   // Company bets follow the same filters (they only appear under "All topics").
   const companiesShown = useMemo(
     () => (topic !== 'all' && topic !== COMPANIES ? [] : companies
-      .map((c) => ({ ...c, markets: c.markets.filter((m) => (!hideThin || !m.thin) && matchesQuery(m, query, c.ticker)) }))
+      .map((c) => ({ ...c, markets: c.markets.filter((m) => (!hideThin || !m.thin) && onVenue(m, venue) && matchesQuery(m, query, c.ticker)) }))
       .filter((c) => c.markets.length > 0)),
-    [companies, topic, hideThin, query],
+    [companies, topic, hideThin, query, venue],
   )
   const lines = useMemo(() => {
     const out: Lines = new Map()
@@ -326,14 +361,16 @@ export function Odds() {
   }, [data, companies])
   const us = useUsLinks(everyMarket)
   const shownCount = shown.reduce((n, t) => n + t.markets.length, 0) + companiesShown.reduce((n, c) => n + c.markets.length, 0)
-  const companyTotal = companies.reduce((n, c) => n + c.markets.length, 0)
+  const companyTotal = companies.reduce((n, c) => n + c.markets.filter((m) => onVenue(m, venue)).length, 0)
   const scopeTitle = topic === 'all' ? null : topic === COMPANIES ? 'Company-named' : (data?.topics.find((t) => t.id === topic)?.title ?? null)
-  const totalCount = topic === 'all' ? (summary?.total ?? 0) + companyTotal : topic === COMPANIES ? companyTotal : (data?.topics.find((t) => t.id === topic)?.markets.length ?? 0)
+  const totalCount = topic === 'all' ? (summary?.total ?? 0) + companyTotal : topic === COMPANIES ? companyTotal : (inVenue.find((t) => t.id === topic)?.markets.length ?? 0)
+  const thinBy = (v: Venue) => (data?.topics.flatMap((t) => t.markets) ?? []).filter((m) => m.thin && venueOf(m) === v).length
+  const venuesSeen = new Set(everyMarket.map(venueOf))
 
   return (
     <UsLinks.Provider value={us}>
     <div className="app-page mx-auto w-full max-w-none space-y-8 p-3 sm:p-4 md:p-8">
-      <PageHeader icon={Percent} title="Odds" sub="What people betting real money on Polymarket think will happen, on the topics that move markets. A second way to read the world, apart from stock prices." />
+      <PageHeader icon={Percent} title="Odds" sub="What people betting real money on Polymarket and Kalshi think will happen, on the topics that move markets. A second way to read the world, apart from stock prices." />
       <Card>
         <ol className="grid gap-4 p-1 text-sm leading-relaxed sm:grid-cols-3" style={muted}>
           <li><b style={{ color: 'inherit' }}>1. Read the ring.</b> 70 means the crowd puts about a 70% chance on it.</li>
@@ -346,16 +383,21 @@ export function Odds() {
       {data && summary && (
         <>
           <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-            <Stat title="Most traded" m={summary.mostTraded} value={summary.mostTraded ? fmtMoney(summary.mostTraded.volume) : ''} />
+            <Stat title="Most traded" m={summary.mostTraded} value={summary.mostTraded ? moneyLabels(summary.mostTraded).traded : ''} />
             <Stat title="Closest to a toss-up" m={summary.tossUp} value={summary.tossUp ? fmtOddsPct(summary.tossUp.probability) : ''} />
             <Stat title="Settles next" m={summary.settlesNext} value={summary.settlesNext?.ends ?? ''} />
             <div className="rounded-lg p-4" style={card}>
-              <p className="mb-1 text-xs uppercase tracking-wide" style={muted}>Thin markets</p>
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <p className="text-xs uppercase tracking-wide" style={muted}>Thin markets</p>
+                <span className="flex gap-1">
+                  {(['polymarket', 'kalshi'] as const).filter((v) => venuesSeen.has(v) && (venue === 'all' || venue === v)).map((v) => <VenueBadge key={v} m={{ venue: v }}>{' ' + thinBy(v)}</VenueBadge>)}
+                </span>
+              </div>
               <p className="text-lg font-semibold tabular-nums">{summary.thinCount} of {summary.total}</p>
               <p className="text-xs" style={muted}>few dollars behind them</p>
             </div>
           </div>
-          <Movers markets={everyMarket} />
+          <Movers markets={everyMarket.filter((m) => onVenue(m, venue))} />
           <div className="flex flex-wrap items-center gap-3">
             <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search bets: fed, nvidia, bitcoin, tariff…" aria-label="Search bets"
               className="min-w-0 flex-1 basis-64 rounded px-3 py-2 text-sm" style={{ border: '1px solid var(--color-border, #e2e8f0)', background: 'transparent', color: 'inherit' }} />
@@ -373,20 +415,36 @@ export function Odds() {
               <input type="checkbox" checked={hideThin} onChange={(e) => setHideThin(e.target.checked)} /> Hide thin markets
             </label>
           </div>
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter venues">
+            <span className="text-sm" style={muted}>Venue</span>
+            {([['all', 'All'], ['polymarket', 'Polymarket'], ['kalshi', 'Kalshi']] as const).map(([id, label]) => (
+              <button key={id} type="button" aria-pressed={venue === id} onClick={() => setVenue(id)}
+                className="flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm"
+                style={{ border: '1px solid var(--color-border, #e2e8f0)', fontWeight: venue === id ? 700 : 400, background: venue === id ? 'var(--color-border, #e2e8f0)' : 'transparent' }}>
+                {id !== 'all' && <span className="h-2 w-2 rounded-sm" style={{ background: VENUE_COLOR[id] }} aria-hidden="true" />}
+                {label}
+              </button>
+            ))}
+          </div>
           <p className="text-xs" style={muted}>
             {data.snapshotAt ? 'Saved copy from that night, ' : 'Fetched '}
-            {new Date(data.fetchedAt).toLocaleString()}. Source: Polymarket (public, no account needed).
+            {new Date(data.fetchedAt).toLocaleString()}. Sources: Polymarket and Kalshi (both public, no account needed).
             {night && <> <Link to="/odds" className="underline underline-offset-2">Show today&apos;s odds</Link></>}
           </p>
           {shown.map((t) => (
             <section key={t.id} aria-labelledby={'odds-' + t.id} className="rounded-lg p-4 sm:p-6" style={card}>
               <SectionTitle id={'odds-' + t.id} title={t.title} sub={data.topics.find((x) => x.id === t.id)?.blurb} />
               {data.topics.find((x) => x.id === t.id)?.error ? (
-                <p className="pt-2 text-sm" style={muted}>Could not reach Polymarket for this topic ({data.topics.find((x) => x.id === t.id)?.error}).</p>
+                <p className="pt-2 text-sm" style={muted}>Could not reach the venues for this topic ({data.topics.find((x) => x.id === t.id)?.error}).</p>
               ) : t.markets.length === 0 ? (
                 <p className="pt-2 text-sm" style={muted}>No open markets found.</p>
               ) : (
-                <TopicBody eyebrow={t.title} markets={t.markets} lines={lines} />
+                <>
+                  {(data.topics.find((x) => x.id === t.id)?.warnings ?? []).map((w) => (
+                    <p key={w} className="pt-2 text-xs" style={muted}>Showing one venue only: {w}.</p>
+                  ))}
+                  <TopicBody eyebrow={t.title} markets={t.markets} lines={lines} />
+                </>
               )}
             </section>
           ))}
@@ -398,7 +456,7 @@ export function Odds() {
           )}
           {companiesShown.length > 0 && (
             <section aria-labelledby="odds-companies" className="rounded-lg p-4 sm:p-6" style={card}>
-              <SectionTitle id="odds-companies" title="Bets that name a company" sub="Questions on Polymarket that mention a company we cover, from the last nightly run." />
+              <SectionTitle id="odds-companies" title="Bets that name a company" sub="Bets on Polymarket and Kalshi about a company we cover (Kalshi adds earnings, revenue and earnings-call bets), from the last nightly run." />
               {companiesShown.map((c) => {
                 const rows = c.markets
                 if (rows.length === 0) return null
@@ -411,7 +469,7 @@ export function Odds() {
               })}
             </section>
           )}
-          <CalibrationCard rows={graded} />
+          <CalibrationCard rows={graded} venue={venue} />
         </>
       )}
     </div>

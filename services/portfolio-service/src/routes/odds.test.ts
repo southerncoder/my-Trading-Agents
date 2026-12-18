@@ -136,6 +136,48 @@ describe('odds in Postgres', () => {
     expect(cal.find((x) => x.id === '78')).toBeUndefined() // never saved, so there is no saved odds to grade
   })
 
+  it('keeps Kalshi bets with their venue and kalshi: ids, next to Polymarket\'s, and grades them the same way', async () => {
+    const k = m('Will the Fed hike 25bps in January?', 0.82, {
+      venue: 'kalshi', id: 'kalshi:KXFEDDECISION-27JAN-H25', token: 'kalshi:KXFEDDECISION:KXFEDDECISION-27JAN-H25',
+      url: 'https://kalshi.com/markets/kxfeddecision#kxfeddecision-27jan', ends: '2026-10-28',
+    })
+    const p = m('Will the Fed hike?', 0.83)
+    const body = { night: '2026-10-29', fetchedAt: '2026-10-30T01:00:00.000Z', topics: [{ id: 'fed', title: 'Rates', blurb: '', markets: [p, k], warnings: ['kalshi: answered 429'] }] }
+    expect((await api.post('/odds/snapshot', body)).status).toBe(200)
+    const got = (await api.get('/odds?date=2026-10-29')).data as { topics: { markets: Record<string, unknown>[]; warnings?: unknown }[] }
+    expect(got.topics[0].markets.map((x) => x.venue)).toEqual(['polymarket', 'kalshi'])
+    expect(got.topics[0].markets[1]).toMatchObject({ id: 'kalshi:KXFEDDECISION-27JAN-H25', token: 'kalshi:KXFEDDECISION:KXFEDDECISION-27JAN-H25' })
+    expect(got.topics[0].warnings).toBeUndefined() // reported by the nightly run, not stored
+
+    expect((await api.post('/odds/prices', { series: [{ token: 'kalshi:KXFEDDECISION:KXFEDDECISION-27JAN-H25', points: [{ day: '2026-10-28', p: 0.8 }] }] })).status).toBe(200)
+    expect(((await api.get('/odds/unsettled')).data as { id: string }[]).map((x) => x.id)).toContain('kalshi:KXFEDDECISION-27JAN-H25')
+    expect((await api.post('/odds/outcomes', { outcomes: [{ id: 'kalshi:KXFEDDECISION-27JAN-H25', won: true }] })).status).toBe(200)
+    const cal = (await api.get('/odds/calibration')).data as { id: string; venue: string; won: boolean }[]
+    expect(cal.find((x) => x.id === 'kalshi:KXFEDDECISION-27JAN-H25')).toMatchObject({ venue: 'kalshi', won: true })
+    expect(cal.find((x) => x.id === '77')).toMatchObject({ venue: 'polymarket' }) // saved before the venue was sent
+    await db.pool.query("DELETE FROM odds_nights WHERE night = '2026-10-29'")
+  })
+
+  it('checks both venues when there are more ended bets than one night can take', async () => {
+    const many = Array.from({ length: 320 }, (_, i) => m(`Ended ${i}?`, 0.5, { id: String(900_000 + i), ends: '2026-10-20' }))
+    const k = m('Kalshi ended?', 0.5, { venue: 'kalshi', id: 'kalshi:KXENDED-1', ends: '2026-10-20' })
+    const topics = [0, 1, 2, 3].map((n) => ({ id: `t${n}`, title: 'T', blurb: '', markets: many.slice(n * 80, n * 80 + 80) }))
+    topics[3].markets.push(k)
+    expect((await api.post('/odds/snapshot', { night: '2026-10-19', fetchedAt: '2026-10-20T01:00:00.000Z', topics })).status).toBe(200)
+    const due = (await api.get('/odds/unsettled')).data as { id: string }[]
+    expect(due).toHaveLength(300)
+    expect(due.map((x) => x.id)).toContain('kalshi:KXENDED-1')
+    await db.pool.query("DELETE FROM odds_nights WHERE night = '2026-10-19'")
+  })
+
+  it('refuses a venue it does not know and ids or tokens in neither form', async () => {
+    const post = (extra: Record<string, unknown>) => api.post('/odds/snapshot', { night: '2026-10-28', fetchedAt: '2026-10-29T01:00:00.000Z', topics: [{ id: 'x', title: 'X', blurb: '', markets: [m('Q?', 0.5, extra)] }] })
+    expect((await post({ venue: 'betfair' })).status).toBe(400)
+    expect((await post({ id: 'kalshi:../x' })).status).toBe(400)
+    expect((await post({ token: 'kalshi:ONLYONE' })).status).toBe(400)
+    expect((await api.post('/odds/outcomes', { outcomes: [{ id: 'kalshi:lower', won: true }] })).status).toBe(400)
+  })
+
   it('lists the nights it has, newest first, and says so plainly when a night is missing', async () => {
     expect((await api.get('/odds/nights')).data).toEqual(['2026-12-04', '2026-12-03', '2026-10-30'])
     const r = await api.get('/odds?date=2026-01-01')
