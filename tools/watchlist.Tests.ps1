@@ -1,4 +1,4 @@
-# Pester 3.4 tests for Apply-WatchlistRequests. Run: Invoke-Pester tools\watchlist.Tests.ps1
+# Pester 3.4 tests for the watchlist helpers. Run: Invoke-Pester tools\watchlist.Tests.ps1
 . "$PSScriptRoot\watchlist.ps1"
 
 $utf8 = New-Object Text.UTF8Encoding $false
@@ -22,6 +22,39 @@ function ReadWl($e) { [IO.File]::ReadAllText($e.Wl) | ConvertFrom-Json }
 function DoneEntries($e) { if (Test-Path $e.Done) { @(Get-Content $e.Done | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json }) } else { @() } }
 
 $nvda = @{ ticker = 'NVDA'; list = 'core'; cadence = 'nightly' }
+
+Describe 'Initialize-Watchlist' {
+  It 'keeps the live list under the gitignored data folder' {
+    $script:WatchlistPath | Should Match 'data.watchlist.watchlist\.json$'
+  }
+
+  It 'starts a missing list, and its folder, from the example' {
+    $path = Join-Path $TestDrive 'fresh\watchlist\watchlist.json'
+    Initialize-Watchlist -Path $path 3>$null | Should Be $true
+    [IO.File]::ReadAllText($path) | Should Be ([IO.File]::ReadAllText($script:WatchlistExamplePath))
+  }
+
+  It 'never touches a list that exists, even a broken one' {
+    $path = Join-Path $TestDrive 'mine.json'
+    [IO.File]::WriteAllText($path, '{broken', $utf8)
+    Initialize-Watchlist -Path $path | Should Be $false
+    [IO.File]::ReadAllText($path) | Should Be '{broken'
+  }
+
+  It 'creates nothing when the example is missing too' {
+    $path = Join-Path $TestDrive 'none\watchlist.json'
+    Initialize-Watchlist -Path $path -ExamplePath (Join-Path $TestDrive 'no-example.json') | Should Be $false
+    Test-Path $path | Should Be $false
+  }
+
+  It 'ships an example every entry of which is valid, and Get-Watchlist makes the list on first use' {
+    $saved = $script:WatchlistPath
+    $script:WatchlistPath = Join-Path $TestDrive 'first\watchlist.json'
+    try { $monday = Get-Watchlist -Date '2026-11-23' 3>$null } finally { $script:WatchlistPath = $saved }
+    @($monday.Core).Count + @($monday.Brands).Count | Should Be @((Read-Utf8 $script:WatchlistExamplePath | ConvertFrom-Json).stocks).Count
+    @($monday.Core).Count | Should BeGreaterThan 0
+  }
+}
 
 Describe 'Apply-WatchlistRequests' {
   It 'does nothing and creates nothing when there is no queue' {

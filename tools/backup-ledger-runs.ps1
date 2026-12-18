@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Copies the run archive (data/ledger/runs plus the ledger files) to a second disk. Add-only: it never deletes or mirrors,
+  Copies the run archive (data/ledger/runs plus the ledger files) and the watchlist to a second disk. Add-only: it never deletes or mirrors,
   so a mistake in the source can never remove what was already backed up.
 .EXAMPLE
   .\tools\backup-ledger-runs.ps1
@@ -22,6 +22,8 @@ New-Item -ItemType Directory -Force -Path $Destination | Out-Null
 $null = robocopy (Join-Path $src 'runs') (Join-Path $Destination 'runs') /E /XO /R:1 /W:1 /NFL /NDL /NP /NJH /NJS
 $rc = $LASTEXITCODE
 foreach ($f in 'history.jsonl', 'decisions.jsonl') { if (Test-Path (Join-Path $src $f)) { Copy-Item (Join-Path $src $f) (Join-Path $Destination $f) -Force } }
+$watch = Join-Path $root 'data\watchlist\watchlist.json'
+if (Test-Path $watch) { Copy-Item $watch (Join-Path $Destination 'watchlist.json') -Force }
 if ($rc -ge 8) { Write-Warning "Backup finished with robocopy errors (code $rc). Check $Destination."; exit 1 }
 $n = (Get-ChildItem (Join-Path $Destination 'runs') -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count
 Write-Host "Backed up the run archive to $Destination ($n files in runs)."

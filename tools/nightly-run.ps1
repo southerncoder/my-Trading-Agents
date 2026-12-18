@@ -84,8 +84,10 @@ if (-not (Test-Url "$YahooUrl/health")) {
 try { & (Join-Path $PSScriptRoot 'start-forge.ps1') } catch { Write-Warning "Forge start step threw: $($_.Exception.Message)" }
 
 . (Join-Path $PSScriptRoot 'watchlist.ps1')
-$wlChanges = @()
+$wlChanges = @(); $wlStart = @()
+try { if (Initialize-Watchlist) { $wlStart = @('No watchlist was found, so tonight used the example list (data\watchlist\watchlist.json)') } } catch { $wlStart = @("Watchlist could not be started: $($_.Exception.Message)") }
 try { $wlChanges = @(Apply-WatchlistRequests) } catch { $wlChanges = @("Watchlist changes could not be applied: $($_.Exception.Message)") }
+$wlChanges = @($wlStart) + @($wlChanges)
 $wlRun = Get-Watchlist -Date $date
 if (-not $wlRun) { $wlRun = [pscustomobject]@{ Core = @(1..12); Brands = @(1..12); Once = @() } }
 

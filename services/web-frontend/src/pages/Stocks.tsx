@@ -111,7 +111,7 @@ export function Stocks() {
       <div className="p-6">
         <h1 className="text-xl font-semibold">Stocks</h1>
         <p className="pt-2">The watchlist file could not be read.</p>
-        <p className="text-sm" style={muted}>It lives in tools/watchlist.json. This page can only read it.</p>
+        <p className="text-sm" style={muted}>It lives in data/watchlist/watchlist.json. This page can only read it.</p>
       </div>
     )
   }

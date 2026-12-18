@@ -8,6 +8,7 @@ import { buildRouters } from './routes/index.js'
 
 const port = Number(process.env.PORT ?? 3008)
 const toolsDir = process.env.TOOLS_DIR ?? '/app/tools'
+const watchlistPath = process.env.WATCHLIST_PATH ?? '/app/data/watchlist/watchlist.json'
 
 async function main() {
   const cfg = dbConfig()
@@ -39,7 +40,7 @@ async function main() {
     newsUrl: process.env.NEWS_URL ?? 'http://news-aggregator:3004',
     ollamaUrl: process.env.OLLAMA_URL ?? 'http://host.docker.internal:11434',
     reviewModel: () => process.env.REVIEW_MODEL || reviewModelFrom(toolsDir),
-    watchlist: () => watchlistFrom(toolsDir),
+    watchlist: () => watchlistFrom(watchlistPath),
     universe: () => universeFrom(toolsDir),
   })
   const app = createApp({ pool, routers })
