@@ -5,7 +5,7 @@ import { appendRequest, readPending, validateRequest } from '../services/watchli
 
 const router = Router()
 
-const DEFAULT_WATCHLIST_PATH = '/app/tools/watchlist.json'
+const DEFAULT_WATCHLIST_PATH = '/app/data/watchlist/watchlist.json'
 const DEFAULT_REQUESTS_PATH = '/app/requests/watchlist.jsonl'
 const MAX_PENDING = 25
 // One request at a time through check-then-append, so two simultaneous adds cannot both pass the duplicate check.

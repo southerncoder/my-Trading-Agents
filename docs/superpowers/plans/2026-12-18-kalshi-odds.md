@@ -2,7 +2,7 @@
 
 > Steps use checkbox (`- [ ]`) syntax for tracking. Work on branch `feat/kalshi-odds`; the owner approves the merge.
 
-**Status (2026-12-18):** Phases 1–5 built on this branch. Open: the terms gate, Phase 6. Changes from the plan, found while building:
+**Status (2026-12-18):** Phases 1–5 built on this branch. The owner has read the Developer Agreement (terms gate cleared; collected data stays local). Open: Phase 6. Changes from the plan, found while building:
 - Tariffs, oil and fiscal topics have no traded Kalshi series, so they stay Polymarket-only. KXINXY (S&P year end) replaces the weekly and monthly S&P series, which had none open.
 - Kalshi refused us at about two requests a second, so all calls go through one throttled queue (0.7 s apart).
 - Company lookups are capped at four series per ticker.

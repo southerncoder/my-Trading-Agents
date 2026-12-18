@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { createApp } from './app.js'
 import { reviewModelFrom, universeFrom, watchlistFrom } from './config.js'
 import { createPool, dbConfig } from './db/pool.js'
@@ -8,6 +9,7 @@ import { buildRouters } from './routes/index.js'
 
 const port = Number(process.env.PORT ?? 3008)
 const toolsDir = process.env.TOOLS_DIR ?? '/app/tools'
+const watchlistPath = process.env.WATCHLIST_PATH ?? '/app/data/watchlist/watchlist.json'
 
 async function main() {
   const cfg = dbConfig()
@@ -32,6 +34,9 @@ async function main() {
   } catch (e) {
     console.warn(`[portfolio-service] full-analysis backfill skipped: ${(e as Error).message}`)
   }
+  if (!existsSync(watchlistPath)) {
+    console.warn(`[portfolio-service] no watchlist at ${watchlistPath}: picks will have no watchlist stocks. Start the stack with tools/compose.ps1, which creates one.`)
+  }
   const routers = buildRouters({
     pool,
     market: createYahoo(process.env.YAHOO_URL ?? 'http://yahoo-finance:3002'),
@@ -39,7 +44,7 @@ async function main() {
     newsUrl: process.env.NEWS_URL ?? 'http://news-aggregator:3004',
     ollamaUrl: process.env.OLLAMA_URL ?? 'http://host.docker.internal:11434',
     reviewModel: () => process.env.REVIEW_MODEL || reviewModelFrom(toolsDir),
-    watchlist: () => watchlistFrom(toolsDir),
+    watchlist: () => watchlistFrom(watchlistPath),
     universe: () => universeFrom(toolsDir),
   })
   const app = createApp({ pool, routers })

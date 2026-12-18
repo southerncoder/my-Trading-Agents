@@ -1,11 +1,49 @@
 # Watchlist helpers. Dot-source this file: . .\tools\watchlist.ps1
-# tools\watchlist.json holds the stocks; cadence decides which ones run on a given night.
-$script:WatchlistPath = Join-Path $PSScriptRoot 'watchlist.json'
+# data\watchlist\watchlist.json holds the stocks; cadence decides which ones run on a given night. It is local data
+# (gitignored). A clone has none, so the first use copies tools\watchlist.example.json there.
+$script:WatchlistPath = Join-Path (Split-Path $PSScriptRoot -Parent) 'data\watchlist\watchlist.json'
+$script:WatchlistExamplePath = Join-Path $PSScriptRoot 'watchlist.example.json'
 
 # Windows PowerShell 5.1 reads BOM-less UTF-8 as ANSI with Get-Content; always read through this.
 function Read-Utf8([string]$Path) { [IO.File]::ReadAllText($Path, (New-Object Text.UTF8Encoding($false))) }
 
+# Makes the list from the example when there is none; returns $true only when it did. Never touches an existing list.
+function Initialize-Watchlist([string]$Path = $script:WatchlistPath, [string]$ExamplePath = $script:WatchlistExamplePath) {
+  if ((Test-Path $Path) -or -not (Test-Path $ExamplePath)) { return $false }
+  New-Item -ItemType Directory -Force -Path (Split-Path $Path) | Out-Null
+  Copy-Item $ExamplePath $Path -ErrorAction Stop
+  Write-Warning "No watchlist found, so one was started from watchlist.example.json. Edit $Path to choose your stocks."
+  return $true
+}
+
+# True while the live list is still the untouched example, so each night can say so. Line endings do not count as an edit.
+function Test-StarterWatchlist([string]$Path = $script:WatchlistPath, [string]$ExamplePath = $script:WatchlistExamplePath) {
+  if (-not (Test-Path $Path) -or -not (Test-Path $ExamplePath)) { return $false }
+  $plain = { param($p) ((Read-Utf8 $p) -replace "`r", '').Trim() }
+  return ((& $plain $Path) -ceq (& $plain $ExamplePath))
+}
+
+# Keeps a dated copy of each version of the list in $Destination. Add-only: a copy is never replaced, an unchanged list is
+# not copied again, and a list that is broken or empty is not copied at all. Returns the new file's path, or nothing.
+function Backup-Watchlist([string]$Destination, [string]$Path = $script:WatchlistPath) {
+  if (-not (Test-Path $Path)) { return }
+  $text = Read-Utf8 $Path
+  $wl = $null
+  try { $wl = $text | ConvertFrom-Json } catch { }
+  if (-not $wl -or @($wl.stocks | Where-Object { $_.ticker }).Count -eq 0) {
+    Write-Warning "Watchlist not backed up: $Path is empty or not valid. Earlier copies are untouched."
+    return
+  }
+  New-Item -ItemType Directory -Force -Path $Destination | Out-Null
+  $last = Get-ChildItem $Destination -Filter 'watchlist.*.json' -File | Sort-Object Name | Select-Object -Last 1
+  if ($last -and (Read-Utf8 $last.FullName) -ceq $text) { return }
+  $copy = Join-Path $Destination ('watchlist.' + (Get-Date).ToString('yyyyMMdd-HHmmssfff') + '.json')
+  Copy-Item $Path $copy -ErrorAction Stop
+  return $copy
+}
+
 function Get-Watchlist([string]$Date = (Get-Date -Format yyyy-MM-dd)) {
+  $null = Initialize-Watchlist
   if (-not (Test-Path $script:WatchlistPath)) { return $null }
   try { $wl = Read-Utf8 $script:WatchlistPath | ConvertFrom-Json } catch { Write-Warning "watchlist.json is not valid JSON: $($_.Exception.Message)"; return $null }
   $day = ([datetime]$Date).DayOfWeek

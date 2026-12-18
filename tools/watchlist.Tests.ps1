@@ -1,4 +1,4 @@
-# Pester 3.4 tests for Apply-WatchlistRequests. Run: Invoke-Pester tools\watchlist.Tests.ps1
+# Pester 3.4 tests for the watchlist helpers. Run: Invoke-Pester tools\watchlist.Tests.ps1
 . "$PSScriptRoot\watchlist.ps1"
 
 $utf8 = New-Object Text.UTF8Encoding $false
@@ -22,6 +22,80 @@ function ReadWl($e) { [IO.File]::ReadAllText($e.Wl) | ConvertFrom-Json }
 function DoneEntries($e) { if (Test-Path $e.Done) { @(Get-Content $e.Done | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json }) } else { @() } }
 
 $nvda = @{ ticker = 'NVDA'; list = 'core'; cadence = 'nightly' }
+
+Describe 'Initialize-Watchlist' {
+  It 'keeps the live list under the gitignored data folder' {
+    $script:WatchlistPath | Should Match 'data.watchlist.watchlist\.json$'
+  }
+
+  It 'starts a missing list, and its folder, from the example' {
+    $path = Join-Path $TestDrive 'fresh\watchlist\watchlist.json'
+    Initialize-Watchlist -Path $path 3>$null | Should Be $true
+    [IO.File]::ReadAllText($path) | Should Be ([IO.File]::ReadAllText($script:WatchlistExamplePath))
+  }
+
+  It 'never touches a list that exists, even a broken one' {
+    $path = Join-Path $TestDrive 'mine.json'
+    [IO.File]::WriteAllText($path, '{broken', $utf8)
+    Initialize-Watchlist -Path $path | Should Be $false
+    [IO.File]::ReadAllText($path) | Should Be '{broken'
+  }
+
+  It 'creates nothing when the example is missing too' {
+    $path = Join-Path $TestDrive 'none\watchlist.json'
+    Initialize-Watchlist -Path $path -ExamplePath (Join-Path $TestDrive 'no-example.json') | Should Be $false
+    Test-Path $path | Should Be $false
+  }
+
+  It 'ships an example every entry of which is valid, and Get-Watchlist makes the list on first use (all of it, even off Monday)' {
+    $saved = $script:WatchlistPath
+    $script:WatchlistPath = Join-Path $TestDrive 'first\watchlist.json'
+    try { $tuesday = Get-Watchlist -Date '2026-11-24' 3>$null } finally { $script:WatchlistPath = $saved }
+    @($tuesday.Core).Count + @($tuesday.Brands).Count | Should Be @((Read-Utf8 $script:WatchlistExamplePath | ConvertFrom-Json).stocks).Count
+    @($tuesday.Core).Count | Should BeGreaterThan 0
+    @($tuesday.Brands).Count | Should BeGreaterThan 0
+  }
+}
+
+Describe 'Test-StarterWatchlist' {
+  It 'is true for the example, whatever its line endings, and false once a stock changes or the file is missing' {
+    $path = Join-Path $TestDrive 'starter.json'
+    Test-StarterWatchlist -Path $path | Should Be $false
+    $text = (Read-Utf8 $script:WatchlistExamplePath) -replace "`r", ''
+    [IO.File]::WriteAllText($path, $text, $utf8)
+    Test-StarterWatchlist -Path $path | Should Be $true
+    [IO.File]::WriteAllText($path, ($text -replace "`n", "`r`n"), $utf8)
+    Test-StarterWatchlist -Path $path | Should Be $true
+    [IO.File]::WriteAllText($path, ($text -replace 'MSFT', 'NVDA'), $utf8)
+    Test-StarterWatchlist -Path $path | Should Be $false
+  }
+}
+
+Describe 'Backup-Watchlist' {
+  It 'keeps one copy per version and never replaces an earlier one' {
+    $dest = Join-Path $TestDrive 'backup'
+    $e = New-TestEnv @($nvda) $null
+    $first = Backup-Watchlist -Destination $dest -Path $e.Wl
+    $before = [IO.File]::ReadAllText($first)
+    Backup-Watchlist -Destination $dest -Path $e.Wl | Should BeNullOrEmpty
+    [IO.File]::WriteAllText($e.Wl, ($before -replace 'NVDA', 'KO'), $utf8)
+    Start-Sleep -Milliseconds 5
+    Backup-Watchlist -Destination $dest -Path $e.Wl | Should Not BeNullOrEmpty
+    @(Get-ChildItem $dest).Count | Should Be 2
+    [IO.File]::ReadAllText($first) | Should Be $before
+  }
+
+  It 'does not copy a broken, empty or missing list' {
+    $dest = Join-Path $TestDrive 'backup-bad'
+    $path = Join-Path $TestDrive 'bad.json'
+    Backup-Watchlist -Destination $dest -Path $path | Should BeNullOrEmpty
+    foreach ($bad in '', '{broken', '{"stocks":[]}', '{}') {
+      [IO.File]::WriteAllText($path, $bad, $utf8)
+      Backup-Watchlist -Destination $dest -Path $path 3>$null | Should BeNullOrEmpty
+    }
+    Test-Path $dest | Should Be $false
+  }
+}
 
 Describe 'Apply-WatchlistRequests' {
   It 'does nothing and creates nothing when there is no queue' {
