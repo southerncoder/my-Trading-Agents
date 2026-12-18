@@ -158,6 +158,18 @@ describe('odds in Postgres', () => {
     await db.pool.query("DELETE FROM odds_nights WHERE night = '2026-10-29'")
   })
 
+  it('checks both venues when there are more ended bets than one night can take', async () => {
+    const many = Array.from({ length: 320 }, (_, i) => m(`Ended ${i}?`, 0.5, { id: String(900_000 + i), ends: '2026-10-20' }))
+    const k = m('Kalshi ended?', 0.5, { venue: 'kalshi', id: 'kalshi:KXENDED-1', ends: '2026-10-20' })
+    const topics = [0, 1, 2, 3].map((n) => ({ id: `t${n}`, title: 'T', blurb: '', markets: many.slice(n * 80, n * 80 + 80) }))
+    topics[3].markets.push(k)
+    expect((await api.post('/odds/snapshot', { night: '2026-10-19', fetchedAt: '2026-10-20T01:00:00.000Z', topics })).status).toBe(200)
+    const due = (await api.get('/odds/unsettled')).data as { id: string }[]
+    expect(due).toHaveLength(300)
+    expect(due.map((x) => x.id)).toContain('kalshi:KXENDED-1')
+    await db.pool.query("DELETE FROM odds_nights WHERE night = '2026-10-19'")
+  })
+
   it('refuses a venue it does not know and ids or tokens in neither form', async () => {
     const post = (extra: Record<string, unknown>) => api.post('/odds/snapshot', { night: '2026-10-28', fetchedAt: '2026-10-29T01:00:00.000Z', topics: [{ id: 'x', title: 'X', blurb: '', markets: [m('Q?', 0.5, extra)] }] })
     expect((await post({ venue: 'betfair' })).status).toBe(400)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { companySeries, isKalshiId, isKalshiToken, kalshiUrl, loadKalshiCompany, loadKalshiSeries, loadKalshiTopic, pickEvents, readEvent, splitToken, throttled, yesProbability } from './kalshi.js'
+import { companySeries, isKalshiId, isKalshiToken, kalshiUrl, loadKalshiCompany, loadKalshiSeries, loadKalshiTopic, pickEvents, readEvent, shared, splitToken, throttled, yesProbability } from './kalshi.js'
 import { loadOdds, mergeVenues, TOPICS, type OddsMarket } from './odds.js'
 
 const NOW = new Date('2026-12-18T12:00:00Z')
@@ -26,6 +26,33 @@ describe('yesProbability', () => {
   })
   it('gives nothing when no figure is readable', () => {
     expect(yesProbability(mk({ yes_bid_dollars: null, yes_ask_dollars: null, last_price_dollars: 'x' }))).toBeNull()
+  })
+})
+
+describe('a market nobody has traded', () => {
+  it('has no price without quotes, instead of a 0% one', () => {
+    const untraded = { yes_bid_dollars: '0.0000', yes_ask_dollars: '0.0000', last_price_dollars: '0.0000', volume_fp: '0.00' }
+    expect(yesProbability(mk(untraded))).toBeNull()
+    expect(yesProbability(mk({ ...untraded, yes_bid_dollars: '0.01', yes_ask_dollars: '0.99' }))).toBeNull()
+    expect(readEvent(ev({}, [mk(untraded)]))).toEqual([])
+  })
+})
+
+describe('shared', () => {
+  it('gives callers that arrive together one load, keeps it, and loads again once it is old', async () => {
+    let n = 0, t = 0
+    const get = shared(async () => ++n, 100, () => t)
+    expect(await Promise.all([get(), get(), get()])).toEqual([1, 1, 1])
+    t = 100
+    expect(await get()).toBe(1)
+    t = 101
+    expect(await get()).toBe(2)
+  })
+  it('does not keep a failure', async () => {
+    let n = 0
+    const get = shared(async () => { if (++n === 1) throw new Error('down'); return n }, 100, () => 0)
+    await expect(get()).rejects.toThrow('down')
+    expect(await get()).toBe(2)
   })
 })
 
@@ -73,6 +100,14 @@ describe('readEvent', () => {
     ]))
     expect(got.map((m) => m.question)).toEqual([`${q} (iPhone)`, `${q} (Tariff)`])
     expect(readEvent(ev())[0].question).toBe('Will the Federal Reserve Hike rates by 25bps at their January 2027 meeting?')
+  })
+
+  it('tells same-titled markets apart by their code when there is no label, or the labels repeat too', () => {
+    const got = readEvent(ev({ mutually_exclusive: false }, [
+      mk({ ticker: 'E-A', title: 'Will X happen?', yes_sub_title: '' }), mk({ ticker: 'E-B', title: 'Will X happen?', yes_sub_title: '' }),
+      mk({ ticker: 'E-C', title: 'Will Y happen?', yes_sub_title: 'Yes' }),
+    ]))
+    expect(got.map((m) => m.question)).toEqual(['Will X happen? (A)', 'Will X happen? (B)', 'Will Y happen?'])
   })
 
   it('returns nothing for something that is not an event', () => {
@@ -158,8 +193,9 @@ describe('company series', () => {
       return JSON.stringify({ events: [ev({ series_ticker: 'KXNVDAREV', event_ticker: 'KXNVDAREV-27Q4', mutually_exclusive: false }, [mk({ ticker: 'KXNVDAREV-27Q4-T126.5', title: 'Will Nvidia revenue be above $126.5 billion?' })])] })
     }
     const got = await loadKalshiCompany({ fetchText, now: NOW }, all, 'NVDA', 'NVIDIA Corporation')
-    expect(got.map((m) => m.id)).toEqual(['kalshi:KXNVDAREV-27Q4-T126.5', 'kalshi:KXNVDAREV-27Q4-T126.5', 'kalshi:KXNVDAREV-27Q4-T126.5'])
-    expect(got.every((m) => m.venue === 'kalshi')).toBe(true)
+    expect(got.failed).toEqual(['KXNVDAEPS'])
+    expect(got.markets.map((m) => m.id)).toEqual(['kalshi:KXNVDAREV-27Q4-T126.5', 'kalshi:KXNVDAREV-27Q4-T126.5', 'kalshi:KXNVDAREV-27Q4-T126.5'])
+    expect(got.markets.every((m) => m.venue === 'kalshi')).toBe(true)
   })
 })
 
@@ -191,6 +227,12 @@ describe('throttled', () => {
     const g = throttled(async () => { m++; throw new Error('x answered 500') }, { gapMs: 0, sleep: async () => {} })
     await expect(g('x')).rejects.toThrow('500')
     expect(m).toBe(1)
+  })
+  it('reads the status, not a 429 that is part of the address', async () => {
+    let n = 0
+    const f = throttled(async () => { n++; throw new Error('https://k.test/markets/KX-429 answered 404') }, { gapMs: 0, sleep: async () => {} })
+    await expect(f('x')).rejects.toThrow('404')
+    expect(n).toBe(1)
   })
   it('keeps going after a failed request', async () => {
     const f = throttled(async (u) => { if (u === 'bad') throw new Error('answered 500'); return u }, { gapMs: 0, sleep: async () => {} })

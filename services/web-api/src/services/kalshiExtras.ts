@@ -52,18 +52,32 @@ export function readKalshiOutcome(data: unknown): { settled: false } | { settled
   return { settled: false }
 }
 
-/** Looks each market up (one at a time: the fetch is throttled) and returns the settled ones; a failed lookup is left for tomorrow. */
-export async function loadKalshiOutcomes(deps: KalshiDeps, ids: string[]): Promise<{ id: string; won: boolean }[]> {
+/**
+ * Looks each market up (one at a time: the fetch is throttled) and returns the settled ones. It stops at budgetMs, well
+ * inside the nightly job's own limit, so what was found is kept; `unchecked` counts the markets left for another night
+ * (not reached, or Kalshi failed). A market Kalshi no longer has (404) is not counted: asking again will not help.
+ */
+export async function loadKalshiOutcomes(
+  deps: KalshiDeps, ids: string[], budgetMs = 200_000, clock: () => number = Date.now,
+): Promise<{ outcomes: { id: string; won: boolean }[]; unchecked: number }> {
   const out: { id: string; won: boolean }[] = []
-  for (const id of ids) {
+  const valid = ids.filter((id) => tickerOf(id))
+  const stopAt = clock() + budgetMs
+  let unchecked = 0
+  for (const [i, id] of valid.entries()) {
+    if (clock() >= stopAt) {
+      unchecked += valid.length - i
+      break
+    }
     const ticker = tickerOf(id)
-    if (!ticker) continue
     try {
       const r = readKalshiOutcome(JSON.parse(await deps.fetchText(`${deps.base ?? KALSHI_BASE}/markets/${ticker}`)) as unknown)
       if (r.settled) out.push({ id, won: r.won })
-    } catch { /* leave it for tomorrow */ }
+    } catch (e) {
+      if (!(e instanceof Error && /\banswered 404$/.test(e.message))) unchecked++
+    }
   }
-  return out
+  return { outcomes: out, unchecked }
 }
 
 /**

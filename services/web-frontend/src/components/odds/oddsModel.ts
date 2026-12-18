@@ -86,6 +86,9 @@ export function groupMarkets<M extends OddsMarketLike>(markets: M[]): MarketGrou
   return out
 }
 
+/** Rough dollars traded, only to rank bets across venues: a Kalshi contract costs its price, not the $1 it can pay. */
+const tradedDollars = (m: OddsMarketLike) => (venueOf(m) === 'kalshi' ? m.volume * m.probability : m.volume)
+
 /** Headline figures for the cards above the topics. today is YYYY-MM-DD, passed in so this stays pure. */
 export function summarizeOdds<M extends OddsMarketLike>(topics: OddsTopicLike<M>[], today: string) {
   const all = topics.flatMap((t) => t.markets)
@@ -94,7 +97,7 @@ export function summarizeOdds<M extends OddsMarketLike>(topics: OddsTopicLike<M>
   return {
     total: all.length,
     thinCount: all.filter((m) => m.thin).length,
-    mostTraded: best(all, (m) => -m.volume),
+    mostTraded: best(all, (m) => -tradedDollars(m)),
     tossUp: best(solid, (m) => Math.abs(m.probability - 0.5)),
     settlesNext: best(all.filter((m) => m.ends !== null && m.ends >= today), (m) => Date.parse(m.ends as string)),
   }

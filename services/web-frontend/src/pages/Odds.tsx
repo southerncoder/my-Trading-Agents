@@ -333,7 +333,9 @@ export function Odds() {
   }, [night])
 
   const data = state.kind === 'ready' && state.night === night ? state.data : null
-  const summary = useMemo(() => (data ? summarizeOdds(data.topics, data.fetchedAt.slice(0, 10)) : null), [data])
+  // The tiles and totals follow the venue picked, like the lists below them.
+  const inVenue = useMemo(() => (data ? filterTopics(data.topics, { topic: 'all', hideThin: false, venue }) : []), [data, venue])
+  const summary = useMemo(() => (data ? summarizeOdds(inVenue, data.fetchedAt.slice(0, 10)) : null), [data, inVenue])
   const shown = useMemo(() => (data ? filterTopics(data.topics, { topic, hideThin, query, venue }) : []), [data, topic, hideThin, query, venue])
   // Company bets follow the same filters (they only appear under "All topics").
   const companiesShown = useMemo(
@@ -359,9 +361,9 @@ export function Odds() {
   }, [data, companies])
   const us = useUsLinks(everyMarket)
   const shownCount = shown.reduce((n, t) => n + t.markets.length, 0) + companiesShown.reduce((n, c) => n + c.markets.length, 0)
-  const companyTotal = companies.reduce((n, c) => n + c.markets.length, 0)
+  const companyTotal = companies.reduce((n, c) => n + c.markets.filter((m) => onVenue(m, venue)).length, 0)
   const scopeTitle = topic === 'all' ? null : topic === COMPANIES ? 'Company-named' : (data?.topics.find((t) => t.id === topic)?.title ?? null)
-  const totalCount = topic === 'all' ? (summary?.total ?? 0) + companyTotal : topic === COMPANIES ? companyTotal : (data?.topics.find((t) => t.id === topic)?.markets.length ?? 0)
+  const totalCount = topic === 'all' ? (summary?.total ?? 0) + companyTotal : topic === COMPANIES ? companyTotal : (inVenue.find((t) => t.id === topic)?.markets.length ?? 0)
   const thinBy = (v: Venue) => (data?.topics.flatMap((t) => t.markets) ?? []).filter((m) => m.thin && venueOf(m) === v).length
   const venuesSeen = new Set(everyMarket.map(venueOf))
 
@@ -381,14 +383,14 @@ export function Odds() {
       {data && summary && (
         <>
           <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-            <Stat title="Most traded" m={summary.mostTraded} value={summary.mostTraded ? fmtMoney(summary.mostTraded.volume) : ''} />
+            <Stat title="Most traded" m={summary.mostTraded} value={summary.mostTraded ? moneyLabels(summary.mostTraded).traded : ''} />
             <Stat title="Closest to a toss-up" m={summary.tossUp} value={summary.tossUp ? fmtOddsPct(summary.tossUp.probability) : ''} />
             <Stat title="Settles next" m={summary.settlesNext} value={summary.settlesNext?.ends ?? ''} />
             <div className="rounded-lg p-4" style={card}>
               <div className="mb-1 flex items-center justify-between gap-2">
                 <p className="text-xs uppercase tracking-wide" style={muted}>Thin markets</p>
                 <span className="flex gap-1">
-                  {(['polymarket', 'kalshi'] as const).filter((v) => venuesSeen.has(v)).map((v) => <VenueBadge key={v} m={{ venue: v }}>{' ' + thinBy(v)}</VenueBadge>)}
+                  {(['polymarket', 'kalshi'] as const).filter((v) => venuesSeen.has(v) && (venue === 'all' || venue === v)).map((v) => <VenueBadge key={v} m={{ venue: v }}>{' ' + thinBy(v)}</VenueBadge>)}
                 </span>
               </div>
               <p className="text-lg font-semibold tabular-nums">{summary.thinCount} of {summary.total}</p>

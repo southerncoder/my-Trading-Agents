@@ -259,6 +259,14 @@ describe('two venues', () => {
     expect(usLinkRequests([k, p]).map((r) => r.url)).toEqual([p.url])
   })
 
+  it('ranks the most traded bet in dollars, so Kalshi contracts are not counted as a dollar each', () => {
+    const cheap = bet({ venue: 'kalshi', question: 'Cheap?', volume: 3_000_000, probability: 0.1 })
+    const dear = bet({ venue: 'polymarket', question: 'Dear?', volume: 2_000_000 })
+    const best = (markets: OddsMarketLike[]) => summarizeOdds([{ id: 'x', title: 'X', markets }], '2026-12-18').mostTraded?.question
+    expect(best([cheap, dear])).toBe('Dear?')
+    expect(best([{ ...cheap, probability: 0.9 }, dear])).toBe('Cheap?')
+  })
+
   it('grades each venue on its own', () => {
     const rows = [
       { probability: 0.9, won: true, venue: 'kalshi' as const },

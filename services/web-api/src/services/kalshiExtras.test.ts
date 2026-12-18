@@ -53,7 +53,17 @@ describe('outcomes', () => {
       return JSON.stringify({ market: { status: 'finalized', result: 'no' } })
     }
     const got = await loadKalshiOutcomes({ fetchText }, ['kalshi:DONE', 'kalshi:OPEN', 'kalshi:BROKEN', '123', 'kalshi:bad/..'])
-    expect(got).toEqual([{ id: 'kalshi:DONE', won: false }])
+    expect(got).toEqual({ outcomes: [{ id: 'kalshi:DONE', won: false }], unchecked: 1 })
+  })
+  it('stops at its time budget, keeps what it found and counts the rest', async () => {
+    let t = 0
+    const fetchText = async () => { t += 60; return JSON.stringify({ market: { status: 'finalized', result: 'yes' } }) }
+    const got = await loadKalshiOutcomes({ fetchText }, ['kalshi:A', 'kalshi:B', 'kalshi:C', 'kalshi:D'], 100, () => t)
+    expect(got).toEqual({ outcomes: [{ id: 'kalshi:A', won: true }, { id: 'kalshi:B', won: true }], unchecked: 2 })
+  })
+  it('does not count a market Kalshi no longer has', async () => {
+    const gone = async () => { throw new Error('https://k.test/markets/A answered 404') }
+    expect(await loadKalshiOutcomes({ fetchText: gone }, ['kalshi:A'])).toEqual({ outcomes: [], unchecked: 0 })
   })
 })
 
