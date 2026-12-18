@@ -83,13 +83,8 @@ never in scripts or code. Local models need a server (Ollama or LM Studio); rais
   `tools/watchlist.example.json` when there is none, and the backup above keeps a dated copy of each version in its
   `watchlist` folder. The nightly status says so for as long as it is still the untouched starter list.
   - Updating an install from before December 2026: the list used to be `tools/watchlist.json`, and pulling deletes that
-    file. Copy it to `data/watchlist/watchlist.json` first. If it is already gone, recover the last committed version
-    (changes made since then are lost):
-
-    ```powershell
-    New-Item -ItemType Directory -Force data\watchlist | Out-Null
-    git show c4a9c62:tools/watchlist.json | Set-Content -Encoding utf8 data\watchlist\watchlist.json
-    ```
+    file. The next `compose.ps1 up` or nightly run puts the last version you had checked out in the new place. Copy the
+    file there yourself before pulling if you have changes you never committed.
 - `logs/` is gitignored.
 - The ledger files were tracked in earlier commits, so those calls remain in git history. New entries stay local.
 

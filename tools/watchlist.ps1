@@ -1,15 +1,67 @@
 # Watchlist helpers. Dot-source this file: . .\tools\watchlist.ps1
 # data\watchlist\watchlist.json holds the stocks; cadence decides which ones run on a given night. It is local data
-# (gitignored). A clone has none, so the first use copies tools\watchlist.example.json there.
+# (gitignored). A clone has none, so the first use copies tools\watchlist.example.json there; an install from when the
+# list was the tracked tools\watchlist.json gets that list back instead.
 $script:WatchlistPath = Join-Path (Split-Path $PSScriptRoot -Parent) 'data\watchlist\watchlist.json'
 $script:WatchlistExamplePath = Join-Path $PSScriptRoot 'watchlist.example.json'
+$script:WatchlistRepoRoot = Split-Path $PSScriptRoot -Parent
 
 # Windows PowerShell 5.1 reads BOM-less UTF-8 as ANSI with Get-Content; always read through this.
 function Read-Utf8([string]$Path) { [IO.File]::ReadAllText($Path, (New-Object Text.UTF8Encoding($false))) }
 
-# Makes the list from the example when there is none; returns $true only when it did. Never touches an existing list.
-function Initialize-Watchlist([string]$Path = $script:WatchlistPath, [string]$ExamplePath = $script:WatchlistExamplePath) {
-  if ((Test-Path $Path) -or -not (Test-Path $ExamplePath)) { return $false }
+# Runs git and returns what it printed, read as UTF-8 (5.1 would decode it with the console's code page); $null on failure.
+function Invoke-GitText([string]$RepoRoot, [string]$Arguments, [string]$InputText = '') {
+  $p = New-Object Diagnostics.Process
+  $p.StartInfo = New-Object Diagnostics.ProcessStartInfo 'git', $Arguments
+  $p.StartInfo.WorkingDirectory = $RepoRoot
+  $p.StartInfo.UseShellExecute = $false
+  $p.StartInfo.CreateNoWindow = $true
+  $p.StartInfo.RedirectStandardInput = $true
+  $p.StartInfo.RedirectStandardOutput = $true
+  $p.StartInfo.RedirectStandardError = $true
+  $p.StartInfo.StandardOutputEncoding = New-Object Text.UTF8Encoding($false)
+  try {
+    [void]$p.Start()
+    # Both outputs are read while we write, or a full pipe would leave each side waiting for the other.
+    $out = $p.StandardOutput.ReadToEndAsync(); $err = $p.StandardError.ReadToEndAsync()
+    $p.StandardInput.Write($InputText); $p.StandardInput.Close()
+    $p.WaitForExit(); [void]$err.Result
+    if ($p.ExitCode -ne 0) { return $null }
+    return $out.Result
+  } catch { return $null } finally { $p.Dispose() }
+}
+
+# The list of an install from when it was the tracked tools\watchlist.json: the file itself, or, once a pull has deleted
+# it, its last committed version. Only commits this checkout has been on count (the reflog), so a fresh clone, whose
+# history also holds an old list, still starts from the example. Returns the text, or $null.
+function Get-LegacyWatchlist([string]$RepoRoot = $script:WatchlistRepoRoot) {
+  $usable = { param($t) try { @(($t.TrimStart([char]0xFEFF) | ConvertFrom-Json).stocks | Where-Object { $_.ticker }).Count -gt 0 } catch { $false } }
+  $file = Join-Path $RepoRoot 'tools\watchlist.json'
+  if (Test-Path $file) { $text = Read-Utf8 $file; if (& $usable $text) { return $text } }
+  $seen = Invoke-GitText $RepoRoot 'log -g --format=%H HEAD'
+  if (-not $seen) { return $null }
+  $asks = @($seen -split "`r?`n" | Where-Object { $_ } | Select-Object -Unique | ForEach-Object { "${_}:tools/watchlist.json" })
+  # Starts with an empty line: on a UTF-8 console 5.1 puts a BOM before the first one, which would spoil a commit's name.
+  $found = Invoke-GitText $RepoRoot 'cat-file --batch-check' ("`n" + ($asks -join "`n") + "`n")
+  $blob = @($found -split "`r?`n" | Where-Object { $_ -match '^[0-9a-f]+ blob ' } | Select-Object -First 1)
+  if ($blob.Count -eq 0) { return $null }
+  $text = Invoke-GitText $RepoRoot "cat-file blob $(($blob[0] -split ' ')[0])"
+  if ($text -and (& $usable $text)) { return $text }
+  return $null
+}
+
+# Makes the list when there is none: from an older install's list if there was one, otherwise from the example. Returns
+# $true only when it made one. Never touches an existing list.
+function Initialize-Watchlist([string]$Path = $script:WatchlistPath, [string]$ExamplePath = $script:WatchlistExamplePath, [string]$RepoRoot = $script:WatchlistRepoRoot) {
+  if (Test-Path $Path) { return $false }
+  $old = Get-LegacyWatchlist $RepoRoot
+  if ($old) {
+    New-Item -ItemType Directory -Force -Path (Split-Path $Path) | Out-Null
+    [IO.File]::WriteAllText($Path, $old.TrimStart([char]0xFEFF), (New-Object Text.UTF8Encoding($false)))
+    Write-Warning "Your watchlist moved from tools\watchlist.json to $Path. Check it: changes you had not committed may be missing."
+    return $true
+  }
+  if (-not (Test-Path $ExamplePath)) { return $false }
   New-Item -ItemType Directory -Force -Path (Split-Path $Path) | Out-Null
   Copy-Item $ExamplePath $Path -ErrorAction Stop
   Write-Warning "No watchlist found, so one was started from watchlist.example.json. Edit $Path to choose your stocks."
@@ -126,6 +178,21 @@ function Apply-WatchlistRequests(
     } catch { }
   }
   $allText = (($batches | ForEach-Object { $texts[$_.FullName].TrimStart([char]0xFEFF) }) -join "`n")
+  # A schedule change for a stock the starter list does not have was made on another list. Rejecting it would lose it, so
+  # everything waits until the real list is back. (Building a list up from the starter never asks for that.)
+  if (Test-StarterWatchlist -Path $WatchlistPath) {
+    $known = @($stocks | ForEach-Object { ([string]$_.ticker).Trim().ToUpper() }); $lost = @()
+    foreach ($line in ($allText -split "`r?`n")) {
+      try { $req = $line | ConvertFrom-Json } catch { continue }
+      if (-not $req -or ($req.id -and $doneIds.Contains([string]$req.id))) { continue }
+      $t = ([string]$req.ticker).Trim().ToUpper()
+      if ([string]$req.action -eq 'add') { $known += $t }
+      elseif ([string]$req.action -eq 'set_cadence' -and $t -match '^[A-Z][A-Z0-9.\-]{0,9}$' -and $t -notin $known) { $lost += $t }
+    }
+    if ($lost.Count -gt 0) {
+      return @("Watchlist requests are waiting: they change $(@($lost | Select-Object -Unique) -join ', '), but the watchlist is the starter list. Put your own list in data\watchlist\watchlist.json")
+    }
+  }
   foreach ($line in ($allText -split "`r?`n")) {
     if (-not $line.Trim()) { continue }
     $req = $null; $reason = $null; $label = '?'

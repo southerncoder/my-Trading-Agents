@@ -15,7 +15,10 @@ $env:FRED_API_KEY    = Read-Secret 'fred_api_key.txt'
 $env:BLS_API_KEY     = Read-Secret 'bls_api_key.txt'
 # Optional: Census now refuses keyless requests (free key: https://api.census.gov/data/key_signup.html).
 $env:CENSUS_API_KEY  = Read-Secret 'census_api_key.txt'
-# A fresh clone has no watchlist yet: start one from the example, so the Stocks page has something to show.
-try { . (Join-Path $PSScriptRoot 'watchlist.ps1'); $null = Initialize-Watchlist } catch { Write-Warning "Could not start a watchlist: $($_.Exception.Message)" }
+# A fresh clone has no watchlist yet: make one before starting containers (not for ps, logs, down...), so the Stocks page
+# has something to show.
+if (@($args | Where-Object { $_ -in 'up', 'create', 'run', 'start', 'restart' }).Count -gt 0) {
+  try { . (Join-Path $PSScriptRoot 'watchlist.ps1'); $null = Initialize-Watchlist } catch { Write-Warning "Could not start a watchlist: $($_.Exception.Message)" }
+}
 Push-Location $root
 try { docker compose @args } finally { Pop-Location }
