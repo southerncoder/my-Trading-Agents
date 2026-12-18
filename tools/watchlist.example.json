@@ -1,0 +1,9 @@
+{
+  "_comment": "Starter list. Your own copy is data/watchlist/watchlist.json, made from this file the first time the tools run; edit that one. list: core or brands. cadence: nightly, weekly (Mondays), once (runs one night, then is removed) or paused. lesson (optional) is shown on the stock's page.",
+  "stocks": [
+    { "ticker": "MSFT", "list": "core", "cadence": "nightly" },
+    { "ticker": "JNJ", "list": "core", "cadence": "nightly" },
+    { "ticker": "KO", "list": "core", "cadence": "nightly" },
+    { "ticker": "F", "list": "brands", "cadence": "nightly", "lesson": "Cyclical business: profits swing with the economy." }
+  ]
+}

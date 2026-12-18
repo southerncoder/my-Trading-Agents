@@ -7,6 +7,7 @@ describe('lineSeverity', () => {
     expect(lineSeverity('Step 3 FAILED for AMD')).toBe('problem')
   })
   it('flags waiting watchlist changes and rejected changes as a warning', () => {
+    expect(lineSeverity('Watchlist is still the starter list: choose your own stocks')).toBe('warning')
     expect(lineSeverity('Watchlist requests are waiting: watchlist.json could not be updated (x)')).toBe('warning')
     expect(lineSeverity('Watchlist changes rejected: KO (already on the watchlist)')).toBe('warning')
   })

@@ -32,7 +32,7 @@ param(
   [string]$ReuseEvalDir     # rebuild data and page from an earlier run's logs (e.g. logs\eval\20261116-164247) without re-running the models
 )
 . (Join-Path $PSScriptRoot 'watchlist.ps1')
-# The stock lists come from tools\watchlist.json unless -Tickers / -BrandTickers are passed.
+# The stock lists come from data\watchlist\watchlist.json unless -Tickers / -BrandTickers are passed.
 $wl = Get-Watchlist -Date $Date
 if ($wl) {
   if (-not $PSBoundParameters.ContainsKey('Tickers')) { $Tickers = @($wl.Core) }

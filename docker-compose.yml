@@ -355,6 +355,7 @@ services:
       - postgres_password
     volumes:
       - ./data/ledger:/app/data/ledger:ro
+      - ./data/watchlist:/app/data/watchlist:ro
       - ./tools:/app/tools:ro
     depends_on:
       postgresql:

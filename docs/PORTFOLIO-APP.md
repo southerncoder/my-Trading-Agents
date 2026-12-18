@@ -79,6 +79,12 @@ never in scripts or code. Local models need a server (Ollama or LM Studio); rais
   destination is a sibling folder `my-Trading-Agents-ledger-backup` next to the repo; set another with `-Destination <path>`
   or the `TA_BACKUP_DIR` environment variable (ideally a different disk).
 - `.\tools\score-ledger.ps1` scores past calls against what the price did next (needs a few weeks of nights).
+- `data/watchlist/watchlist.json` is your stock list, also gitignored. `compose.ps1` or the nightly run starts it from
+  `tools/watchlist.example.json` when there is none, and the backup above keeps a dated copy of each version in its
+  `watchlist` folder. The nightly status says so for as long as it is still the untouched starter list.
+  - Updating an install from before December 2026: the list used to be `tools/watchlist.json`, and pulling deletes that
+    file. The next `compose.ps1 up` or nightly run puts the last version you had checked out in the new place. Copy the
+    file there yourself before pulling if you have changes you never committed.
 - `logs/` is gitignored.
 - The ledger files were tracked in earlier commits, so those calls remain in git history. New entries stay local.
 
@@ -129,7 +135,7 @@ without a browser. The Python archive step has its own tests: `python -m unittes
 | Follows every call (baseline) | The same picks | Each buy and sell call, no stops |
 | Random picks (control) | A random draw from the universe plus the watchlist, as many as the system picked that night (at least 5) | A fixed 10-trading-day hold, no stops |
 
-The universe is `tools/universe.json`: the S&P 500 plus the S&P MidCap 400, about 900 stocks. The screen and the random control both use it, so they choose from one pool. News matching still uses the hand-tuned list in `services/portfolio-service/src/sources/universe.json` (company names in headlines need care), so news picks are always large companies. To change the pool, edit the watchlist (`tools/watchlist.json`), rebuild the universe with `.\tools\refresh-universe.ps1`, or change the screen rules in `sources/screen.ts`. Changing the pool changes what the control is compared against, so the comparison is only meaningful from the date of the change.
+The universe is `tools/universe.json`: the S&P 500 plus the S&P MidCap 400, about 900 stocks. The screen and the random control both use it, so they choose from one pool. News matching still uses the hand-tuned list in `services/portfolio-service/src/sources/universe.json` (company names in headlines need care), so news picks are always large companies. To change the pool, edit the watchlist (`data/watchlist/watchlist.json`), rebuild the universe with `.\tools\refresh-universe.ps1`, or change the screen rules in `sources/screen.ts`. Changing the pool changes what the control is compared against, so the comparison is only meaningful from the date of the change.
 
 ## Things to notice (regulatory flags and badges)
 

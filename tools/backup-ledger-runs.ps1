@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Copies the run archive (data/ledger/runs plus the ledger files) to a second disk. Add-only: it never deletes or mirrors,
+  Copies the run archive (data/ledger/runs plus the ledger files) and the watchlist to a second disk. Add-only: it never deletes or mirrors,
   so a mistake in the source can never remove what was already backed up.
 .EXAMPLE
   .\tools\backup-ledger-runs.ps1
@@ -18,6 +18,8 @@ if ($drive -and -not (Test-Path "$drive\")) {
   exit 0
 }
 New-Item -ItemType Directory -Force -Path $Destination | Out-Null
+# First, so a robocopy error below cannot skip it.
+try { . (Join-Path $PSScriptRoot 'watchlist.ps1'); $null = Backup-Watchlist -Destination (Join-Path $Destination 'watchlist') } catch { Write-Warning "Watchlist backup failed: $($_.Exception.Message)" }
 # /E subfolders, no /MIR and no /PURGE (add-only); /XO leaves a newer backup copy alone; quiet except the totals.
 $null = robocopy (Join-Path $src 'runs') (Join-Path $Destination 'runs') /E /XO /R:1 /W:1 /NFL /NDL /NP /NJH /NJS
 $rc = $LASTEXITCODE
