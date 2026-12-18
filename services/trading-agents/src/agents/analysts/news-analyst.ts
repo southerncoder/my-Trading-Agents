@@ -3,6 +3,7 @@ import { StructuredTool } from '@langchain/core/tools';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { AbstractAgent } from '../base/index';
 import { VERDICT_LINE } from '../base/evidence';
+import { companyOddsBlock } from '../base/odds-context';
 import { AgentState } from '../../types/agent-states';
 import { fetchNewsDigest } from '../../dataflows/service-digests';
 import { createLogger } from '../../utils/enhanced-logger';
@@ -46,9 +47,12 @@ export class NewsAnalyst extends AbstractAgent {
       const systemPrompt = this.getSystemPrompt();
       
       // Create human message with context
-      const digest = await fetchNewsDigest(state.company_of_interest);
+      const [digest, odds] = await Promise.all([
+        fetchNewsDigest(state.company_of_interest),
+        companyOddsBlock(state.company_of_interest, state.trade_date),
+      ]);
       const baseRequest = this.createAnalysisRequest(state);
-      const humanMessage = new HumanMessage(baseRequest.content.toString() + '\n\n' + digest);
+      const humanMessage = new HumanMessage(baseRequest.content.toString() + '\n\n' + digest + (odds ? '\n\n' + odds : ''));
       
       this.logger.debug('process', 'Prepared LLM messages for news analysis', {
         systemPromptLength: systemPrompt.length,

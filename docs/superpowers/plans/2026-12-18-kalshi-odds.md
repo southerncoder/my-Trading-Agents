@@ -240,7 +240,7 @@ Files: `pages/Odds.tsx`, `components/stock/CompanyOdds.tsx`.
 
 ## Phase 6 (later, separate plan): odds as analyst evidence
 
-Not part of this branch.
+Its own plan: [2026-12-18-odds-evidence.md](2026-12-18-odds-evidence.md).
 - Give every analysis a short "what markets price" block: the Fed's next meeting, CPI, recession and the S&P range.
 - Give company analyses that company's EPS and revenue bets.
 - Pass the block through `service-digests.ts`, with the data-quality guard marking thin markets as weak evidence.

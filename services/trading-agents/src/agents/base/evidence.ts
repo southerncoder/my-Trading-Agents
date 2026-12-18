@@ -64,7 +64,7 @@ export function outputDiscipline(maxWords: number): string {
   return (
     '\n\nOUTPUT RULES:\n' +
     `- Maximum ${maxWords} words. Use short bullet points; no preamble and no repeated restatement of the inputs.\n` +
-    '- Tag every figure with its source in brackets: [market], [news], [fundamentals] or [social]. Do not use figures that are not in the supplied reports.\n' +
+    `- Tag every figure with its source in brackets: [market], [news], [fundamentals] or [social]${adjustmentOn('odds') ? ' (or [odds] for prediction-market prices)' : ''}. Do not use figures that are not in the supplied reports.\n` +
     '- Label any news item you rely on as confirmed (primary source or several outlets) or unconfirmed. Never present an unconfirmed item as fact.\n' +
     '- If a report is marked UNAVAILABLE or a figure is missing, say so plainly instead of guessing.\n' +
     '- Address the opposing arguments directly by naming the specific point you are answering.'
@@ -95,11 +95,13 @@ export const ENTRY_STANCE_LINE =
  *   entrycheck - make the Market Analyst and Trader judge today's price and the cost of waiting
  *   flat       - tell the deciding stages that no position is held (until the portfolio supplies it)
  *   noise      - triggers at least half a typical day from the price, stops at least one day from entry
- *   all        - everything
+ *   all        - the four above
+ *   odds       - what prediction markets price (odds-context.ts). Not part of `all`: it is still being measured, and it
+ *                works only with local models. Write `all,odds` to add it.
  */
-export function adjustmentOn(name: 'indicators' | 'entrycheck' | 'flat' | 'noise'): boolean {
+export function adjustmentOn(name: 'indicators' | 'entrycheck' | 'flat' | 'noise' | 'odds'): boolean {
   const set = (process.env.ANALYSIS_ADJUSTMENTS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
-  return set.includes('all') || set.includes(name);
+  return set.includes(name) || (name !== 'odds' && set.includes('all'));
 }
 
 /** Entry check: asks for a verdict on today's price instead of only "better" levels. */

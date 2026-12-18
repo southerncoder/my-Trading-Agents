@@ -7,6 +7,7 @@ import { ENTRY_STANCE_LINE, VERDICT_LINE, adjustmentOn, entryCheck } from '../ba
 import { indicatorBlock, typicalMoveLine, parseBars } from '../base/indicators';
 import { priceCrossCheck } from '../base/vendor-blocks';
 import { macroBlock } from '../base/macro-context';
+import { macroOddsBlock } from '../base/odds-context';
 import { AgentState } from '../../types/agent-states';
 import { createLogger } from '../../utils/enhanced-logger';
 import { withLLMResilience, OPENAI_LLM_CONFIG, createResilientLLM } from '../../utils/resilient-llm';
@@ -85,11 +86,12 @@ export class MarketAnalyst extends AbstractAgent {
       const moveLine = adjustmentOn('indicators') ? typicalMoveLine(dataBlock) : '';
       // Market-wide backdrop as known on the trade date (official BLS and FRED data); a note when unavailable.
       // Second source for the closes (Tiingo, then Marketstack); a mismatch is carried into the report for the later stages.
-      const [macro, priceCheck] = await Promise.all([
+      const [macro, priceCheck, odds] = await Promise.all([
         macroBlock(state.trade_date),
         priceCrossCheck(state.company_of_interest, state.trade_date, parseBars(dataBlock)),
+        macroOddsBlock(state.trade_date),
       ]);
-      const humanMessage = new HumanMessage(baseRequest.content.toString() + '\n\n' + dataBlock + (indicators ? '\n\n' + indicators : '') + '\n\n' + priceCheck.line + '\n\n' + macro);
+      const humanMessage = new HumanMessage(baseRequest.content.toString() + '\n\n' + dataBlock + (indicators ? '\n\n' + indicators : '') + '\n\n' + priceCheck.line + '\n\n' + macro + (odds ? '\n\n' + odds : ''));
       
       this.logger.debug('process', 'Prepared LLM messages for market analysis', {
         systemPromptLength: systemPrompt.length,

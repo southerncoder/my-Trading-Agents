@@ -264,6 +264,8 @@ services:
       - NEWS_AGGREGATOR_URL=http://news-aggregator:3004
       - YAHOO_FINANCE_URL=http://yahoo-finance:3002
       - REDDIT_SERVICE_URL=http://social-sentiment:3007
+      # Prediction-market odds, read only with ANALYSIS_ADJUSTMENTS=...,odds and local models.
+      - WEB_API_URL=http://web-api:3001
       - ZEP_GRAPHITI_URL=http://zep-graphiti:8000
       - REDIS_URL=redis://redis:6379
     depends_on:

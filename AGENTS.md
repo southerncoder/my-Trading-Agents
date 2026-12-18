@@ -51,7 +51,7 @@ The web app, paper portfolios, scheduling, ledger and backups are documented in 
 
 Models are chosen by profile in `tools/model-profiles.json` (`hybrid`/`local`/`cloud`): a "fast" model for analysts/debate/risk, a "decision" model for Research Manager, Trader and Portfolio Manager. Edit model names there, never in scripts or code.
 
-`ANALYSIS_ADJUSTMENTS` (comma list `indicators,entrycheck,flat,noise` or `all`) toggles prompt/analysis variants via `adjustmentOn()` in `src/agents/base/evidence.ts`, so each can be A/B measured (`tools/trace-stance.py`) before becoming default. It only takes effect in the container when set at container creation (`-ModelProfile` / nightly script recreate it).
+`ANALYSIS_ADJUSTMENTS` (comma list `indicators,entrycheck,flat,noise` or `all`) toggles prompt/analysis variants via `adjustmentOn()` in `src/agents/base/evidence.ts`, so each can be A/B measured (`tools/trace-stance.py`) before becoming default. It only takes effect in the container when set at container creation (`-ModelProfile` / nightly script recreate it). `odds` (prediction-market odds, `src/agents/base/odds-context.ts`) is not part of `all` and is withheld unless every model is local, because collected odds must not leave the machine.
 
 ## Web app and portfolio service
 

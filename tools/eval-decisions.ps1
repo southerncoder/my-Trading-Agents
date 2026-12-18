@@ -16,7 +16,7 @@ param(
   [int]$Repeats = 3,
   [string]$Date = (Get-Date -Format yyyy-MM-dd),
   [string]$ModelProfile,   # if set: apply this profile from tools/model-profiles.json and recreate the container
-  [string]$Adjustments = $env:ANALYSIS_ADJUSTMENTS   # comma list: indicators,entrycheck,flat or all (needs -ModelProfile to take effect)
+  [string]$Adjustments = $env:ANALYSIS_ADJUSTMENTS   # comma list: indicators,entrycheck,flat,noise,odds or all (all leaves out odds; needs -ModelProfile to take effect)
 )
 $env:ANALYSIS_ADJUSTMENTS = $Adjustments
 [Console]::OutputEncoding = [Text.Encoding]::UTF8   # the container writes UTF-8; the console default (code page 437) garbles punctuation
