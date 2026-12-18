@@ -154,10 +154,14 @@ export function oddsRouter(deps: ServiceDeps): Router {
   /** Markets past their end date that have not been graded: the nightly run looks them up and posts the outcomes back. */
   r.get('/odds/unsettled', h(async (_req, res) => {
     ok(res, (await pool.query<{ id: string; leading: string }>(
-      `SELECT DISTINCT ON (m.market_id) m.market_id AS id, m.leading_side AS leading
+      // At most 300 a night. The venues take turns, and each one's order is reshuffled daily, so neither a busy venue nor
+      // a bet that never settles (a void one) can keep the others from being checked.
+      `WITH due AS (SELECT DISTINCT ON (m.market_id) m.market_id AS id, m.leading_side AS leading, m.venue
        FROM odds_markets m LEFT JOIN odds_outcomes o ON o.market_id = m.market_id
        WHERE m.market_id IS NOT NULL AND o.market_id IS NULL AND m.ends IS NOT NULL AND m.ends <= CURRENT_DATE
-       ORDER BY m.market_id, (m.night <= m.ends) DESC, m.night DESC LIMIT 300`)).rows)
+       ORDER BY m.market_id, (m.night <= m.ends) DESC, m.night DESC)
+       SELECT id, "leading" FROM (SELECT *, row_number() OVER (PARTITION BY venue ORDER BY md5(id || CURRENT_DATE::text)) AS turn FROM due) d
+       ORDER BY turn, id LIMIT 300`)).rows)
   }))
 
   r.post('/odds/outcomes', h(async (req, res) => {

@@ -60,12 +60,13 @@ type Raw = Record<string, unknown>
 
 /**
  * The probability the Yes side trades at: the middle of the best bid and ask when the gap is at most 10 cents,
- * otherwise the last trade (a wide gap says little about where the crowd stands).
+ * otherwise the last trade (a wide gap says little about where the crowd stands). A last price of 0 means it has never
+ * traded (the lowest trade is a cent), so without quotes such a market has no price at all, not a 0% one.
  */
 export function yesProbability(m: Raw): number | null {
   const bid = num(m.yes_bid_dollars), ask = num(m.yes_ask_dollars), last = num(m.last_price_dollars)
   if (bid !== null && ask !== null && ask > 0 && ask - bid <= 0.1) return (bid + ask) / 2
-  return last
+  return last !== null && last > 0 ? last : null
 }
 
 /** The kalshi.com page of a series, with the event as its anchor so each event keeps its own address (and identity). */
@@ -127,6 +128,10 @@ export function readEvent(ev: unknown, perEvent = PER_EVENT): OddsMarket[] {
   for (const m of raw) if (typeof m.title === 'string') titles.set(m.title.trim(), (titles.get(m.title.trim()) ?? 0) + 1)
   const read = raw.map((m) => readMarket(m, e, eventVolume, eventOi)).filter((m): m is OddsMarket => m !== null)
     .map((m) => ((titles.get(m.question) ?? 0) > 1 && m.label ? { ...m, question: `${m.question} (${m.label})` } : m))
+  // Still the same words (no label, or a repeated one): the market's own code tells them apart, or only one would be saved.
+  const asked = new Map<string, number>()
+  for (const m of read) asked.set(m.question, (asked.get(m.question) ?? 0) + 1)
+  for (const m of read) if ((asked.get(m.question) ?? 0) > 1) m.question = `${m.question} (${(m.id ?? '').split('-').pop()})`
   if (e.mutually_exclusive === true) return [...read].sort((a, b) => b.probability - a.probability).slice(0, perEvent)
   const keep = new Set([...read].sort((a, b) => Math.abs(a.probability - 0.5) - Math.abs(b.probability - 0.5) || b.volume - a.volume).slice(0, perEvent))
   return read.filter((m) => keep.has(m))
@@ -209,19 +214,34 @@ export function companySeries(all: KalshiSeries[], ticker: string, name: string)
   return out.slice(0, MAX_COMPANY_SERIES)
 }
 
-/** Open Kalshi bets about one company (often none). A series that fails is skipped: the others still stand. */
-export async function loadKalshiCompany(deps: KalshiDeps, all: KalshiSeries[], ticker: string, name: string): Promise<OddsMarket[]> {
+/** Open Kalshi bets about one company (often none). A series that fails is skipped, the others still stand, and `failed` says so. */
+export async function loadKalshiCompany(deps: KalshiDeps, all: KalshiSeries[], ticker: string, name: string): Promise<{ markets: OddsMarket[]; failed: string[] }> {
   const base = deps.base ?? KALSHI_BASE
   const now = deps.now ?? new Date()
   const out: OddsMarket[] = []
+  const failed: string[] = []
   for (const s of companySeries(all, ticker, name)) {
     if (out.length >= KALSHI_PER_COMPANY) break
     try {
       const data = JSON.parse(await deps.fetchText(eventsUrl(base, s))) as unknown
       for (const e of pickEvents(data, now, 1)) out.push(...readEvent(e, 2))
-    } catch { /* one series down costs only that series */ }
+    } catch {
+      failed.push(s)
+    }
   }
-  return out.slice(0, KALSHI_PER_COMPANY)
+  return { markets: out.slice(0, KALSHI_PER_COMPANY), failed }
+}
+
+/** Loads once and keeps the answer for ttlMs. Callers that arrive while it loads share that load; a failure is not kept. */
+export function shared<T>(load: () => Promise<T>, ttlMs: number, now: () => number = Date.now): () => Promise<T> {
+  let kept: { at: number; value: Promise<T> } | null = null
+  return () => {
+    if (kept && now() - kept.at <= ttlMs) return kept.value
+    const mine = { at: now(), value: load() }
+    kept = mine
+    mine.value.catch(() => { if (kept === mine) kept = null })
+    return mine.value
+  }
 }
 
 /**
@@ -245,7 +265,7 @@ export function throttled(
       try {
         return await fetchText(url)
       } catch (e) {
-        const refused = e instanceof Error && /\b429\b/.test(e.message)
+        const refused = e instanceof Error && /\banswered 429$/.test(e.message)
         if (!refused || attempt >= waits.length) throw e
         await sleep(waits[attempt])
       }

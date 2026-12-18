@@ -18,10 +18,11 @@ async function part(ticker: string, kind: 'media' | 'extras'): Promise<unknown> 
 }
 
 /** Polymarket and Kalshi bets about this company: usually none, and a miss must not cost the night its other parts. */
-async function companyBets(ticker: string): Promise<unknown[]> {
+async function companyBets(ticker: string): Promise<{ markets: unknown[]; warnings: string[] }> {
   const res = await fetch(`${api}/api/nightly/stock/${encodeURIComponent(ticker)}/odds`, { signal: AbortSignal.timeout(180_000) })
   if (!res.ok) throw new Error(`company odds answered ${res.status}`)
-  return ((await res.json()) as { data?: { markets?: unknown[] } }).data?.markets ?? []
+  const data = ((await res.json()) as { data?: { markets?: unknown[]; warnings?: string[] } }).data
+  return { markets: data?.markets ?? [], warnings: data?.warnings ?? [] }
 }
 
 type Bet = { token?: string | null }
@@ -52,8 +53,10 @@ try {
       const t = tickers[i]
       // Either part may fail on its own; keep whichever came back rather than lose the night's other half.
       const [media, extras, bets] = await Promise.allSettled([part(t, 'media'), part(t, 'extras'), companyBets(t)])
-      if (bets.status === 'fulfilled' && bets.value.length > 0) companies.push({ ticker: t, markets: bets.value })
-      else if (bets.status === 'rejected') failed.push(`${t} (company odds)`)
+      if (bets.status === 'fulfilled') {
+        if (bets.value.markets.length > 0) companies.push({ ticker: t, markets: bets.value.markets })
+        for (const w of bets.value.warnings) failed.push(`${t} (company odds, ${w})`)
+      } else failed.push(`${t} (company odds)`)
       const parts = {
         ...(media.status === 'fulfilled' && media.value ? { media: media.value } : {}),
         ...(extras.status === 'fulfilled' && extras.value ? { extras: extras.value } : {}),
@@ -120,7 +123,7 @@ try {
   } catch (e) {
     failed.push(`price history (${e instanceof Error ? e.message : e})`)
   }
-  // Grade markets that have ended: ask Polymarket how they settled and keep the outcome next to the odds we saved.
+  // Grade markets that have ended: ask each venue how they settled and keep the outcome next to the odds we saved.
   try {
     const open = ((await (await fetch(`${portfolioApi}/odds/unsettled`, { signal: AbortSignal.timeout(30_000) })).json()) as { data?: { id: string; leading: string }[] }).data ?? []
     if (open.length > 0) {
@@ -128,7 +131,9 @@ try {
         method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ markets: open }), signal: AbortSignal.timeout(300_000),
       })
       if (!r.ok) throw new Error(`outcomes answered ${r.status}`)
-      const outcomes = ((await r.json()) as { data?: { id: string; won: boolean }[] }).data ?? []
+      const body = (await r.json()) as { data?: { id: string; won: boolean }[]; unchecked?: number }
+      const outcomes = body.data ?? []
+      if (body.unchecked) failed.push(`settled bets (${body.unchecked} on Kalshi left for another night)`)
       if (outcomes.length > 0) {
         const save = await fetch(`${portfolioApi}/odds/outcomes`, {
           method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ outcomes }), signal: AbortSignal.timeout(30_000),

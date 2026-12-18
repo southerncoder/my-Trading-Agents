@@ -12,7 +12,7 @@ import { loadAlertBadges } from '../services/alert-badges.js'
 import { loadStockMedia } from '../services/stock-media.js'
 import { loadBrands } from '../services/brands.js'
 import { loadCompanyOdds, loadOdds, mergeVenues, type OddsMarket, type OddsResult } from '../services/odds.js'
-import { isKalshiId, isKalshiToken, loadKalshiCompany, loadKalshiSeries, throttled, type KalshiSeries } from '../services/kalshi.js'
+import { isKalshiId, isKalshiToken, loadKalshiCompany, loadKalshiSeries, shared, throttled } from '../services/kalshi.js'
 import { loadKalshiBook, loadKalshiHistory, loadKalshiOutcomes } from '../services/kalshiExtras.js'
 import { loadUsLinks } from '../services/usLinks.js'
 import { loadBook, loadOutcomes, loadPriceHistory, type Book, type PricePoint } from '../services/oddsExtras.js'
@@ -368,19 +368,19 @@ router.get('/stock/:ticker/media', async (req, res) => {
 })
 
 let oddsCache: { at: number; data: OddsResult } | null = null
+/** Odds are kept three hours, but only five minutes when a venue failed, so a short outage does not stick. */
+const oddsTtl = (incomplete: boolean) => (incomplete ? 5 * 60_000 : 3 * 3600_000)
 // Every Kalshi call in this process goes through one spaced-out queue: its public limit is unpublished and low.
 const kalshi = { fetchText: throttled(fetchText) }
-let kalshiSeriesCache: { at: number; series: KalshiSeries[] } | null = null
-async function kalshiSeriesList(): Promise<KalshiSeries[]> {
-  if (!kalshiSeriesCache || Date.now() - kalshiSeriesCache.at > 24 * 3600_000) kalshiSeriesCache = { at: Date.now(), series: await loadKalshiSeries(kalshi) }
-  return kalshiSeriesCache.series
-}
+// A few MB, kept a day; the nightly run asks for several tickers at once and they share one load.
+const kalshiSeriesList = shared(() => loadKalshiSeries(kalshi), 24 * 3600_000)
 
 /** Crowd odds (Polymarket and Kalshi) on macro topics, a reading of the world separate from stock prices. Cached three hours. Past nights live in Postgres (portfolio service, /odds). */
 router.get('/odds', async (_req, res) => {
   try {
-    if (!oddsCache || Date.now() - oddsCache.at > 3 * 3600_000) {
-      oddsCache = { at: Date.now(), data: await loadOdds({ fetchText, kalshi }) }
+    if (!oddsCache || Date.now() - oddsCache.at > oddsTtl(oddsCache.data.topics.some((t) => t.error || t.warnings?.length))) {
+      const data = await loadOdds({ fetchText, kalshi })
+      oddsCache = { at: Date.now(), data }
     }
     return res.json({ success: true, data: oddsCache.data })
   } catch {
@@ -388,26 +388,28 @@ router.get('/odds', async (_req, res) => {
   }
 })
 
-const companyOddsCache = new Map<string, { at: number; markets: OddsMarket[] }>()
+const companyOddsCache = new Map<string, { at: number; markets: OddsMarket[]; warnings: string[] }>()
 
 /**
  * Bets about this company: Polymarket questions that name it, and Kalshi's series for it (EPS, revenue, earnings-call
- * words...). Often none. Kalshi being down costs only its bets. Cached three hours.
+ * words...). Often none. Kalshi being down costs only its bets, and `warnings` says so.
  */
 router.get('/stock/:ticker/odds', async (req, res) => {
   const ticker = req.params.ticker.toUpperCase()
   if (!TICKER_RE.test(ticker)) return fail(res, 400, 'Bad ticker')
   try {
     const hit = companyOddsCache.get(ticker)
-    if (hit && Date.now() - hit.at < 3 * 3600_000) return res.json({ success: true, data: { markets: hit.markets } })
+    if (hit && Date.now() - hit.at < oddsTtl(hit.warnings.length > 0)) return res.json({ success: true, data: { markets: hit.markets, warnings: hit.warnings } })
     const name = (await loadBrands({ yahooUrl: yahooUrl(), fetchText }, [ticker]))[ticker]?.name ?? ''
     const [poly, kal] = await Promise.all([
       loadCompanyOdds({ fetchText }, name, ticker),
-      kalshiSeriesList().then((all) => loadKalshiCompany(kalshi, all, ticker, name)).catch(() => [] as OddsMarket[]),
+      kalshiSeriesList().then((all) => loadKalshiCompany(kalshi, all, ticker, name))
+        .catch(() => ({ markets: [] as OddsMarket[], failed: ['series list'] })),
     ])
-    const markets = mergeVenues(poly, kal)
-    companyOddsCache.set(ticker, { at: Date.now(), markets })
-    return res.json({ success: true, data: { markets } })
+    const markets = mergeVenues(poly, kal.markets)
+    const warnings = kal.failed.length ? [`kalshi: could not read ${kal.failed.join(', ')}`] : []
+    companyOddsCache.set(ticker, { at: Date.now(), markets, warnings })
+    return res.json({ success: true, data: { markets, warnings } })
   } catch {
     return fail(res, 500, 'Failed to load odds')
   }
@@ -480,7 +482,7 @@ router.post('/odds/outcomes', async (req, res) => {
       loadOutcomes({ fetchText }, markets.filter((m) => !isKalshiId(m.id))),
       loadKalshiOutcomes(kalshi, markets.filter((m) => isKalshiId(m.id)).map((m) => m.id)),
     ])
-    return res.json({ success: true, data: [...poly, ...kal] })
+    return res.json({ success: true, data: [...poly, ...kal.outcomes], unchecked: kal.unchecked })
   } catch {
     return fail(res, 502, 'Could not check settled markets')
   }
