@@ -201,6 +201,7 @@ services:
       - TWITTER_BEARER_TOKEN_FILE=/run/secrets/twitter_bearer_token
     secrets:
       - sentisense_api_key
+      - assetfeed_api_key
       - twitter_bearer_token
     ports:
       - "127.0.0.1:${SOCIAL_PORT:-38407}:3007"
@@ -454,5 +455,7 @@ secrets:
   # Social Media API Secrets
   sentisense_api_key:
     file: ./docker/secrets/sentisense_api_key.txt
+  assetfeed_api_key:
+    file: ./docker/secrets/assetfeed_api_key.txt
   twitter_bearer_token:
     file: ./docker/secrets/twitter_bearer_token.txt

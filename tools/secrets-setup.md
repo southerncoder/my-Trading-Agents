@@ -43,6 +43,9 @@ The following secret files are created by the migration script:
 - `alpha_vantage_api_key.txt` - Alpha Vantage API key
 - `marketstack_api_key.txt` - Marketstack API key
 
+### Social Data Secrets
+- `assetfeed_api_key.txt` - AssetFeed API key for the Social Analyst (optional; a missing or empty file leaves the source off). Get a key at https://assetfeed.com/market-data/api
+
 ### Reddit API Secrets
 - `reddit_client_id.txt` - Reddit OAuth client ID
 - `reddit_client_secret.txt` - Reddit OAuth client secret
