@@ -80,7 +80,16 @@ never in scripts or code. Local models need a server (Ollama or LM Studio); rais
   or the `TA_BACKUP_DIR` environment variable (ideally a different disk).
 - `.\tools\score-ledger.ps1` scores past calls against what the price did next (needs a few weeks of nights).
 - `data/watchlist/watchlist.json` is your stock list, also gitignored. `compose.ps1` or the nightly run starts it from
-  `tools/watchlist.example.json` when there is none, and the backup above copies it too (the latest version only).
+  `tools/watchlist.example.json` when there is none, and the backup above keeps a dated copy of each version in its
+  `watchlist` folder. The nightly status says so for as long as it is still the untouched starter list.
+  - Updating an install from before December 2026: the list used to be `tools/watchlist.json`, and pulling deletes that
+    file. Copy it to `data/watchlist/watchlist.json` first. If it is already gone, recover the last committed version
+    (changes made since then are lost):
+
+    ```powershell
+    New-Item -ItemType Directory -Force data\watchlist | Out-Null
+    git show c4a9c62:tools/watchlist.json | Set-Content -Encoding utf8 data\watchlist\watchlist.json
+    ```
 - `logs/` is gitignored.
 - The ledger files were tracked in earlier commits, so those calls remain in git history. New entries stay local.
 

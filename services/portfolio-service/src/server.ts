@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { createApp } from './app.js'
 import { reviewModelFrom, universeFrom, watchlistFrom } from './config.js'
 import { createPool, dbConfig } from './db/pool.js'
@@ -32,6 +33,9 @@ async function main() {
     if (n) console.log(`[portfolio-service] stored the full analysis of ${n} earlier calls`)
   } catch (e) {
     console.warn(`[portfolio-service] full-analysis backfill skipped: ${(e as Error).message}`)
+  }
+  if (!existsSync(watchlistPath)) {
+    console.warn(`[portfolio-service] no watchlist at ${watchlistPath}: picks will have no watchlist stocks. Start the stack with tools/compose.ps1, which creates one.`)
   }
   const routers = buildRouters({
     pool,

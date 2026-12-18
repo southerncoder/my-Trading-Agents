@@ -85,8 +85,9 @@ try { & (Join-Path $PSScriptRoot 'start-forge.ps1') } catch { Write-Warning "For
 
 . (Join-Path $PSScriptRoot 'watchlist.ps1')
 $wlChanges = @(); $wlStart = @()
-try { if (Initialize-Watchlist) { $wlStart = @('No watchlist was found, so tonight used the example list (data\watchlist\watchlist.json)') } } catch { $wlStart = @("Watchlist could not be started: $($_.Exception.Message)") }
+try { $null = Initialize-Watchlist } catch { $wlStart = @("Watchlist could not be started: $($_.Exception.Message)") }
 try { $wlChanges = @(Apply-WatchlistRequests) } catch { $wlChanges = @("Watchlist changes could not be applied: $($_.Exception.Message)") }
+if (Test-StarterWatchlist) { $wlStart += 'Watchlist is still the starter list: choose your own stocks in data\watchlist\watchlist.json' }
 $wlChanges = @($wlStart) + @($wlChanges)
 $wlRun = Get-Watchlist -Date $date
 if (-not $wlRun) { $wlRun = [pscustomobject]@{ Core = @(1..12); Brands = @(1..12); Once = @() } }
