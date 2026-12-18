@@ -11,7 +11,9 @@ import { loadStockExtras } from '../services/stock-extras.js'
 import { loadAlertBadges } from '../services/alert-badges.js'
 import { loadStockMedia } from '../services/stock-media.js'
 import { loadBrands } from '../services/brands.js'
-import { loadCompanyOdds, loadOdds, type OddsMarket, type OddsResult } from '../services/odds.js'
+import { loadCompanyOdds, loadOdds, mergeVenues, type OddsMarket, type OddsResult } from '../services/odds.js'
+import { isKalshiId, isKalshiToken, loadKalshiCompany, loadKalshiSeries, throttled, type KalshiSeries } from '../services/kalshi.js'
+import { loadKalshiBook, loadKalshiHistory, loadKalshiOutcomes } from '../services/kalshiExtras.js'
 import { loadUsLinks } from '../services/usLinks.js'
 import { loadBook, loadOutcomes, loadPriceHistory, type Book, type PricePoint } from '../services/oddsExtras.js'
 import { loadSparks } from '../services/sparks.js'
@@ -366,12 +368,19 @@ router.get('/stock/:ticker/media', async (req, res) => {
 })
 
 let oddsCache: { at: number; data: OddsResult } | null = null
+// Every Kalshi call in this process goes through one spaced-out queue: its public limit is unpublished and low.
+const kalshi = { fetchText: throttled(fetchText) }
+let kalshiSeriesCache: { at: number; series: KalshiSeries[] } | null = null
+async function kalshiSeriesList(): Promise<KalshiSeries[]> {
+  if (!kalshiSeriesCache || Date.now() - kalshiSeriesCache.at > 24 * 3600_000) kalshiSeriesCache = { at: Date.now(), series: await loadKalshiSeries(kalshi) }
+  return kalshiSeriesCache.series
+}
 
-/** Polymarket crowd odds on macro topics, a reading of the world separate from stock prices. Cached three hours. Past nights live in Postgres (portfolio service, /odds). */
+/** Crowd odds (Polymarket and Kalshi) on macro topics, a reading of the world separate from stock prices. Cached three hours. Past nights live in Postgres (portfolio service, /odds). */
 router.get('/odds', async (_req, res) => {
   try {
     if (!oddsCache || Date.now() - oddsCache.at > 3 * 3600_000) {
-      oddsCache = { at: Date.now(), data: await loadOdds({ fetchText }) }
+      oddsCache = { at: Date.now(), data: await loadOdds({ fetchText, kalshi }) }
     }
     return res.json({ success: true, data: oddsCache.data })
   } catch {
@@ -381,15 +390,22 @@ router.get('/odds', async (_req, res) => {
 
 const companyOddsCache = new Map<string, { at: number; markets: OddsMarket[] }>()
 
-/** Polymarket questions that name this company. Often none: most companies have no market. Cached three hours. */
+/**
+ * Bets about this company: Polymarket questions that name it, and Kalshi's series for it (EPS, revenue, earnings-call
+ * words...). Often none. Kalshi being down costs only its bets. Cached three hours.
+ */
 router.get('/stock/:ticker/odds', async (req, res) => {
   const ticker = req.params.ticker.toUpperCase()
   if (!TICKER_RE.test(ticker)) return fail(res, 400, 'Bad ticker')
   try {
     const hit = companyOddsCache.get(ticker)
     if (hit && Date.now() - hit.at < 3 * 3600_000) return res.json({ success: true, data: { markets: hit.markets } })
-    const name = (await loadBrands({ yahooUrl: yahooUrl(), fetchText }, [ticker]))[ticker]?.name
-    const markets = await loadCompanyOdds({ fetchText }, name ?? '', ticker)
+    const name = (await loadBrands({ yahooUrl: yahooUrl(), fetchText }, [ticker]))[ticker]?.name ?? ''
+    const [poly, kal] = await Promise.all([
+      loadCompanyOdds({ fetchText }, name, ticker),
+      kalshiSeriesList().then((all) => loadKalshiCompany(kalshi, all, ticker, name)).catch(() => [] as OddsMarket[]),
+    ])
+    const markets = mergeVenues(poly, kal)
     companyOddsCache.set(ticker, { at: Date.now(), markets })
     return res.json({ success: true, data: { markets } })
   } catch {
@@ -397,18 +413,20 @@ router.get('/stock/:ticker/odds', async (req, res) => {
   }
 })
 
+// A Polymarket token is digits; a Kalshi one is kalshi:SERIES:MARKET.
 const TOKEN_RE = /^\d{1,100}$/
+const okToken = (t: string) => TOKEN_RE.test(t) || isKalshiToken(t)
 const priceCache = new Map<string, { at: number; points: PricePoint[] }>()
 const bookCache = new Map<string, { at: number; book: Book }>()
 
 /** Daily probability for one market's side (token from /odds), last month or so. Cached three hours. */
 router.get('/odds/prices', async (req, res) => {
   const token = typeof req.query.token === 'string' ? req.query.token : ''
-  if (!TOKEN_RE.test(token)) return fail(res, 400, 'Bad token')
+  if (!okToken(token)) return fail(res, 400, 'Bad token')
   try {
     const hit = priceCache.get(token)
     if (hit && Date.now() - hit.at < 3 * 3600_000) return res.json({ success: true, data: hit.points })
-    const points = await loadPriceHistory({ fetchText }, token)
+    const points = isKalshiToken(token) ? await loadKalshiHistory(kalshi, token) : await loadPriceHistory({ fetchText }, token)
     priceCache.set(token, { at: Date.now(), points })
     return res.json({ success: true, data: points })
   } catch {
@@ -419,11 +437,11 @@ router.get('/odds/prices', async (req, res) => {
 /** Order-book depth for one side of one market, read when someone asks. Cached a minute. */
 router.get('/odds/book', async (req, res) => {
   const token = typeof req.query.token === 'string' ? req.query.token : ''
-  if (!TOKEN_RE.test(token)) return fail(res, 400, 'Bad token')
+  if (!okToken(token)) return fail(res, 400, 'Bad token')
   try {
     const hit = bookCache.get(token)
     if (hit && Date.now() - hit.at < 60_000) return res.json({ success: true, data: hit.book })
-    const book = await loadBook({ fetchText }, token)
+    const book = isKalshiToken(token) ? await loadKalshiBook(kalshi, token) : await loadBook({ fetchText }, token)
     bookCache.set(token, { at: Date.now(), book })
     return res.json({ success: true, data: book })
   } catch {
@@ -457,7 +475,12 @@ router.post('/odds/outcomes', async (req, res) => {
     return typeof x?.id === 'string' && typeof x?.leading === 'string' ? [{ id: x.id, leading: x.leading }] : []
   })
   try {
-    return res.json({ success: true, data: await loadOutcomes({ fetchText }, markets) })
+    // Kalshi ids (kalshi:MARKET) are graded on Kalshi, the rest on Polymarket; the side shown on Kalshi is always Yes.
+    const [poly, kal] = await Promise.all([
+      loadOutcomes({ fetchText }, markets.filter((m) => !isKalshiId(m.id))),
+      loadKalshiOutcomes(kalshi, markets.filter((m) => isKalshiId(m.id)).map((m) => m.id)),
+    ])
+    return res.json({ success: true, data: [...poly, ...kal] })
   } catch {
     return fail(res, 502, 'Could not check settled markets')
   }

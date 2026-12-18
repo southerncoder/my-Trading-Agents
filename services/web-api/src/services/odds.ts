@@ -1,11 +1,14 @@
 /**
- * Polymarket odds, read-only. Gamma's public-search needs no key. A few topics
- * that move markets are searched; each is reduced to a handful of readable
- * questions (probability, recent change, money behind it, link back).
- * Prices are crowd odds, not a forecast we vouch for.
+ * Crowd odds, read-only, from two venues: Polymarket (Gamma's public-search, no key) and Kalshi (public market data,
+ * no key; kalshi.ts). A few topics that move markets are read; each is reduced to a handful of readable questions
+ * (probability, recent change, money behind it, link back). Prices are crowd odds, not a forecast we vouch for.
  */
+import { KALSHI_SERIES, loadKalshiTopic, type KalshiDeps } from './kalshi.js'
 
-/** A topic is found by a text search, or by one of Polymarket's own tags (then query is empty). */
+/**
+ * A topic is found on Polymarket by a text search, or by one of its own tags (then query is empty); on Kalshi by the
+ * series KALSHI_SERIES lists for its id. A topic may read either venue or both.
+ */
 export interface Topic { id: string; title: string; query: string; blurb: string; tag?: string }
 
 export const TOPICS: Topic[] = [
@@ -20,9 +23,16 @@ export const TOPICS: Topic[] = [
   { id: 'stocks', title: 'Stocks and companies', query: '', tag: 'stocks', blurb: 'Bets on share prices, market caps and corporate moves.' },
   { id: 'ai', title: 'AI and chips', query: '', tag: 'ai', blurb: 'The AI build-out that drives a large part of the market.' },
   { id: 'geopolitics', title: 'Geopolitics', query: '', tag: 'geopolitics', blurb: 'Conflicts and treaties that move oil, defence and risk appetite.' },
+  // Kalshi only: no Polymarket query or tag.
+  { id: 'yields', title: 'Treasury yields', query: '', blurb: 'Where bond traders think borrowing costs go.' },
+  { id: 'jobs', title: 'Jobs and growth', query: '', blurb: 'The next jobs report, unemployment rate and GDP growth.' },
 ]
 
+export type Venue = 'polymarket' | 'kalshi'
+
 export interface OddsMarket {
+  /** The exchange the bet is on. */
+  venue: Venue
   question: string
   leading: string
   probability: number
@@ -55,7 +65,8 @@ export interface OddsMarket {
   token: string | null
 }
 
-export interface OddsTopic { id: string; title: string; blurb: string; markets: OddsMarket[]; error?: string }
+/** error: every venue the topic reads failed. warnings: one venue failed, and the topic shows the other's bets. */
+export interface OddsTopic { id: string; title: string; blurb: string; markets: OddsMarket[]; error?: string; warnings?: string[] }
 export interface OddsResult { fetchedAt: string; topics: OddsTopic[] }
 
 const THIN_BELOW = 10_000
@@ -111,6 +122,7 @@ function readMarket(raw: Record<string, unknown>, ev: Record<string, unknown>): 
   const liquidity = num(raw.liquidity)
   const end = typeof raw.endDate === 'string' ? raw.endDate.slice(0, 10) : null
   return {
+    venue: 'polymarket',
     question: singleQuestion(raw.question),
     leading: String(names[at]),
     probability: ps[at],
@@ -155,23 +167,40 @@ export function pickMarkets(data: unknown, opts: { perEvent?: number } = {}): Od
   return out
 }
 
-export interface OddsDeps { fetchText: (url: string) => Promise<string>; base?: string }
+/** kalshi: how to reach Kalshi (a throttled fetch). Left out, only Polymarket is read. */
+export interface OddsDeps { fetchText: (url: string) => Promise<string>; base?: string; kalshi?: KalshiDeps }
 
-export async function loadOdds(deps: OddsDeps, now: Date = new Date()): Promise<OddsResult> {
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+async function polymarketTopic(deps: OddsDeps, t: Topic): Promise<OddsMarket[]> {
   const base = deps.base ?? 'https://gamma-api.polymarket.com'
+  const url = t.tag
+    ? `${base}/events?tag_slug=${encodeURIComponent(t.tag)}&active=true&closed=false&order=volume24hr&ascending=false&limit=8`
+    : `${base}/public-search?q=${encodeURIComponent(t.query)}&events_status=active&limit_per_type=6`
+  const body = JSON.parse(await deps.fetchText(url)) as unknown
+  return pickMarkets(t.tag ? { events: body } : body).slice(0, PER_TOPIC)
+}
+
+/**
+ * Every topic from each venue it reads, Polymarket's bets first. One venue failing leaves the topic with the other's
+ * bets and a warning; only when every venue it reads failed does the topic carry an error (and the night skips it).
+ */
+export async function loadOdds(deps: OddsDeps, now: Date = new Date()): Promise<OddsResult> {
   const topics = await Promise.all(
     TOPICS.map(async (t): Promise<OddsTopic> => {
       const head = { id: t.id, title: t.title, blurb: t.blurb }
-      try {
-        const url = t.tag
-          ? `${base}/events?tag_slug=${encodeURIComponent(t.tag)}&active=true&closed=false&order=volume24hr&ascending=false&limit=8`
-          : `${base}/public-search?q=${encodeURIComponent(t.query)}&events_status=active&limit_per_type=6`
-        const body = JSON.parse(await deps.fetchText(url)) as unknown
-        const markets = pickMarkets(t.tag ? { events: body } : body).slice(0, PER_TOPIC)
-        return { ...head, markets }
-      } catch (e) {
-        return { ...head, markets: [], error: e instanceof Error ? e.message : String(e) }
+      const kalshiSeries = deps.kalshi ? (KALSHI_SERIES[t.id] ?? []) : []
+      const reads: { venue: string; run: () => Promise<OddsMarket[]> }[] = []
+      if (t.tag || t.query) reads.push({ venue: 'polymarket', run: () => polymarketTopic(deps, t) })
+      if (deps.kalshi && kalshiSeries.length) {
+        const k = deps.kalshi
+        reads.push({ venue: 'kalshi', run: () => loadKalshiTopic({ ...k, now: k.now ?? now }, kalshiSeries) })
       }
+      const done = await Promise.allSettled(reads.map((r) => r.run()))
+      const failed = done.flatMap((d, i) => (d.status === 'rejected' ? [`${reads[i].venue}: ${message(d.reason)}`] : []))
+      const markets = done.flatMap((d) => (d.status === 'fulfilled' ? d.value : []))
+      if (reads.length > 0 && failed.length === reads.length) return { ...head, markets: [], error: failed.length === 1 ? failed[0].replace(/^polymarket: /, '') : failed.join('; ') }
+      return { ...head, markets, ...(failed.length ? { warnings: failed } : {}) }
     }),
   )
   // A bet shows under the first topic that has it, so the tag topics do not repeat the searched ones.
@@ -210,6 +239,17 @@ export function earningsMarkets(data: unknown, ticker: string): OddsMarket[] {
   if (!/^[A-Z][A-Z0-9.-]{1,9}$/.test(ticker)) return []
   const re = new RegExp('\\(' + escapeRe(ticker) + '\\)')
   return pickMarkets(data, { perEvent: 2 }).filter((m) => re.test(m.question))
+}
+
+/** Two venues' bets in one list of at most cap: all of both when they fit, else taken in turn so neither crowds the other out. */
+export function mergeVenues(first: OddsMarket[], second: OddsMarket[], cap = 8): OddsMarket[] {
+  if (first.length + second.length <= cap) return [...first, ...second]
+  const out: OddsMarket[] = []
+  for (let i = 0; out.length < cap && (i < first.length || i < second.length); i++) {
+    if (i < first.length) out.push(first[i])
+    if (i < second.length && out.length < cap) out.push(second[i])
+  }
+  return out
 }
 
 export async function loadCompanyOdds(deps: OddsDeps, name: string, ticker?: string): Promise<OddsMarket[]> {

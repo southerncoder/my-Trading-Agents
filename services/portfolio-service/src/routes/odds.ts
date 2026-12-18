@@ -4,7 +4,11 @@ import { dateSchema, tickerSchema, type ServiceDeps } from './deps.js'
 import { h, ok, UserError } from './http.js'
 
 const num = z.number().finite()
+// Polymarket ids and tokens are digits; Kalshi's carry a kalshi: prefix (kalshi:MARKET, kalshi:SERIES:MARKET).
+const marketId = z.string().regex(/^(\d{1,20}|kalshi:[A-Z0-9][A-Z0-9._-]{0,99})$/)
+const token = z.string().regex(/^(\d{1,100}|kalshi:[A-Z0-9][A-Z0-9._-]{0,59}:[A-Z0-9][A-Z0-9._-]{0,99})$/)
 const marketSchema = z.object({
+  venue: z.enum(['polymarket', 'kalshi']).default('polymarket'),
   question: z.string().min(1),
   leading: z.string().min(1),
   probability: num,
@@ -25,8 +29,8 @@ const marketSchema = z.object({
   change1m: num.nullish(),
   spread: num.nullish(),
   source: z.string().nullish(),
-  id: z.string().regex(/^\d{1,20}$/).nullish(),
-  token: z.string().regex(/^\d{1,100}$/).nullish(),
+  id: marketId.nullish(),
+  token: token.nullish(),
 })
 const companySchema = z.object({ ticker: tickerSchema, markets: z.array(marketSchema).max(20) })
 const snapshotSchema = z.object({
@@ -38,6 +42,8 @@ const snapshotSchema = z.object({
     blurb: z.string(),
     markets: z.array(marketSchema),
     error: z.string().nullish(),
+    // One venue failed while the other answered; reported by the nightly run, not stored.
+    warnings: z.array(z.string()).max(10).optional(),
   })).max(50),
   // Bets that name a listed company, saved with the night under topic co:TICKER (not shown as a macro topic).
   companies: z.array(companySchema).max(300).optional(),
@@ -65,10 +71,10 @@ export function oddsRouter(deps: ServiceDeps): Router {
         for (const [i, m] of t.markets.entries()) {
           const done = await client.query(
             `INSERT INTO odds_markets (night, topic, rank, question, leading_side, probability, change_1d, change_1w, volume, volume_24h, liquidity, ends, url, thin,
-               event_title, event_volume, open_interest, contested, exclusive, label, change_1m, spread, source, market_id, token)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25) ON CONFLICT DO NOTHING`,
+               event_title, event_volume, open_interest, contested, exclusive, label, change_1m, spread, source, market_id, token, venue)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26) ON CONFLICT DO NOTHING`,
             [s.night, t.id, i, m.question, m.leading, m.probability, m.change1d, m.change1w, m.volume, m.volume24h, m.liquidity, m.ends, m.url, m.thin,
-              m.eventTitle ?? null, m.eventVolume ?? null, m.openInterest ?? null, m.contested ?? null, m.exclusive ?? false, m.label ?? null, m.change1m ?? null, m.spread ?? null, m.source ?? null, m.id ?? null, m.token ?? null],
+              m.eventTitle ?? null, m.eventVolume ?? null, m.openInterest ?? null, m.contested ?? null, m.exclusive ?? false, m.label ?? null, m.change1m ?? null, m.spread ?? null, m.source ?? null, m.id ?? null, m.token ?? null, m.venue],
           )
           saved += done.rowCount ?? 0
         }
@@ -90,7 +96,7 @@ export function oddsRouter(deps: ServiceDeps): Router {
     if (!night) throw new UserError('No odds saved yet', 404)
     const rows = (await pool.query(
       `SELECT topic, question, leading_side, probability, change_1d, change_1w, volume, volume_24h, liquidity, to_char(ends, 'YYYY-MM-DD') AS ends, url, thin,
-              event_title, event_volume, open_interest, contested, exclusive, label, change_1m, spread, source, market_id, token
+              event_title, event_volume, open_interest, contested, exclusive, label, change_1m, spread, source, market_id, token, venue
        FROM odds_markets WHERE night = $1 AND topic LIKE 'co:%' ORDER BY topic, rank`, [night])).rows
     if (rows.length === 0 && !(await pool.query('SELECT 1 FROM odds_nights WHERE night = $1', [night])).rowCount) throw new UserError('No odds saved for that night', 404)
     const by = new Map<string, unknown[]>()
@@ -100,17 +106,17 @@ export function oddsRouter(deps: ServiceDeps): Router {
         question: m.question, leading: m.leading_side, probability: m.probability, change1d: m.change_1d, change1w: m.change_1w,
         volume: m.volume, volume24h: m.volume_24h, liquidity: m.liquidity, ends: m.ends, url: m.url, thin: m.thin,
         eventTitle: m.event_title, eventVolume: m.event_volume, openInterest: m.open_interest, contested: m.contested,
-        exclusive: m.exclusive, label: m.label, change1m: m.change_1m, spread: m.spread, source: m.source, id: m.market_id, token: m.token,
+        exclusive: m.exclusive, label: m.label, change1m: m.change_1m, spread: m.spread, source: m.source, id: m.market_id, token: m.token, venue: m.venue,
       }])
     }
     ok(res, { night, companies: [...by.entries()].map(([ticker, markets]) => ({ ticker, markets })) })
   }))
 
-  /** Daily probability per token, as filled in by the nightly run from Polymarket's price history. */
+  /** Daily probability per token, as filled in by the nightly run from Polymarket's and Kalshi's price history. */
   r.post('/odds/prices', h(async (req, res) => {
     const body = z.object({
       series: z.array(z.object({
-        token: z.string().regex(/^\d{1,100}$/),
+        token,
         points: z.array(z.object({ day: dateSchema, p: z.number().min(0).max(1) })).max(120),
       })).max(500),
     }).parse(req.body)
@@ -155,7 +161,7 @@ export function oddsRouter(deps: ServiceDeps): Router {
   }))
 
   r.post('/odds/outcomes', h(async (req, res) => {
-    const body = z.object({ outcomes: z.array(z.object({ id: z.string().regex(/^\d{1,20}$/), won: z.boolean() })).max(500) }).parse(req.body)
+    const body = z.object({ outcomes: z.array(z.object({ id: marketId, won: z.boolean() })).max(500) }).parse(req.body)
     for (const o of body.outcomes) {
       await pool.query('INSERT INTO odds_outcomes (market_id, won) VALUES ($1, $2) ON CONFLICT (market_id) DO UPDATE SET won = EXCLUDED.won', [o.id, o.won])
     }
@@ -165,7 +171,7 @@ export function oddsRouter(deps: ServiceDeps): Router {
   /** Settled markets with the odds we last saved before they ended, to see how well the crowd's confidence matched what happened. */
   r.get('/odds/calibration', h(async (_req, res) => {
     ok(res, (await pool.query(
-      `SELECT DISTINCT ON (m.market_id) m.market_id AS id, m.question, m.url, m.leading_side AS leading, m.probability, o.won,
+      `SELECT DISTINCT ON (m.market_id) m.market_id AS id, m.venue, m.question, m.url, m.leading_side AS leading, m.probability, o.won,
               to_char(m.night, 'YYYY-MM-DD') AS night, to_char(m.ends, 'YYYY-MM-DD') AS ends
        FROM odds_markets m JOIN odds_outcomes o ON o.market_id = m.market_id
        WHERE m.market_id IS NOT NULL
@@ -212,7 +218,7 @@ export function oddsRouter(deps: ServiceDeps): Router {
     if (!night) throw new UserError('No odds saved for that night', 404)
     const markets = (await pool.query(
       `SELECT topic, question, leading_side, probability, change_1d, change_1w, volume, volume_24h, liquidity, to_char(ends, 'YYYY-MM-DD') AS ends, url, thin,
-              event_title, event_volume, open_interest, contested, exclusive, label, change_1m, spread, source, market_id, token
+              event_title, event_volume, open_interest, contested, exclusive, label, change_1m, spread, source, market_id, token, venue
        FROM odds_markets WHERE night = $1 ORDER BY topic, rank`, [date])).rows
     const iso = night.fetched_at.toISOString()
     ok(res, {
@@ -224,7 +230,7 @@ export function oddsRouter(deps: ServiceDeps): Router {
           question: m.question, leading: m.leading_side, probability: m.probability, change1d: m.change_1d, change1w: m.change_1w,
           volume: m.volume, volume24h: m.volume_24h, liquidity: m.liquidity, ends: m.ends, url: m.url, thin: m.thin,
           eventTitle: m.event_title, eventVolume: m.event_volume, openInterest: m.open_interest, contested: m.contested,
-          exclusive: m.exclusive, label: m.label, change1m: m.change_1m, spread: m.spread, source: m.source, id: m.market_id, token: m.token,
+          exclusive: m.exclusive, label: m.label, change1m: m.change_1m, spread: m.spread, source: m.source, id: m.market_id, token: m.token, venue: m.venue,
         })),
       })),
     })

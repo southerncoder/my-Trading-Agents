@@ -17,9 +17,9 @@ async function part(ticker: string, kind: 'media' | 'extras'): Promise<unknown> 
   return ((await res.json()) as { data?: unknown }).data
 }
 
-/** Polymarket questions naming this company: usually none, and a miss must not cost the night its other parts. */
+/** Polymarket and Kalshi bets about this company: usually none, and a miss must not cost the night its other parts. */
 async function companyBets(ticker: string): Promise<unknown[]> {
-  const res = await fetch(`${api}/api/nightly/stock/${encodeURIComponent(ticker)}/odds`, { signal: AbortSignal.timeout(120_000) })
+  const res = await fetch(`${api}/api/nightly/stock/${encodeURIComponent(ticker)}/odds`, { signal: AbortSignal.timeout(180_000) })
   if (!res.ok) throw new Error(`company odds answered ${res.status}`)
   return ((await res.json()) as { data?: { markets?: unknown[] } }).data?.markets ?? []
 }
@@ -73,16 +73,19 @@ try {
   }
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, tickers.length) }, worker))
   // Crowd odds as they stood tonight go to Postgres (portfolio service), one row per market per night.
-  let oddsTopics: { id?: string; error?: string | null; markets: Bet[] }[] = []
+  type Topic = { id?: string; error?: string | null; warnings?: string[]; markets: Bet[] }
+  let oddsTopics: Topic[] = []
   try {
-    const r = await fetch(`${api}/api/nightly/odds`, { signal: AbortSignal.timeout(120_000) })
+    const r = await fetch(`${api}/api/nightly/odds`, { signal: AbortSignal.timeout(180_000) })
     if (!r.ok) throw new Error(`odds answered ${r.status}`)
-    const odds = ((await r.json()) as { data?: { fetchedAt: string; topics: { id?: string; error?: string | null; markets: Bet[] }[] } }).data
+    const odds = ((await r.json()) as { data?: { fetchedAt: string; topics: Topic[] } }).data
     if (odds) {
-      // The odds route answers 200 even when Polymarket is down, with the failure inside each topic. A failed topic is
+      // The odds route answers 200 even when a venue is down, with the failure inside each topic. A failed topic is
       // not saved as if it were an empty night: it is left out and reported, and when every topic failed nothing is saved.
+      // A topic where only one venue failed is saved with the other's bets, and the failure is still reported.
       const bad = odds.topics.filter((t) => t.error)
       for (const t of bad) failed.push(`odds topic ${t.id ?? '?'} (${t.error})`)
+      for (const t of odds.topics) for (const w of t.warnings ?? []) failed.push(`odds topic ${t.id ?? '?'} (${w})`)
       oddsTopics = odds.topics.filter((t) => !t.error)
       if (oddsTopics.length === 0) throw new Error('every topic failed, so no odds were saved')
       const save = await fetch(`${portfolioApi}/odds/snapshot`, {
@@ -100,8 +103,9 @@ try {
   try {
     const tokens = [...new Set([...tokensIn(oddsTopics), ...tokensIn(companies as { markets: Bet[] }[])])]
     const series: { token: string; points: { day: string; p: number }[] }[] = []
-    const missed = await pool(tokens, 6, async (token) => {
-      const r = await fetch(`${api}/api/nightly/odds/prices?token=${token}`, { signal: AbortSignal.timeout(30_000) })
+    // Kalshi tokens queue behind one throttle in web-api, so they get a longer timeout than Polymarket's.
+    const missed = await pool(tokens, 4, async (token) => {
+      const r = await fetch(`${api}/api/nightly/odds/prices?token=${encodeURIComponent(token)}`, { signal: AbortSignal.timeout(token.startsWith('kalshi:') ? 180_000 : 30_000) })
       if (!r.ok) throw new Error(String(r.status))
       const points = ((await r.json()) as { data?: { day: string; p: number }[] }).data ?? []
       if (points.length > 0) series.push({ token, points })
@@ -121,7 +125,7 @@ try {
     const open = ((await (await fetch(`${portfolioApi}/odds/unsettled`, { signal: AbortSignal.timeout(30_000) })).json()) as { data?: { id: string; leading: string }[] }).data ?? []
     if (open.length > 0) {
       const r = await fetch(`${api}/api/nightly/odds/outcomes`, {
-        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ markets: open }), signal: AbortSignal.timeout(120_000),
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ markets: open }), signal: AbortSignal.timeout(300_000),
       })
       if (!r.ok) throw new Error(`outcomes answered ${r.status}`)
       const outcomes = ((await r.json()) as { data?: { id: string; won: boolean }[] }).data ?? []

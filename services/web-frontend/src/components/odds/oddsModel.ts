@@ -36,7 +36,29 @@ export function trendSummary(points: TrendPoint[] | undefined): { values: number
 /** The change when it shows as at least one point, else null, so a non-move is not coloured like a move. */
 export const pointsMove = (change: number | null | undefined): number | null => (change === null || change === undefined || Math.round(change * 100) === 0 ? null : change)
 
+export type Venue = 'polymarket' | 'kalshi'
+export type VenueFilter = 'all' | Venue
+export const VENUE_NAME: Record<Venue, string> = { polymarket: 'Polymarket', kalshi: 'Kalshi' }
+/** Colour per exchange, besides its name (the name carries the meaning; the colour only helps the eye). */
+export const VENUE_COLOR: Record<Venue, string> = { polymarket: 'var(--viz-1, #2a78d6)', kalshi: 'var(--viz-2, #e0702c)' }
+
+/** The exchange a bet is on. Nights saved before Kalshi was added carry no venue: they were all Polymarket. */
+export const venueOf = (m: { venue?: Venue | null }): Venue => (m.venue === 'kalshi' ? 'kalshi' : 'polymarket')
+
+export const fmtCount = (n: number): string => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1_000 ? `${Math.round(n / 1_000)}K` : `${Math.round(n)}`)
+
+/**
+ * How a bet's money reads on its venue. Polymarket reports dollars traded and the liquidity on the book; Kalshi counts
+ * contracts traded ($1 each at settlement) and publishes open interest instead of liquidity. Never summed across venues.
+ */
+export function moneyLabels(m: { venue?: Venue | null; volume: number }): { traded: string; backingLabel: string; backingTip: string } {
+  return venueOf(m) === 'kalshi'
+    ? { traded: `${fmtCount(m.volume)} contracts`, backingLabel: 'Open interest', backingTip: 'Money still at stake in open contracts. Kalshi publishes no liquidity figure.' }
+    : { traded: fmtMoney(m.volume), backingLabel: 'Backing it', backingTip: 'Money on the order book, ready to trade.' }
+}
+
 export interface OddsMarketLike {
+  venue?: Venue | null
   question: string; leading: string; probability: number; volume: number; ends: string | null; url: string; thin: boolean
   eventTitle?: string | null; exclusive?: boolean | null; label?: string | null; source?: string | null
   change1d?: number | null; change1w?: number | null; change1m?: number | null
@@ -86,13 +108,16 @@ export function matchesQuery(m: OddsMarketLike, query: string, extra = ''): bool
   return words.every((w) => text.includes(w))
 }
 
-export function filterTopics<M extends OddsMarketLike>(topics: OddsTopicLike<M>[], o: { topic: string; hideThin: boolean; query?: string }): OddsTopicLike<M>[] {
-  const searching = (o.query ?? '').trim() !== ''
+/** True when the bet is on the venue picked ('all' takes both). */
+export const onVenue = (m: { venue?: Venue | null }, venue: VenueFilter = 'all'): boolean => venue === 'all' || venueOf(m) === venue
+
+export function filterTopics<M extends OddsMarketLike>(topics: OddsTopicLike<M>[], o: { topic: string; hideThin: boolean; query?: string; venue?: VenueFilter }): OddsTopicLike<M>[] {
+  const narrowed = (o.query ?? '').trim() !== '' || (o.venue ?? 'all') !== 'all'
   return topics
     .filter((t) => o.topic === 'all' || t.id === o.topic)
-    .map((t) => ({ ...t, markets: t.markets.filter((m) => (!o.hideThin || !m.thin) && matchesQuery(m, o.query ?? '', t.title)) }))
-    // With a search on, a topic with no hits is dropped rather than shown as an empty heading.
-    .filter((t) => !searching || t.markets.length > 0)
+    .map((t) => ({ ...t, markets: t.markets.filter((m) => (!o.hideThin || !m.thin) && onVenue(m, o.venue) && matchesQuery(m, o.query ?? '', t.title)) }))
+    // With a search or a venue on, a topic with no hits is dropped rather than shown as an empty heading.
+    .filter((t) => !narrowed || t.markets.length > 0)
 }
 
 export type MoveWindow = 'day' | 'week' | 'month'
@@ -129,6 +154,14 @@ export function calibrate(rows: { probability: number; won: boolean }[]): Calibr
   return { n: rows.length, brier: sq / rows.length, bins }
 }
 
+/** The same grading for each venue on its own, so one exchange's record is not hidden inside the other's. */
+export function calibrateByVenue(rows: { probability: number; won: boolean; venue?: Venue | null }[]): Record<Venue, Calibration> {
+  return {
+    polymarket: calibrate(rows.filter((r) => venueOf(r) === 'polymarket')),
+    kalshi: calibrate(rows.filter((r) => venueOf(r) === 'kalshi')),
+  }
+}
+
 export interface PricePointLike { day: string; p: number }
 
 /** The line for a market: a month of daily prices when we have them, else the nights we saved, else nothing. */
@@ -152,10 +185,11 @@ export function nightParam(v: string | null | undefined): string | undefined {
 }
 
 /** Bets to look up on the US site: one per event (its address, title and the day it ends), leaving out links already on polymarket.us. */
-export function usLinkRequests(markets: Array<Pick<OddsMarketLike, 'url' | 'question' | 'ends' | 'eventTitle'>>): Array<{ url: string; title: string; ends: string | null }> {
+export function usLinkRequests(markets: Array<Pick<OddsMarketLike, 'url' | 'question' | 'ends' | 'eventTitle' | 'venue'>>): Array<{ url: string; title: string; ends: string | null }> {
   const out = new Map<string, { url: string; title: string; ends: string | null }>()
   for (const m of markets) {
-    if (out.has(m.url) || /^https?:\/\/(www\.)?polymarket\.us\//.test(m.url)) continue
+    // Only polymarket.com bets have a US twin to look up; Kalshi is a US exchange already.
+    if (venueOf(m) !== 'polymarket' || out.has(m.url) || /^https?:\/\/(www\.)?polymarket\.us\//.test(m.url)) continue
     // Words only: the server matches titles without punctuation, so nothing else needs to travel.
     out.set(m.url, { url: m.url, title: (m.eventTitle || m.question).replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), ends: m.ends })
   }
@@ -166,6 +200,6 @@ export function usLinkRequests(markets: Array<Pick<OddsMarketLike, 'url' | 'ques
  * Where a bet's link opens: its polymarket.us page when the US site has the bet (readers are in the US), otherwise the
  * direct polymarket.com page. Always the bet itself, never a search. The stored .com address stays as the bet's identity.
  */
-export function browseUrl(m: { url: string }, us?: Record<string, string>): string {
-  return us?.[m.url] ?? m.url
+export function browseUrl(m: { url: string; venue?: Venue | null }, us?: Record<string, string>): string {
+  return venueOf(m) === 'kalshi' ? m.url : (us?.[m.url] ?? m.url)
 }

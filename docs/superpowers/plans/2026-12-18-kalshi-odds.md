@@ -2,6 +2,13 @@
 
 > Steps use checkbox (`- [ ]`) syntax for tracking. Work on branch `feat/kalshi-odds`; the owner approves the merge.
 
+**Status (2026-12-18):** Phases 1–3 and 5 built on this branch (Tasks 1–8, 10, 11). Open: the terms gate, Phase 4 (side by side), Phase 6. Changes from the plan, found while building:
+- Tariffs, oil and fiscal topics have no traded Kalshi series, so they stay Polymarket-only. KXINXY (S&P year end) replaces the weekly and monthly S&P series, which had none open.
+- Kalshi refused us at about two requests a second, so all calls go through one throttled queue (0.7 s apart).
+- Company lookups are capped at four series per ticker.
+- Event links use the series page with the event as an anchor, so each event keeps its own identity.
+- Markets that share one title (earnings-call words) get their outcome added to the question.
+
 **Goal:** Add Kalshi, a US regulated prediction-market exchange, as a second odds venue next to Polymarket. Its macro bets (Fed decisions, CPI, recession, S&P 500 ranges, Treasury yields, jobs, GDP) and per-company bets (EPS, revenue, guidance, earnings-call mentions) appear on the Odds page and the stock pages. They are saved each night with price history, and graded once they settle, all in the same shapes the Polymarket feed already uses.
 
 **Out of scope (later phase):** giving these odds to the analysts as evidence (see Phase 6). Today odds reach only the web app, never `services/trading-agents`.
