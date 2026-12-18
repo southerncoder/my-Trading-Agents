@@ -1,8 +1,8 @@
 # Kalshi Odds Feed Implementation Plan
 
-> Steps use checkbox (`- [ ]`) syntax for tracking. Work on branch `feat/kalshi-odds`; the owner approves the merge.
+> Steps use checkbox (`- [ ]`) syntax for tracking. Work on branch `feat/kalshi-odds`.
 
-**Status (2026-12-18):** Phases 1–5 built on this branch. The owner has read the Developer Agreement (terms gate cleared; collected data stays local). Open: Phase 6. Changes from the plan, found while building:
+**Status (2026-12-18):** Phases 1–5 built on this branch. Collected data stays local, as the terms gate requires. Open: Phase 6. Changes from the plan, found while building:
 - Tariffs, oil and fiscal topics have no traded Kalshi series, so they stay Polymarket-only. KXINXY (S&P year end) replaces the weekly and monthly S&P series, which had none open.
 - Kalshi refused us at about two requests a second, so all calls go through one throttled queue (0.7 s apart).
 - Company lookups are capped at four series per ticker.
@@ -51,12 +51,12 @@
 
 ## Gate before merge: terms
 
-- [ ] The owner reads Kalshi's **Developer Agreement** (`kalshi.com/developer-agreement`) and Terms of Use in a browser. Automated fetches got 429. The API docs state that any use of the API binds the user to the Developer Agreement.
+- [ ] Read Kalshi's **Developer Agreement** (`kalshi.com/developer-agreement`) and Terms of Use in a browser. Automated fetches got 429. The API docs state that any use of the API binds the user to the Developer Agreement.
 - [ ] Record in `docs/DATA-SOURCES.md` what they say on automated access, storage, redistribution and commercial use, as was done for Polymarket. If they forbid storing data for personal use, drop the nightly save (Tasks 5–6) and keep the live view only.
 
 ## Global constraints
 
-- Free, public data only; no account or key (the owner's rule). Nothing Kalshi-specific goes into secrets.
+- Free, public data only; no account or key. Nothing Kalshi-specific goes into secrets.
 - Never commit fetched odds; test fixtures are small hand-written objects, not recorded responses.
 - A Kalshi failure must never cost the night its Polymarket odds, and the reverse also holds.
 - The decision ledger and run archive stay untouched. This feature only adds rows to the odds tables.
