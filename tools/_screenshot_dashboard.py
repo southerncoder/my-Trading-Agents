@@ -9,7 +9,7 @@ from selenium.webdriver.support.ui import WebDriverWait
 from webdriver_manager.microsoft import EdgeChromiumDriverManager
 
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:38400/dashboard"
-OUT = sys.argv[2] if len(sys.argv) > 2 else r"D:\code\PersonalDev\my-Trading-Agents\tools\_dashboard.png"
+OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "_dashboard.png")
 
 options = EdgeOptions()
 options.binary_location = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"

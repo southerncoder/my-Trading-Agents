@@ -123,11 +123,38 @@ exports/
 **/*export*.html
 **/*export*.json
 
-# Data files
+# Collected data: nothing the app fetches, computes or records is ever committed. It lives in Postgres, data/, logs/,
+# results/ and exports/. A clone starts empty. Test fixtures are hand-written, never copied from real runs.
+/data/
 *.csv
+*.jsonl
+!**/__fixtures__/**/*.jsonl
+*.ndjson
+*.parquet
+*.db
+*.sqlite
+*.sqlite3
+*.dump
 eval_results/
 eval_data/
-data/cache/
+/backups/
+
+# Reports the tools write
+/reports/
+performance-reports/
+performance-baseline.json
+gitleaks-report.json
+/secrets-scan-results.*
+/secrets-top-files.txt
+/secrets-highlights.json
+
+# Screenshots of the running app show real calls and portfolios
+/tools/_*.png
+
+# Saved CLI choices and per-machine MCP setup
+.tradingagents/
+.mcp.json
+.superpowers/
 
 # Temporary and backup files
 *.tmp
@@ -140,22 +167,12 @@ docker/registry_data/
 # Added by code-review-graph
 .code-review-graph/
 
-# Watchlist change requests (queue + results)
-data/requests/
-
 # Playwright MCP screenshots and logs
 .playwright-mcp/
 
-# Full per-stage analysis copies (about 1 MB a night); the portfolio database and logs/nightly hold them.
-
-# Raw transcripts and per-layer archives of every run (history.jsonl beside them is tracked)
-# Personal paper-trading ledger (decisions, history, runs, analysis): local data, backed up by tools/backup-ledger-runs.ps1
-data/ledger/
-logs/nightly/
 # Per-machine Claude Code settings
 .claude/settings.json
 .claude/settings.local.json
 
-# Professor slide art (regenerable) and local image-backend names
-data/infographics/
+# Local image-backend names
 tools/art-profiles.local.json

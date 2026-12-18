@@ -74,6 +74,8 @@ python -m unittest tools/test_archive_run.py        # run-archive step
 
 This repo is public. Never write a real key, token, password, hostname, IP or personal path into code, docs, tests, commit messages, PR text or issues; use placeholders. Never commit `docker/secrets/*`, `.env*` (except `*.example`), `.mcp.json` or `.claude/`. Do not ask the user to paste a secret.
 
+The same goes for collected data: nothing the app fetches, computes or records (prices, news, odds, analyses, decisions, portfolios, run reports, screenshots of the running app) is committed. It lives in Postgres and in the gitignored `data/`, `logs/`, `results/` and `exports/`; a new writer must use one of those. Test fixtures are hand-written, never copied from a real run. The only data files in the repo are seed inputs: `tools/watchlist.json` and the two `universe.json` stock lists.
+
 ## Working notes for automated tools
 
 - Windows host: use PowerShell for `tools/*.ps1`. Native stderr under `$ErrorActionPreference = 'Stop'` throws, `-File` flattens `string[]` parameters into one string (use `-Command` with a real array), and Python edits are easier through a here-string piped to `python -` than through bash heredocs.
