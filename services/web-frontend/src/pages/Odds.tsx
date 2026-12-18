@@ -9,6 +9,8 @@ import {
 } from '../components/odds/oddsModel'
 import { UsLinks, useUsLinks } from '../components/odds/useUsLinks'
 import { VenueBadge } from '../components/odds/VenueBadge'
+import { VenueComparison } from '../components/odds/VenueComparison'
+import { venuePairs } from '../components/odds/venuePairs'
 import { card, moveColor, muted } from '../components/today/format'
 import { Card, PageHeader, SectionTitle, Sparkline } from '../components/viz'
 
@@ -147,13 +149,17 @@ function Single({ m, eyebrow, line }: { m: Market; eyebrow: string; line?: Line 
   )
 }
 
-/** A topic's markets: stacked events full width, then the single markets as a grid of small cards. */
+/** A topic's markets: bets on both venues side by side, then stacked events full width, then the single markets as a grid of small cards. */
 function TopicBody({ eyebrow, markets, lines }: { eyebrow: string; markets: Market[]; lines: Lines }) {
   const groups = groupMarkets(markets)
   const ladders = groups.filter((g) => g.kind === 'ladder')
   const singles = groups.filter((g) => g.kind === 'single')
+  const pairs = venuePairs(markets)
   return (
     <>
+      {pairs.length > 0 && (
+        <div className="grid gap-4 py-4 lg:grid-cols-2">{pairs.map((p) => <VenueComparison key={p.key} pair={p} />)}</div>
+      )}
       {ladders.length > 0 && (
         <ul>{ladders.map((g) => <Ladder key={g.url} title={g.title} url={g.url} items={g.items} lines={lines} />)}</ul>
       )}
