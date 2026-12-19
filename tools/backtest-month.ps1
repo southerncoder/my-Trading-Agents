@@ -23,12 +23,15 @@ param(
   [string[]]$Tickers = @('NVDA', 'KO', 'XOM'),
   [string]$ResumeDir,   # continue an earlier run's folder: rows already in its results.csv are skipped
   [switch]$ScoreOnly,   # with -ResumeDir: skip the analyses and only score that folder's results.csv
-  [string]$YahooUrl = 'http://localhost:38402',
+  # Normally taken from Compose (the published port); pass -YahooUrl to point elsewhere.
+  [string]$YahooUrl,
   [int]$ScoreDays = 5   # trading days ahead for the short-horizon return
 )
 $ErrorActionPreference = 'Continue'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 . (Join-Path $PSScriptRoot 'market-calendar.ps1')
+. (Join-Path $PSScriptRoot 'service-url.ps1')
+$YahooUrl = Get-ServiceUrl -Service yahoo-finance -ContainerPort 3002 -Url $YahooUrl
 $root = Split-Path $PSScriptRoot -Parent
 
 $first = [datetime]::ParseExact("$Month-01", 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)

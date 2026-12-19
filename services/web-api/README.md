@@ -234,7 +234,7 @@ The ledger path comes from `NIGHTLY_LEDGER_PATH` (default `/app/data/ledger/deci
 
 ### Scorecard
 
-`npm run score` (in `services/web-api`, run on your PC) scores every ledger call and writes `logs/nightly/scorecard.json`; `tools/nightly-run.ps1` runs it after each brief (non-fatal, output in `logs/nightly/score.log`). It reads daily history from the yahoo-finance service (`YAHOO_URL`, default `http://localhost:38402`).
+`npm run score` (in `services/web-api`, run on your PC) scores every ledger call and writes `logs/nightly/scorecard.json`; `tools/nightly-run.ps1` runs it after each brief (non-fatal, output in `logs/nightly/score.log`). It reads daily history from the yahoo-finance service; `nightly-run.ps1` sets `YAHOO_URL` from the port Compose publishes, and a hand run must set it.
 
 - Horizons of 1, 3 and 5 trading days from the call-day close, counted only once matured, as excess return over SPY.
 - Trigger calls: a breakout fills at the higher of the open and the trigger, a pullback at the lower; touching the walk-away price first cancels the call.

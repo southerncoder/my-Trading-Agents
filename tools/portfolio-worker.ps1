@@ -12,13 +12,20 @@
   .\tools\portfolio-worker.ps1 -MaxJobs 3
 #>
 param(
-  # PORTFOLIO_PORT matches the port Compose publishes (38408 by default).
-  [string]$PortfolioUrl = $(if ($env:PORTFOLIO_PORT) { "http://localhost:$env:PORTFOLIO_PORT/api/portfolio" } else { 'http://localhost:38408/api/portfolio' }),
+  # Normally taken from Compose (the published ports); pass these to point elsewhere.
+  [string]$PortfolioUrl,
+  [string]$YahooUrl,
   [int]$MaxJobs = 3,
   [switch]$FromNightly
 )
 $ErrorActionPreference = 'Continue'
 $root = Split-Path $PSScriptRoot -Parent
+. (Join-Path $PSScriptRoot 'service-url.ps1')
+# Docker or a service is not up: try again on the next schedule.
+try {
+  $PortfolioUrl = Get-ServiceUrl -Service portfolio-service -ContainerPort 3008 -Path '/api/portfolio' -Url $PortfolioUrl
+  $YahooUrl = Get-ServiceUrl -Service yahoo-finance -ContainerPort 3002 -Url $YahooUrl
+} catch { exit 0 }
 $logDir = Join-Path $root 'logs\portfolio-worker'
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 $lock = Join-Path $logDir 'worker.lock'
@@ -54,7 +61,7 @@ try {
     Say "claimed #$($job.id) $($job.ticker) ($($job.reason))"
     $tmp = Join-Path $env:TEMP "analysis-$($job.id).json"
     try {
-      & (Join-Path $PSScriptRoot 'analyze-ticker.ps1') -Ticker $job.ticker -OutFile $tmp | Out-Null
+      & (Join-Path $PSScriptRoot 'analyze-ticker.ps1') -Ticker $job.ticker -YahooUrl $YahooUrl -OutFile $tmp | Out-Null
       $analysis = Get-Content $tmp -Raw -Encoding utf8 | ConvertFrom-Json
       $null = $analysis.PSObject.Properties.Remove('log')
       $res = (Post "/analysis-requests/$($job.id)/complete" @{ analysis = $analysis }).data

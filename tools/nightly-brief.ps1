@@ -22,7 +22,8 @@ param(
   # Second round: household brands under $50 a share, each picked because it teaches something. Pass @() to skip.
   [string[]]$BrandTickers = @('F','T','PFE','NKE','SNAP','CCL','AAL','SOFI','RIVN','KHC','GME','M'),
   [string]$Date = (Get-Date -Format yyyy-MM-dd),
-  [string]$YahooUrl = 'http://localhost:38402',
+  # Normally taken from Compose (the published port); pass -YahooUrl to point elsewhere.
+  [string]$YahooUrl,
   [string]$ModelProfile,   # name from docker/secrets/model-profiles.json (default there)
   [string]$FastModel,      # optional one-off override
   [string]$DecisionModel,  # optional one-off override
@@ -32,6 +33,7 @@ param(
   [string]$ReuseEvalDir     # rebuild data and page from an earlier run's logs (e.g. logs\eval\20261116-164247) without re-running the models
 )
 . (Join-Path $PSScriptRoot 'watchlist.ps1')
+. (Join-Path $PSScriptRoot 'service-url.ps1')
 # The stock lists come from data\watchlist\watchlist.json unless -Tickers / -BrandTickers are passed.
 $wl = Get-Watchlist -Date $Date
 if ($wl) {
@@ -90,6 +92,7 @@ $before = @(Get-ChildItem (Join-Path $root 'logs/eval') -Directory -ErrorAction 
 $evalDir = Get-ChildItem (Join-Path $root 'logs/eval') -Directory | Where-Object { $before -notcontains $_.Name } | Sort-Object Name | Select-Object -Last 1
 }
 if (-not $evalDir) { Write-Error 'No eval output found'; exit 1 }
+$YahooUrl = Get-ServiceUrl -Service yahoo-finance -ContainerPort 3002 -Url $YahooUrl
 
 # 3. Parse decisions and add market data.
 # The most recent earlier call per ticker, to show whether the price moved toward or away from the trigger.

@@ -1,9 +1,9 @@
 # Unattended nightly run: starts what is needed, runs nightly-brief.ps1, checks the result, writes a status file.
 # Meant for Windows Task Scheduler (no AI session needed). Output: logs\nightly\run.log and logs\nightly\<date>\status.txt
 param(
-  [string]$YahooUrl = 'http://localhost:38402',
-  # The portfolio service's host URL; PORTFOLIO_PORT matches the port Compose publishes (38408 by default).
-  [string]$PortfolioUrl = $(if ($env:PORTFOLIO_PORT) { "http://localhost:$env:PORTFOLIO_PORT/api/portfolio" } else { 'http://localhost:38408/api/portfolio' }),
+  # Normally taken from Compose (the published ports); pass these to point elsewhere.
+  [string]$YahooUrl,
+  [string]$PortfolioUrl,
   [int]$PriceRetryMinutes = 15,
   [switch]$Force   # run again even if tonight already finished
 )
@@ -11,6 +11,7 @@ $ErrorActionPreference = 'Continue'
 $root = Split-Path $PSScriptRoot -Parent
 $date = Get-Date -Format yyyy-MM-dd
 . (Join-Path $PSScriptRoot 'market-calendar.ps1')
+. (Join-Path $PSScriptRoot 'service-url.ps1')
 # The scheduled task fires every weekday; on a market holiday there is no new close to analyse.
 if (-not $Force -and (Test-MarketHoliday (Get-Date))) { Write-Host "US market closed today ($date): nothing to analyse. Use -Force to run anyway."; exit 0 }
 $nightly = Join-Path $root 'logs\nightly'
@@ -74,6 +75,24 @@ if ($problems.Count -gt 0) {
 }
 # The quote service runs in Docker; bring it up if it is not answering.
 # Through compose.ps1: plain `docker compose` lacks the secrets and refuses to interpolate the file.
+$resolvedYahoo = $null
+$deadline = (Get-Date).AddMinutes(3)
+while (-not $resolvedYahoo -and (Get-Date) -lt $deadline) {
+  try { $resolvedYahoo = Get-ServiceUrl -Service yahoo-finance -ContainerPort 3002 -Url $YahooUrl }
+  catch {
+    & (Join-Path $PSScriptRoot 'compose.ps1') up -d yahoo-finance *> $null
+    Start-Sleep -Seconds 10
+  }
+}
+if (-not $resolvedYahoo) {
+  $msg = 'FAILED before the run: the yahoo-finance service did not come up'
+  Set-Content -Path (Join-Path $outDir 'status.txt') -Value $msg -Encoding utf8
+  Notify 'Nightly stock brief failed' $msg
+  Remove-Item $runLock -ErrorAction SilentlyContinue
+  Stop-Transcript | Out-Null
+  exit 1
+}
+$YahooUrl = $resolvedYahoo
 if (-not (Test-Url "$YahooUrl/health")) {
   & (Join-Path $PSScriptRoot 'compose.ps1') up -d yahoo-finance *> $null
   Start-Sleep -Seconds 20
@@ -101,6 +120,15 @@ function Post-Portfolio([string]$path, $body, [int]$timeout = 600) {
 }
 # Its /health answers only once Postgres does. After a cold Docker start, Postgres must be started with it (so no
 # --no-deps) and can take a few minutes; a fixed wait asked for the picks while the service still had no database.
+try { $portfolioUrl = Get-ServiceUrl -Service portfolio-service -ContainerPort 3008 -Path '/api/portfolio' -Url $PortfolioUrl }
+catch {
+  & (Join-Path $PSScriptRoot 'compose.ps1') up -d portfolio-service *> $null
+  $deadline = (Get-Date).AddMinutes(5)
+  while (-not $portfolioUrl -and (Get-Date) -lt $deadline) {
+    try { $portfolioUrl = Get-ServiceUrl -Service portfolio-service -ContainerPort 3008 -Path '/api/portfolio' -Url $PortfolioUrl } catch { Start-Sleep -Seconds 10 }
+  }
+  if (-not $portfolioUrl) { throw 'The portfolio service did not come up; see .\tools\compose.ps1 logs portfolio-service.' }
+}
 if (-not (Test-Url "$portfolioUrl/health")) {
   & (Join-Path $PSScriptRoot 'compose.ps1') up -d portfolio-service *> $null
   $deadline = (Get-Date).AddMinutes(5)
@@ -117,7 +145,7 @@ try {
 
 # 2. The run itself (about 70 to 90 minutes).
 $sw = [Diagnostics.Stopwatch]::StartNew()
-try { & (Join-Path $PSScriptRoot 'nightly-brief.ps1') -ExtraTickers $extra } catch { $problems.Add("nightly-brief.ps1 threw: $($_.Exception.Message)") }
+try { & (Join-Path $PSScriptRoot 'nightly-brief.ps1') -YahooUrl $YahooUrl -ExtraTickers $extra } catch { $problems.Add("nightly-brief.ps1 threw: $($_.Exception.Message)") }
 
 # 3. Check the data; if prices are missing, wait and rebuild from the same model output without re-running the models.
 function Read-Rows { $f = Join-Path $outDir 'brief-data.json'; if (Test-Path $f) { @(Get-Content $f -Raw | ConvertFrom-Json) } else { @() } }
@@ -128,7 +156,7 @@ if ($rows.Count -gt 0 -and $noPrice.Count -gt 0) {
   Start-Sleep -Seconds ($PriceRetryMinutes * 60)
   $evalRoot = Join-Path $root 'logs\eval'
   $newest = Get-ChildItem $evalRoot -Directory | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-  if ($newest) { try { & (Join-Path $PSScriptRoot 'nightly-brief.ps1') -ReuseEvalDir $newest.FullName -ExtraTickers $extra } catch { $problems.Add("rebuild threw: $($_.Exception.Message)") } }
+  if ($newest) { try { & (Join-Path $PSScriptRoot 'nightly-brief.ps1') -YahooUrl $YahooUrl -ReuseEvalDir $newest.FullName -ExtraTickers $extra } catch { $problems.Add("rebuild threw: $($_.Exception.Message)") } }
   $rows = Read-Rows
   $noPrice = @($rows | Where-Object { -not $_.price })
 }
@@ -143,12 +171,15 @@ if (-not (Test-Path $nj) -or -not (Select-String -Path $nj -Pattern $date -Quiet
 # 3b. Scorecard of past calls (non-fatal: a failure here only leaves the previous scorecard.json in place).
 try {
   Push-Location (Join-Path $root 'services\web-api')
+  $env:YAHOO_URL = $YahooUrl
   & npm run score *> (Join-Path $nightly 'score.log')
   if ($LASTEXITCODE -ne 0) { Write-Warning "Scorecard step failed; see logs\nightly\score.log" }
 } catch { Write-Warning "Scorecard step threw: $($_.Exception.Message)" } finally { Pop-Location }
 # 3b2. Snapshot what the stock pages know tonight, so this night can be reopened as it was (non-fatal).
 try {
   Push-Location (Join-Path $root 'services\web-api')
+  $env:WEB_API_URL = Get-ServiceUrl -Service web-api -ContainerPort 3001
+  $env:PORTFOLIO_API_URL = $portfolioUrl
   & npm run snapshot -- $date *> (Join-Path $nightly 'snapshot.log')   # this run's date: without it a night with no ledger rows would overwrite the previous night's snapshots
   if ($LASTEXITCODE -ne 0) { Write-Warning "Snapshot step incomplete; see logs\nightly\snapshot.log" }
 } catch { Write-Warning "Snapshot step threw: $($_.Exception.Message)" } finally { Pop-Location }
@@ -160,7 +191,7 @@ try {
     $pfLines += "Portfolios: $($s.fills) orders filled, $($s.alerts) new alerts, shadow opened $($s.shadowOpened) and closed $($s.shadowClosed)"
   } else { $pfLines += "Portfolio step failed: $(@($s.notes) -join '; ')" }
 } catch { $pfLines += "Portfolio step failed: $($_.Exception.Message)" }
-try { & (Join-Path $PSScriptRoot 'portfolio-worker.ps1') -MaxJobs 5 -FromNightly | Out-Host } catch { $pfLines += "Re-analysis step failed: $($_.Exception.Message)" }
+try { & (Join-Path $PSScriptRoot 'portfolio-worker.ps1') -PortfolioUrl $portfolioUrl -YahooUrl $YahooUrl -MaxJobs 5 -FromNightly | Out-Host } catch { $pfLines += "Re-analysis step failed: $($_.Exception.Message)" }
 if ((Get-Date $date).DayOfWeek -eq 'Friday') {
   try { $rv = Post-Portfolio '/jobs/weekly-review' @{ weekEnding = $date } 900; $pfLines += "Weekly review written$(if (-not $rv.model) { ' (numbers only: the model could not be reached)' })" }
   catch { $pfLines += "Weekly review failed: $($_.Exception.Message)" }

@@ -4,7 +4,8 @@ import { runScorecard } from '../scorecard/run.js'
 
 const ledgerPath = resolve(process.env.NIGHTLY_LEDGER_PATH || '../../data/ledger/decisions.jsonl')
 const logsDir = resolve(process.env.NIGHTLY_LOGS_PATH || '../../logs/nightly')
-const yahooUrl = (process.env.YAHOO_URL || 'http://localhost:38402').replace(/\/$/, '')
+const yahooUrl = (process.env.YAHOO_URL ?? '').replace(/\/$/, '')
+if (!yahooUrl) throw new Error('YAHOO_URL is not set (the yahoo-finance service URL on this PC)')
 
 async function fetchText(url: string): Promise<string> {
   const res = await fetch(url, { signal: AbortSignal.timeout(40_000) })
