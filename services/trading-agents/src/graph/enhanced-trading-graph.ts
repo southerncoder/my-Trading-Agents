@@ -31,7 +31,7 @@ import {
 // Enhanced components integration
 import { BacktestEngine } from '../backtesting/backtest-engine';
 import { StrategyEnsemble } from '../strategies/strategy-ensemble';
-import { PositionSizer } from '../portfolio/position-sizer';
+import { describeCallSize, sizeCall } from '../portfolio/call-sizer';
 import { DataProviderFailover } from '../resilience/data-provider-failover';
 import { PerformanceMonitor } from '../monitoring/performance-monitor';
 import { DatabaseManager } from '../database/database-manager';
@@ -118,7 +118,6 @@ export class EnhancedTradingAgentsGraph {
   private backtestEngine?: BacktestEngine;
   private riskManagementEngine?: RiskManagementEngine;
   private strategyEnsemble?: StrategyEnsemble;
-  private positionSizer?: PositionSizer;
   private dataProviderFailover?: DataProviderFailover;
   private performanceMonitor?: PerformanceMonitor;
   private databaseManager?: DatabaseManager;
@@ -276,11 +275,6 @@ export class EnhancedTradingAgentsGraph {
         this.strategyEnsemble = new StrategyEnsemble(this.config);
       }
 
-      // Initialize position sizer
-      if (this.enablePositionSizing) {
-        this.positionSizer = new PositionSizer();
-      }
-
       // Initialize data provider failover
       if (this.enableDataResilience) {
         this.dataProviderFailover = new DataProviderFailover();
@@ -300,7 +294,7 @@ export class EnhancedTradingAgentsGraph {
         backtesting: !!this.backtestEngine,
         riskManagement: !!this.riskManagementEngine,
         strategyEnsemble: !!this.strategyEnsemble,
-        positionSizing: !!this.positionSizer,
+        positionSizing: this.enablePositionSizing,
         dataResilience: !!this.dataProviderFailover,
         performanceMonitoring: !!this.performanceMonitor,
         governmentData: !!this.governmentDataClient,
@@ -526,6 +520,7 @@ export class EnhancedTradingAgentsGraph {
 
     // The decision comes from the Portfolio Manager's explicit final lines, never from
     // keyword-scanning every message (which made the last mention of "buy"/"bearish" win).
+    let actionNow: string | undefined;
     if (!ensembleSignal) {
       const pmText = String(
         execution.result?.risk_debate_state?.judge_decision ?? execution.result?.final_trade_decision ?? ''
@@ -533,6 +528,7 @@ export class EnhancedTradingAgentsGraph {
       const parsed = parseDecision(pmText);
       decision = parsed.decision;
       confidence = parsed.confidence;
+      actionNow = parsed.actionNow;
       if (parsed.source === 'default') {
         reasoning.push('No explicit decision from the Portfolio Manager; defaulting to HOLD with low confidence.');
       }
@@ -559,18 +555,13 @@ export class EnhancedTradingAgentsGraph {
       }
     }
 
-    // Calculate position size if position sizer is available
-    if (this.positionSizer && decision !== 'HOLD') {
-      try {
-        const mockPortfolio = { totalValue: 100000, positions: [] }; // Mock portfolio for demo
-        const signal = { type: decision, strength: confidence, symbol: companyOfInterest };
-        positionSize = await this.positionSizer.calculateConfidenceBasedSize(signal as any, mockPortfolio as any);
-        reasoning.push(`Position Size: ${positionSize.shares} shares (${(positionSize.portfolioPercentage * 100).toFixed(1)}% of portfolio)`);
-      } catch (error) {
-        logger.warn('analyzeAndDecide', 'Failed to calculate position size', {
-          error: error instanceof Error ? error.message : String(error)
-        });
-      }
+    // Size the call for the chosen paper portfolio. The decision is already made and stays as it is.
+    if (this.enablePositionSizing && decision !== 'HOLD') {
+      const size = await sizeCall({ symbol: companyOfInterest, decision, actionNow, tradeDate });
+      if (size.sized) positionSize = size;
+      const line = describeCallSize(size);
+      logger.info('analyzeAndDecide', line);
+      reasoning.push(line);
     }
 
     // Store analysis in agent memory for episodic learning
@@ -784,7 +775,7 @@ export class EnhancedTradingAgentsGraph {
   /**
    * Run backtesting on a strategy
    */
-  async runBacktest(strategyConfig: any, symbol: string, startDate: string, endDate: string): Promise<any> {
+  async runBacktest(strategyConfig: any, symbol: string, startDate: string, endDate: string, initialCapital = 100000): Promise<any> {
     if (!this.backtestEngine) {
       throw new Error('Backtesting engine not initialized');
     }
@@ -794,7 +785,7 @@ export class EnhancedTradingAgentsGraph {
       symbols: [symbol],
       startDate: new Date(startDate),
       endDate: new Date(endDate),
-      initialCapital: 100000,
+      initialCapital,
       commission: 0.001,
       slippage: 0.0005,
       marketImpact: true
@@ -815,7 +806,7 @@ export class EnhancedTradingAgentsGraph {
         backtesting: !!this.backtestEngine,
         riskManagement: !!this.riskManagementEngine,
         strategyEnsemble: !!this.strategyEnsemble,
-        positionSizing: !!this.positionSizer,
+        positionSizing: this.enablePositionSizing,
         dataResilience: !!this.dataProviderFailover,
         performanceMonitoring: !!this.performanceMonitor,
         governmentData: !!this.governmentDataClient

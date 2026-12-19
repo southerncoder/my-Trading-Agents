@@ -1768,7 +1768,7 @@ export class LangGraphSetup {
       const volatilityAdjustedSize = this.calculateVolatilityAdjustedSize(riskAdjustedSize, planParams.volatility || 0.2);
 
       // Portfolio constraints
-      const portfolioConstrainedSize = this.applyPortfolioConstraints(volatilityAdjustedSize, planParams.portfolioSize || 100000);
+      const portfolioConstrainedSize = this.applyPortfolioConstraints(volatilityAdjustedSize);
 
       // Final recommended size (conservative approach)
       const recommendedSize = Math.min(kellySize * 0.5, riskAdjustedSize, volatilityAdjustedSize, portfolioConstrainedSize);
@@ -1893,7 +1893,7 @@ export class LangGraphSetup {
   /**
    * Apply portfolio-level constraints to position sizing
    */
-  private applyPortfolioConstraints(baseSize: number, portfolioSize: number): number {
+  private applyPortfolioConstraints(baseSize: number): number {
     // Maximum position size as percentage of portfolio
     const maxPositionPercent = 0.25; // 25% maximum per position
 

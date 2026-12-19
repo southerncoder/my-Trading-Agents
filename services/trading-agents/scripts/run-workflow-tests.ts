@@ -18,6 +18,7 @@ const tests = [
   ,'tests/workflow/agent-models.test.ts'
   ,'tests/workflow/model-list.test.ts'
   ,'tests/workflow/no-invented-data.test.ts'
+  ,'tests/workflow/position-sizing.test.ts'
 ];
 
 interface RawImportResult { name: string; ok: boolean; error?: string }

@@ -14,7 +14,8 @@
 param(
   [Parameter(Mandatory)][string]$Ticker,
   [string]$Date = (Get-Date -Format yyyy-MM-dd),
-  [string]$YahooUrl = 'http://localhost:38402',
+  # Normally taken from Compose (the published port); pass -YahooUrl to point elsewhere.
+  [string]$YahooUrl,
   [string]$OutFile,
   [string]$ModelProfile   # if set: apply this profile from docker/secrets/model-profiles.json and recreate the container
 )
@@ -22,6 +23,7 @@ param(
 # into an error record, and Stop would abort on the first one. Real failures are thrown explicitly below.
 $ErrorActionPreference = 'Continue'
 . (Join-Path $PSScriptRoot 'decision-parse.ps1')
+. (Join-Path $PSScriptRoot 'service-url.ps1')
 [Console]::OutputEncoding = [Text.Encoding]::UTF8   # the container writes UTF-8; the console default (code page 437) garbles punctuation
 
 # Apply a model profile and recreate the container so this run definitely uses the requested models.
@@ -51,6 +53,7 @@ $review = Read-ProfessorReview $text
 $json = $pmd.Json
 
 $price = $null; $ma50 = $null; $ma200 = $null; $target = $null
+$YahooUrl = Get-ServiceUrl -Service yahoo-finance -ContainerPort 3002 -Url $YahooUrl
 try {
   $q = (Invoke-RestMethod "$YahooUrl/api/quote/$Ticker" -TimeoutSec 40).data
   $price = [math]::Round([double]$q.regularMarketPrice, 2)

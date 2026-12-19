@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { TradingSignal, SignalStrength, RiskLevel } from '../strategies/base-strategy';
 import { PortfolioHolding, Asset } from './modern-portfolio-theory';
 import { createLogger } from '../utils/enhanced-logger.js';
+import { capByVolatility, historyLoader, loadHistories, measuredCorrelation, measuredVolatility, volatilityWith, type Histories, type LoadHistory } from './measured-risk';
 
 // Helper function for logging with metadata
 function logWithMetadata(logger: any, level: string, operation: string, message: string, metadata?: any) {
@@ -39,12 +40,13 @@ export const PositionSizeSchema = z.object({
 
 export const PortfolioRiskMetricsSchema = z.object({
   totalValue: z.number().min(0),
-  totalRisk: z.number().min(0),
+  totalRisk: z.number().min(0).nullable(),
   concentration: z.record(z.string(), z.number()),
-  correlationRisk: z.number().min(0).max(1),
-  diversificationRatio: z.number().min(0),
-  maxDrawdown: z.number().min(0).max(1),
-  volatility: z.number().min(0)
+  // null: not measured
+  correlationRisk: z.number().min(0).max(1).nullable(),
+  diversificationRatio: z.number().min(0).nullable(),
+  maxDrawdown: z.number().min(0).max(1).nullable(),
+  volatility: z.number().min(0).nullable()
 });
 
 export const PositionSizingConfigSchema = z.object({
@@ -87,9 +89,14 @@ export interface KellyParameters {
  */
 export interface RiskParityParameters {
   targetRisk: number; // Target risk contribution
-  currentRisk: number; // Current portfolio risk
   assetVolatility: number; // Individual asset volatility
   correlationAdjustment: number; // Correlation-based adjustment
+}
+
+/** A size needs a real price and a real portfolio; without them there is no size, not a small one. */
+function requireInputs(symbol: string, values: Record<string, number | undefined>): void {
+  const missing = Object.entries(values).filter(([, value]) => !Number.isFinite(value) || value! <= 0).map(([name]) => name);
+  if (missing.length) throw new Error(`Not sized: no ${missing.join(', ')} for ${symbol}`);
 }
 
 /**
@@ -132,6 +139,9 @@ export class PositionSizer {
       // Kelly formula: f = (bp - q) / b
       // where f = fraction to bet, b = odds, p = win probability, q = loss probability
       const { winRate, averageWin, averageLoss, confidence } = kellyParams;
+      requireInputs(signal.symbol, {
+        price: signal.price, 'portfolio value': portfolio.totalValue, 'win rate': winRate, 'average win': averageWin, 'average loss': Math.abs(averageLoss), confidence
+      });
       
       // Calculate Kelly fraction
       const b = Math.abs(averageWin / averageLoss); // Odds ratio
@@ -184,8 +194,7 @@ export class PositionSizer {
         error: error instanceof Error ? error.message : 'Unknown error'
       });
       
-      // Return conservative fallback position
-      return this.getConservativeFallback(signal, portfolio);
+      throw error;
     }
   }
 
@@ -194,7 +203,7 @@ export class PositionSizer {
    */
   async calculateRiskParitySize(
     portfolio: Portfolio,
-    newAsset: Asset,
+    newAsset: Pick<Asset, 'symbol' | 'current_price'>,
     riskParityParams: RiskParityParameters
   ): Promise<PositionSize> {
     
@@ -205,7 +214,8 @@ export class PositionSizer {
     });
 
     try {
-      const { targetRisk, currentRisk, assetVolatility, correlationAdjustment } = riskParityParams;
+      const { targetRisk, assetVolatility, correlationAdjustment } = riskParityParams;
+      requireInputs(newAsset.symbol, { price: newAsset.current_price, 'portfolio value': portfolio.totalValue, volatility: assetVolatility });
       
       // Calculate target risk contribution for this asset
       const numAssets = portfolio.holdings.length + 1; // Including new asset
@@ -257,8 +267,7 @@ export class PositionSizer {
         error: error instanceof Error ? error.message : 'Unknown error'
       });
       
-      // Return equal weight fallback
-      return this.getEqualWeightFallback(newAsset, portfolio);
+      throw error;
     }
   }
 
@@ -278,6 +287,8 @@ export class PositionSizer {
     });
 
     try {
+      requireInputs(signal.symbol, { price: signal.price, 'portfolio value': portfolio.totalValue, volatility, confidence: signal.confidence });
+
       // Base position size (e.g., 5% of portfolio)
       const baseAllocation = 0.05;
       
@@ -332,7 +343,7 @@ export class PositionSizer {
         error: error instanceof Error ? error.message : 'Unknown error'
       });
       
-      return this.getConservativeFallback(signal, portfolio);
+      throw error;
     }
   }
 
@@ -342,24 +353,26 @@ export class PositionSizer {
   async calculateConfidenceBasedSize(
     signal: TradingSignal,
     portfolio: Portfolio,
-    historicalAccuracy?: number
+    historicalAccuracy: number
   ): Promise<PositionSize> {
     
     this.logger.info('Calculating confidence-based position size', {
       symbol: signal.symbol,
       signalConfidence: signal.confidence,
-      historicalAccuracy: historicalAccuracy || 'N/A'
+      historicalAccuracy
     });
 
     try {
+      requireInputs(signal.symbol, { price: signal.price, 'portfolio value': portfolio.totalValue, confidence: signal.confidence, 'past accuracy': historicalAccuracy });
+
       // Base allocation
       const baseAllocation = 0.08; // 8% base allocation
       
       // Signal confidence adjustment (0-100 scale)
       const signalConfidenceMultiplier = signal.confidence / 100;
       
-      // Historical accuracy adjustment (if available)
-      const accuracyMultiplier = historicalAccuracy ? historicalAccuracy : 0.7; // Default 70%
+      // Share of past calls that were right
+      const accuracyMultiplier = historicalAccuracy;
       
       // Risk level adjustment
       const riskMultiplier = this.getRiskLevelMultiplier(signal.riskLevel);
@@ -419,7 +432,7 @@ export class PositionSizer {
         error: error instanceof Error ? error.message : 'Unknown error'
       });
       
-      return this.getConservativeFallback(signal, portfolio);
+      throw error;
     }
   }
 
@@ -502,43 +515,6 @@ export class PositionSizer {
     return hhi;
   }
 
-  private getConservativeFallback(signal: TradingSignal, portfolio: Portfolio): PositionSize {
-    const conservativeAllocation = 0.02; // 2% conservative allocation
-    const dollarAmount = portfolio.totalValue * conservativeAllocation;
-    const shares = Math.floor(dollarAmount / signal.price);
-    const actualDollarAmount = shares * signal.price;
-    const actualPercentage = actualDollarAmount / portfolio.totalValue;
-    
-    return {
-      shares,
-      dollarAmount: actualDollarAmount,
-      portfolioPercentage: actualPercentage,
-      riskAdjustment: 1.5, // Higher risk adjustment for fallback
-      reasoning: 'Conservative fallback due to calculation error or high uncertainty',
-      algorithm: 'kelly', // Default algorithm
-      confidence: 0.3 // Low confidence
-    };
-  }
-
-  private getEqualWeightFallback(asset: Asset, portfolio: Portfolio): PositionSize {
-    const numAssets = portfolio.holdings.length + 1;
-    const equalWeight = 1 / numAssets;
-    const dollarAmount = portfolio.totalValue * equalWeight;
-    const shares = Math.floor(dollarAmount / asset.current_price);
-    const actualDollarAmount = shares * asset.current_price;
-    const actualPercentage = actualDollarAmount / portfolio.totalValue;
-    
-    return {
-      shares,
-      dollarAmount: actualDollarAmount,
-      portfolioPercentage: actualPercentage,
-      riskAdjustment: 1.0,
-      reasoning: `Equal weight fallback: ${(actualPercentage * 100).toFixed(2)}% allocation`,
-      algorithm: 'risk_parity',
-      confidence: 0.5
-    };
-  }
-
   private getMinimalPosition(signal: TradingSignal, portfolio: Portfolio): PositionSize {
     const minimalAllocation = 0.01; // 1% minimal allocation
     const dollarAmount = portfolio.totalValue * minimalAllocation;
@@ -616,14 +592,15 @@ export type CorrelationAdjustment = z.infer<typeof CorrelationAdjustmentSchema>;
  */
 export class PortfolioRiskManager extends PositionSizer {
   private riskLimits: PortfolioRiskLimits;
-  private correlationMatrix: Map<string, Map<string, number>> = new Map();
-  private sectorAllocations: Map<string, number> = new Map();
+  private readonly loadHistory: LoadHistory;
 
   constructor(
     config?: Partial<PositionSizingConfig>,
-    riskLimits?: Partial<PortfolioRiskLimits>
+    riskLimits?: Partial<PortfolioRiskLimits>,
+    loadHistory?: LoadHistory
   ) {
     super(config);
+    this.loadHistory = loadHistory ?? historyLoader(new Date().toISOString().slice(0, 10));
     this.riskLimits = PortfolioRiskLimitsSchema.parse(riskLimits || {});
     
     this.logger.info('PortfolioRiskManager initialized', {
@@ -639,7 +616,7 @@ export class PortfolioRiskManager extends PositionSizer {
   async enforceRiskLimits(
     proposedPosition: PositionSize & { symbol: string; sector?: string },
     portfolio: Portfolio
-  ): Promise<PositionSize> {
+  ): Promise<PositionSize & { symbol: string }> {
     
     this.logger.info('Enforcing portfolio risk limits', {
       symbol: proposedPosition.symbol,
@@ -647,15 +624,20 @@ export class PortfolioRiskManager extends PositionSizer {
     });
 
     try {
+      requireInputs(proposedPosition.symbol, { shares: proposedPosition.shares, amount: proposedPosition.dollarAmount, 'portfolio value': portfolio.totalValue });
+      const price = proposedPosition.dollarAmount / proposedPosition.shares;
       const adjustedPosition = { ...proposedPosition };
+      const resize = (percentage: number) => {
+        adjustedPosition.shares = Math.floor((portfolio.totalValue * percentage) / price);
+        adjustedPosition.dollarAmount = adjustedPosition.shares * price;
+        adjustedPosition.portfolioPercentage = adjustedPosition.dollarAmount / portfolio.totalValue;
+      };
       const adjustments: string[] = [];
 
       // 1. Check position concentration limit
       if (proposedPosition.portfolioPercentage > this.riskLimits.maxConcentration) {
         const oldPercentage = proposedPosition.portfolioPercentage;
-        adjustedPosition.portfolioPercentage = this.riskLimits.maxConcentration;
-        adjustedPosition.dollarAmount = portfolio.totalValue * adjustedPosition.portfolioPercentage;
-        adjustedPosition.shares = Math.floor(adjustedPosition.dollarAmount / (adjustedPosition.dollarAmount / proposedPosition.shares));
+        resize(this.riskLimits.maxConcentration);
         
         adjustments.push(`Reduced from ${(oldPercentage * 100).toFixed(2)}% to ${(adjustedPosition.portfolioPercentage * 100).toFixed(2)}% due to concentration limit`);
       }
@@ -669,9 +651,7 @@ export class PortfolioRiskManager extends PositionSizer {
           const maxAllowableIncrease = this.riskLimits.maxSectorConcentration - currentSectorAllocation;
           if (maxAllowableIncrease > 0) {
             const oldPercentage = adjustedPosition.portfolioPercentage;
-            adjustedPosition.portfolioPercentage = maxAllowableIncrease;
-            adjustedPosition.dollarAmount = portfolio.totalValue * adjustedPosition.portfolioPercentage;
-            adjustedPosition.shares = Math.floor(adjustedPosition.dollarAmount / (adjustedPosition.dollarAmount / proposedPosition.shares));
+            resize(maxAllowableIncrease);
             
             adjustments.push(`Reduced from ${(oldPercentage * 100).toFixed(2)}% to ${(adjustedPosition.portfolioPercentage * 100).toFixed(2)}% due to sector concentration limit`);
           } else {
@@ -685,15 +665,16 @@ export class PortfolioRiskManager extends PositionSizer {
       }
 
       // 3. Check portfolio volatility limit
-      const projectedVolatility = await this.calculateProjectedVolatility(portfolio, adjustedPosition);
-      if (projectedVolatility > this.riskLimits.maxPortfolioVolatility) {
-        const volatilityReduction = this.calculateVolatilityReductionFactor(projectedVolatility);
+      const volatility = adjustedPosition.shares > 0 ? await this.projectVolatility(proposedPosition.symbol, portfolio) : null;
+      if (volatility) {
         const oldPercentage = adjustedPosition.portfolioPercentage;
-        adjustedPosition.portfolioPercentage *= volatilityReduction;
-        adjustedPosition.dollarAmount = portfolio.totalValue * adjustedPosition.portfolioPercentage;
-        adjustedPosition.shares = Math.floor(adjustedPosition.dollarAmount / (adjustedPosition.dollarAmount / proposedPosition.shares));
-        
-        adjustments.push(`Reduced from ${(oldPercentage * 100).toFixed(2)}% to ${(adjustedPosition.portfolioPercentage * 100).toFixed(2)}% due to volatility limit`);
+        const allowed = capByVolatility(volatility, oldPercentage, this.riskLimits.maxPortfolioVolatility);
+        if (allowed < oldPercentage) {
+          resize(allowed);
+          adjustments.push(`Reduced from ${(oldPercentage * 100).toFixed(2)}% to ${(adjustedPosition.portfolioPercentage * 100).toFixed(2)}% due to volatility limit`);
+        }
+      } else if (adjustedPosition.shares > 0) {
+        adjustments.push('Volatility limit not checked: too little price history');
       }
 
       // 4. Check minimum diversification
@@ -701,9 +682,7 @@ export class PortfolioRiskManager extends PositionSizer {
       if (totalPositions < this.riskLimits.minDiversification && adjustedPosition.portfolioPercentage > (1 / this.riskLimits.minDiversification)) {
         const maxAllowable = 1 / this.riskLimits.minDiversification;
         const oldPercentage = adjustedPosition.portfolioPercentage;
-        adjustedPosition.portfolioPercentage = maxAllowable;
-        adjustedPosition.dollarAmount = portfolio.totalValue * adjustedPosition.portfolioPercentage;
-        adjustedPosition.shares = Math.floor(adjustedPosition.dollarAmount / (adjustedPosition.dollarAmount / proposedPosition.shares));
+        resize(maxAllowable);
         
         adjustments.push(`Reduced from ${(oldPercentage * 100).toFixed(2)}% to ${(adjustedPosition.portfolioPercentage * 100).toFixed(2)}% to maintain diversification`);
       }
@@ -729,15 +708,7 @@ export class PortfolioRiskManager extends PositionSizer {
         error: error instanceof Error ? error.message : 'Unknown error'
       });
       
-      // Return minimal position as fallback
-      return {
-        ...proposedPosition,
-        portfolioPercentage: 0.01, // 1% minimal
-        dollarAmount: portfolio.totalValue * 0.01,
-        shares: Math.floor((portfolio.totalValue * 0.01) / (proposedPosition.dollarAmount / proposedPosition.shares)),
-        reasoning: 'Minimal position due to risk enforcement error',
-        riskAdjustment: 2.0
-      };
+      throw error;
     }
   }
 
@@ -756,17 +727,18 @@ export class PortfolioRiskManager extends PositionSizer {
 
     try {
       const correlatedAssets: string[] = [];
+      const histories = await this.histories(portfolio, newPosition.symbol);
       let totalCorrelation = 0;
       let maxCorrelation = 0;
 
       // Calculate correlations with existing holdings
       for (const holding of portfolio.holdings) {
-        const correlation = this.getCorrelation(newPosition.symbol, holding.symbol);
-        if (correlation === undefined) continue;
+        const correlation = measuredCorrelation(newPosition.symbol, holding.symbol, histories);
+        if (correlation === null) continue;
         if (Math.abs(correlation) > this.riskLimits.maxCorrelation) {
           correlatedAssets.push(holding.symbol);
         }
-        totalCorrelation += Math.abs(correlation) * holding.weight;
+        totalCorrelation += Math.abs(correlation) * Math.abs(holding.weight);
         maxCorrelation = Math.max(maxCorrelation, Math.abs(correlation));
       }
 
@@ -804,14 +776,7 @@ export class PortfolioRiskManager extends PositionSizer {
         error: error instanceof Error ? error.message : 'Unknown error'
       });
       
-      // Return neutral adjustment
-      return {
-        symbol: newPosition.symbol,
-        correlationScore: 0.5,
-        adjustmentFactor: 1.0,
-        correlatedAssets: [],
-        diversificationBenefit: 0.5
-      };
+      throw error;
     }
   }
 
@@ -924,8 +889,8 @@ export class PortfolioRiskManager extends PositionSizer {
 
       // 2. Check position concentration
       for (const holding of portfolio.holdings) {
-        if (holding.weight > this.riskLimits.maxConcentration) {
-          violations.push(`${holding.symbol} weight ${(holding.weight * 100).toFixed(2)}% exceeds limit ${(this.riskLimits.maxConcentration * 100).toFixed(2)}%`);
+        if (Math.abs(holding.weight) > this.riskLimits.maxConcentration) {
+          violations.push(`${holding.symbol} weight ${(Math.abs(holding.weight) * 100).toFixed(2)}% exceeds limit ${(this.riskLimits.maxConcentration * 100).toFixed(2)}%`);
           recommendations.push(`Reduce ${holding.symbol} position to below ${(this.riskLimits.maxConcentration * 100).toFixed(2)}%`);
         }
       }
@@ -940,7 +905,7 @@ export class PortfolioRiskManager extends PositionSizer {
       }
 
       // 4. Check correlation concentration
-      const highCorrelationPairs = this.findHighCorrelationPairs(portfolio);
+      const highCorrelationPairs = this.findHighCorrelationPairs(portfolio, await this.histories(portfolio));
       if (highCorrelationPairs.length > 0) {
         violations.push(`Found ${highCorrelationPairs.length} highly correlated position pairs`);
         recommendations.push('Consider reducing positions in highly correlated assets');
@@ -978,7 +943,7 @@ export class PortfolioRiskManager extends PositionSizer {
   private calculateSectorAllocation(portfolio: Portfolio, sector: string): number {
     return portfolio.holdings
       .filter(holding => holding.sector === sector)
-      .reduce((sum, holding) => sum + holding.weight, 0);
+      .reduce((sum, holding) => sum + Math.abs(holding.weight), 0);
   }
 
   private calculateSectorAllocations(portfolio: Portfolio): Map<string, number> {
@@ -987,55 +952,34 @@ export class PortfolioRiskManager extends PositionSizer {
     for (const holding of portfolio.holdings) {
       if (holding.sector) {
         const currentAllocation = sectorAllocations.get(holding.sector) || 0;
-        sectorAllocations.set(holding.sector, currentAllocation + holding.weight);
+        sectorAllocations.set(holding.sector, currentAllocation + Math.abs(holding.weight));
       }
     }
     
     return sectorAllocations;
   }
 
-  private async calculateProjectedVolatility(
-    portfolio: Portfolio,
-    newPosition: PositionSize & { symbol: string }
-  ): Promise<number> {
-    // Simplified portfolio volatility calculation
-    // In practice, this would use covariance matrix and historical data
-    
-    let portfolioVariance = 0;
-    const totalWeight = portfolio.holdings.reduce((sum, h) => sum + h.weight, 0) + newPosition.portfolioPercentage;
-    
-    // Add variance from existing holdings
-    for (const holding of portfolio.holdings) {
-      const weight = holding.weight / totalWeight;
-      const volatility = 0.2; // Placeholder - would use actual volatility data
-      portfolioVariance += Math.pow(weight * volatility, 2);
-    }
-    
-    // Add variance from new position
-    const newWeight = newPosition.portfolioPercentage / totalWeight;
-    const newVolatility = 0.25; // Placeholder - would use actual volatility data
-    portfolioVariance += Math.pow(newWeight * newVolatility, 2);
-    
-    // Add covariance terms (simplified)
-    const avgCorrelation = 0.3; // Placeholder
-    for (const holding of portfolio.holdings) {
-      const weight1 = holding.weight / totalWeight;
-      const weight2 = newWeight;
-      const vol1 = 0.2;
-      const vol2 = newVolatility;
-      portfolioVariance += 2 * weight1 * weight2 * vol1 * vol2 * avgCorrelation;
-    }
-    
-    return Math.sqrt(portfolioVariance);
+  /** Price histories of the holdings (and one more stock), from the price service. */
+  private async histories(portfolio: Portfolio, symbol?: string): Promise<Histories> {
+    return loadHistories([...portfolio.holdings.map((h) => h.symbol), ...(symbol ? [symbol] : [])], this.loadHistory);
   }
 
-  private calculateVolatilityReductionFactor(projectedVolatility: number): number {
-    return this.riskLimits.maxPortfolioVolatility / projectedVolatility;
+  /** Portfolio volatility as a function of how much of `symbol` is added, or null with too little history. */
+  async projectVolatility(symbol: string, portfolio: Portfolio): Promise<((extra: number) => number) | null> {
+    return volatilityWith(portfolio.holdings, await this.histories(portfolio, symbol), symbol);
   }
 
-  /** Known correlation between two holdings, or undefined when it was never measured. */
-  private getCorrelation(symbol1: string, symbol2: string): number | undefined {
-    return this.correlationMatrix.get(symbol1)?.get(symbol2) ?? this.correlationMatrix.get(symbol2)?.get(symbol1);
+  /** Measured volatility of a stock and its average correlation with the holdings; null where history is too short. */
+  async measure(symbol: string, portfolio: Portfolio): Promise<{ volatility: number | null; correlation: number | null }> {
+    const histories = await this.histories(portfolio, symbol);
+    const known = portfolio.holdings
+      .filter((h) => h.symbol !== symbol)
+      .map((h) => measuredCorrelation(symbol, h.symbol, histories))
+      .filter((c): c is number => c !== null);
+    return {
+      volatility: measuredVolatility(symbol, histories),
+      correlation: known.length ? known.reduce((sum, c) => sum + Math.abs(c), 0) / known.length : null
+    };
   }
 
   private calculateRebalancePriority(adjustmentMagnitude: number): 'low' | 'medium' | 'high' {
@@ -1059,14 +1003,14 @@ export class PortfolioRiskManager extends PositionSizer {
     return adjustmentValue * tradingCost;
   }
 
-  private findHighCorrelationPairs(portfolio: Portfolio): Array<{ symbol1: string; symbol2: string; correlation: number }> {
+  private findHighCorrelationPairs(portfolio: Portfolio, histories: Histories): Array<{ symbol1: string; symbol2: string; correlation: number }> {
     const pairs: Array<{ symbol1: string; symbol2: string; correlation: number }> = [];
     
     for (let i = 0; i < portfolio.holdings.length; i++) {
       for (let j = i + 1; j < portfolio.holdings.length; j++) {
         const symbol1 = portfolio.holdings[i]!.symbol;
         const symbol2 = portfolio.holdings[j]!.symbol;
-        const correlation = Math.abs(this.getCorrelation(symbol1, symbol2) ?? 0);
+        const correlation = Math.abs(measuredCorrelation(symbol1, symbol2, histories) ?? 0);
         
         if (correlation > this.riskLimits.maxCorrelation) {
           pairs.push({ symbol1, symbol2, correlation });
@@ -1083,7 +1027,8 @@ export class PortfolioRiskManager extends PositionSizer {
  */
 export function createPortfolioRiskManager(
   config?: Partial<PositionSizingConfig>,
-  riskLimits?: Partial<PortfolioRiskLimits>
+  riskLimits?: Partial<PortfolioRiskLimits>,
+  loadHistory?: LoadHistory
 ): PortfolioRiskManager {
-  return new PortfolioRiskManager(config, riskLimits);
+  return new PortfolioRiskManager(config, riskLimits, loadHistory);
 }

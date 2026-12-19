@@ -6,8 +6,10 @@ import { loadLedger } from '../services/ledger-reader.js'
 import { httpSnapshotStore } from '../services/snapshots.js'
 
 const ledgerPath = resolve(process.env.NIGHTLY_LEDGER_PATH || '../../data/ledger/decisions.jsonl')
-const api = (process.env.WEB_API_URL || 'http://localhost:38401').replace(/\/$/, '')
-const portfolioApi = (process.env.PORTFOLIO_API_URL || 'http://localhost:38408/api/portfolio').replace(/\/$/, '')
+const api = (process.env.WEB_API_URL ?? '').replace(/\/$/, '')
+if (!api) throw new Error('WEB_API_URL is not set (the web-api URL on this PC)')
+const portfolioApi = (process.env.PORTFOLIO_API_URL ?? '').replace(/\/$/, '')
+if (!portfolioApi) throw new Error('PORTFOLIO_API_URL is not set (the portfolio service URL on this PC)')
 const store = httpSnapshotStore(portfolioApi)
 const CONCURRENCY = 3
 

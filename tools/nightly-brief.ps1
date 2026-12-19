@@ -22,7 +22,8 @@ param(
   # Second round: household brands under $50 a share, each picked because it teaches something. Pass @() to skip.
   [string[]]$BrandTickers = @('F','T','PFE','NKE','SNAP','CCL','AAL','SOFI','RIVN','KHC','GME','M'),
   [string]$Date = (Get-Date -Format yyyy-MM-dd),
-  [string]$YahooUrl = 'http://localhost:38402',
+  # Normally taken from Compose (the published port); pass -YahooUrl to point elsewhere.
+  [string]$YahooUrl,
   [string]$ModelProfile,   # name from docker/secrets/model-profiles.json (default there)
   [string]$FastModel,      # optional one-off override
   [string]$DecisionModel,  # optional one-off override
@@ -32,6 +33,7 @@ param(
   [string]$ReuseEvalDir     # rebuild data and page from an earlier run's logs (e.g. logs\eval\20261116-164247) without re-running the models
 )
 . (Join-Path $PSScriptRoot 'watchlist.ps1')
+. (Join-Path $PSScriptRoot 'service-url.ps1')
 # The stock lists come from data\watchlist\watchlist.json unless -Tickers / -BrandTickers are passed.
 $wl = Get-Watchlist -Date $Date
 if ($wl) {
@@ -90,6 +92,7 @@ $before = @(Get-ChildItem (Join-Path $root 'logs/eval') -Directory -ErrorAction 
 $evalDir = Get-ChildItem (Join-Path $root 'logs/eval') -Directory | Where-Object { $before -notcontains $_.Name } | Sort-Object Name | Select-Object -Last 1
 }
 if (-not $evalDir) { Write-Error 'No eval output found'; exit 1 }
+$YahooUrl = Get-ServiceUrl -Service yahoo-finance -ContainerPort 3002 -Url $YahooUrl
 
 # 3. Parse decisions and add market data.
 # The most recent earlier call per ticker, to show whether the price moved toward or away from the trigger.
@@ -116,6 +119,7 @@ foreach ($t in $Tickers) {
   $o['top_risk'] = Cut (@($json.key_risks)[0]) 90
   $o['change_my_mind'] = Cut $json.what_would_change_my_mind 120
   $o['pm_raw'] = if ($json) { ($json | ConvertTo-Json -Compress -Depth 4) } else { $null }
+  $o['position_size'] = Read-PositionSize $text
   $o['educational_review'] = $review
   $o['educational_infographics'] = Read-ProfessorInfographics $text
   $o['group'] = $groupOf[$t]; if ($lessons[$t] -and $groupOf[$t] -eq 'brands') { $o['lesson'] = $lessons[$t] }
@@ -201,6 +205,7 @@ $lines = foreach ($r in $rows) {
     price = $r.price; ma50 = $r.ma50; ma200 = $r.ma200; target = $r.target; range_pos = $r.range_pos
     pm = if ($r.pm_raw) { $r.pm_raw | ConvertFrom-Json } else { $null }
     stance = if ($trace[$r.ticker]) { [ordered]@{ market = $trace[$r.ticker].market; rm = $trace[$r.ticker].rm; trader = $trace[$r.ticker].trader; pm = $trace[$r.ticker].pm } } else { $null }
+    position_size = $r.position_size
     educational_review = $r.educational_review
     educational_infographics = $r.educational_infographics
     trigger_price = $r.trigger_price; trigger_type = $r.trigger_type; trigger_reason = $r.trigger_reason; walk_away = $r.walk_away; atr = $r.atr; seconds = $secondsOf[$r.ticker]

@@ -167,6 +167,14 @@ without a browser. The Python archive step has its own tests: `python -m unittes
 
 The universe is `tools/universe.json`: the S&P 500 plus the S&P MidCap 400, about 900 stocks. The screen and the random control both use it, so they choose from one pool. News matching still uses the hand-tuned list in `services/portfolio-service/src/sources/universe.json` (company names in headlines need care), so news picks are always large companies. To change the pool, edit the watchlist (`data/watchlist/watchlist.json`), rebuild the universe with `.\tools\refresh-universe.ps1`, or change the screen rules in `sources/screen.ts`. Changing the pool changes what the control is compared against, so the comparison is only meaningful from the date of the change.
 
+## How a call is sized
+
+After a BUY or SELL is decided, the run log, the CLI's report and the nightly brief give its size for one paper portfolio. `POSITION_SIZING_PORTFOLIO` picks it: a kind (`shadow`, the default; `owner`, `baseline`, `random`) or a portfolio number. The size never changes the decision and places no order.
+
+- **BUY:** the portfolio's fixed dollars per position at the latest close, held back by its cash, its limits per stock and sector, its number of positions, and a 15% yearly volatility limit. Volatility is measured from a year of daily closes of everything it holds. The shadow portfolio never adds to a stock it already holds; a BUY on an open short covers it.
+- **SELL:** what `action_now` says. `exit` (or no action) sells the shares held, `reduce` trims (the baseline's follow size, or the whole position elsewhere), and `enter_now` opens a short, sized like a BUY measured as a negative weight. The shadow and owner portfolios close a held long instead of flipping to a short.
+- **Not sized:** when the portfolio service or a price is missing, or the call is more than five days old (the portfolio is today's, so a long weekend is the limit). The log gives the reason.
+
 ## Things to notice (regulatory flags and badges)
 
 Some events matter to an investor but never show up in a price chart. The system checks public sources for each company and turns what it finds into flags. Every flag carries a plain-English "Why it matters" line, and only alert and watch flags reach the analyst prompt and the badges.

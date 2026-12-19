@@ -108,3 +108,14 @@ Describe 'NormAction and CallLabel' {
     Num 'n/a' | Should BeNullOrEmpty
   }
 }
+
+Describe 'Read-PositionSize' {
+  It 'reads the line the graph logged, without colors and trace id' {
+    $esc = [string][char]27
+    $log = "The plan says Position size: 3% of cash`ngraph:x:analyzeAndDecide - $esc[32mPosition size: buy 2 shares at 50.00 = `$100$esc[39m (trace: t1)"
+    Read-PositionSize $log | Should Be 'buy 2 shares at 50.00 = $100'
+  }
+  It 'gives nothing when no call was sized' {
+    Read-PositionSize 'The plan says Position size: 3% of cash' | Should BeNullOrEmpty
+  }
+}
