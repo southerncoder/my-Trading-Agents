@@ -1,6 +1,6 @@
 {
   "provider": "lm_studio",
-  "model": "microsoft/phi-4-reasoning-plus",
+  "model": "qwen3.5:9b",
   "temperature": 0.5,
   "maxTokens": 3000,
   "notes": "Manager-level reasoning and planning."

@@ -169,8 +169,8 @@ export function discoverModelCapabilities(modelName: string): DiscoveredModel {
 export function getFallbackModels(): DiscoveredModel[] {
   return [
     {
-      id: 'microsoft/phi-4-reasoning-plus',
-      name: 'microsoft/phi-4-reasoning-plus',
+      id: 'example/reasoning-14b',
+      name: 'example/reasoning-14b',
       size: 'large',
       capabilities: ['reasoning', 'analysis'],
       estimatedParams: 14.7,
@@ -178,8 +178,8 @@ export function getFallbackModels(): DiscoveredModel[] {
       quality: 'excellent'
     },
     {
-      id: 'qwen/qwen3-1.7b',
-      name: 'qwen/qwen3-1.7b',
+      id: 'example/fast-1.7b',
+      name: 'example/fast-1.7b',
       size: 'small',
       capabilities: ['fast'],
       estimatedParams: 1.7,
@@ -187,8 +187,8 @@ export function getFallbackModels(): DiscoveredModel[] {
       quality: 'good'
     },
     {
-      id: 'qwen/qwen3-4b-thinking-2507',
-      name: 'qwen/qwen3-4b-thinking-2507',
+      id: 'example/thinking-4b',
+      name: 'example/thinking-4b',
       size: 'medium',
       capabilities: ['reasoning', 'analysis'],
       estimatedParams: 4,
@@ -196,8 +196,8 @@ export function getFallbackModels(): DiscoveredModel[] {
       quality: 'very_good'
     },
     {
-      id: 'mistralai_-_mistral-7b-instruct-v0.3',
-      name: 'mistralai_-_mistral-7b-instruct-v0.3',
+      id: 'example/instruct-7b',
+      name: 'example/instruct-7b',
       size: 'medium',
       capabilities: ['analysis'],
       estimatedParams: 7,
@@ -205,8 +205,8 @@ export function getFallbackModels(): DiscoveredModel[] {
       quality: 'very_good'
     },
     {
-      id: 'dolphin-2.9-llama3-8b',
-      name: 'dolphin-2.9-llama3-8b',
+      id: 'example/creative-8b',
+      name: 'example/creative-8b',
       size: 'medium',
       capabilities: ['creative'],
       estimatedParams: 8,
@@ -214,8 +214,8 @@ export function getFallbackModels(): DiscoveredModel[] {
       quality: 'very_good'
     },
     {
-      id: 'google/gemma-3-12b',
-      name: 'google/gemma-3-12b',
+      id: 'example/analysis-12b',
+      name: 'example/analysis-12b',
       size: 'large',
       capabilities: ['analysis'],
       estimatedParams: 12,

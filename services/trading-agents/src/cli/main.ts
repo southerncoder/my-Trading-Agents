@@ -257,8 +257,8 @@ export class TradingAgentsCLI {
           researchDepth: 1, // Default depth
           // Provider/models come from the environment (LLM_PROVIDER, QUICK_THINK_LLM, DEEP_THINK_LLM, DEFAULT_LLM_MODEL)
           llmProvider: (process.env.LLM_PROVIDER as LLMProvider | undefined) || 'remote_lmstudio',
-          shallowThinker: process.env.QUICK_THINK_LLM || process.env.DEFAULT_LLM_MODEL || 'microsoft/phi-4-reasoning-plus',
-          deepThinker: process.env.DEEP_THINK_LLM || process.env.DEFAULT_LLM_MODEL || 'microsoft/phi-4-reasoning-plus'
+          shallowThinker: process.env.QUICK_THINK_LLM || process.env.DEFAULT_LLM_MODEL || 'qwen3.5:9b',
+          deepThinker: process.env.DEEP_THINK_LLM || process.env.DEFAULT_LLM_MODEL || 'qwen3.5:9b'
         };
         console.log('🔍 DEBUG: Using selections:', selections);
       } else {

@@ -1,9 +1,9 @@
 {
   "provider": "lm_studio",
-  "model": "openai/gpt-oss-20b",
+  "model": "qwen3.5:9b",
   "temperature": 0.3,
   "maxTokens": 1500,
-  "embeddingModel": "text-embedding-qwen3-embedding-4b",
+  "embeddingModel": "qwen3-embedding:4b",
   "allowEmbeddingModel": false,
-  "notes": "Example: market analyst uses gpt-oss-20b for completions and text-embedding-qwen3-embedding-4b for memory/embeddings."
+  "notes": "Technical analysis summaries. embeddingModel is for memory, never the main model."
 }

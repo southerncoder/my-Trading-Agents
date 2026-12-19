@@ -1,6 +1,6 @@
 {
   "provider": "lm_studio",
-  "model": "mistralai_-_mistral-7b-instruct-v0.3",
+  "model": "qwen3.5:9b",
   "temperature": 0.3,
   "maxTokens": 2000,
   "notes": "Conservative instructions and constrained outputs."

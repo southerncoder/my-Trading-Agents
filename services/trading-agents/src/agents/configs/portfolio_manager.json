@@ -1,6 +1,6 @@
 {
   "provider": "lm_studio",
-  "model": "microsoft/phi-4-reasoning-plus",
+  "model": "qwen3.5:9b",
   "temperature": 0.4,
   "maxTokens": 2500,
   "notes": "Portfolio management reasoning."
