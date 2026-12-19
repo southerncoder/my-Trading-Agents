@@ -19,6 +19,7 @@ const tests = [
   ,'tests/workflow/model-list.test.ts'
   ,'tests/workflow/no-invented-data.test.ts'
   ,'tests/workflow/position-sizing.test.ts'
+  ,'tests/workflow/committee-ballots.test.ts'
 ];
 
 interface RawImportResult { name: string; ok: boolean; error?: string }
