@@ -14,7 +14,7 @@ Write-Host "==================================" -ForegroundColor Cyan
 Write-Host ""
 
 $checksPassed = 0
-$checksTotal = 7
+$checksTotal = 8
 $exitCode = 0
 
 # =====================================
@@ -38,7 +38,7 @@ if ($envFiles) {
 # =====================================
 Write-Host "`n2. Checking for Docker secrets..." -ForegroundColor Yellow
 
-$secretFiles = git diff --cached --name-only | Select-String -Pattern 'docker/secrets/.*\.txt$'
+$secretFiles = git diff --cached --name-only --diff-filter=d | Where-Object { $_ -match '^docker/secrets/' -and $_ -notmatch '/\.gitignore$' }
 if ($secretFiles) {
     Write-Host "  [FAIL] Docker secret files detected!" -ForegroundColor Red
     $secretFiles | ForEach-Object { Write-Host "    - $_" -ForegroundColor Red }
@@ -235,6 +235,31 @@ if ($certFiles) {
 } else {
     Write-Host "  [PASS] No certificate files" -ForegroundColor Green
     $checksPassed++
+}
+
+# =====================================
+# Check 8: Private values, personal details and collected data (tools/privacy_check.py, also runs gitleaks)
+# =====================================
+Write-Host "`n8. Checking for private values and collected data..." -ForegroundColor Yellow
+
+$python = Get-Command python, python3 -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not (Test-Path 'tools/privacy_check.py')) {
+    Write-Host "  [SKIP] tools/privacy_check.py is not on this branch" -ForegroundColor Yellow
+    $checksPassed++
+} elseif (-not $python) {
+    Write-Host "  [FAIL] Python is needed for tools/privacy_check.py and was not found" -ForegroundColor Red
+    $exitCode = 1
+} else {
+    $ErrorActionPreference = 'Continue'      # native stderr must not turn into a terminating error
+    & $python.Source tools/privacy_check.py --staged | ForEach-Object { Write-Host "  $_" }
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "  [FAIL] See the findings above" -ForegroundColor Red
+        $exitCode = 1
+    } else {
+        Write-Host "  [PASS] Nothing private found" -ForegroundColor Green
+        $checksPassed++
+    }
+    $ErrorActionPreference = 'Stop'
 }
 
 # =====================================

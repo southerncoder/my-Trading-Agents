@@ -13,7 +13,7 @@ Thanks for looking. This is a personal project, so response times vary, but issu
 ## Setup
 
 ```powershell
-.\scripts\setup-hooks.ps1      # installs the pre-commit hook (secret scan + lint ratchet); use setup-hooks.sh on Unix
+.\scripts\setup-hooks.ps1      # installs the git hooks (secret and privacy checks, lint ratchet); use setup-hooks.sh on Unix
 ```
 
 Then follow the [README quick start](README.md#quick-start) and the [portfolio app guide](docs/PORTFOLIO-APP.md).

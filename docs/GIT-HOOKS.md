@@ -2,7 +2,7 @@
 
 ## Overview
 
-The TradingAgents repository uses Git hooks to enforce security best practices and prevent accidental exposure of secrets. These hooks run automatically before commits and can be bypassed only with explicit override (not recommended).
+The TradingAgents repository uses Git hooks to enforce security best practices and prevent accidental exposure of secrets. These hooks run automatically before commits and pushes and can be bypassed only with explicit override (not recommended).
 
 ## Installed Hooks
 
@@ -13,12 +13,13 @@ The TradingAgents repository uses Git hooks to enforce security best practices a
 
 **Checks Performed:**
 1. **Environment Files** - Prevents committing `.env`, `.env.local`, etc.
-2. **Docker Secrets** - Blocks `docker/secrets/*.txt` files
+2. **Docker Secrets** - Blocks every file in `docker/secrets/`
 3. **API Key Scanning** - Detects hardcoded secrets using regex patterns
 4. **File Size Check** - Warns about files >5MB
 5. **Linting (ratchet)** - Runs each service's own ESLint on its staged files. Errors block the commit; a file's warning count may not rise compared with `HEAD`, so existing warnings are tolerated but new ones are not
 6. **Gitignore Verification** - Runs `scripts/verify-gitignore.ps1`
 7. **Certificate Files** - Prevents committing `.key`, `.pem`, `.crt`, etc.
+8. **Privacy check** - Runs `tools/privacy_check.py --staged`, see below
 
 **Secret Patterns Detected:**
 - OpenAI API keys (`sk-*`, `sk-proj-*`)
@@ -30,14 +31,33 @@ The TradingAgents repository uses Git hooks to enforce security best practices a
 
 **Installing:** the hooks are not tracked by git. Run `.\scripts\setup-hooks.ps1` (Windows) or `scripts/setup-hooks.sh` (Unix); they copy `scripts/hooks/*` into `.git/hooks/`.
 
-### 2. Commit-msg Hook
-**Location:** `.git/hooks/commit-msg`
+### 2. Commit-msg and Pre-push Hooks
+**Location:** `.git/hooks/commit-msg`, `.git/hooks/pre-push`
 
-**Purpose:** Prevents secrets in commit messages.
+Both run the privacy check below: on the commit message, and on every commit the remote does not have yet (messages, branch name and added lines).
 
-**Checks Performed:**
-- Scans commit message for API keys and tokens
-- Warns about TODO/FIXME comments containing "password"
+### 3. Privacy check
+**Location:** `tools/privacy_check.py` (Python, no packages needed)
+
+This repository is public, so the check looks for more than keys. It runs on this computer only and sends nothing anywhere. Findings name the setting a value belongs to and never print the value.
+
+| Looks for | Compares with |
+| --- | --- |
+| Keys and tokens | gitleaks, with `.github/.gitleaks.toml` (installed, or the Docker image `zricethezav/gitleaks:latest`); without it a smaller built-in list, and a note says so |
+| Your private values | `docker/secrets/*`, `.env*` files, this computer's name and network addresses |
+| Magic strings | model names in code, personal folder paths, private network addresses, built-in defaults for keys, passwords and models |
+| Collected data in tests and examples | prices in `data/ledger/`, text in `logs/nightly/` |
+| Files that stay local | `docker/secrets/*`, `.env*`, `data/`, `logs/`, `results/`, `exports/`, `.mcp.json`, `.claude/` (its `skills/` are shared) |
+
+A fresh clone has no private files or collected data yet, so those two parts have nothing to compare with.
+
+```bash
+python tools/privacy_check.py --range main..HEAD   # the commits of this branch
+python tools/privacy_check.py --text pr-body.md    # a PR or issue text, before posting it
+python tools/privacy_check.py --all                # every tracked file
+```
+
+In an example, use an address from 192.0.2.0/24, which is reserved for documentation. A line that is fine as it is can carry the words `privacy-ok` in a comment; this silences the magic strings only, never a private value or gitleaks.
 
 ## Usage
 
@@ -102,7 +122,7 @@ Pre-commit Security Checks
 ...
 
 ==================================
-Summary: 7/7 checks passed
+Summary: 8/8 checks passed
 ==================================
 SUCCESS: All security checks passed!
 ```
@@ -118,7 +138,7 @@ When issues are detected:
 ...
 
 ==================================
-Summary: 5/7 checks passed
+Summary: 6/8 checks passed
 ==================================
 FAILED: Security issues detected!
 Fix the issues above before committing.
@@ -204,16 +224,8 @@ git commit -m "Your message"
 
 To update hooks after pulling changes:
 
-```bash
-# Hooks are in .git/hooks/ (not tracked by git)
-# If project provides new hooks in scripts/hooks/:
-
-# Copy updated hooks
-cp scripts/hooks/pre-commit .git/hooks/
-cp scripts/hooks/commit-msg .git/hooks/
-
-# Make executable (Unix)
-chmod +x .git/hooks/*
+```powershell
+.\scripts\setup-hooks.ps1      # or scripts/setup-hooks.sh on Unix: copies scripts/hooks/* into .git/hooks/
 ```
 
 ### Adding Custom Checks

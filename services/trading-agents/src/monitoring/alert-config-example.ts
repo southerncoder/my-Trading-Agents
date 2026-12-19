@@ -557,7 +557,7 @@ export const completeAlertSystemConfig = {
     port: parseInt(process.env.POSTGRES_PORT || '5432'),
     database: process.env.POSTGRES_DB || 'trading_agents',
     username: process.env.POSTGRES_USER || 'postgres',
-    password: process.env.POSTGRES_PASSWORD || 'password'
+    password: process.env.POSTGRES_PASSWORD || 'your-postgres-password'
   },
   
   // Provider configurations

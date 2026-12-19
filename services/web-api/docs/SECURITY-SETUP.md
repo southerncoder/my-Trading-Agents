@@ -187,7 +187,7 @@ The API monitors for:
 {
   "level": "warn",
   "message": "🚨 SECURITY WARNING: Suspicious request detected",
-  "ip": "192.168.1.100",
+  "ip": "192.0.2.100",
   "method": "POST",
   "url": "/api/analysis",
   "userAgent": "Mozilla/5.0...",
