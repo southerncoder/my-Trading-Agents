@@ -21,6 +21,7 @@ import {
     performComprehensiveRiskAssessment
 } from '../../src/utils/risk-management-utils.js';
 import { RiskManagementEngine } from '../../src/utils/risk-management-engine-simple.js';
+import { sampleCloses } from './sample-closes.js';
 
 // Mock fetch for news API calls
 global.fetch = jest.fn() as jest.MockedFunction<typeof fetch>;
@@ -37,7 +38,7 @@ describe('Risk Management Stress Scenarios', () => {
             agents: {}
         };
 
-        engine = new RiskManagementEngine(mockConfig);
+        engine = new RiskManagementEngine({ ...mockConfig, loadCloses: sampleCloses });
 
         // Default mock for successful API calls
         (global.fetch as jest.MockedFunction<typeof fetch>).mockResolvedValue({

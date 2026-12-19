@@ -379,38 +379,6 @@ export async function calculateSymbolCorrelation(symbol1: string, symbol2: strin
   }
 }
 
-/**
- * Get current portfolio state (simplified implementation)
- */
-export async function getCurrentPortfolioState(): Promise<{
-  totalValue: number;
-  totalExposure: number;
-  sectorAllocations: Record<string, number>;
-  positionSizes: Record<string, number>;
-  currentDrawdown: number;
-}> {
-  // In a real implementation, this would fetch from portfolio service
-  // For now, return simulated portfolio state
-  return {
-    totalValue: 100000, // $100K portfolio
-    totalExposure: 0.6,  // 60% invested
-    sectorAllocations: {
-      'technology': 0.25,
-      'finance': 0.20,
-      'healthcare': 0.15,
-      'energy': 0.10,
-      'consumer_defensive': 0.10
-    },
-    positionSizes: {
-      'AAPL': 0.08,
-      'MSFT': 0.07,
-      'JPM': 0.06,
-      'JNJ': 0.05
-    },
-    currentDrawdown: 0.05 // 5% current drawdown
-  };
-}
-
 // Helper functions
 
 /**

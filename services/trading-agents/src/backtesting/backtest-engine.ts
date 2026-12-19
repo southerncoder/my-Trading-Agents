@@ -320,37 +320,7 @@ export class BacktestEngine {
         return historicalData;
       }
 
-      // Fallback to mock data if no data provider is configured
-      this.logger.warn('using-mock-data', 'No data provider configured, using mock data for demonstration');
-      
-      const historicalData: Record<string, MarketData[]> = {};
-      const startTime = dateRange.start.getTime();
-      const endTime = dateRange.end.getTime();
-      const dayMs = 24 * 60 * 60 * 1000;
-
-      for (let time = startTime; time <= endTime; time += dayMs) {
-        const date = new Date(time);
-        const dateStr = date.toISOString().split('T')[0];
-        
-        historicalData[dateStr!] = symbols.map(symbol => ({
-          symbol,
-          timestamp: date,
-          open: 100 + Math.random() * 50,
-          high: 110 + Math.random() * 60,
-          low: 90 + Math.random() * 40,
-          close: 100 + Math.random() * 50,
-          volume: Math.floor(1000000 + Math.random() * 5000000),
-          technicalIndicators: {}
-        }));
-      }
-
-      this.logger.info('mock-data-generated', 'Mock historical data generated', {
-        symbols,
-        dataPoints: Object.keys(historicalData).length,
-        totalRecords: Object.values(historicalData).flat().length
-      });
-
-      return historicalData;
+      throw new Error('No data provider is configured, so there are no prices to backtest on. Create the engine with BacktestingFactory.createIntegratedBacktestEngine or pass a data provider.');
 
     } catch (error) {
       this.logger.error('historical-data-error', 'Failed to load historical data', {

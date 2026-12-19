@@ -724,48 +724,18 @@ export class MonitoringIntegration {
     }
   }
 
-  /**
-   * Get active strategies (placeholder)
-   */
+  /** No strategy registry is connected yet, so there is nothing to track. */
   private getActiveStrategies(): string[] {
-    // This would integrate with the actual strategy management system
-    return ['strategy_1', 'strategy_2', 'strategy_3'];
+    return [];
   }
 
-  /**
-   * Get strategy performance metrics (placeholder)
-   */
-  private async getStrategyPerformanceMetrics(strategyId: string): Promise<any> {
-    // This would integrate with the actual performance calculation system
-    return {
-      totalReturn: Math.random() * 0.2 - 0.1, // -10% to +10%
-      annualizedReturn: Math.random() * 0.3 - 0.15,
-      volatility: Math.random() * 0.4 + 0.1, // 10% to 50%
-      sharpeRatio: Math.random() * 2 - 0.5, // -0.5 to 1.5
-      sortinoRatio: Math.random() * 2.5 - 0.5,
-      calmarRatio: Math.random() * 1.5,
-      maxDrawdown: -(Math.random() * 0.3), // 0% to -30%
-      winRate: Math.random() * 0.4 + 0.4, // 40% to 80%
-      profitFactor: Math.random() * 2 + 0.5, // 0.5 to 2.5
-      averageWin: Math.random() * 0.05 + 0.01,
-      averageLoss: -(Math.random() * 0.04 + 0.01),
-      largestWin: Math.random() * 0.15 + 0.02,
-      largestLoss: -(Math.random() * 0.12 + 0.02),
-      tradesCount: Math.floor(Math.random() * 100) + 10,
-      averageHoldingPeriod: Math.random() * 48 + 1 // 1 to 49 hours
-    };
+  /** Not connected to a performance source yet: null means no metrics. */
+  private async getStrategyPerformanceMetrics(_strategyId: string): Promise<any> {
+    return null;
   }
 
-  /**
-   * Get recent performance data (placeholder)
-   */
-  private async getRecentPerformanceData(strategyId: string): Promise<any[]> {
-    // This would query actual performance data from the database
-    const data = [];
-    for (let i = 0; i < 30; i++) { // Last 30 data points
-      data.push(await this.getStrategyPerformanceMetrics(strategyId));
-    }
-    return data;
+  private async getRecentPerformanceData(_strategyId: string): Promise<any[]> {
+    return [];
   }
 
   /**

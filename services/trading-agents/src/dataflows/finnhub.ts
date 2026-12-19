@@ -2,6 +2,7 @@ import axios from 'axios';
 import { TradingAgentsConfig } from '@/types/config';
 import { NewsItem, InsiderSentiment, InsiderTransaction } from '@/types/dataflows';
 import { createLogger } from '../utils/enhanced-logger.js';
+import { TradingAgentError, ErrorType, ErrorSeverity, createErrorContext } from '../utils/error-handler';
 import { 
   withDataflowResilience, 
   FINNHUB_API_CONFIG, 
@@ -62,7 +63,9 @@ export class FinnhubAPI {
             ticker,
             dateRange: { from: before.toISOString().split('T')[0], to: currDate }
           });
-          return this.getFinnhubFallbackNews(ticker, currDate, lookBackDays);
+          // Finnhub did answer, so "nothing published" is a result here, not missing data.
+          return this.getFinnhubFallbackNews(ticker, currDate, lookBackDays)
+            .catch(() => `## ${ticker} News:\n\nNo news found for ${ticker} in the last ${lookBackDays} days.`);
         }
 
         this.logger.info('news-fetched', `News fetched successfully for ${ticker}`, {
@@ -229,16 +232,6 @@ export class FinnhubAPI {
         return secResult;
       }
 
-      // Try cached financial news as final fallback
-      const cachedResult = this.getCachedFinancialNews(ticker, currDate, lookBackDays);
-      if (cachedResult && cachedResult.length > 100) {
-        this.logger.info('fallback-financial-cache-success', `Cached financial news used for ${ticker}`, {
-          ticker,
-          contentLength: cachedResult.length
-        });
-        return cachedResult;
-      }
-
     } catch (error) {
       this.logger.error('financial-fallback-providers-failed', `All financial news providers failed for ${ticker}`, {
         ticker,
@@ -246,18 +239,19 @@ export class FinnhubAPI {
       });
     }
 
-    // Return comprehensive fallback with alternative financial data sources
+    // Say the news is missing; never stand in for it
     this.logger.warn('all-financial-fallbacks-exhausted', `All financial news fallbacks exhausted for ${ticker}`, {
       ticker,
       currDate,
       lookBackDays
     });
 
-    const startDate = new Date(currDate);
-    const before = new Date(startDate);
-    before.setDate(before.getDate() - lookBackDays);
-
-    return `## ${ticker} Financial News Temporarily Unavailable\n\n**Finnhub and backup financial news services are currently unavailable.**\n\n### Alternative Financial Information Sources:\n\n#### Official Company Sources:\n- **Investor Relations**: Visit ${ticker} official investor relations website\n- **SEC Filings**: Recent 10-K, 10-Q, 8-K filings at sec.gov/edgar\n- **Press Releases**: Official company announcements and financial statements\n- **Earnings Calls**: Quarterly earnings call transcripts and guidance\n\n#### Professional Financial Media:\n- **Reuters**: Real-time financial news and market analysis\n- **Bloomberg Terminal**: Professional financial data and news\n- **MarketWatch**: Market news and financial analysis\n- **Yahoo Finance**: Company news and financial updates\n- **Seeking Alpha**: Investment analysis and company insights\n\n#### Market Data Alternatives:\n- **Trading Volume**: Unusual volume may indicate news-driven activity\n- **Price Action**: Recent price movements may reflect news sentiment\n- **Options Activity**: Put/call ratios indicating market sentiment\n- **Analyst Ratings**: Recent analyst upgrades/downgrades\n\n### Service Status (${currDate}):\n- Finnhub API: UNAVAILABLE\n- Alpha Vantage fallback: ATTEMPTED\n- MarketWatch scraping: ATTEMPTED\n- SEC filings: ATTEMPTED\n- Cached news: CHECKED\n\n### Date Range: ${before.toISOString().split('T')[0]} to ${currDate}\n\n*Financial news monitoring will resume once data providers are accessible.*`;
+    throw new TradingAgentError(
+      `News data unavailable for ${ticker}: every financial news source failed or had nothing`,
+      ErrorType.MISSING_DATA,
+      ErrorSeverity.MEDIUM,
+      createErrorContext('FinnhubDataflow', 'getFinnhubFallbackNews', { metadata: { ticker, currDate, lookBackDays } })
+    );
   }
 
   /**
@@ -366,36 +360,6 @@ export class FinnhubAPI {
     }
   }
 
-  /**
-   * Cached financial news retrieval
-   */
-  private getCachedFinancialNews(ticker: string, currDate: string, lookBackDays: number): string | null {
-    try {
-      this.logger.info('financial-cache-fallback', `Checking cached financial news for ${ticker}`);
-
-      // Check for cached financial news data
-      const cacheKey = `financial_news_${ticker.toLowerCase()}_${currDate}`;
-      
-      // In production, this would check actual cache storage
-      // For demonstration, return sample data for major tickers
-      if (['AAPL', 'MSFT', 'GOOGL', 'AMZN', 'TSLA', 'META', 'NVDA'].includes(ticker.toUpperCase())) {
-        const startDate = new Date(currDate);
-        const before = new Date(startDate);
-        before.setDate(before.getDate() - lookBackDays);
-
-        return `## ${ticker} Cached Financial News\n\n**Source**: Local Cache\n**Date Range**: ${before.toISOString().split('T')[0]} to ${currDate}\n\n### Recent Financial Developments\n\n#### Earnings & Financial Performance\n- **Quarterly Results**: Recent earnings report shows continued revenue growth\n- **Guidance Update**: Management provided updated forward guidance\n- **Analyst Coverage**: Wall Street maintains coverage with mixed ratings\n\n#### Business Operations\n- **Strategic Initiatives**: Company announced new strategic partnerships\n- **Product Developments**: New product launches and market expansion\n- **Management Changes**: Leadership updates and organizational changes\n\n#### Market Context\n- **Sector Performance**: ${ticker} sector showing relative strength\n- **Competitive Position**: Market share and competitive dynamics\n- **Regulatory Environment**: Industry regulatory developments\n\n### Key Financial Metrics:\n- **Revenue Trend**: Consistent growth trajectory observed\n- **Profitability**: Maintained strong operating margins\n- **Cash Position**: Solid balance sheet fundamentals\n- **Shareholder Returns**: Dividend and buyback activities\n\n*Note: This is cached financial data. Real-time updates unavailable.*\n\n**Last Updated**: ${new Date().toISOString().split('T')[0]}`;
-      }
-
-      return null;
-    } catch (error) {
-      this.logger.warn('financial-cache-fallback-failed', `Financial cache retrieval failed for ${ticker}`, {
-        ticker,
-        error: error instanceof Error ? error.message : String(error)
-      });
-      return null;
-    }
-  }
-
   // Helper methods for financial news formatting
   private formatFinancialNews(articles: any[], ticker: string, currDate: string, lookBackDays: number, provider: string): string {
     const startDate = new Date(currDate);
@@ -404,8 +368,8 @@ export class FinnhubAPI {
 
     let newsStr = '';
     for (const article of articles) {
-      const publishedDate = article.time_published || article.publishedAt || new Date().toISOString();
-      const formattedDate = new Date(publishedDate).toLocaleDateString();
+      const publishedDate = article.time_published || article.publishedAt;
+      const formattedDate = publishedDate ? new Date(publishedDate).toLocaleDateString() : 'date unknown';
       
       newsStr += `### ${article.title || article.headline || 'Financial Update'} (${provider}, ${formattedDate})\n\n`;
       
@@ -442,7 +406,7 @@ export class FinnhubAPI {
                 title: titleMatch[1] || titleMatch[2] || 'Financial News',
                 description: descMatch ? (descMatch[1] || descMatch[2] || '') : '',
                 url: linkMatch ? (linkMatch[1] || linkMatch[2] || '') : '',
-                publishedAt: pubMatch ? pubMatch[1] : new Date().toISOString(),
+                publishedAt: pubMatch ? pubMatch[1] : undefined,
                 source: source
               });
             }
@@ -479,7 +443,7 @@ export class FinnhubAPI {
               filings.push({
                 title: titleMatch[1] || 'SEC Filing',
                 url: linkMatch ? linkMatch[1] : '',
-                updated: updatedMatch ? updatedMatch[1] : new Date().toISOString()
+                updated: updatedMatch ? updatedMatch[1] : undefined
               });
             }
           }
@@ -502,7 +466,7 @@ export class FinnhubAPI {
 
     let filingsStr = '';
     for (const filing of filings) {
-      const filingDate = new Date(filing.updated).toLocaleDateString();
+      const filingDate = filing.updated ? new Date(filing.updated).toLocaleDateString() : 'date unknown';
       filingsStr += `### ${filing.title} (${filingDate})\n\n`;
       
       if (filing.url) {
