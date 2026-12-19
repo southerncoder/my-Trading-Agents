@@ -10,7 +10,7 @@ listening it prints a line and exits 0, so it can never fail a night.
 
     python tools/render-professor-art.py --date 2026-12-04 [--tickers NVDA,KO] [--rows rows.json] [--profile cloud]
 
-Names, URLs and ports live only in tools/art-profiles.json (override in the gitignored art-profiles.local.json).
+Names, URLs and ports live only in tools/art-profiles.json (override in the gitignored docker/secrets/art-profiles.json).
 """
 import argparse
 import base64
@@ -53,9 +53,9 @@ def http_call(method, url, body=None, timeout=10):
         return response.read()
 
 
-def load_profile(path=ROOT / 'tools' / 'art-profiles.json'):
+def load_profile(path=ROOT / 'tools' / 'art-profiles.json', local=ROOT / 'docker' / 'secrets' / 'art-profiles.json'):
     profile = json.loads(Path(path).read_text(encoding='utf-8-sig'))
-    local = Path(path).with_name('art-profiles.local.json')
+    local = Path(local)
     if local.exists():
         override = json.loads(local.read_text(encoding='utf-8-sig'))
         for name, settings in override.pop('backends', {}).items():

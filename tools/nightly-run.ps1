@@ -79,7 +79,7 @@ if (-not (Test-Url "$YahooUrl/health")) {
 }
 
 # 1c. Image service for the Professor's slide pictures (optional). Starts Forge only when a launch command is set in
-# the gitignored art-profiles.local.json; a public clone has none, so the slides fall back to the code-drawn owl.
+# the gitignored docker/secrets/art-profiles.json; a public clone has none, so the slides fall back to the code-drawn owl.
 # Non-fatal and run before the brief so Forge is ready by the time the art step runs at the end of nightly-brief.ps1.
 try { & (Join-Path $PSScriptRoot 'start-forge.ps1') } catch { Write-Warning "Forge start step threw: $($_.Exception.Message)" }
 

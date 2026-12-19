@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
-  Dot-source to get Use-ModelProfile: sets the per-role LLM env vars from tools/model-profiles.json,
-  with your own choices from the gitignored tools/model-profiles.local.json on top.
+  Dot-source to get Use-ModelProfile: sets the per-role LLM env vars from your own
+  docker/secrets/model-profiles.json (gitignored) or, without one, the starter tools/model-profiles.json.
 
 .EXAMPLE
   . .\tools\model-profile.ps1
@@ -13,15 +13,11 @@ function Use-ModelProfile {
     [string]$Name,
     [string]$Fast,
     [string]$Decision,
-    [string]$Dir = $PSScriptRoot
+    [string]$SecretsDir = (Join-Path $PSScriptRoot '..\docker\secrets')
   )
-  $cfg = Get-Content (Join-Path $Dir 'model-profiles.json') -Raw | ConvertFrom-Json
-  $localPath = Join-Path $Dir 'model-profiles.local.json'
-  if (Test-Path $localPath) {
-    $local = Get-Content $localPath -Raw | ConvertFrom-Json
-    if ($local.default) { $cfg.default = $local.default }
-    if ($local.profiles) { foreach ($x in $local.profiles.PSObject.Properties) { $cfg.profiles | Add-Member -NotePropertyName $x.Name -NotePropertyValue $x.Value -Force } }
-  }
+  $file = Join-Path $SecretsDir 'model-profiles.json'
+  if (-not (Test-Path $file)) { $file = Join-Path $PSScriptRoot 'model-profiles.json' }
+  $cfg = Get-Content $file -Raw | ConvertFrom-Json
   if (-not $Name) { $Name = $cfg.default }
   $p = $cfg.profiles.$Name
   if (-not $p) { throw "Unknown model profile '$Name'. Known: $(($cfg.profiles.PSObject.Properties.Name) -join ', ')" }

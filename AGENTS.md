@@ -49,7 +49,7 @@ The web app, paper portfolios, scheduling, ledger and backups are documented in 
 
 `nightly-brief.ps1` runs `node cli.js analyze <ticker> <date>` inside the `trading-agents` container once per ticker (~2.5 min each on local models), parses the Portfolio Manager JSON from the log, enriches with yahoo-finance data, appends to the decision ledger, then calls `tools/build-brief-page.py`. `-ReuseEvalDir` rebuilds from earlier logs without re-running models. The viewer (`tools/brief-viewer.html`) is copied once to `logs/nightly/latest.html`; each night only adds `brief-data.js` and `nights.js` (data as `.js` so the page works from `file://`).
 
-Models are chosen by profile: a "fast" model for analysts/debate/risk, a "decision" model for Research Manager, Trader and Portfolio Manager. `tools/model-profiles.json` is a starter; the models actually run go in the gitignored `tools/model-profiles.local.json`, which wins. Never write them in scripts or code.
+Models are chosen by profile: a "fast" model for analysts/debate/risk, a "decision" model for Research Manager, Trader and Portfolio Manager. `tools/model-profiles.json` is a starter; the models actually run go in the gitignored `docker/secrets/model-profiles.json`, which is used instead. Never write them in scripts or code.
 
 `ANALYSIS_ADJUSTMENTS` (comma list `indicators,entrycheck,flat,noise` or `all`) toggles prompt/analysis variants via `adjustmentOn()` in `src/agents/base/evidence.ts`, so each can be A/B measured (`tools/trace-stance.py`) before becoming default. It only takes effect in the container when set at container creation (`-ModelProfile` / nightly script recreate it).
 

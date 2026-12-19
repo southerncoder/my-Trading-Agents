@@ -349,6 +349,8 @@ services:
       - OLLAMA_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
       - LEDGER_PATH=/app/data/ledger/decisions.jsonl
       - TOOLS_DIR=/app/tools
+      # The weekly review uses the decision model; empty means the starter in tools/model-profiles.json.
+      - REVIEW_MODEL=${REVIEW_MODEL:-${DEEP_THINK_LLM:-}}
     secrets:
       - postgres_db
       - postgres_user

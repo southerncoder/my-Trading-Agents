@@ -68,7 +68,8 @@ hide their least important columns instead of scrolling sideways.
 
 Models are chosen by profile: a "fast" model for analysts, debate and risk, and a "decision" model for the Research
 Manager, Trader and Portfolio Manager. `tools/model-profiles.json` holds a starter profile. Put the models you run in
-`tools/model-profiles.local.json` (gitignored), never in scripts or code; its `default` and profiles win:
+`docker/secrets/model-profiles.json` (gitignored), never in scripts or code; it is used instead. The weekly
+review picks up a change when the portfolio service is next recreated (`.\tools\compose.ps1 up -d portfolio-service`):
 
 ```json
 { "default": "mine", "profiles": { "mine": { "fast": "<model>", "decision": "<model>" } } }

@@ -242,7 +242,7 @@ function Clear-Secrets {
     $response = Read-Host "Are you sure? (y/N)"
     if ($response -eq "y" -or $response -eq "Y") {
         if (Test-Path $SECRETS_DIR) {
-            Remove-Item (Join-Path $SECRETS_DIR "*") -Force
+            Remove-Item (Join-Path $SECRETS_DIR "*.txt") -Force   # keeps your model choices (*.json)
             Write-Success "All secrets files removed"
         } else {
             Write-Warning "Secrets directory does not exist"

@@ -1,5 +1,5 @@
 ﻿{
-  "_comment": "Starter profile only. Put the models you run in tools/model-profiles.local.json (gitignored, same shape): its 'default' and its profiles win over this file. 'fast' runs analysts, debate and risk; 'decision' runs Research Manager, Trader and Portfolio Manager.",
+  "_comment": "Starter profile only. Put the models you run in docker/secrets/model-profiles.json (gitignored, same shape): it is used instead of this file. 'fast' runs analysts, debate and risk; 'decision' runs Research Manager, Trader and Portfolio Manager.",
   "default": "local",
   "profiles": {
     "local": {

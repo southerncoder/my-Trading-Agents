@@ -1,5 +1,5 @@
 # Starts the local image service (Forge / Forge Neo) for the nightly run, if it is configured and not already up.
-# "If available" means: a launch command is set in tools/art-profiles.local.json (gitignored, host-specific) under
+# "If available" means: a launch command is set in docker/secrets/art-profiles.json (gitignored, host-specific) under
 # backends.forge.start. A public clone has no such command, so this prints one line and does nothing — the slide
 # pictures then fall back exactly as before (code-drawn owl, or no banner image without Pillow). Always exits 0:
 # the image service is a nice-to-have and must never fail the night.
@@ -7,7 +7,7 @@
 #   .\tools\start-forge.ps1            # start if configured and not answering, wait until its API is ready
 #   .\tools\start-forge.ps1 -Quiet     # same, fewer messages
 #
-# Put the real, machine-specific launch in tools/art-profiles.local.json, for example:
+# Put the real, machine-specific launch in docker/secrets/art-profiles.json, for example:
 #   { "backends": { "forge": {
 #       "start": "D:\\stable-diffusion-webui-forge\\run.bat",   // or webui-user.bat with --api in it
 #       "start_dir": "D:\\stable-diffusion-webui-forge",          // working directory (defaults to the start file's folder)
@@ -23,7 +23,7 @@ $base = Join-Path $PSScriptRoot 'art-profiles.json'
 if (-not (Test-Path $base)) { Say 'Forge: no art-profiles.json; skipping.'; exit 0 }
 try {
   $profile = Get-Content $base -Raw | ConvertFrom-Json
-  $localPath = Join-Path $PSScriptRoot 'art-profiles.local.json'
+  $localPath = Join-Path $root 'docker\secrets\art-profiles.json'
   $forge = $profile.backends.forge
   if (Test-Path $localPath) {
     $localForge = (Get-Content $localPath -Raw | ConvertFrom-Json).backends.forge
@@ -37,7 +37,7 @@ function Test-Forge { try { Invoke-WebRequest -Uri $probe -UseBasicParsing -Time
 
 if (Test-Forge) { Say "Forge: already up at $url."; exit 0 }
 $start = [string]$forge.start
-if (-not $start) { Say 'Forge: no launch command configured (backends.forge.start in art-profiles.local.json); the nightly art will use the code-drawn owl.'; exit 0 }
+if (-not $start) { Say 'Forge: no launch command configured (backends.forge.start in docker/secrets/art-profiles.json); the nightly art will use the code-drawn owl.'; exit 0 }
 if (-not (Test-Path $start)) { Say "Forge: configured launcher not found ($start); skipping."; exit 0 }
 
 $dir = if ($forge.start_dir) { [string]$forge.start_dir } else { Split-Path $start -Parent }
