@@ -102,8 +102,8 @@ async function main() {
     const ko = await marketstackCheck('KO', today, bars([70.12, 70.5]), deps);
     check('marketstack match', ko.status === 'match' && ko.line.includes('last 2 closes agree'), ko);
     check('marketstack batched symbols', /symbols=KO,NVDA,PG/.test(f.calls[0] ?? ''), f.calls[0]);
-    const nv = await marketstackCheck('NVDA', today, bars([165.05, 152]), deps);
-    check('marketstack mismatch', nv.status === 'mismatch' && nv.line.includes('On 2026-11-24') && nv.line.includes('165.05') && nv.line.includes('150'), nv);
+    const nv = await marketstackCheck('NVDA', today, bars([163.25, 152]), deps);
+    check('marketstack mismatch', nv.status === 'mismatch' && nv.line.includes('On 2026-11-24') && nv.line.includes('163.25') && nv.line.includes('150'), nv);
     const pg = await marketstackCheck('PG', today, bars([150, 151]), deps);
     check('marketstack one request for the night', f.calls.length === 1 && pg.status === 'unavailable', { calls: f.calls.length, pg });
 

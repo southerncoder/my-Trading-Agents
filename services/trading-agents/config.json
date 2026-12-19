@@ -10,40 +10,40 @@
     "models": {
       "quickThinking": {
         "provider": "remote_lmstudio",
-        "model": "microsoft/phi-4-reasoning-plus"
+        "model": ""
       },
       "deepThinking": {
         "provider": "remote_lmstudio",
-        "model": "microsoft/phi-4-reasoning-plus"
+        "model": ""
       },
       "agentOverrides": {
         "marketAnalyst": {
           "provider": "remote_lmstudio",
-          "model": "microsoft/phi-4-reasoning-plus"
+          "model": ""
         },
         "socialAnalyst": {
           "provider": "remote_lmstudio",
-          "model": "microsoft/phi-4-reasoning-plus"
+          "model": ""
         },
         "newsAnalyst": {
           "provider": "remote_lmstudio",
-          "model": "microsoft/phi-4-reasoning-plus"
+          "model": ""
         },
         "fundamentalsAnalyst": {
           "provider": "remote_lmstudio",
-          "model": "microsoft/phi-4-reasoning-plus"
+          "model": ""
         },
         "researchManager": {
           "provider": "remote_lmstudio",
-          "model": "microsoft/phi-4-reasoning-plus"
+          "model": ""
         },
         "riskManager": {
           "provider": "remote_lmstudio",
-          "model": "microsoft/phi-4-reasoning-plus"
+          "model": ""
         },
         "trader": {
           "provider": "remote_lmstudio",
-          "model": "microsoft/phi-4-reasoning-plus"
+          "model": ""
         }
       }
     }

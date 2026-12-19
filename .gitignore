@@ -174,5 +174,5 @@ docker/registry_data/
 .claude/settings.json
 .claude/settings.local.json
 
-# Local image-backend names
+# Old place of docker/secrets/art-profiles.json: no longer read, still never committed
 tools/art-profiles.local.json

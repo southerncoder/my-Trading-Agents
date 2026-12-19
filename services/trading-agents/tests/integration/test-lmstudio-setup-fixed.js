@@ -24,8 +24,8 @@ async function checkLMStudioServer() {
         console.log(`🤖 Available models: ${models.data.length}`);
         for (const model of models.data) {
           console.log(`   - ${model.id}`);
-          if (model.id.includes('phi-4')) {
-            console.log('   ✅ Found phi-4 model!');
+          if (model.id.includes('your-model')) {
+            console.log('   ✅ Found model!');
           }
         }
       } else {
@@ -81,7 +81,7 @@ async function testSimpleCompletion() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: 'microsoft/phi-4-mini-reasoning',
+        model: 'your-model',
         messages: [
           { role: 'user', content: 'Hello! Please respond with exactly "Test successful"' }
         ],
@@ -120,17 +120,17 @@ async function generateSetupInstructions() {
   console.log('='.repeat(50));
   console.log('1. 📥 Download and install LM Studio from: https://lmstudio.ai');
   console.log('2. 🚀 Launch LM Studio application');
-  console.log('3. 🔍 Search for "microsoft/phi-4-mini-reasoning" in the model catalog');
-  console.log('4. ⬇️  Download the microsoft/phi-4-mini-reasoning model');
+  console.log('3. 🔍 Search for "your-model" in the model catalog');
+  console.log('4. ⬇️  Download the your-model model');
   console.log('5. 🖥️  Go to "Local Server" tab in LM Studio');
-  console.log('6. ✅ Select microsoft/phi-4-mini-reasoning as the loaded model');
+  console.log('6. ✅ Select your-model as the loaded model');
   console.log('7. ▶️  Click "Start Server" (should start on port 1234)');
   console.log('8. 🌐 Verify server shows "Server running on http://localhost:1234"');
   console.log('9. 🔁 Re-run this test');
-  console.log('\n💡 Alternative models if phi-4-mini-reasoning is not available:');
-  console.log('   - microsoft/phi-3-mini-4k-instruct');
-  console.log('   - llama-3.2-3b-instruct');
-  console.log('   - qwen2.5-3b-instruct');
+  console.log('\n💡 Alternative models if your-model is not available:');
+  console.log('   - your-small-model');
+  console.log('   - your-model');
+  console.log('   - your-small-model');
 }
 
 async function runSetupVerification() {
@@ -161,7 +161,7 @@ async function runSetupVerification() {
   
   if (allPassed) {
     console.log('\n🎉 LM STUDIO IS READY!');
-    console.log('✨ microsoft/phi-4-mini-reasoning is working correctly');
+    console.log('✨ your-model is working correctly');
     console.log('🚀 You can now run agent integration tests:');
     console.log('   npm run test-agent-validation');
     console.log('   npm run test-agent-integration');

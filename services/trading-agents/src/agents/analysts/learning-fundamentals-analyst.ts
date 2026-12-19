@@ -15,6 +15,7 @@ import {
   createPromptEngineeringService,
   createFundamentalsLoggerService
 } from './services/index';
+import { configuredModel } from '../../config/agent-models';
 
 /**
  * Learning-Enabled Fundamentals Analyst
@@ -51,7 +52,7 @@ export class LearningFundamentalsAnalyst extends LearningAgentBase {
       'Learning Fundamentals Analyst',
       'Analyzes company fundamentals with integrated learning for improved valuation accuracy and pattern recognition',
       llm,
-      { provider: 'openai', model: 'gpt-4o-mini' },
+      { provider: 'openai', model: configuredModel() },
       defaultLearningConfig,
       tools
     );

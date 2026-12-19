@@ -17,6 +17,7 @@ import { getMeter, ENABLE_OTEL } from '../observability/opentelemetry-setup';
 import tracingHelper from '../observability/tracing-helper';
 import { OpenAIEmbeddings } from '@langchain/openai';
 import { GoogleGenerativeAIEmbeddings } from '@langchain/google-genai';
+import { embeddingModel } from '../config/agent-models';
 const ALLOW_STUB_EMBEDDER = (process.env.EMBEDDER_ALLOW_STUB || '').toLowerCase() === 'true';
 const ALLOW_LOCAL_EMBEDDING = (process.env.ALLOW_LOCAL_EMBEDDING || '').toLowerCase() === 'true';
 const NODE_ENV = (process.env.NODE_ENV || '').toLowerCase();
@@ -229,26 +230,26 @@ async function coreEmbedderCall(request: EmbedderRequest): Promise<EmbedderRespo
 
     const lowerModel = (request.model || '').toLowerCase();
     const useOpenAI = lowerModel.includes('text-embedding') || lowerModel.includes('openai') || !!process.env.OPENAI_API_KEY;
-    const useGoogle = lowerModel.includes('embedding-001') || lowerModel.includes('text-embedding-004') || lowerModel.includes('google') || !!process.env.GOOGLE_API_KEY;
+    const useGoogle = !!process.env.GOOGLE_API_KEY;
 
     const baseURL = process.env.OPENAI_BASE_URL || process.env.REMOTE_LM_STUDIO_BASE_URL || process.env.LM_STUDIO_BASE_URL || process.env.LLM_BACKEND_URL;
     const haveKey = !!process.env.OPENAI_API_KEY;
     if (useOpenAI && (haveKey || baseURL)) {
       const openai = new OpenAIEmbeddings({
         openAIApiKey: haveKey ? process.env.OPENAI_API_KEY! : 'lm-studio',
-        modelName: request.model || 'text-embedding-3-small',
+        modelName: request.model || embeddingModel(),
         batchSize: 1,
         ...(baseURL ? { baseURL } as any : {})
       } as any);
       embedding = await openai.embedQuery(request.text);
-      model = request.model || 'text-embedding-3-small';
-    } else if (useGoogle && process.env.GOOGLE_API_KEY) {
+      model = request.model || embeddingModel();
+    } else if (useGoogle) {
       const google = new GoogleGenerativeAIEmbeddings({
         apiKey: process.env.GOOGLE_API_KEY!,
-        model: request.model || 'embedding-001'
+        model: request.model || embeddingModel()
       } as any);
       embedding = await google.embedQuery(request.text);
-      model = request.model || 'embedding-001';
+      model = request.model || embeddingModel();
     } else {
       if (!(ALLOW_LOCAL_EMBEDDING || NODE_ENV === 'test' || NODE_ENV === 'development')) {
         const err = new Error('No embedding provider configured and local fallback disabled.');

@@ -1,0 +1,34 @@
+{
+  "_comment": [
+    "Copy this file to docker/secrets/model-profiles.json (gitignored) and replace every <model> there with a model your provider offers, spelled as the provider lists it. This repo has no opinion on which. Nothing starts while a <model> is left.",
+    "default: the profile used unless a script is given -ModelProfile. Add more profiles beside 'mine' to switch between sets.",
+    "fast: analysts, researchers, risk team and slide scenes. decision: Research Manager, Trader, Portfolio Manager and Professor.",
+    "memory: the chat model of the memory graph. embedding: an embedding model for it, not a chat model. Both must be on your Ollama server: tools/setup-ollama-models.ps1 pulls them.",
+    "agents: optional, a model for a single agent. Delete the lines you do not need, or the whole block: those agents then use fast or decision."
+  ],
+  "default": "mine",
+  "profiles": {
+    "mine": {
+      "fast": "<model>",
+      "decision": "<model>",
+      "memory": "<model>",
+      "embedding": "<model>",
+      "agents": {
+        "market_analyst": "<model>",
+        "social_analyst": "<model>",
+        "news_analyst": "<model>",
+        "fundamentals_analyst": "<model>",
+        "bull_researcher": "<model>",
+        "bear_researcher": "<model>",
+        "research_manager": "<model>",
+        "trader": "<model>",
+        "risky_analyst": "<model>",
+        "safe_analyst": "<model>",
+        "neutral_analyst": "<model>",
+        "portfolio_manager": "<model>",
+        "professor": "<model>",
+        "professor_illustrator": "<model>"
+      }
+    }
+  }
+}

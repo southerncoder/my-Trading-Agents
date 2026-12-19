@@ -9,7 +9,7 @@ import { performance } from 'perf_hooks';
 // Performance test configuration
 const PERF_CONFIG = {
   provider: 'remote_lmstudio',
-  modelName: 'microsoft/phi-4-mini-reasoning',
+  modelName: 'your-model',
   baseURL: 'http://localhost:1234/v1',
   temperature: 0.1, // Lower for consistent performance measurement
   maxTokens: 1024,
@@ -380,7 +380,7 @@ async function generatePerformanceReport(connectionStats, agentStats, concurrent
   
   if (recommendations.length === 0) {
     recommendations.push('🎉 All performance metrics look great!');
-    recommendations.push('✨ LM Studio + microsoft/phi-4-mini-reasoning is well-optimized');
+    recommendations.push('✨ LM Studio + your-model is well-optimized');
   }
   
   recommendations.forEach(rec => console.log(`  ${rec}`));
@@ -388,7 +388,7 @@ async function generatePerformanceReport(connectionStats, agentStats, concurrent
 
 async function runPerformanceTests() {
   console.log('⚡ TRADING AGENTS PERFORMANCE TESTS');
-  console.log('Model: microsoft/phi-4-mini-reasoning');
+  console.log('Model: your-model');
   console.log('Provider: LM Studio');
   console.log('='.repeat(50));
 

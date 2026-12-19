@@ -30,6 +30,7 @@ import {
   EnhancedLLMProviderWrapper,
   createGracefulHandler
 } from './enhanced-error-integration';
+import { configuredModel } from '../config/agent-models';
 
 /**
  * Enhanced Trading Graph with comprehensive error handling integration
@@ -255,8 +256,8 @@ export class EnhancedTradingGraph extends TradingAgentsGraph {
               exportsDir: './exports',
               logsDir: './logs',
               llmProvider: 'openai',
-              deepThinkLlm: 'gpt-4',
-              quickThinkLlm: 'gpt-3.5-turbo',
+              deepThinkLlm: configuredModel('deep'),
+              quickThinkLlm: configuredModel(),
               backendUrl: 'http://localhost:8000',
               maxDebateRounds: 3,
               maxRiskDiscussRounds: 2,
@@ -311,8 +312,8 @@ export class EnhancedTradingGraph extends TradingAgentsGraph {
               exportsDir: './exports',
               logsDir: './logs',
               llmProvider: 'openai',
-              deepThinkLlm: 'gpt-4',
-              quickThinkLlm: 'gpt-3.5-turbo',
+              deepThinkLlm: configuredModel('deep'),
+              quickThinkLlm: configuredModel(),
               backendUrl: 'http://localhost:8000',
               maxDebateRounds: 3,
               maxRiskDiscussRounds: 2,
@@ -368,8 +369,8 @@ export class EnhancedTradingGraph extends TradingAgentsGraph {
               exportsDir: './exports',
               logsDir: './logs',
               llmProvider: 'openai',
-              deepThinkLlm: 'gpt-4',
-              quickThinkLlm: 'gpt-3.5-turbo',
+              deepThinkLlm: configuredModel('deep'),
+              quickThinkLlm: configuredModel(),
               backendUrl: 'http://localhost:8000',
               maxDebateRounds: 3,
               maxRiskDiscussRounds: 2,
@@ -478,8 +479,8 @@ export class EnhancedTradingGraph extends TradingAgentsGraph {
               exportsDir: './exports',
               logsDir: './logs',
               llmProvider: 'openai',
-              deepThinkLlm: 'gpt-4',
-              quickThinkLlm: 'gpt-3.5-turbo',
+              deepThinkLlm: configuredModel('deep'),
+              quickThinkLlm: configuredModel(),
               backendUrl: 'http://localhost:8000',
               maxDebateRounds: 3,
               maxRiskDiscussRounds: 2,

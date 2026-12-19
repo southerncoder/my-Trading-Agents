@@ -19,7 +19,7 @@ describe('Learning Agent Integration Tests (Real LM Studio)', () => {
     // Create real LM Studio LLM for testing
     const llmConfig: AgentLLMConfig = {
       provider: 'remote_lmstudio',
-      model: 'mistralai/devstral-small-2507',
+      model: 'your-model',
       baseUrl: process.env.REMOTE_LM_STUDIO_BASE_URL || 'http://localhost:1234/v1',
       temperature: 0.3,
       maxTokens: 1000
@@ -116,7 +116,7 @@ describe('Learning Agent Integration Tests (Real LM Studio)', () => {
       // Create a learning social analyst for this test
       const socialLLMConfig: AgentLLMConfig = {
         provider: 'remote_lmstudio',
-        model: 'mistralai/devstral-small-2507',
+        model: 'your-model',
         baseUrl: process.env.REMOTE_LM_STUDIO_BASE_URL || 'http://localhost:1234/v1',
         temperature: 0.4,
         maxTokens: 800
@@ -281,7 +281,7 @@ describe('Learning Agent Integration Tests (Real LM Studio)', () => {
       // Market Analyst
       const marketLLMConfig: AgentLLMConfig = {
         provider: 'remote_lmstudio',
-        model: 'mistralai/devstral-small-2507',
+        model: 'your-model',
         baseUrl: process.env.REMOTE_LM_STUDIO_BASE_URL || 'http://localhost:1234/v1',
         temperature: 0.3,
         maxTokens: 1000
@@ -293,7 +293,7 @@ describe('Learning Agent Integration Tests (Real LM Studio)', () => {
       // Social Analyst - temporarily disabled
       // const socialLLMConfig: AgentLLMConfig = {
       //   provider: 'remote_lmstudio',
-      //   model: 'mistralai/devstral-small-2507',
+      //   model: 'your-model',
       //   baseUrl: process.env.REMOTE_LM_STUDIO_BASE_URL || 'http://localhost:1234/v1',
       //   temperature: 0.4,
       //   maxTokens: 800

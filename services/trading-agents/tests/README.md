@@ -135,16 +135,16 @@ npx vite-node examples/memory/test-advanced-memory-phase6-simple.js
 
 ### LM Studio Configuration
 1. **Download and Install LM Studio**: https://lmstudio.ai
-2. **Download Model**: Search for `microsoft/phi-4-mini-reasoning`
+2. **Download Model**: Search for `your-model`
 3. **Start Local Server**:
    - Go to "Local Server" tab
-   - Load `microsoft/phi-4-mini-reasoning` model
+   - Load `your-model` model
    - Start server on port 1234
    - Verify server shows: "Server running on http://localhost:1234"
 
 ### System Requirements
 - **Node.js**: Version 18.0.0 or higher
-- **Memory**: 8GB+ RAM recommended for phi-4-mini-reasoning
+- **Memory**: 8GB+ RAM recommended for your-model
 - **Network**: LM Studio server on localhost:1234
 
 ## 🎯 Test Categories
@@ -204,7 +204,7 @@ npm run test:performance:comprehensive # Run comprehensive benchmarks
 #### Model Not Loaded
 ```
 ❌ No models loaded
-🔧 Solution: Load microsoft/phi-4-mini-reasoning in LM Studio
+🔧 Solution: Load your-model in LM Studio
 ```
 
 #### Slow Responses
@@ -221,7 +221,7 @@ npm run test:performance:comprehensive # Run comprehensive benchmarks
 
 ## 🎯 Expected Performance Baselines
 
-### Response Times (with phi-4-mini-reasoning)
+### Response Times (with your-model)
 - **Connection Test**: <1000ms
 - **Agent Processing**: 3000-8000ms
 - **Complex Analysis**: 5000-15000ms
@@ -260,7 +260,7 @@ npm run test-agents-comprehensive
 ### 4. Memory Issues
 ```bash
 # Close other applications
-# Use smaller model like phi-3-mini-4k-instruct
+# Use smaller model like your-small-model
 # Adjust maxTokens in test configuration
 ```
 
@@ -290,7 +290,7 @@ tsx src/index.ts          # Programmatic usage
 ```javascript
 const TEST_CONFIG = {
   provider: 'remote_lmstudio',
-  modelName: 'microsoft/phi-4-mini-reasoning',
+  modelName: 'your-model',
   baseURL: 'http://localhost:1234/v1',
   temperature: 0.3,
   maxTokens: 1024,
@@ -309,7 +309,7 @@ Edit test files to modify:
 
 Your setup is ready when:
 - ✅ LM Studio server responds on port 1234
-- ✅ microsoft/phi-4-mini-reasoning model is loaded
+- ✅ your-model model is loaded
 - ✅ All 12 agents instantiate without errors
 - ✅ Basic agent processing completes successfully
 - ✅ Response times are reasonable for your use case

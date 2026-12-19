@@ -40,7 +40,7 @@
 ### Task 3: Stock page, route, links (web-frontend)
 **Files:** Create `src/pages/Stock.tsx`, `src/components/stock/Markdown.tsx`, `HistoryTable.tsx`, `StageTabs.tsx`; Modify `src/App.tsx` (`/stock/:ticker`), `src/components/today/RowDetail.tsx` (link "Full opinion trail").
 - [ ] Implement: header (price, call, trigger, walk-away), history table (date, price with change arrow, call, trigger), tabs in pipeline order with `role=tablist`, keyboard arrows, nights switcher from history dates, states for loading/error/stages null.
-- [ ] Run tests, lint, type-check, build; browser check against live Nov 20 data (NVDA: 5 history rows, 12 tabs, bold/bullets rendered, no `<`-markup injected); commit `feat(web-frontend): stock detail page`.
+- [ ] Run tests, lint, type-check, build; browser check against a local night (one history row per night the ticker was analyzed, 12 tabs, bold/bullets rendered, no `<`-markup injected); commit `feat(web-frontend): stock detail page`.
 
 ### Task 4: Docs + verification
 - [ ] README section for the endpoint and `NIGHTLY_LOGS_PATH`; full test/lint/build in both services; commit.

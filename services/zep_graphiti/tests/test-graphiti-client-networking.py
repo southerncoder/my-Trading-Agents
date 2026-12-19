@@ -59,7 +59,7 @@ class GraphitiClientTest:
             
             openai_api_key = os.getenv("OPENAI_API_KEY", "dummy-key")
             openai_base_url = os.getenv("OPENAI_BASE_URL", "http://host.docker.internal:1234/v1")
-            model_name = os.getenv("OPENAI_MODEL", "text-embedding-qwen3-embedding-4b")
+            model_name = os.environ["OPENAI_MODEL"]
             
             logger.info(f"Connecting to Neo4j at: {neo4j_uri}")
             logger.info(f"Using LM Studio at: {openai_base_url}")
@@ -76,7 +76,7 @@ class GraphitiClientTest:
             embedder_config = OpenAIEmbedderConfig(
                 api_key=openai_api_key,
                 base_url=openai_base_url,
-                embedding_model="text-embedding-qwen3-embedding-4b",
+                embedding_model=os.environ["EMBEDDING_MODEL"],
                 embedding_dim=2560
             )
             embedder = OpenAIEmbedder(config=embedder_config)

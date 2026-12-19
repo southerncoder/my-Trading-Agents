@@ -33,7 +33,7 @@ describe('Comprehensive Risk Management Tests', () => {
     jest.clearAllMocks();
     
     mockConfig = {
-      llm: { provider: 'openai', model: 'gpt-4' },
+      llm: { provider: 'openai', model: 'test-model' },
       dataProviders: {},
       agents: {}
     };

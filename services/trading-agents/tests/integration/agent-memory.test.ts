@@ -12,11 +12,11 @@ import { FinancialSituationMemory } from '../agents/utils/memory';
 const testAgentConfigs = {
   'openai_agent': {
     provider: 'openai' as const,
-    model: 'gpt-4-turbo-preview'
+    model: 'test-model'
   },
   'anthropic_agent': {
     provider: 'anthropic' as const,
-    model: 'claude-3-5-sonnet-20241022'
+    model: 'test-model'
   },
   'local_agent': {
     provider: 'remote_lmstudio' as const,

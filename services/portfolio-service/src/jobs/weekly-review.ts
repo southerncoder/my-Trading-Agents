@@ -93,6 +93,8 @@ function numbersOnly(data: Awaited<ReturnType<typeof gatherWeek>>, reason: strin
 /** Writes (or rewrites) the review for the week ending on a Friday. */
 export async function weeklyReview(deps: ServiceDeps, weekEnding: string) {
   const { pool } = deps
+  const model = deps.reviewModel?.()
+  if (!model) throw new Error('No model is set for the weekly review: set REVIEW_MODEL')
   const from = addDays(weekEnding, -6)
   const run = (await pool.query<{ id: number }>(`INSERT INTO runs (kind, run_date) VALUES ('weekly_review', $1) RETURNING id`, [weekEnding])).rows[0].id
   let data: Awaited<ReturnType<typeof gatherWeek>>
@@ -102,11 +104,9 @@ export async function weeklyReview(deps: ServiceDeps, weekEnding: string) {
     await pool.query(`UPDATE runs SET status = 'failed', finished_at = now(), summary = $2 WHERE id = $1`, [run, JSON.stringify({ error: (e as Error).message })])
     throw e
   }
-  const model = deps.reviewModel?.() ?? null
   let body: string
   let usedModel: string | null = null
   try {
-    if (!model) throw new Error('no review model configured')
     const ask = deps.llm ?? ((m: string, s: string, u: string) => ollamaChat(deps.ollamaUrl ?? 'http://host.docker.internal:11434', m, s, u))
     body = await ask(model, SYSTEM, `Week ${from} to ${weekEnding}. The numbers (JSON):\n${JSON.stringify(data, null, 1)}\n\nReminder: compare everything with SPY.`)
     usedModel = model

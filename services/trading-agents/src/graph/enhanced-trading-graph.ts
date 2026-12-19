@@ -37,6 +37,7 @@ import { PerformanceMonitor } from '../monitoring/performance-monitor';
 import { DatabaseManager } from '../database/database-manager';
 import { AgentMemoryManager } from '../database/agent-memory-manager';
 import { GovernmentDataClient } from '../clients/government-data-client';
+import { configuredModel } from '../config/agent-models';
 
 /** Structural type for the optional risk engine (the former utils/risk-management-utils engine was removed). */
 interface RiskManagementEngine {
@@ -836,8 +837,8 @@ export class EnhancedTradingAgentsGraph {
       dataCacheDir: process.env.TRADINGAGENTS_CACHE_DIR || './cache',
       exportsDir: process.env.TRADINGAGENTS_EXPORTS_DIR || './exports',
       logsDir: process.env.TRADINGAGENTS_LOGS_DIR || './logs',
-      deepThinkLlm: 'microsoft/phi-4-mini-reasoning',
-      quickThinkLlm: 'microsoft/phi-4-mini-reasoning',
+      deepThinkLlm: configuredModel('deep'),
+      quickThinkLlm: configuredModel(),
       maxDebateRounds: 3,
       maxRiskDiscussRounds: 3,
       maxRecurLimit: 5,

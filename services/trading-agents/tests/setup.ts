@@ -207,7 +207,7 @@ jest.mock('fs', () => {
       if (path.includes('config') || path.includes('.json')) {
         return JSON.stringify({
           provider: 'remote_lmstudio',
-          model: 'mistralai/Mistral-7B-Instruct-v0.1',
+          model: 'your-model',
           baseUrl: process.env.LOCAL_LMSTUDIO_BASE_URL || process.env.REMOTE_LMSTUDIO_BASE_URL || '',
           temperature: 0.7,
           maxTokens: 2048

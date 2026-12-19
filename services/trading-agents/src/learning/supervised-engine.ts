@@ -7,6 +7,7 @@
 import { LearningExample, LearningModel, LearningInsight } from './learning-types';
 import { LLMProviderFactory } from '../providers/llm-factory';
 import { AgentLLMConfig } from '../types/agent-config';
+import { sharedModels } from '../config/agent-models';
 
 export class SupervisedLearningEngine {
   private models: Map<string, LearningModel> = new Map();
@@ -94,7 +95,7 @@ export class SupervisedLearningEngine {
 
       const modelConfig: AgentLLMConfig = {
         provider: 'remote_lmstudio',
-        model: 'mistralai/devstral-small-2507',
+        model: sharedModels().quick,
         baseUrl,
         temperature: 0.1, // Low temperature for consistent training
         maxTokens: 2000
@@ -198,7 +199,7 @@ Provide your analysis as JSON:
 
       const modelConfig: AgentLLMConfig = {
         provider: 'remote_lmstudio',
-        model: 'mistralai/devstral-small-2507',
+        model: sharedModels().quick,
         baseUrl,
         temperature: 0.1, // Low temperature for consistent predictions
         maxTokens: 1000
@@ -265,7 +266,7 @@ Please provide a prediction analysis as JSON:
 
       const modelConfig: AgentLLMConfig = {
         provider: 'remote_lmstudio',
-        model: 'mistralai/devstral-small-2507',
+        model: sharedModels().quick,
         baseUrl,
         temperature: 0.1,
         maxTokens: 1500
@@ -357,7 +358,7 @@ Please provide a comprehensive evaluation as JSON:
 
       const modelConfig: AgentLLMConfig = {
         provider: 'remote_lmstudio',
-        model: 'mistralai/devstral-small-2507',
+        model: sharedModels().quick,
         baseUrl,
         temperature: 0.2, // Moderate temperature for creative insights
         maxTokens: 1500

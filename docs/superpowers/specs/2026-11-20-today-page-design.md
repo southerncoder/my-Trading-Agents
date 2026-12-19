@@ -3,7 +3,7 @@
 Status: awaiting approval. Size: small change (one new route group, one page, one volume mount).
 
 ## Intent
-The nightly run already produces 24 calls a night into `data/ledger/decisions.jsonl`, but nothing in the web app shows them. Build the Today board from the approved design canvas in `services/web-frontend`, fed by real data, so the morning read is one screen: what to buy now, what waits for a trigger, how close each trigger is, and why. This is the first slice of the human-friendly, educational UI. Portfolio is out of scope.
+The nightly run already writes its calls each night into `data/ledger/decisions.jsonl`, but nothing in the web app shows them. Build the Today board from the approved design canvas in `services/web-frontend`, fed by real data, so the morning read is one screen: what to buy now, what waits for a trigger, how close each trigger is, and why. This is the first slice of the human-friendly, educational UI. Portfolio is out of scope.
 
 ## Goals
 - `web-api` serves read-only nightly data from the ledger.
@@ -40,7 +40,7 @@ Frontend:
 
 ## Testing
 - web-api: unit tests for the derive functions (change_pct, distance, inside_half_day, no-trigger rows) and the route (latest, bad date, missing file) against a fixture ledger.
-- web-frontend: type-check, lint, build; page checked against the real Nov 20 data in a browser.
+- web-frontend: type-check, lint, build; page checked against a local night in a browser.
 
 ## Left to the builder
-Visual details follow the Today board in design artifact `bf2dd495-68de-4061-8bb9-0c1e2ceed336`. Component split and file names are the builder's call.
+Visual details follow the approved Today board design. Component split and file names are the builder's call.

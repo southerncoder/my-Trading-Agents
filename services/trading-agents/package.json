@@ -15,7 +15,7 @@
     "cli:export": "node cli.js export",
     "cli:historical": "node cli.js historical",
     "cli:config": "node cli.js config",
-    "cli:dev": "vite-node src/cli/main.ts",
+    "cli:dev": "vite-node src/cli/cli.ts",
     "cli:dev:menu": "vite-node src/cli/main.ts menu",
     "cli:build": "vite build && node dist/index.js",
     "cli:test": "vite-node tests/cli/automated-cli-test.ts",

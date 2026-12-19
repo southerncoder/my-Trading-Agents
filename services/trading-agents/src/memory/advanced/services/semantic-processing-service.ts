@@ -1,5 +1,6 @@
 import { createLogger } from '../../../utils/enhanced-logger';
 import OpenAI from 'openai';
+import { embeddingModel } from '../../../config/agent-models';
 
 /**
  * SemanticProcessingService - Semantic similarity and embedding handling
@@ -91,6 +92,7 @@ export class SemanticProcessingService {
 
       // Use OpenAI embeddings if available
       if (this.openai) {
+        const embedWith = embeddingModel(); // outside the try: a missing setting must not turn into the simple method
         try {
           // Filter out empty texts and deduplicate
           const validTexts = [...new Set(texts.filter(text => text && text.trim().length > 0))];
@@ -103,7 +105,7 @@ export class SemanticProcessingService {
             const batch = validTexts.slice(i, i + batchSize);
 
             const response = await this.openai.embeddings.create({
-              model: 'text-embedding-3-small',
+              model: embedWith,
               input: batch,
               encoding_format: 'float'
             });
@@ -125,7 +127,7 @@ export class SemanticProcessingService {
 
           this.logger.info('Generated embeddings using OpenAI', {
             textCount: validTexts.length,
-            embeddingDimension: 1536 // text-embedding-3-small dimension
+            embeddingDimension: Object.values(embeddings)[0]?.length
           });
 
         } catch (error) {

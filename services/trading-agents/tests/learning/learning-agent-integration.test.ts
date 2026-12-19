@@ -21,7 +21,7 @@ class TestLearningAgent extends LearningAgentBase {
 
     const config: AgentLLMConfig = {
       provider: 'openai',
-      model: 'gpt-4o-mini',
+      model: 'test-model',
       apiKey: 'test-key'
     };
 

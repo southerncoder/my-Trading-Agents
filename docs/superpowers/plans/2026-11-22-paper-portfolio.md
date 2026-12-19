@@ -8,7 +8,7 @@
 
 **Tech Stack:** Node 24, Express 5, TypeScript 6 (ESM, `.js` specifiers), `pg` 8, zod 4, vitest 5; React 19 + Tailwind 4 + zod; Windows PowerShell 5.1 + Pester 3.4 for host tools.
 
-**Spec:** Claude Doc "Paper-portfolio system: build approaches and stages" (https://claude.ai/artifact/3AcsM2iGAcDoJV2Vq7nAqW), approach 1, stages 1-4, approved 2026-11-22.
+**Spec:** "Paper-portfolio system: build approaches and stages" (not in this repo), approach 1, stages 1-4, approved 2026-11-22.
 
 ## Global Constraints
 

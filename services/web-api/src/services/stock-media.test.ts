@@ -3,22 +3,22 @@ import { loadStockMedia, pickArticles, pickSocial, pickTraders, titleFromUrl } f
 
 describe('titleFromUrl', () => {
   it('turns the slug into words', () => {
-    expect(titleFromUrl('https://www.fool.com/investing/2026/11/23/as-tech-stocks-crash-is-berkshire-a-safe-haven/?x=1')).toBe(
-      'As tech stocks crash is berkshire a safe haven',
+    expect(titleFromUrl('https://www.fool.com/investing/2026/11/23/made-up-headline-about-a-safe-stock/?x=1')).toBe(
+      'Made up headline about a safe stock',
     )
-    expect(titleFromUrl('https://finance.yahoo.com/markets/stocks/articles/coca-cola-company-names-david-213000723.html')).toBe(
-      'Coca cola company names david',
+    expect(titleFromUrl('https://finance.yahoo.com/markets/stocks/articles/example-company-names-new-chief-213000723.html')).toBe(
+      'Example company names new chief',
     )
   })
   it('falls back to the site name', () => {
     expect(titleFromUrl('https://example.com/a/1')).toBe('example.com')
   })
   it('never passes an opaque code or video id off as a headline', () => {
-    const gnews = 'https://news.google.com/rss/articles/CBMirgFBVV95cUxOT0k0WHNmMTlENGVHajBYaG96VUxkcmN1d2RrcHEtbG13RlFFN3dmSzNGNnNGVW9a?oc=5'
+    const gnews = 'https://news.google.com/rss/articles/CBMiExampleOnly1aB2cD3eF4gH5iJ6kL7mN8oP9qR0sT1uV2wX3yZ4aB5cD6eF7gH8iJ9kL0mN1oP2?oc=5'
     expect(titleFromUrl(gnews)).toBe('Google News story (headline not available)')
-    expect(titleFromUrl('https://youtu.be/4xTZe0wK3mE')).toBe('Video on YouTube (title not available)')
-    expect(titleFromUrl('https://www.youtube.com/watch?v=4xTZe0wK3mE')).toBe('Video on YouTube (title not available)')
-    expect(titleFromUrl('https://x.com/udderbruva/status/2126338157314531592')).toBe('Post on X (text not available)')
+    expect(titleFromUrl('https://youtu.be/a1B2c3D4e5F')).toBe('Video on YouTube (title not available)')
+    expect(titleFromUrl('https://www.youtube.com/watch?v=a1B2c3D4e5F')).toBe('Video on YouTube (title not available)')
+    expect(titleFromUrl('https://x.com/someone/status/1000000000000000001')).toBe('Post on X (text not available)')
     expect(titleFromUrl('https://twitter.com/someone/status/123456789012')).toBe('Post on X (text not available)')
   })
   it('still reads real slugs on sites that also host opaque links', () => {
@@ -52,11 +52,11 @@ describe('pickSocial', () => {
   it('reads the daily scores and documents', () => {
     const s = pickSocial({
       data: {
-        score: { avg7d: 3.8, recent: [{ date: '2026-11-23', score: -24.6, bull: 30, bear: 46 }] },
+        score: { avg7d: 2.5, recent: [{ date: '2026-11-23', score: -12.5, bull: 20, bear: 32 }] },
         documents: [{ source: 'NEWS', url: 'https://www.fool.com/x/as-tech-stocks-crash-today/', averageSentiment: 0.28, tickerSentiment: 'POSITIVE' }],
       },
     })!
-    expect(s.days[0]).toEqual({ date: '2026-11-23', score: -24.6, bull: 30, bear: 46 })
+    expect(s.days[0]).toEqual({ date: '2026-11-23', score: -12.5, bull: 20, bear: 32 })
     expect(s.docs[0]).toMatchObject({ domain: 'fool.com', stance: 'POSITIVE', title: 'As tech stocks crash today' })
   })
   it('is null when empty', () => {

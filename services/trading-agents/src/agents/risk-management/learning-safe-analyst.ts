@@ -6,6 +6,7 @@ import { AgentState } from '../../types/agent-states';
 import { LearningExample } from '../../learning/learning-types';
 import { createLogger } from '../../utils/enhanced-logger';
 import { withLLMResilience, OPENAI_LLM_CONFIG, createResilientLLM } from '../../utils/resilient-llm';
+import { configuredModel } from '../../config/agent-models';
 
 /**
  * Learning-Enabled Safe Analyst
@@ -36,7 +37,7 @@ export class LearningSafeAnalyst extends LearningAgentBase {
       'Learning Safe Analyst',
       'Provides conservative risk analysis with integrated learning for improved risk mitigation and capital preservation',
       llm,
-      { provider: 'openai', model: 'gpt-4o-mini' },
+      { provider: 'openai', model: configuredModel() },
       defaultLearningConfig,
       tools
     );

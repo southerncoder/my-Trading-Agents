@@ -211,7 +211,7 @@ async function main(): Promise<void> {
   });
 
   // Test 4: Test reasoning model
-  await runner.runTest('Reasoning Model Test (Phi-4)', async () => {
+  await runner.runTest('Reasoning Model Test', async () => {
     const modelConfig = TRADING_AGENT_MODEL_ASSIGNMENTS.fundamentalsAnalyst;
     const prompt = "If a company's P/E ratio is 25 and the industry average is 15, what does this suggest about the stock's valuation?";
 
@@ -228,7 +228,7 @@ async function main(): Promise<void> {
   });
 
   // Test 5: Test creative/uncensored model
-  await runner.runTest('Creative Model Test (Dolphin)', async () => {
+  await runner.runTest('Creative Model Test', async () => {
     const modelConfig = TRADING_AGENT_MODEL_ASSIGNMENTS.socialAnalyst;
     const prompt = "Generate 3 creative trading strategies for a volatile cryptocurrency market.";
 
@@ -288,7 +288,7 @@ async function main(): Promise<void> {
     // Test model creation through singleton
     const modelConfig: ModelConfig = {
       provider: 'remote_lmstudio',
-      modelName: 'llama-3.2-3b-instruct',
+      modelName: 'your-model',
       baseURL: REMOTE_LMSTUDIO_BASE_URL,
       temperature: 0.7,
       maxTokens: 100

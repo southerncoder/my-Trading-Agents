@@ -178,7 +178,7 @@ const memoryProvider = await createZepGraphitiMemory({
   userId: 'trading-agent'
 }, {
   provider: 'openai',
-  model: 'gpt-4o-mini',
+  model: '<model>',
   temperature: 0.3,
   maxTokens: 1000
 });
@@ -564,7 +564,7 @@ The codebase and tests will read `.env.local` when present. Do not add concrete 
   ```
 
 ### LLM Providers
-- **Cloud**: OpenAI (GPT-4), Anthropic (Claude), Google (Gemini)
+- **Cloud**: OpenAI, Anthropic, Google
 - **Local**: LM Studio (recommended), Ollama
 - **Multi-Provider**: OpenRouter for unified access
 

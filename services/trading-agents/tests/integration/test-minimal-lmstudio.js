@@ -12,7 +12,7 @@ async function testBasicConnection() {
   try {
     // Create direct OpenAI-compatible client for LM Studio
     const model = new ChatOpenAI({
-      modelName: 'microsoft/phi-4-mini-reasoning',
+      modelName: 'your-model',
       openAIApiKey: 'not-needed-for-local',
       configuration: {
         baseURL: process.env.REMOTE_LM_STUDIO_BASE_URL
@@ -23,7 +23,7 @@ async function testBasicConnection() {
     });
 
     console.log(`🌐 Connecting to LM Studio at ${process.env.REMOTE_LM_STUDIO_BASE_URL}`);
-    console.log('🤖 Model: microsoft/phi-4-mini-reasoning');
+    console.log('🤖 Model: your-model');
     
     const startTime = Date.now();
     const response = await model.invoke([
@@ -42,12 +42,12 @@ async function testBasicConnection() {
     console.error('💡 Troubleshooting checklist:');
     console.error('   1. ✅ LM Studio is running');
     console.error(`   2. ✅ Server is on ${process.env.REMOTE_LM_STUDIO_BASE_URL?.replace('/v1', '')}`);
-    console.error('   3. ✅ Model microsoft/phi-4-mini-reasoning is loaded');
+    console.error('   3. ✅ Model your-model is loaded');
     console.error('   4. ✅ Model is not busy processing another request');
     console.error('\n🔧 In LM Studio:');
     console.error('   - Go to Local Server tab');
     console.error('   - Start server on port 1234');
-    console.error('   - Load microsoft/phi-4-mini-reasoning model');
+    console.error('   - Load your-model model');
     console.error('   - Ensure "Cross-Origin-Requests" is enabled if needed');
     
     return false;
@@ -64,7 +64,7 @@ async function testModelProvider() {
     
     const config = {
       provider: 'remote_lmstudio',
-      modelName: 'microsoft/phi-4-mini-reasoning',
+      modelName: 'your-model',
       baseURL: process.env.REMOTE_LM_STUDIO_BASE_URL,
       temperature: 0.3,
       maxTokens: 100
@@ -94,7 +94,7 @@ async function testModelProvider() {
 
 async function runMinimalTest() {
   console.log('🚀 MINIMAL LM STUDIO CONNECTIVITY TEST');
-  console.log('Testing microsoft/phi-4-mini-reasoning');
+  console.log('Testing your-model');
   console.log('='.repeat(50));
   
   let allPassed = true;

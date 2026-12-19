@@ -49,8 +49,8 @@ Edit the `test-config.json` file to customize test parameters:
   "analysts": ["market", "social", "news", "fundamentals"],
   "researchDepth": 1,
   "llmProvider": "openai",
-  "shallowThinker": "gpt-4o-mini",
-  "deepThinker": "gpt-4o-mini",
+  "shallowThinker": "<model>",
+  "deepThinker": "<model>",
   "description": "Test configuration for automated CLI testing"
 }
 ```
@@ -61,13 +61,13 @@ Edit the `test-config.json` file to customize test parameters:
 - `analysts`: Array of analyst types: "market", "social", "news", "fundamentals"
 - `researchDepth`: Research depth level (1-3)
 - `llmProvider`: LLM provider: "openai", "anthropic", "google", "local_lmstudio", "remote_lmstudio"
-- `shallowThinker`: Model for quick analysis (e.g., "gpt-4o-mini", "claude-3-haiku")
-- `deepThinker`: Model for deep analysis (e.g., "gpt-4o", "claude-3-opus")
+- `shallowThinker`: Model for quick analysis
+- `deepThinker`: Model for deep analysis
 
 **Provider-Specific Models:**
-- OpenAI: `gpt-4o`, `gpt-4o-mini`, `gpt-4-turbo`
-- Anthropic: `claude-3-opus`, `claude-3-sonnet`, `claude-3-haiku`
-- Google: `gemini-pro`, `gemini-pro-vision`
+- OpenAI: any model the provider offers
+- Anthropic: any model the provider offers
+- Google: any model the provider offers
 - LM Studio: Any loaded model name
 
 ## Available Commands
@@ -120,8 +120,8 @@ The automated test provides:
    Date: 2025-10-04
    Provider: remote_lmstudio
    Analysts: market, social, news, fundamentals
-   Quick Model: microsoft/phi-4-reasoning-plus
-   Deep Model: microsoft/phi-4-reasoning-plus
+   Quick Model: your-model
+   Deep Model: your-model
 
 📁 Loading configuration...
 ✓ Configuration loaded

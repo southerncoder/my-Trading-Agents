@@ -110,16 +110,16 @@ if ($openAIKey) {
 
 OPENAI_API_KEY=$openAIKey
 EMBEDDER_API_KEY=$embedderKey
-OPENAI_MODEL=gpt-4o-mini
-EMBEDDING_MODEL=text-embedding-3-small
+OPENAI_MODEL=
+EMBEDDING_MODEL=
 "@
 } else {
     $envContent += @"
 
 # OPENAI_API_KEY=sk-your_openai_api_key_here
 # EMBEDDER_API_KEY=sk-your_embedder_api_key_here
-# OPENAI_MODEL=gpt-4o-mini
-# EMBEDDING_MODEL=text-embedding-3-small
+# OPENAI_MODEL=
+# EMBEDDING_MODEL=
 "@
 }
 

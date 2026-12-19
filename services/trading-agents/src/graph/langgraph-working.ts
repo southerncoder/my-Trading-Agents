@@ -10,6 +10,7 @@ import { TradingAgentsConfig } from '../types/config';
 import { AgentState } from '../types/agent-states';
 import { logger } from '../utils/enhanced-logger';
 import { AgentFactory } from './agent-factory';
+import { configuredModel } from '../config/agent-models';
 
 export type AnalystType = 'market' | 'social' | 'news' | 'fundamentals';
 
@@ -324,8 +325,8 @@ export class LangGraphSetup {
         exportsDir: process.env.TRADINGAGENTS_EXPORTS_DIR || './exports',
         logsDir: process.env.TRADINGAGENTS_LOGS_DIR || './logs',
         llmProvider: 'remote_lmstudio',
-        deepThinkLlm: 'llama-3.2-3b-instruct',
-        quickThinkLlm: 'llama-3.2-3b-instruct',
+        deepThinkLlm: configuredModel('deep'),
+        quickThinkLlm: configuredModel(),
         maxDebateRounds: 3,
         maxRiskDiscussRounds: 3,
         maxRecurLimit: 5,

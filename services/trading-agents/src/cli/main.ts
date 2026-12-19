@@ -28,6 +28,7 @@ import { LoggingManager, configureVerboseLogging, logSystemInfo, createOperation
 import { mkdirSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { select, confirm, Separator } from '@inquirer/prompts';
+import { configuredProvider, sharedModels } from '../config/agent-models';
 
 /** Exit only after stdout/stderr drain so piped output (final decision, report) is not truncated. */
 function exitAfterFlush(code: number): void {
@@ -205,15 +206,15 @@ export class TradingAgentsCLI {
       "Step 5: LLM Provider", 
       "Select which service to talk to"
     );
-    const { provider } = await selectLLMProvider();
+    const { provider, url } = await selectLLMProvider();
 
     // Step 6: Thinking agents
     this.display.createQuestionBox(
       "Step 6: Thinking Agents", 
       "Select your thinking agents for analysis"
     );
-    const shallowThinker = await selectShallowThinkingAgent(provider);
-    const deepThinker = await selectDeepThinkingAgent(provider);
+    const shallowThinker = await selectShallowThinkingAgent(provider, url);
+    const deepThinker = await selectDeepThinkingAgent(provider, url);
 
     const selections: UserSelections = {
       ticker,
@@ -250,15 +251,16 @@ export class TradingAgentsCLI {
       if (ticker && analysisDate) {
         console.log('🔍 DEBUG: Using command-line arguments');
         // Use default selections with CLI arguments
+        const models = sharedModels();
         selections = {
           ticker: ticker.toUpperCase(),
           analysisDate,
           analysts: [AnalystType.MARKET, AnalystType.SOCIAL, AnalystType.NEWS, AnalystType.FUNDAMENTALS], // Default analysts
           researchDepth: 1, // Default depth
           // Provider/models come from the environment (LLM_PROVIDER, QUICK_THINK_LLM, DEEP_THINK_LLM, DEFAULT_LLM_MODEL)
-          llmProvider: (process.env.LLM_PROVIDER as LLMProvider | undefined) || 'remote_lmstudio',
-          shallowThinker: process.env.QUICK_THINK_LLM || process.env.DEFAULT_LLM_MODEL || 'microsoft/phi-4-reasoning-plus',
-          deepThinker: process.env.DEEP_THINK_LLM || process.env.DEFAULT_LLM_MODEL || 'microsoft/phi-4-reasoning-plus'
+          llmProvider: configuredProvider(),
+          shallowThinker: models.quick,
+          deepThinker: models.deep
         };
         console.log('🔍 DEBUG: Using selections:', selections);
       } else {

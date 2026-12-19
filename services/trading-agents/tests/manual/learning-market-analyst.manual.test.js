@@ -10,7 +10,7 @@ async function run() {
   console.log('🧪 Learning Market Analyst manual test');
   const llm = new ChatOpenAI({
     openAIApiKey: 'dummy-key',
-    modelName: 'microsoft/phi-4-mini-reasoning',
+    modelName: 'your-model',
     temperature: 0.3,
     maxTokens: 1000,
     configuration: { baseURL: process.env.REMOTE_LM_STUDIO_BASE_URL }

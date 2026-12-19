@@ -128,7 +128,7 @@ function createMockMarketData(symbol: string, price: number): MarketData[] {
 const mockTradingConfig: TradingAgentsConfig = {
   llm: {
     provider: 'openai',
-    model: 'gpt-4',
+    model: 'test-model',
     temperature: 0.7,
     maxTokens: 1000
   }

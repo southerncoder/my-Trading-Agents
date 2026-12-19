@@ -6,6 +6,7 @@ import { AgentState } from '../../types/agent-states';
 import { LearningExample } from '../../learning/learning-types';
 import { createLogger } from '../../utils/enhanced-logger';
 import { withLLMResilience, OPENAI_LLM_CONFIG, createResilientLLM } from '../../utils/resilient-llm';
+import { configuredModel } from '../../config/agent-models';
 
 /**
  * Learning-Enabled Trader
@@ -36,7 +37,7 @@ export class LearningTrader extends LearningAgentBase {
       'Learning Trader',
       'Executes trades with integrated learning for improved execution strategies and timing optimization',
       llm,
-      { provider: 'openai', model: 'gpt-4o-mini' },
+      { provider: 'openai', model: configuredModel() },
       defaultLearningConfig,
       tools
     );

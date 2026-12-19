@@ -13,8 +13,8 @@ async function testGraph() {
       llmProvider: 'openai',
       openaiApiKey: process.env.OPENAI_API_KEY || 'test-key',
       backendUrl: process.env.LLM_BACKEND_URL || 'https://api.openai.com/v1',
-      deepThinkLlm: 'gpt-4o-mini',
-      quickThinkLlm: 'gpt-4o-mini',
+      deepThinkLlm: 'test-model',
+      quickThinkLlm: 'test-model',
       onlineTools: false // Disable online tools for testing
     });
 

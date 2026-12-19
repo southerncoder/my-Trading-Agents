@@ -14,8 +14,8 @@ async function testLazyLoading() {
         dataDir: './data',
         dataCacheDir: './cache',
         llmProvider: 'remote_lmstudio',
-        deepThinkLlm: 'phi-4-mini',
-        quickThinkLlm: 'phi-4-mini',
+        deepThinkLlm: 'your-model',
+        quickThinkLlm: 'your-model',
         backendUrl: 'http://localhost:1234/v1',
         maxDebateRounds: 3,
         maxRiskDiscussRounds: 3,
@@ -25,7 +25,7 @@ async function testLazyLoading() {
 
     // Mock LLM providers (simple objects for testing)
     const mockLLM = {
-        modelName: 'phi-4-mini',
+        modelName: 'your-model',
         temperature: 0.7,
         invoke: async () => ({ content: 'Mock response' }),
         bind: () => mockLLM

@@ -4,7 +4,7 @@
  * Focused API Test Suite for Trading Agents
  * 
  * Tests core external API integrations using remote_lmstudio provider 
- * with microsoft/phi-4-mini-reasoning model.
+ * with your-model model.
  */
 
 import { EnhancedTradingAgentsGraph } from '../dist/graph/enhanced-trading-graph.js';
@@ -12,8 +12,8 @@ import { createConfig } from '../dist/config/default.js';
 
 const TEST_CONFIG = createConfig({
   llmProvider: 'remote_lmstudio',
-  deepThinkLlm: 'microsoft/phi-4-mini-reasoning',
-  quickThinkLlm: 'microsoft/phi-4-mini-reasoning',
+  deepThinkLlm: 'your-model',
+  quickThinkLlm: 'your-model',
   backendUrl: 'http://localhost:1234/v1',
   onlineTools: true,
   maxRecurLimit: 3,
@@ -41,7 +41,7 @@ class FocusedAPITester {
       
       const modelConfig = {
         provider: 'remote_lmstudio',
-        modelName: 'microsoft/phi-4-mini-reasoning',
+        modelName: 'your-model',
         baseURL: 'http://localhost:1234/v1',
         temperature: 0.7,
         maxTokens: 1024
@@ -310,7 +310,7 @@ class FocusedAPITester {
     // Specific recommendations
     console.log('\nRecommendations:');
     if (this.results.find(r => r.name === 'LM Studio Connectivity' && !r.success)) {
-      console.log('- Ensure LM Studio is running with microsoft/phi-4-mini-reasoning model loaded');
+      console.log('- Ensure LM Studio is running with your-model model loaded');
     }
     if (this.results.filter(r => r.name.includes('API') && !r.success).length > 2) {
       console.log('- Check external API keys and network connectivity');

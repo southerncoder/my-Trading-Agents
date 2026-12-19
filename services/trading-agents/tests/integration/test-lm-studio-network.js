@@ -10,7 +10,7 @@ console.log('🔧 Testing LM Studio Configurations\n');
 console.log('📍 Local LM Studio Configuration:');
 const localConfig = {
   provider: 'local_lmstudio',
-  modelName: 'llama-3.2-3b-instruct',
+  modelName: 'your-model',
   baseURL: process.env.LOCAL_LM_STUDIO_BASE_URL,
   temperature: 0.7,
   maxTokens: 2048,
@@ -27,7 +27,7 @@ console.log('🌐 Network LM Studio Configuration:');
 const networkHost = process.env.REMOTE_LM_STUDIO_BASE_URL;
 const networkConfig = {
   provider: 'remote_lmstudio',
-  modelName: 'llama-3.2-3b-instruct',
+  modelName: 'your-model',
   baseURL: networkHost,
   temperature: 0.7,
   maxTokens: 2048,

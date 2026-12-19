@@ -97,7 +97,7 @@ async function testBasicSetup() {
         maxResults: 10
       }, {
         provider: 'openai',
-        model: 'gpt-4o-mini',
+        model: process.env.DEFAULT_LLM_MODEL,
         temperature: 0.3,
         maxTokens: 1000
       });

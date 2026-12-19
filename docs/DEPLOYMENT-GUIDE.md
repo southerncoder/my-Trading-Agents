@@ -223,11 +223,11 @@ Create or update `services/trading-agents/config.json`:
     "models": {
       "quickThinking": {
         "provider": "openai",
-        "model": "gpt-4o-mini"
+        "model": "<model>"
       },
       "deepThinking": {
         "provider": "openai",
-        "model": "gpt-4o"
+        "model": "<model>"
       }
     }
   },

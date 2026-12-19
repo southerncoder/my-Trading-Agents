@@ -35,7 +35,7 @@ describe('portfolio operations', () => {
 
   it('cash moves in whole cents, and a refusal quotes the amount asked for', async () => {
     const p = await createPortfolio(db.pool, { name: 'Cents', startingCash: 10000, createdOn: date })
-    await recordBuy(db.pool, { portfolioId: p.id, ticker: 'KO', direction: 'long', amount: 1000, price: 96.99, date })
+    await recordBuy(db.pool, { portfolioId: p.id, ticker: 'KO', direction: 'long', amount: 1000, price: 33.37, date })
     expect(await cash(p.id)).toBe(9000)
     await expect(recordBuy(db.pool, { portfolioId: p.id, ticker: 'MSFT', direction: 'long', amount: 50000, price: 333, date })).rejects.toThrow('$50000.00')
   })

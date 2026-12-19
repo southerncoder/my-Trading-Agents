@@ -103,7 +103,7 @@ services:
       # that name points at ${EMBEDDING_MODEL} (see tools/setup-ollama-models.ps1). Vectors are cut to 1024 dims.
       - OPENAI_API_KEY=ollama
       - OPENAI_BASE_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}/v1
-      - MODEL_NAME=${GRAPHITI_LLM_MODEL:-qwen3.5:9b}
+      - MODEL_NAME=${GRAPHITI_LLM_MODEL:?no model set. Put yours in docker/secrets/model-profiles.json and start with tools/compose.ps1}
       - EMBEDDING_MODEL_NAME=text-embedding-3-small
     depends_on:
       neo4j:
@@ -236,26 +236,33 @@ services:
       - LLM_PROVIDER=${LLM_PROVIDER:-ollama}
       - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
       - LLM_BACKEND_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}/v1
-      - DEFAULT_LLM_MODEL=${DEFAULT_LLM_MODEL:-qwen3.5:9b}
-      - QUICK_THINK_LLM=${QUICK_THINK_LLM:-qwen3.5:9b}
-      - DEEP_THINK_LLM=${DEEP_THINK_LLM:-qwen3.5:9b}
-      # Per-agent models (env wins over the LM Studio defaults in src/agents/configs/*.json)
-      - MARKET_ANALYST_LLM_MODEL=${MARKET_ANALYST_LLM_MODEL:-${DEFAULT_LLM_MODEL:-qwen3.5:9b}}
-      - SOCIAL_ANALYST_LLM_MODEL=${SOCIAL_ANALYST_LLM_MODEL:-${DEFAULT_LLM_MODEL:-qwen3.5:9b}}
-      - NEWS_ANALYST_LLM_MODEL=${NEWS_ANALYST_LLM_MODEL:-${DEFAULT_LLM_MODEL:-qwen3.5:9b}}
-      - FUNDAMENTALS_ANALYST_LLM_MODEL=${FUNDAMENTALS_ANALYST_LLM_MODEL:-${DEFAULT_LLM_MODEL:-qwen3.5:9b}}
-      - BULL_RESEARCHER_LLM_MODEL=${BULL_RESEARCHER_LLM_MODEL:-${DEFAULT_LLM_MODEL:-qwen3.5:9b}}
-      - BEAR_RESEARCHER_LLM_MODEL=${BEAR_RESEARCHER_LLM_MODEL:-${DEFAULT_LLM_MODEL:-qwen3.5:9b}}
-      - RESEARCH_MANAGER_LLM_MODEL=${RESEARCH_MANAGER_LLM_MODEL:-${DEFAULT_LLM_MODEL:-qwen3.5:9b}}
-      - RISKY_ANALYST_LLM_MODEL=${RISKY_ANALYST_LLM_MODEL:-${DEFAULT_LLM_MODEL:-qwen3.5:9b}}
-      - SAFE_ANALYST_LLM_MODEL=${SAFE_ANALYST_LLM_MODEL:-${DEFAULT_LLM_MODEL:-qwen3.5:9b}}
-      - NEUTRAL_ANALYST_LLM_MODEL=${NEUTRAL_ANALYST_LLM_MODEL:-${DEFAULT_LLM_MODEL:-qwen3.5:9b}}
-      - PORTFOLIO_MANAGER_LLM_MODEL=${PORTFOLIO_MANAGER_LLM_MODEL:-${DEFAULT_LLM_MODEL:-qwen3.5:9b}}
-      - TRADER_LLM_MODEL=${TRADER_LLM_MODEL:-${DEFAULT_LLM_MODEL:-qwen3.5:9b}}
+      - DEFAULT_LLM_MODEL=${DEFAULT_LLM_MODEL:?no model set. Put yours in docker/secrets/model-profiles.json and start with tools/compose.ps1}
+      - QUICK_THINK_LLM=${QUICK_THINK_LLM:-}
+      - DEEP_THINK_LLM=${DEEP_THINK_LLM:-}
+      # One model per agent, filled in from the model profiles. Blank: the quick or deep model, then the default above.
+      - MARKET_ANALYST_LLM_MODEL=${MARKET_ANALYST_LLM_MODEL:-}
+      - SOCIAL_ANALYST_LLM_MODEL=${SOCIAL_ANALYST_LLM_MODEL:-}
+      - NEWS_ANALYST_LLM_MODEL=${NEWS_ANALYST_LLM_MODEL:-}
+      - FUNDAMENTALS_ANALYST_LLM_MODEL=${FUNDAMENTALS_ANALYST_LLM_MODEL:-}
+      - BULL_RESEARCHER_LLM_MODEL=${BULL_RESEARCHER_LLM_MODEL:-}
+      - BEAR_RESEARCHER_LLM_MODEL=${BEAR_RESEARCHER_LLM_MODEL:-}
+      - RESEARCH_MANAGER_LLM_MODEL=${RESEARCH_MANAGER_LLM_MODEL:-}
+      - RISKY_ANALYST_LLM_MODEL=${RISKY_ANALYST_LLM_MODEL:-}
+      - SAFE_ANALYST_LLM_MODEL=${SAFE_ANALYST_LLM_MODEL:-}
+      - NEUTRAL_ANALYST_LLM_MODEL=${NEUTRAL_ANALYST_LLM_MODEL:-}
+      - PORTFOLIO_MANAGER_LLM_MODEL=${PORTFOLIO_MANAGER_LLM_MODEL:-}
+      - TRADER_LLM_MODEL=${TRADER_LLM_MODEL:-}
+      - PROFESSOR_LLM_MODEL=${PROFESSOR_LLM_MODEL:-}
+      - PROFESSOR_ILLUSTRATOR_LLM_MODEL=${PROFESSOR_ILLUSTRATOR_LLM_MODEL:-}
+      # One model for a group of agents; an agent setting above wins, and the model profiles fill in all of those.
+      - ANALYSTS_LLM_MODEL=${ANALYSTS_LLM_MODEL:-}
+      - RESEARCHERS_LLM_MODEL=${RESEARCHERS_LLM_MODEL:-}
+      - RISK_ANALYSTS_LLM_MODEL=${RISK_ANALYSTS_LLM_MODEL:-}
+      - MANAGERS_LLM_MODEL=${MANAGERS_LLM_MODEL:-}
       - ANALYSIS_ADJUSTMENTS=${ANALYSIS_ADJUSTMENTS:-}
       # Professor slide specs (1 on, 0 off); like the line above, read when the container is created.
       - PROFESSOR_INFOGRAPHICS=${PROFESSOR_INFOGRAPHICS:-1}
-      - EMBEDDING_MODEL=${EMBEDDING_MODEL:-qwen3-embedding:4b}
+      - EMBEDDING_MODEL=${EMBEDDING_MODEL:?no model set. Put yours in docker/secrets/model-profiles.json and start with tools/compose.ps1}
       - OLLAMA_NUM_CTX=${OLLAMA_NUM_CTX:-16384}
       - OLLAMA_THINK=${OLLAMA_THINK:-false}
       - LLM_TIMEOUT_MS=${LLM_TIMEOUT_MS:-300000}
@@ -349,6 +356,8 @@ services:
       - OLLAMA_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
       - LEDGER_PATH=/app/data/ledger/decisions.jsonl
       - TOOLS_DIR=/app/tools
+      # The weekly review uses the decision model.
+      - REVIEW_MODEL=${REVIEW_MODEL:-${DEEP_THINK_LLM:-${DEFAULT_LLM_MODEL}}}
     secrets:
       - postgres_db
       - postgres_user

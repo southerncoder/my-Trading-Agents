@@ -11,7 +11,7 @@ async function testSimple() {
   console.log('=== Simple Zep Graphiti Code Test ===');
 
   const agentConfig: AgentLLMConfig = {
-    model: 'microsoft/phi-4-mini-reasoning',
+    model: 'your-model',
     temperature: 0.1,
     maxTokens: 4000,
     apiKey: 'lm-studio',

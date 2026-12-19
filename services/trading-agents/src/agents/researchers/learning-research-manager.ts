@@ -6,6 +6,7 @@ import { AgentState, InvestDebateState } from '../../types/agent-states';
 import { LearningExample } from '../../learning/learning-types';
 import { createLogger } from '../../utils/enhanced-logger';
 import { withLLMResilience, OPENAI_LLM_CONFIG, createResilientLLM } from '../../utils/resilient-llm';
+import { configuredModel } from '../../config/agent-models';
 
 /**
  * Learning-Enabled Research Manager
@@ -36,7 +37,7 @@ export class LearningResearchManager extends LearningAgentBase {
       'Learning Research Manager',
       'Manages investment debate with integrated learning for improved decision synthesis and consensus building',
       llm,
-      { provider: 'openai', model: 'gpt-4o-mini' },
+      { provider: 'openai', model: configuredModel() },
       defaultLearningConfig,
       tools
     );

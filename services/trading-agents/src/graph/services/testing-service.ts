@@ -6,6 +6,7 @@
 
 import { TradingAgentsConfig } from '../../types/config';
 import { createLogger } from '../../utils/enhanced-logger';
+import { configuredModel } from '../../config/agent-models';
 
 export interface TestingServiceConfig {
   enableTesting: boolean;
@@ -40,8 +41,8 @@ export class TestingService {
         exportsDir: process.env.TRADINGAGENTS_EXPORTS_DIR || './exports',
         logsDir: process.env.TRADINGAGENTS_LOGS_DIR || './logs',
         llmProvider: 'remote_lmstudio',
-        deepThinkLlm: 'microsoft/phi-4-mini-reasoning',
-        quickThinkLlm: 'microsoft/phi-4-mini-reasoning',
+        deepThinkLlm: configuredModel('deep'),
+        quickThinkLlm: configuredModel(),
         maxDebateRounds: 3,
         maxRiskDiscussRounds: 3,
         maxRecurLimit: 5,

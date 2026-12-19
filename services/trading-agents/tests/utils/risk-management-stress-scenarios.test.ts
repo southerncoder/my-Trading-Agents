@@ -32,7 +32,7 @@ describe('Risk Management Stress Scenarios', () => {
         jest.clearAllMocks();
 
         const mockConfig = {
-            llm: { provider: 'openai', model: 'gpt-4' },
+            llm: { provider: 'openai', model: 'test-model' },
             dataProviders: {},
             agents: {}
         };

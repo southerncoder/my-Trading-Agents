@@ -110,7 +110,7 @@ test_integration() {
     mkdir -p "$test_dir"
     
     # Create test files
-    echo '{"data": [{"id": "llama3.1"}, {"id": "mistral"}]}' > "$test_dir/test_models.json"
+    echo '{"data": [{"id": "model-a"}, {"id": "model-b"}]}' > "$test_dir/test_models.json"
     echo '{"status": "VALID_JSON", "structure_type": "openai_models"}' > "$test_dir/status.json"
     
     # Test enhanced functions
@@ -121,7 +121,7 @@ test_integration() {
         cp "$test_dir/test_models.json" /tmp/lm_list_resp.txt
         cp "$test_dir/status.json" /tmp/lm_json_status.txt
         
-        if enhanced_check_model_in_response "llama3.1" "/tmp/lm_list_resp.txt"; then
+        if enhanced_check_model_in_response "model-a" "/tmp/lm_list_resp.txt"; then
             echo "✅ Enhanced model detection test passed"
         else
             echo "❌ Enhanced model detection test failed"

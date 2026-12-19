@@ -66,9 +66,39 @@ hide their least important columns instead of scrolling sideways.
 
 ## Models
 
-Models are chosen by profile in `tools/model-profiles.json` (`hybrid`, `local`, `cloud`): a "fast" model for analysts,
-debate and risk, and a "decision" model for the Research Manager, Trader and Portfolio Manager. Change model names there,
-never in scripts or code. Local models need a server (Ollama or LM Studio); raise `LLM_TIMEOUT_MS` for slow ones.
+Models are chosen by profile: a "fast" model for analysts, debate, risk and slide scenes, and a "decision" model for the
+Research Manager, Trader, Portfolio Manager and Professor. Any agent can have a model of its own.
+
+No model is built in. Copy `tools/model-profiles.example.json` to `docker/secrets/model-profiles.json` (gitignored) and fill
+in the models you want to run, never in scripts, code or docs. The stack does not start while one is missing or still says
+`<model>`. A short version:
+
+```json
+{
+  "default": "mine",
+  "profiles": {
+    "mine": {
+      "fast": "<model>",
+      "decision": "<model>",
+      "agents": { "news_analyst": "<model>", "trader": "<model>" },
+      "memory": "<model>",
+      "embedding": "<model>"
+    }
+  }
+}
+```
+
+`agents` is optional; agents you leave out use `fast` or `decision`. The names are `market_analyst`, `social_analyst`,
+`news_analyst`, `fundamentals_analyst`, `bull_researcher`, `bear_researcher`, `research_manager`, `trader`, `risky_analyst`,
+`safe_analyst`, `neutral_analyst`, `portfolio_manager`, `professor` and `professor_illustrator`.
+
+`memory` and `embedding` are the memory graph's own models, and required like `fast` and `decision`. After changing either,
+run `tools/setup-ollama-models.ps1`. A new embedding model cannot read vectors stored with the old one.
+
+`tools/compose.ps1` turns the file into the `<AGENT>_LLM_MODEL` settings the services read, so there is nothing to set twice.
+The nightly run applies a change by itself; otherwise run `.\tools\compose.ps1 up -d`. The ledger records each agent's model.
+
+Local models need a server (Ollama or LM Studio); raise `LLM_TIMEOUT_MS` for slow ones.
 
 ## Data and backups
 

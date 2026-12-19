@@ -1,6 +1,6 @@
 /**
  * Comprehensive Agent Testing Suite for LM Studio
- * Complete testing workflow for all 12 agents with microsoft/phi-4-mini-reasoning
+ * Complete testing workflow for all 12 agents with your-model
  */
 
 import { runSetupVerification } from './test-lmstudio-setup.js';
@@ -12,7 +12,7 @@ import { performance } from 'perf_hooks';
 const TEST_SUITE_CONFIG = {
   company: 'AAPL',
   date: '2025-01-15',
-  model: 'microsoft/phi-4-mini-reasoning',
+  model: 'your-model',
   provider: 'remote_lmstudio',
   baseURL: 'http://localhost:1234/v1'
 };
@@ -149,7 +149,7 @@ class TestRunner {
     
     if (allSuccess) {
       console.log('🎉 EXCELLENT! All tests passed perfectly');
-      console.log('✨ LM Studio + microsoft/phi-4-mini-reasoning is fully working');
+      console.log('✨ LM Studio + your-model is fully working');
       console.log('🚀 All 12 agents are ready for production use');
     } else if (criticalSuccess) {
       console.log('👍 GOOD! Core functionality is working');
@@ -172,7 +172,7 @@ class TestRunner {
     } else {
       console.log('🔧 Fix critical issues first:');
       console.log('   1. Verify LM Studio is running on port 1234');
-      console.log('   2. Ensure microsoft/phi-4-mini-reasoning is loaded');
+      console.log('   2. Ensure your-model is loaded');
       console.log('   3. Re-run: npm run test-lmstudio-setup');
     }
     
@@ -184,7 +184,7 @@ class TestRunner {
 
 async function runComprehensiveTests() {
   console.log('🚀 COMPREHENSIVE TRADING AGENTS TEST SUITE');
-  console.log('Testing all 12 agents with LM Studio + microsoft/phi-4-mini-reasoning');
+  console.log('Testing all 12 agents with LM Studio + your-model');
   console.log('=' * 80);
   
   const runner = new TestRunner();
