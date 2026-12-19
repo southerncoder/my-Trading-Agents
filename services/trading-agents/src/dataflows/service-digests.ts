@@ -113,17 +113,24 @@ async function fetchSentiSenseDigest(symbol: string): Promise<string> {
 
 const ASSETFEED_MAX_CHARS = 700;
 const ASSETFEED_RECENT_DAYS = 7;
+const ASSETFEED_TIMEOUT_MS = 8000;
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? String(v) : 'n/a');
 
 /**
  * AssetFeed block: daily counts of posts mentioning the stock, and the AssetFeed sentiment index, as plain facts.
  * 4 to 6 lines, at most ASSETFEED_MAX_CHARS characters. The dates used are always stated: the newest complete day
  * can be a day or more back. The index unit is whatever the response says; no scale is assumed here.
+ * The header time is the data's own fetchedAt; without a valid one it says "digest built" with the time `retrieved`.
  */
 export function formatAssetFeedBlock(data: any, retrieved: string): string {
   const m = data?.mentions;
   const ix = data?.index;
   const sym = clip(data?.symbol, 12) || 'this stock';
+  const fetchedAt =
+    typeof data?.fetchedAt === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(data.fetchedAt) && !Number.isNaN(Date.parse(data.fetchedAt))
+      ? data.fetchedAt
+      : null;
+  const stamp = fetchedAt ? `retrieved ${fetchedAt}` : `digest built ${retrieved}`;
 
   let mentions = `Posts mentioning ${sym}: ${num(m?.latestMentions)} on ${m?.latestDate}; `;
   if (m?.avgPrevMentions === null || m?.avgPrevMentions === undefined) {
@@ -134,12 +141,12 @@ export function formatAssetFeedBlock(data: any, retrieved: string): string {
   }
 
   const index = ix
-    ? `AssetFeed sentiment index: latest ${num(ix.latestValue)} (${clip(ix.unit, 40) || 'unit not stated'}) on ${ix.latestDate}`
+    ? `AssetFeed sentiment index: latest ${num(ix.latestValue)} (${clip(ix.unit, 80) || 'unit not stated'}) on ${ix.latestDate}`
     : 'AssetFeed sentiment index: no value in this window';
 
   const build = (days: number): string => {
     const lines = [
-      `SOCIAL DIGEST via AssetFeed (retrieved ${retrieved}; daily counts, latest complete day ${m?.latestDate}, may lag by a day or more):`,
+      `SOCIAL DIGEST via AssetFeed (${stamp}; daily counts, latest complete day ${m?.latestDate}, may lag by a day or more):`,
       mentions,
       index,
       'Recent daily mention counts: ' + (m?.recent ?? []).slice(-days).map((p: any) => `${p?.date} ${num(p?.mentions)}`).join(', ')
@@ -166,7 +173,7 @@ export async function fetchAssetFeedBlock(symbol: string): Promise<string | null
   if (!base) return null;
   const retrieved = new Date().toISOString();
   try {
-    const body = await getJson(`${base}/api/assetfeed/${encodeURIComponent(symbol)}`);
+    const body = await getJson(`${base}/api/assetfeed/${encodeURIComponent(symbol)}`, ASSETFEED_TIMEOUT_MS);
     const m = body?.data?.mentions;
     if (body?.success !== true || typeof m?.latestDate !== 'string' || typeof m?.latestMentions !== 'number') return null;
     return formatAssetFeedBlock(body.data, retrieved);
@@ -175,8 +182,10 @@ export async function fetchAssetFeedBlock(symbol: string): Promise<string | null
   }
 }
 
-// SentiSense is the primary social source (Reddit is no longer supported). AssetFeed, when it has data, is added after it.
+// SentiSense is the primary social source; Reddit is kept as a fallback only.
 export async function fetchSocialDigest(symbol: string): Promise<string> {
+  // SentiSense only: Reddit is no longer supported, so there is no fallback.
+  // AssetFeed (optional): its block is added after the SentiSense text, and only when it has data.
   const [sentiSense, assetFeed] = await Promise.all([fetchSentiSenseDigest(symbol), fetchAssetFeedBlock(symbol)]);
   if (!assetFeed) return sentiSense;
   // With SentiSense unavailable the block stands alone, so its unavailable line is not carried along.

@@ -92,7 +92,7 @@ async function main() {
       const retrieved = '2026-12-19T09:30:00.000Z';
       const b = formatAssetFeedBlock(AF_DATA, retrieved);
       const lines = b.split('\n');
-      check('block header', lines[0] === `SOCIAL DIGEST via AssetFeed (retrieved ${retrieved}; daily counts, latest complete day 2026-12-17, may lag by a day or more):`, lines[0]);
+      check('block header', lines[0] === `SOCIAL DIGEST via AssetFeed (retrieved ${AF_DATA.fetchedAt}; daily counts, latest complete day 2026-12-17, may lag by a day or more):`, lines[0]);
       check('block has 4 to 6 lines', lines.length >= 4 && lines.length <= 6, lines.length);
       check('block is at most 700 characters', b.length <= 700, b.length);
       check('mentions line carries latest, average and ratio', lines[1].includes('48') && lines[1].includes('2026-12-17') && lines[1].includes('average of the 6 days before: 30.5') && lines[1].includes('1.57'), lines[1]);
@@ -129,6 +129,34 @@ async function main() {
       const b = formatAssetFeedBlock(huge, '2026-12-19T09:30:00.000Z');
       check('length cap holds for an oversized answer', b.length <= 700, b.length);
       check('length cap keeps 4 to 6 lines and the header', lineCount(b) >= 4 && lineCount(b) <= 6 && b.startsWith('SOCIAL DIGEST via AssetFeed (retrieved '), lineCount(b));
+    }
+
+    // The index unit is printed whole: the scale is what makes the number readable.
+    {
+      const REAL_UNIT = 'index points (0 = very bearish, 100 = very bullish)';
+      const days = (n: number, from = 11) => Array.from({ length: n }, (_, i) => ({ date: `2026-12-${from + i}`, value: 55.5 + i }));
+      const real = { ...AF_DATA, index: { ...AF_DATA.index, unit: REAL_UNIT, recent: days(7) } };
+      const b = formatAssetFeedBlock(real, '2026-12-19T09:30:00.000Z');
+      check('real unit: the whole 51-character unit string is in the index line', REAL_UNIT.length === 51 && b.split('\n')[2].includes(`(${REAL_UNIT})`), b.split('\n')[2]);
+      check('real unit: the block stays within 700 characters', b.length <= 700, b.length);
+      check('real unit: the guard does not mark the block unavailable', !isUnavailable(b), b);
+      const big = {
+        ...real,
+        mentions: { ...AF_DATA.mentions, latestMentions: 123456, avgPrevMentions: 98765.43, recent: mentionDays(7).map((p) => ({ ...p, mentions: 100000 + p.mentions })) }
+      };
+      const bb = formatAssetFeedBlock(big, '2026-12-19T09:30:00.000Z');
+      check('real unit with large counts: still whole and within 700 characters', bb.includes(`(${REAL_UNIT})`) && bb.length <= 700, bb.length);
+    }
+
+    // "retrieved" is when AssetFeed's data was fetched (fetchedAt), never newer than the data; without it the wording says what the time is.
+    {
+      const built = '2026-12-19T09:30:00.000Z';
+      const withTime = formatAssetFeedBlock(AF_DATA, built).split('\n')[0];
+      check('header time is fetchedAt, not the time the digest was built', withTime.includes(`retrieved ${AF_DATA.fetchedAt};`) && !withTime.includes(built), withTime);
+      for (const [label, fetchedAt] of [['missing', undefined], ['not a time', 'yesterday'], ['not a string', 12345]] as const) {
+        const h = formatAssetFeedBlock({ ...AF_DATA, fetchedAt }, built).split('\n')[0];
+        check(`fetchedAt ${label}: the header says "digest built" with the digest time`, h.includes(`(digest built ${built};`) && !/retrieved/.test(h), h);
+      }
     }
 
     // ---------- fetchAssetFeedBlock ----------
@@ -181,6 +209,36 @@ async function main() {
       check('SentiSense down: the AssetFeed block alone', r.text.startsWith('SOCIAL DIGEST via AssetFeed (retrieved ') && !r.text.includes('SentiSense'), r.text);
       check('SentiSense down: no DATA UNAVAILABLE text (social-analyst.ts would prefix it to the report)', !/DATA UNAVAILABLE/.test(r.text) && !/UNAVAILABLE/i.test(r.text), r.text);
       check('SentiSense down: the guard does not mark it unavailable', !isUnavailable(r.text), r.text);
+    }
+
+    // AssetFeed hangs while SentiSense answers at once: AssetFeed has its own 8 s limit, SentiSense keeps 20 s, and the
+    // digest is the unchanged SentiSense text. AbortSignal.timeout is shortened here so the test does not wait.
+    {
+      const originalTimeout = AbortSignal.timeout;
+      const askedMs = new WeakMap<object, number>();
+      (AbortSignal as any).timeout = (ms: number) => {
+        const signal = originalTimeout.call(AbortSignal, 25);
+        askedMs.set(signal, ms);
+        return signal;
+      };
+      const msFor = new Map<string, number | undefined>();
+      (globalThis as any).fetch = (url: string, init?: { signal?: AbortSignal }) => {
+        const u = String(url);
+        msFor.set(u.includes('/api/assetfeed/') ? 'assetfeed' : 'sentisense', init?.signal ? askedMs.get(init.signal) : undefined);
+        if (!u.includes('/api/assetfeed/')) return Promise.resolve({ ok: true, status: 200, json: async () => SENTISENSE });
+        return new Promise((_, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal?.reason ?? new Error('aborted'))));
+      };
+      const started = Date.now();
+      let text = '';
+      try {
+        text = await fetchSocialDigest('NVDA');
+      } finally {
+        (AbortSignal as any).timeout = originalTimeout;
+      }
+      check('AssetFeed hangs: the digest returns well under 20 s', Date.now() - started < 2000, Date.now() - started);
+      check('AssetFeed hangs: the SentiSense text is unchanged', norm(text) === GOLDEN, norm(text));
+      check('AssetFeed request has its own 8000 ms limit', msFor.get('assetfeed') === 8000, msFor.get('assetfeed'));
+      check('SentiSense request keeps its 20000 ms limit', msFor.get('sentisense') === 20000, msFor.get('sentisense'));
     }
 
     // Both down: as before.
