@@ -6,17 +6,17 @@ $names = Get-ModelEnvNames
 Describe 'Use-ModelProfile' {
   $saved = @{}; foreach ($n in $names) { $saved[$n] = [Environment]::GetEnvironmentVariable($n) }
 
-  It 'uses the starter when docker/secrets has no model profiles' {
-    (Use-ModelProfile -SecretsDir $TestDrive).Profile | Should Be 'local'
+  It 'stops when docker/secrets has no model profiles' {
+    { Use-ModelProfile -SecretsDir $TestDrive } | Should Throw 'model-profiles.example.json'
   }
-  It 'uses docker/secrets instead when it has them' {
-    Set-Content (Join-Path $TestDrive 'model-profiles.json') '{"default":"b","profiles":{"b":{"fast":"f2","decision":"d2"}}}'
+  It 'reads docker/secrets when it has them' {
+    Set-Content (Join-Path $TestDrive 'model-profiles.json') '{"default":"b","profiles":{"b":{"fast":"f2","decision":"d2","memory":"m","embedding":"e"}}}'
     $p = Use-ModelProfile -SecretsDir $TestDrive
     "$($p.Profile) $($p.Fast) $($p.Decision)" | Should Be 'b f2 d2'
     "$env:PORTFOLIO_MANAGER_LLM_MODEL $env:PROFESSOR_LLM_MODEL $env:NEWS_ANALYST_LLM_MODEL" | Should Be 'd2 d2 f2'
   }
   It 'gives single agents their own model, and a one-off wins' {
-    Set-Content (Join-Path $TestDrive 'model-profiles.json') '{"default":"b","profiles":{"b":{"fast":"f2","decision":"d2","agents":{"news_analyst":"n","trader":"t"}},"c":{"fast":"f3","decision":"d3"}}}'
+    Set-Content (Join-Path $TestDrive 'model-profiles.json') '{"default":"b","profiles":{"b":{"fast":"f2","decision":"d2","memory":"m","embedding":"e","agents":{"news_analyst":"n","trader":"t"}},"c":{"fast":"f3","decision":"d3","memory":"m","embedding":"e"}}}'
     $p = Use-ModelProfile -SecretsDir $TestDrive -Agents @{ trader = 'once' }
     "$env:NEWS_ANALYST_LLM_MODEL $env:TRADER_LLM_MODEL $env:SOCIAL_ANALYST_LLM_MODEL $env:DEEP_THINK_LLM" | Should Be 'n once f2 d2'
     "$($p.Agents.news_analyst) $($p.Agents.Count)" | Should Be 'n 14'
@@ -24,11 +24,11 @@ Describe 'Use-ModelProfile' {
     "$env:NEWS_ANALYST_LLM_MODEL $env:TRADER_LLM_MODEL" | Should Be 'f3 d3'
   }
   It 'refuses a profile without a decision model' {
-    Set-Content (Join-Path $TestDrive 'model-profiles.json') '{"default":"b","profiles":{"b":{"fast":"f2","decison":"d2"}}}'
-    { Use-ModelProfile -SecretsDir $TestDrive } | Should Throw "needs both"
+    Set-Content (Join-Path $TestDrive 'model-profiles.json') '{"default":"b","profiles":{"b":{"fast":"f2","decison":"d2","memory":"m","embedding":"e"}}}'
+    { Use-ModelProfile -SecretsDir $TestDrive } | Should Throw 'no model for: decision'
   }
   It 'lets the caller override a shared model for every agent that uses it, then puts the shell back' {
-    Set-Content (Join-Path $TestDrive 'model-profiles.json') '{"default":"b","profiles":{"b":{"fast":"f2","decision":"d2","agents":{"news_analyst":"n"}}}}'
+    Set-Content (Join-Path $TestDrive 'model-profiles.json') '{"default":"b","profiles":{"b":{"fast":"f2","decision":"d2","memory":"m","embedding":"e","agents":{"news_analyst":"n"}}}}'
     foreach ($n in $names) { [Environment]::SetEnvironmentVariable($n, $null) }
     $env:DEEP_THINK_LLM = 'big'; $env:SAFE_ANALYST_LLM_MODEL = 'safe'
     $mine = Enter-ModelProfile -SecretsDir $TestDrive
@@ -36,15 +36,22 @@ Describe 'Use-ModelProfile' {
     Restore-ModelEnv $mine
     "[$env:DEEP_THINK_LLM][$env:TRADER_LLM_MODEL][$env:SAFE_ANALYST_LLM_MODEL]" | Should Be '[big][][safe]'
   }
-  It 'takes the memory graph models from the profile, or the starter when left out' {
-    Set-Content (Join-Path $TestDrive 'model-profiles.json') '{"default":"b","profiles":{"b":{"fast":"f","decision":"d","memory":"m"}}}'
-    $p = Use-ModelProfile -SecretsDir $TestDrive
-    "$env:GRAPHITI_LLM_MODEL $($p.Memory)" | Should Be 'm m'
-    $env:EMBEDDING_MODEL | Should Not BeNullOrEmpty
+  It 'sets the memory graph models, and stops when one is missing' {
+    Set-Content (Join-Path $TestDrive 'model-profiles.json') '{"default":"b","profiles":{"b":{"fast":"f","decision":"d","memory":"m","embedding":"e"},"c":{"fast":"f","decision":"d","memory":"m"}}}'
+    $null = Use-ModelProfile -SecretsDir $TestDrive
+    "$env:GRAPHITI_LLM_MODEL $env:EMBEDDING_MODEL" | Should Be 'm e'
+    { Use-ModelProfile -SecretsDir $TestDrive -Name c } | Should Throw 'embedding'
   }
   It 'refuses an agent it does not know' {
     { Use-ModelProfile -SecretsDir $TestDrive -Agents @{ news_analist = 'x' } } | Should Throw 'news_analist'
   }
 
   foreach ($n in $names) { [Environment]::SetEnvironmentVariable($n, $saved[$n]) }
+}
+
+Describe 'model-profiles.example.json' {
+  It 'names no model' {
+    $p = (Get-Content "$PSScriptRoot\model-profiles.example.json" -Raw | ConvertFrom-Json).profiles.mine
+    "$($p.fast)$($p.decision)$($p.memory)$($p.embedding)" | Should BeNullOrEmpty
+  }
 }

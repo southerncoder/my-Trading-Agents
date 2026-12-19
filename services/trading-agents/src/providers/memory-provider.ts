@@ -5,6 +5,7 @@ import { AgentLLMConfig } from '../types/agent-config';
 import { embedWithResilience, EmbedderRequest, EmbedderResponse } from '../utils/resilient-embedder.js';
 import { logger } from '../utils/enhanced-logger.js';
 import { LMStudioMemoryProvider } from './lmstudio-memory-provider';
+import { embeddingModel } from '../config/agent-models';
 
 /**
  * Abstract interface for memory/embedding providers
@@ -106,7 +107,7 @@ export class EmbeddingProviderFactory {
         ...config,
         provider: 'openai',
         apiKey: openaiApiKey,
-        model: 'text-embedding-3-small' // Use optimal embedding model
+        model: embeddingModel()
       };
       return new FallbackMemoryProvider(openaiConfig, originalProvider);
     }
@@ -118,33 +119,13 @@ export class EmbeddingProviderFactory {
         ...config,
         provider: 'google',
         apiKey: googleApiKey,
-        model: 'embedding-001'
+        model: embeddingModel()
       };
       return new FallbackMemoryProvider(googleConfig, originalProvider);
     }
 
     // Fall back to local text-based embeddings
     return new LocalMemoryProvider(config, originalProvider);
-  }
-
-  /**
-   * Get available embedding models for a provider
-   */
-  public static getAvailableEmbeddingModels(provider: LLMProvider): string[] {
-    switch (provider) {
-      case 'openai':
-      case 'openrouter':
-        return ['text-embedding-3-small', 'text-embedding-3-large', 'text-embedding-ada-002'];
-      case 'google':
-        return ['embedding-001', 'text-embedding-004'];
-      case 'remote_lmstudio':
-      case 'ollama':
-        return ['nomic-embed-text', 'all-minilm', 'sentence-transformers'];
-      case 'anthropic':
-        return []; // Anthropic doesn't provide embeddings
-      default:
-        return [];
-    }
   }
 }
 
@@ -167,7 +148,7 @@ export class ResilientOpenAIMemoryProvider implements MemoryProvider {
       // Accept both cloud and local OpenAI-compatible servers (e.g., LM Studio)
       // Use the naming style present elsewhere in the repo for consistency
       openAIApiKey: apiKey,
-      modelName: config.model || 'text-embedding-3-small',
+      modelName: config.model || embeddingModel(),
       batchSize: 512,
       stripNewLines: true,
       ...(baseURL ? { baseURL } as any : {})
@@ -179,7 +160,7 @@ export class ResilientOpenAIMemoryProvider implements MemoryProvider {
       // Use resilient embedder for enhanced reliability
       const request: EmbedderRequest = {
         text,
-        model: this.config.model || 'text-embedding-3-small'
+        model: this.config.model || embeddingModel()
       };
 
       const response = await embedWithResilience(request, {
@@ -254,7 +235,7 @@ export class ResilientGoogleMemoryProvider implements MemoryProvider {
     this.config = config;
     this.embeddings = new GoogleGenerativeAIEmbeddings({
       apiKey: config.apiKey,
-      modelName: config.model || 'embedding-001'
+      modelName: config.model || embeddingModel()
     });
   }
 
@@ -263,7 +244,7 @@ export class ResilientGoogleMemoryProvider implements MemoryProvider {
       // Use resilient embedder for enhanced reliability
       const request: EmbedderRequest = {
         text,
-        model: this.config.model || 'embedding-001'
+        model: this.config.model || embeddingModel()
       };
 
       const response = await embedWithResilience(request, {
@@ -437,7 +418,7 @@ export class OpenAIMemoryProvider implements MemoryProvider {
 
     this.embeddings = new OpenAIEmbeddings({
       openAIApiKey: apiKey,
-      modelName: 'text-embedding-3-small',
+      modelName: embeddingModel(),
       batchSize: 512,
       stripNewLines: true
     });
@@ -484,7 +465,7 @@ export class GoogleMemoryProvider implements MemoryProvider {
 
     this.embeddings = new GoogleGenerativeAIEmbeddings({
       apiKey: config.apiKey,
-      modelName: 'embedding-001'
+      modelName: embeddingModel()
     });
   }
 

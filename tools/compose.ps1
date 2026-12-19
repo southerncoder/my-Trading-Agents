@@ -16,11 +16,18 @@ $env:BLS_API_KEY     = Read-Secret 'bls_api_key.txt'
 # Optional: Census now refuses keyless requests (free key: https://api.census.gov/data/key_signup.html).
 $env:CENSUS_API_KEY  = Read-Secret 'census_api_key.txt'
 $starts = @($args | Where-Object { $_ -in 'up', 'create', 'run', 'start', 'restart' }).Count -gt 0
-# Your own models, read when containers are created. A model setting the caller already has wins.
+# Your own models, read when containers are created. A model setting the caller already has wins. With none at all Compose
+# refuses to start; other commands (ps, logs, down) never use a model, so they get a stand-in and always work.
+. (Join-Path $PSScriptRoot 'model-profile.ps1')
 $modelEnv = $null
 if ($starts -and (Test-Path (Join-Path $sec 'model-profiles.json'))) {
-  . (Join-Path $PSScriptRoot 'model-profile.ps1')
   $modelEnv = Enter-ModelProfile
+} elseif (-not $starts) {
+  $modelEnv = @{}
+  foreach ($n in 'DEFAULT_LLM_MODEL', 'GRAPHITI_LLM_MODEL', 'EMBEDDING_MODEL') {
+    $modelEnv[$n] = [Environment]::GetEnvironmentVariable($n)
+    if (-not $modelEnv[$n]) { [Environment]::SetEnvironmentVariable($n, 'not-set') }
+  }
 }
 # A fresh clone has no watchlist yet: make one before starting containers (not for ps, logs, down...), so the Stocks page
 # has something to show.

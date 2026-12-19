@@ -1,7 +1,7 @@
 /**
  * Advanced Memory & Context Tools        llmProvider: 'remote_lmstudio',
-        deepThinkLlm: process.env.DEEP_THINK_LLM || process.env.DEFAULT_LLM_MODEL || 'your-model',
-        quickThinkLlm: process.env.QUICK_THINK_LLM || process.env.DEFAULT_LLM_MODEL || 'your-model',
+        deepThinkLlm: configuredModel('deep'),
+        quickThinkLlm: configuredModel(),
         maxDebateRounds: 3,gration Example
  *
  * This example demonstrates how to integrate the comprehensive advanced memory
@@ -19,6 +19,7 @@ import {
   createContextRetrievalSystem
 } from '../memory/advanced/context-retrieval-system';
 import { PatternRecognitionEngine } from '../memory/pattern-recognition';
+import { configuredModel } from '../config/agent-models';
 
 /**
  * Example: Complete Integration of Advanced Memory Tools
@@ -41,8 +42,8 @@ export class AdvancedMemoryIntegrationExample {
         exportsDir: './exports',
         logsDir: './logs',
         llmProvider: 'remote_lmstudio',
-        deepThinkLlm: process.env.DEEP_THINK_LLM || process.env.DEFAULT_LLM_MODEL || 'your-model',
-        quickThinkLlm: process.env.QUICK_THINK_LLM || process.env.DEFAULT_LLM_MODEL || 'your-model',
+        deepThinkLlm: configuredModel('deep'),
+        quickThinkLlm: configuredModel(),
         maxDebateRounds: 3,
         maxRiskDiscussRounds: 3,
         maxRecurLimit: 5,

@@ -1,10 +1,11 @@
 <#
 .SYNOPSIS
   Dot-source to get Use-ModelProfile: sets the LLM env vars every service reads from your own
-  docker/secrets/model-profiles.json (gitignored) or, without one, the starter tools/model-profiles.json.
+  docker/secrets/model-profiles.json (gitignored; copy tools/model-profiles.example.json). No model is built in: it stops
+  when the file or a model is missing.
 
-  A profile has a 'fast' and a 'decision' model and, optionally, 'agents' (a model for any single agent) and
-  'memory' and 'embedding' (the memory graph's models; the starter's when left out).
+  A profile has a 'fast' and a 'decision' model, 'memory' and 'embedding' (the memory graph's models) and, optionally,
+  'agents' (a model for any single agent).
 
 .EXAMPLE
   . .\tools\model-profile.ps1
@@ -31,18 +32,20 @@ function Use-ModelProfile {
   )
   $file = Join-Path $SecretsDir 'model-profiles.json'
   if (-not (Test-Path $file)) {
-    $file = Join-Path $PSScriptRoot 'model-profiles.json'
-    Write-Warning 'No docker/secrets/model-profiles.json: using the starter models in tools/model-profiles.json.'
+    throw 'No docker/secrets/model-profiles.json. Copy tools/model-profiles.example.json there and fill in your models.'
   }
   $cfg = Get-Content $file -Raw | ConvertFrom-Json
-  $starter = Get-Content (Join-Path $PSScriptRoot 'model-profiles.json') -Raw | ConvertFrom-Json
-  $starter = $starter.profiles.($starter.default)
   if (-not $Name) { $Name = $cfg.default }
   $p = $cfg.profiles.$Name
   if (-not $p) { throw "Unknown model profile '$Name'. Known: $(($cfg.profiles.PSObject.Properties.Name) -join ', ')" }
   if (-not $Fast) { $Fast = $p.fast }
   if (-not $Decision) { $Decision = $p.decision }
-  if (-not $Fast -or -not $Decision) { throw "Model profile '$Name' needs both a 'fast' and a 'decision' model" }
+  $missing = @()
+  if (-not $Fast) { $missing += 'fast' }
+  if (-not $Decision) { $missing += 'decision' }
+  if (-not $p.memory) { $missing += 'memory' }
+  if (-not $p.embedding) { $missing += 'embedding' }
+  if ($missing) { throw "Model profile '$Name' has no model for: $($missing -join ', ')" }
   $own = @{}
   if ($p.agents) { foreach ($x in $p.agents.PSObject.Properties) { $own[$x.Name] = $x.Value } }
   foreach ($k in $Agents.Keys) { $own[$k] = $Agents[$k] }
@@ -50,8 +53,7 @@ function Use-ModelProfile {
   if ($unknown) { throw "Unknown agent '$($unknown -join "', '")' in model profile '$Name'. Known: $($script:ModelAgents.Keys -join ', ')" }
 
   $env:DEFAULT_LLM_MODEL = $Fast; $env:QUICK_THINK_LLM = $Fast; $env:DEEP_THINK_LLM = $Decision
-  $env:GRAPHITI_LLM_MODEL = if ($p.memory) { $p.memory } else { $starter.memory }
-  $env:EMBEDDING_MODEL = if ($p.embedding) { $p.embedding } else { $starter.embedding }
+  $env:GRAPHITI_LLM_MODEL = $p.memory; $env:EMBEDDING_MODEL = $p.embedding
   $models = [ordered]@{}
   foreach ($a in $script:ModelAgents.Keys) {
     $models[$a] = if ($own[$a]) { $own[$a] } elseif ($script:ModelAgents[$a] -eq 'decision') { $Decision } else { $Fast }

@@ -15,7 +15,7 @@ async function testResilientEmbedder() {
   try {
     const result = await embedWithResilience({
       text: "This is a test text for embedding",
-      model: "text-embedding-3-small"
+      model: process.env.EMBEDDING_MODEL
     });
     
     logger.info('test', 'resilient-embedder', 'test-normal-success', 'Normal operation test successful', {
@@ -58,7 +58,7 @@ async function testResilientEmbedder() {
     // Start embedding request and abort it quickly
     const embedPromise = embedWithResilience({
       text: "This request should be aborted",
-      model: "text-embedding-3-small"
+      model: process.env.EMBEDDING_MODEL
     }, {
       signal: controller.signal
     });

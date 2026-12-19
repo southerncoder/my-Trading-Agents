@@ -6,6 +6,7 @@ import { AgentState } from '../../types/agent-states';
 import { LearningExample } from '../../learning/learning-types';
 import { createLogger } from '../../utils/enhanced-logger';
 import { withLLMResilience, OPENAI_LLM_CONFIG, createResilientLLM } from '../../utils/resilient-llm';
+import { configuredModel } from '../../config/agent-models';
 
 /**
  * Learning-Enabled Bull Researcher
@@ -36,7 +37,7 @@ export class LearningBullResearcher extends LearningAgentBase {
       'Learning Bull Researcher',
       'Conducts bullish research with integrated learning for improved thesis development and investment case building',
       llm,
-      { provider: 'openai', model: 'gpt-4o-mini' },
+      { provider: 'openai', model: configuredModel() },
       defaultLearningConfig,
       tools
     );

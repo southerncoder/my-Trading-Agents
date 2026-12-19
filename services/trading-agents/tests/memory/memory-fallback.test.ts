@@ -25,7 +25,7 @@ async function testMemoryProviderSelection() {
       name: 'OpenAI Agent (without API key)',
       config: {
         provider: 'openai',
-        model: 'gpt-4-turbo-preview',
+        model: 'test-model',
         // No API key provided
       },
       expectation: 'Should fallback to local provider'
@@ -34,7 +34,7 @@ async function testMemoryProviderSelection() {
       name: 'Anthropic Agent',
       config: {
         provider: 'anthropic',
-        model: 'claude-3-5-sonnet-20241022',
+        model: 'test-model',
         apiKey: 'fake-key',
       },
       expectation: 'Should use fallback (Anthropic has no embeddings)'
@@ -104,7 +104,7 @@ async function testMemoryProviderSelection() {
     try {
       const config: AgentLLMConfig = {
         provider: 'openai',
-        model: 'gpt-4-turbo-preview',
+        model: 'test-model',
       };
 
       const provider = EmbeddingProviderFactory.createProvider(config);

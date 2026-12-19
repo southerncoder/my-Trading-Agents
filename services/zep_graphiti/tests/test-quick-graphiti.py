@@ -3,6 +3,7 @@
 Quick Graphiti client connection test.
 """
 
+import os
 import asyncio
 import sys
 import logging
@@ -42,7 +43,7 @@ async def quick_test():
     # Simple LLM client (we'll skip embeddings for now)
     llm_config = LLMConfig(
         api_key="sk-local",
-        model="gpt-3.5-turbo",  # Simpler model
+        model=os.environ["OPENAI_MODEL"],
         base_url="http://localhost:1234/v1",
     )
     llm_client = OpenAIClient(config=llm_config)
@@ -51,7 +52,7 @@ async def quick_test():
     embedder_config = OpenAIEmbedderConfig(
         api_key="sk-local",
         base_url="http://localhost:1234/v1",
-        embedding_model="text-embedding-ada-002",
+        embedding_model=os.environ["EMBEDDING_MODEL"],
         embedding_dim=1536
     )
     embedder = OpenAIEmbedder(config=embedder_config)

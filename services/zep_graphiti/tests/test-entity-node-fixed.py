@@ -74,7 +74,7 @@ class FixedGraphitiEntityTester:
             openai_api_key = "sk-local"  # Local LM Studio doesn't need real API key
             
             # Model configuration
-            model_name = "text-embedding-3-small"
+            model_name = os.environ["EMBEDDING_MODEL"]
             
             logger.info(f"Connecting to Neo4j at: {neo4j_uri}")
             logger.info(f"Using LM Studio at: {openai_base_url}")

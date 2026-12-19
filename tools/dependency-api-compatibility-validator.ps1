@@ -123,7 +123,7 @@ try {
     // Test model creation (without API key)
     const model = new ChatOpenAI({
         openAIApiKey: 'test-key',
-        modelName: 'gpt-3.5-turbo'
+        modelName: 'test-model'
     });
     
     console.log('✅ ChatOpenAI creation successful');

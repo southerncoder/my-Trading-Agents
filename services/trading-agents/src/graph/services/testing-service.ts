@@ -6,6 +6,7 @@
 
 import { TradingAgentsConfig } from '../../types/config';
 import { createLogger } from '../../utils/enhanced-logger';
+import { configuredModel } from '../../config/agent-models';
 
 export interface TestingServiceConfig {
   enableTesting: boolean;
@@ -40,8 +41,8 @@ export class TestingService {
         exportsDir: process.env.TRADINGAGENTS_EXPORTS_DIR || './exports',
         logsDir: process.env.TRADINGAGENTS_LOGS_DIR || './logs',
         llmProvider: 'remote_lmstudio',
-        deepThinkLlm: process.env.DEEP_THINK_LLM || process.env.DEFAULT_LLM_MODEL || 'your-model',
-        quickThinkLlm: process.env.QUICK_THINK_LLM || process.env.DEFAULT_LLM_MODEL || 'your-model',
+        deepThinkLlm: configuredModel('deep'),
+        quickThinkLlm: configuredModel(),
         maxDebateRounds: 3,
         maxRiskDiscussRounds: 3,
         maxRecurLimit: 5,

@@ -1,4 +1,4 @@
 {
-  "model": "text-embedding-3-small",
+  "model": "your-embedding-model",
   "input": ["test text"]
 }

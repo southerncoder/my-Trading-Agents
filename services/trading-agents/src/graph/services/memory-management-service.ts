@@ -10,6 +10,7 @@ import {
   createAdvancedMemoryLearningSystem,
   createDefaultConfig
 } from '../../memory/advanced/index';
+import { configuredModel } from '../../config/agent-models';
 
 export interface ZepClientConfig {
   api_key: string;
@@ -64,7 +65,7 @@ export class MemoryManagementService {
         maxResults: 100
       }, {
         provider: 'openai',
-        model: 'gpt-4o-mini',
+        model: configuredModel(),
         temperature: 0.3,
         maxTokens: 1000
       });

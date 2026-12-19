@@ -12,7 +12,7 @@ async function quickTest() {
     console.log('📋 Testing basic model creation...');
     const config = {
       provider: 'openai',
-      modelName: 'gpt-4o-mini', 
+      modelName: 'test-model', 
       apiKey: 'test-key'
     };
     

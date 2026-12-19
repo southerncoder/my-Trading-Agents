@@ -22,7 +22,7 @@ def test_connectivity():
         embedding_url = f"{base_url}/embeddings"
         print(f"Testing embeddings endpoint: {embedding_url}")
         embedding_data = {
-            "model": "text-embedding-3-small",
+            "model": os.environ["EMBEDDING_MODEL"],
             "input": ["test"]
         }
         response = requests.post(embedding_url, json=embedding_data, timeout=10)

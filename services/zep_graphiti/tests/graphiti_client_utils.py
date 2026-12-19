@@ -13,6 +13,7 @@ Usage:
         entities = await client_manager.search_entities(group_id="test-group")
 """
 
+import os
 import asyncio
 import logging
 import uuid
@@ -40,8 +41,8 @@ class GraphitiClientConfig:
                  neo4j_user: str = "neo4j",
             openai_base_url: str = "http://localhost:1234/v1",
                  api_key: str = "sk-local",
-                 model_name: str = "gpt-3.5-turbo",
-                 embedding_model: str = "text-embedding-ada-002",
+                 model_name: str = os.environ["OPENAI_MODEL"],
+                 embedding_model: str = os.environ["EMBEDDING_MODEL"],
                  embedding_dim: int = 1536):
         
         self.neo4j_uri = neo4j_uri

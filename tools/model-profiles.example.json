@@ -1,0 +1,7 @@
+{
+  "_comment": "Copy this to docker/secrets/model-profiles.json (gitignored) and fill in your own models there; this repo has no opinion on which. Nothing starts without them. 'fast' runs the analysts, debate and risk team; 'decision' runs Research Manager, Trader, Portfolio Manager and Professor; 'memory' and 'embedding' serve the memory graph. Optional: 'agents' names a model for any single agent, e.g. { \"trader\": \"<model>\" }.",
+  "default": "mine",
+  "profiles": {
+    "mine": { "fast": "", "decision": "", "memory": "", "embedding": "", "agents": {} }
+  }
+}

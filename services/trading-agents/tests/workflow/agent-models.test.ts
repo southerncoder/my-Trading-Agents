@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import { agentModel, sharedModels } from '../../src/config/agent-models';
+import { agentModel, sharedModels, configuredModel, configuredProvider, embeddingModel } from '../../src/config/agent-models';
 import { AgentFactory } from '../../src/graph/agent-factory';
 import { ModelProvider } from '../../src/models/provider';
+import { LLMProviderFactory } from '../../src/providers/llm-factory';
 
 // The setting order
 assert.equal(agentModel('trader', 'shared', {}), 'shared');
@@ -44,4 +45,9 @@ try {
   (ModelProvider as any).createModelAsync = realCreate;
   for (const n of names) if (saved[n] === undefined) delete process.env[n]; else process.env[n] = saved[n];
 }
+// Nothing is guessed: a missing setting is an error.
+assert.equal(configuredModel('deep', {}), '');
+assert.throws(() => embeddingModel({}), /EMBEDDING_MODEL/);
+assert.throws(() => configuredProvider({}), /LLM_PROVIDER/);
+assert.throws(() => LLMProviderFactory.createLLM({ provider: 'openai', model: '', apiKey: 'k' } as any), /No model is set/);
 console.log('✅ agent-models: every agent can run on its own model');

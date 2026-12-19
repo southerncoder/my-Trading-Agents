@@ -144,8 +144,8 @@ def create_llm_client(settings: ZepEnvDep) -> OpenAIClient:
     """Create LLM client with proper configuration."""
     llm_config = LLMConfig(
         api_key=settings.openai_api_key,
-        model=settings.model_name or "gpt-4o-mini",
-        small_model=settings.model_name or "gpt-4o-mini",
+        model=settings.model_name,
+        small_model=settings.model_name,
         base_url=settings.openai_base_url,
     )
     
@@ -159,8 +159,8 @@ def create_embedder(settings: ZepEnvDep) -> OpenAIEmbedder:
     
     embedder_config = OpenAIEmbedderConfig(
         api_key=api_key,
-        embedding_model=settings.embedding_model_name or "text-embedding-3-small",
-        embedding_dim=1536,  # Standard dimension for text-embedding-3-small
+        embedding_model=settings.embedding_model_name,
+        embedding_dim=1536,  # Must match the embedding model
         base_url=settings.openai_base_url,
     )
     

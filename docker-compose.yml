@@ -103,7 +103,7 @@ services:
       # that name points at ${EMBEDDING_MODEL} (see tools/setup-ollama-models.ps1). Vectors are cut to 1024 dims.
       - OPENAI_API_KEY=ollama
       - OPENAI_BASE_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}/v1
-      - MODEL_NAME=${GRAPHITI_LLM_MODEL:-qwen3.5:9b}
+      - MODEL_NAME=${GRAPHITI_LLM_MODEL:?no model set. Put yours in docker/secrets/model-profiles.json and start with tools/compose.ps1}
       - EMBEDDING_MODEL_NAME=text-embedding-3-small
     depends_on:
       neo4j:
@@ -236,7 +236,7 @@ services:
       - LLM_PROVIDER=${LLM_PROVIDER:-ollama}
       - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
       - LLM_BACKEND_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}/v1
-      - DEFAULT_LLM_MODEL=${DEFAULT_LLM_MODEL:-qwen3.5:9b}
+      - DEFAULT_LLM_MODEL=${DEFAULT_LLM_MODEL:?no model set. Put yours in docker/secrets/model-profiles.json and start with tools/compose.ps1}
       - QUICK_THINK_LLM=${QUICK_THINK_LLM:-}
       - DEEP_THINK_LLM=${DEEP_THINK_LLM:-}
       # One model per agent, filled in from the model profiles. Blank: the quick or deep model, then the default above.
@@ -262,7 +262,7 @@ services:
       - ANALYSIS_ADJUSTMENTS=${ANALYSIS_ADJUSTMENTS:-}
       # Professor slide specs (1 on, 0 off); like the line above, read when the container is created.
       - PROFESSOR_INFOGRAPHICS=${PROFESSOR_INFOGRAPHICS:-1}
-      - EMBEDDING_MODEL=${EMBEDDING_MODEL:-qwen3-embedding:4b}
+      - EMBEDDING_MODEL=${EMBEDDING_MODEL:?no model set. Put yours in docker/secrets/model-profiles.json and start with tools/compose.ps1}
       - OLLAMA_NUM_CTX=${OLLAMA_NUM_CTX:-16384}
       - OLLAMA_THINK=${OLLAMA_THINK:-false}
       - LLM_TIMEOUT_MS=${LLM_TIMEOUT_MS:-300000}
@@ -356,8 +356,8 @@ services:
       - OLLAMA_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
       - LEDGER_PATH=/app/data/ledger/decisions.jsonl
       - TOOLS_DIR=/app/tools
-      # The weekly review uses the decision model; empty means the starter in tools/model-profiles.json.
-      - REVIEW_MODEL=${REVIEW_MODEL:-${DEEP_THINK_LLM:-}}
+      # The weekly review uses the decision model.
+      - REVIEW_MODEL=${REVIEW_MODEL:-${DEEP_THINK_LLM:-${DEFAULT_LLM_MODEL}}}
     secrets:
       - postgres_db
       - postgres_user

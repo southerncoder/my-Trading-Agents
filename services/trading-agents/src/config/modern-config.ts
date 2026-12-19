@@ -13,6 +13,7 @@ import { VercelAISDKLangChainWrapper } from '../models/vercel-ai-sdk-wrapper.js'
 import { LLMProvider } from '../types/config.js';
 import { resolveLLMProviderConfig } from '../utils/llm-provider-utils.js';
 import process from 'process';
+import { configuredModel } from './agent-models';
 
 // Types for modern configuration
 export interface ModelConfig {
@@ -70,7 +71,7 @@ export class ModernConfigLoader {
         return {
             // Provider configuration
             provider: provider,
-            model: process.env.LLM_MODEL_NAME || process.env.DEFAULT_LLM_MODEL || 'your-model',
+            model: process.env.LLM_MODEL_NAME || configuredModel(),
             // Connection configuration
             baseURL: providerConfig.baseUrl,
             apiKey: providerConfig.apiKey,

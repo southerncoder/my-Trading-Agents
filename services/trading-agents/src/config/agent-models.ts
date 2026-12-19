@@ -1,3 +1,4 @@
+import type { LLMProvider } from '../types/config';
 /**
  * Which model an agent runs on. `<AGENT>_LLM_MODEL` wins, then the agent's group setting, then the shared model the
  * caller falls back to (QUICK_THINK_LLM or DEEP_THINK_LLM). tools/model-profile.ps1 fills these from the model profiles.
@@ -22,12 +23,31 @@ export function agentModel(agent: AgentName, shared: string | undefined, env: No
   return own || group || shared;
 }
 
-/** The two shared models. No model is built in: which one to run is always a setting. */
+/** The fast or the decision model from the settings; blank when none is set. No model is built in. */
+export function configuredModel(kind: 'quick' | 'deep' = 'quick', env: NodeJS.ProcessEnv = process.env): string {
+  return (kind === 'deep' ? env.DEEP_THINK_LLM : env.QUICK_THINK_LLM)?.trim() || env.DEFAULT_LLM_MODEL?.trim() || '';
+}
+
+/** The two shared models, or an error that says what to set. */
 export function sharedModels(env: NodeJS.ProcessEnv = process.env): { quick: string; deep: string } {
-  const quick = env.QUICK_THINK_LLM?.trim() || env.DEFAULT_LLM_MODEL?.trim();
-  const deep = env.DEEP_THINK_LLM?.trim() || env.DEFAULT_LLM_MODEL?.trim();
+  const quick = configuredModel('quick', env);
+  const deep = configuredModel('deep', env);
   if (!quick || !deep) {
     throw new Error(`No ${quick ? 'decision' : 'fast'} model is set. With Docker, start the stack through tools/compose.ps1; otherwise set DEFAULT_LLM_MODEL, or both QUICK_THINK_LLM and DEEP_THINK_LLM.`);
   }
   return { quick, deep };
+}
+
+/** The embedding model for memory, or an error: vectors from a guessed model would not match the stored ones. */
+export function embeddingModel(env: NodeJS.ProcessEnv = process.env): string {
+  const model = env.EMBEDDING_MODEL?.trim();
+  if (!model) throw new Error('No embedding model is set: set EMBEDDING_MODEL.');
+  return model;
+}
+
+/** The LLM provider from the settings, or an error. */
+export function configuredProvider(env: NodeJS.ProcessEnv = process.env): LLMProvider {
+  const provider = env.LLM_PROVIDER?.trim();
+  if (!provider) throw new Error('No LLM provider is set: set LLM_PROVIDER.');
+  return provider as LLMProvider;
 }

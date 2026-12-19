@@ -10,7 +10,7 @@
 
 **A multi-agent LLM pipeline that gathers information about stocks and analyses it.** For each stock on a watchlist it collects prices, fundamentals, news, social sentiment, regulatory filings, macro data and crowd odds (Polymarket), has a team of LLM agents argue it out, and writes up a call with its reasoning, trigger price, walk-away price and risks. If you act on a call, you do that yourself, elsewhere: nothing here can.
 
-**Choosing models is up to you.** This repo has no opinion on which models should be used for the various agents and functions; model selection is solely the responsibility of whoever clones and hosts the system. Any model named in these files is only a placeholder or a starting value so that a fresh clone runs, not a recommendation.
+**Choosing models is up to you.** This repo has no opinion on which models should be used for the various agents and functions; model selection is solely the responsibility of whoever clones and hosts the system. No model is built in: the system does not start until you have chosen yours.
 
 A personal project that began as a learning exercise. It is in active development.
 
@@ -38,13 +38,16 @@ cd my-Trading-Agents
 #    At minimum the Postgres and Neo4j files plus one LLM source. Create them in an editor,
 #    and never paste a key into an issue, PR or chat.
 
-# 3. Start the stack (the wrapper loads docker/secrets for Compose)
+# 3. Choose your models: copy the blank example and fill it in (see docs/PORTFOLIO-APP.md#models)
+Copy-Item tools\model-profiles.example.json docker\secrets\model-profiles.json
+
+# 4. Start the stack (the wrapper loads docker/secrets for Compose)
 .\tools\compose.ps1 up -d --build
 
-# 4. Open the app
+# 5. Open the app
 start http://localhost:38400
 
-# 5. Analyse a stock end to end (or ask for one from the Picks page)
+# 6. Analyse a stock end to end (or ask for one from the Picks page)
 .\tools\analyze-ticker.ps1 -Ticker KO -OutFile $env:TEMP\ko.json
 ```
 

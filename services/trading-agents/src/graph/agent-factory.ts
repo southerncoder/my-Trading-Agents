@@ -23,7 +23,7 @@ import { ModelProvider, LLMProvider } from '../models/provider';
 import { createLogger } from '../utils/enhanced-logger';
 import { YahooFinanceAPI } from '../dataflows/yahoo-finance';
 import { TradingAgentsConfig } from '../types/config';
-import { agentModel, AgentName } from '../config/agent-models';
+import { agentModel, AgentName, configuredProvider } from '../config/agent-models';
 import { AnalystType } from './langgraph-working';
 
 const logger = createLogger('graph', 'agent-factory');
@@ -311,7 +311,7 @@ export class AgentFactory {
    * Helper method to create LLM with API key
    */
   private async createLLM(agent: AgentName, modelKey: 'quickThinkLlm' | 'deepThinkLlm' = 'quickThinkLlm'): Promise<any> {
-    const provider = (this.config.llmProvider || 'openai') as LLMProvider;
+    const provider = (this.config.llmProvider || configuredProvider()) as LLMProvider;
     let apiKey: string | undefined;
     
     if (provider === 'openai') {

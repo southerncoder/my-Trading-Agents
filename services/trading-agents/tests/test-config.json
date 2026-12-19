@@ -47,7 +47,7 @@
       },
       "embedding": {
         "provider": "remote_lmstudio",
-        "model": "text-embedding-nomic-embed-text-v1.5"
+        "model": "text-embedding-your-model"
       }
     }
   },

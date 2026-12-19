@@ -4,6 +4,7 @@ import { ChatAnthropic } from '@langchain/anthropic';
 import { ChatGoogleGenerativeAI } from '@langchain/google-genai';
 import { AgentLLMConfig } from '../types/agent-config';
 import { LLMProvider } from '../types/config';
+import { sharedModels } from '../config/agent-models';
 
 /**
  * Factory for creating LLM instances based on agent configuration
@@ -13,6 +14,7 @@ export class LLMProviderFactory {
    * Create an LLM instance for a specific agent
    */
   public static createLLM(config: AgentLLMConfig): BaseChatModel {
+    if (!config.model) throw new Error('No model is set. See sharedModels() in src/config/agent-models.ts for the settings.');
     switch (config.provider) {
       case 'openai':
         return this.createOpenAILLM(config);
@@ -53,7 +55,7 @@ export class LLMProviderFactory {
 
     // Build OpenAI configuration with best practices
     const openAIConfig: any = {
-      modelName: config.model || 'gpt-4o-mini',
+      modelName: config.model,
       openAIApiKey: config.apiKey,
       // Default to 2 retries for transient failures (network issues, rate limits)
       maxRetries: 2,
@@ -235,125 +237,9 @@ export class LLMProviderFactory {
   }
 
   /**
-   * Get available models for a provider
+   * The model to use when none is named: the configured fast model, whatever the provider
    */
-  public static getAvailableModels(provider: LLMProvider): string[] {
-    switch (provider) {
-      case 'openai':
-        return [
-          'gpt-4o',
-          'gpt-4o-mini',
-          'gpt-4-turbo',
-          'gpt-4',
-          'gpt-3.5-turbo',
-          'o1-preview',
-          'o1-mini'
-        ];
-      case 'anthropic':
-        return [
-          'claude-3-5-sonnet-20241022',
-          'claude-3-5-haiku-20241022',
-          'claude-3-opus-20240229',
-          'claude-3-sonnet-20240229',
-          'claude-3-haiku-20240307'
-        ];
-      case 'google':
-        return [
-          'gemini-1.5-pro',
-          'gemini-1.5-flash',
-          'gemini-1.0-pro',
-          'gemini-pro-vision'
-        ];
-      case 'remote_lmstudio':
-      case 'ollama':
-        return [
-          'llama2',
-          'llama2-7b',
-          'llama2-13b',
-          'codellama',
-          'mistral',
-          'mixtral',
-          'phi3'
-        ];
-      case 'openrouter':
-        return [
-          'openai/gpt-4o',
-          'anthropic/claude-3-5-sonnet',
-          'google/gemini-pro',
-          'meta-llama/llama-2-70b-chat',
-          'mistralai/mixtral-8x7b-instruct'
-        ];
-      default:
-        return [];
-    }
-  }
-
-  /**
-   * Validate model name for a provider
-   */
-  public static isValidModel(provider: LLMProvider, model: string): boolean {
-    const availableModels = this.getAvailableModels(provider);
-    return availableModels.includes(model);
-  }
-
-  /**
-   * Get default model for a provider
-   */
-  public static getDefaultModel(provider: LLMProvider): string {
-    switch (provider) {
-      case 'openai':
-        return 'gpt-4o-mini';
-      case 'anthropic':
-        return 'claude-3-5-haiku-20241022';
-      case 'google':
-        return 'gemini-1.5-flash';
-      case 'remote_lmstudio':
-      case 'ollama':
-        return 'llama2-7b';
-      case 'openrouter':
-        return 'openai/gpt-4o';
-      default:
-        return 'gpt-4o-mini';
-    }
-  }
-
-  /**
-   * Estimate cost per token for a provider/model combination
-   */
-  public static getTokenCost(provider: LLMProvider, model: string): { input: number; output: number } {
-    // Costs in USD per 1000 tokens (approximate)
-    switch (provider) {
-      case 'openai':
-        switch (model) {
-          case 'gpt-4o':
-            return { input: 0.005, output: 0.015 };
-          case 'gpt-4o-mini':
-            return { input: 0.00015, output: 0.0006 };
-          case 'gpt-4-turbo':
-            return { input: 0.01, output: 0.03 };
-          case 'o1-preview':
-            return { input: 0.015, output: 0.06 };
-          default:
-            return { input: 0.001, output: 0.002 };
-        }
-      case 'anthropic':
-        switch (model) {
-          case 'claude-3-5-sonnet-20241022':
-            return { input: 0.003, output: 0.015 };
-          case 'claude-3-5-haiku-20241022':
-            return { input: 0.00025, output: 0.00125 };
-          default:
-            return { input: 0.001, output: 0.005 };
-        }
-      case 'google':
-        return { input: 0.000125, output: 0.000375 };
-      case 'remote_lmstudio':
-      case 'ollama':
-        return { input: 0, output: 0 }; // Local inference is free
-      case 'openrouter':
-        return { input: 0.002, output: 0.006 }; // Average across models
-      default:
-        return { input: 0.001, output: 0.002 };
-    }
+  public static getDefaultModel(_provider: LLMProvider): string {
+    return sharedModels().quick;
   }
 }

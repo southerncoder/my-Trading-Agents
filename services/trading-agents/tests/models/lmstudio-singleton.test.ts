@@ -109,7 +109,7 @@ async function testAsyncModelProvider() {
       },
       {
         provider: 'openai',
-        modelName: 'gpt-4o-mini',
+        modelName: 'test-model',
         apiKey: process.env.OPENAI_API_KEY || 'test-key'
       },
       {
@@ -227,7 +227,7 @@ async function testDeprecationWarnings() {
     // Test deprecated sync methods
     const config: ModelConfig = {
       provider: 'openai',
-      modelName: 'gpt-4o-mini',
+      modelName: 'test-model',
       apiKey: 'test-key'
     };
     

@@ -87,14 +87,14 @@ NEO4J_PASSWORD={neo4j_password}
         env_content += f"""
 OPENAI_API_KEY={openai_key}
 EMBEDDER_API_KEY={embedder_key}
-OPENAI_MODEL=gpt-4o-mini
-EMBEDDING_MODEL=text-embedding-3-small"""
+OPENAI_MODEL=
+EMBEDDING_MODEL="""
     else:
         env_content += f"""
 # OPENAI_API_KEY=sk-your_openai_api_key_here
 # EMBEDDER_API_KEY=sk-your_embedder_api_key_here
-# OPENAI_MODEL=gpt-4o-mini
-# EMBEDDING_MODEL=text-embedding-3-small"""
+# OPENAI_MODEL=
+# EMBEDDING_MODEL="""
 
     if openai_base_url:
         env_content += f"""

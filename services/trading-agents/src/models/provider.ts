@@ -18,6 +18,7 @@ import { getLMStudioSingleton } from './lmstudio-singleton';
 import { createLogger } from '../utils/enhanced-logger';
 import { getLMStudioBaseUrl } from '../utils/docker-secrets';
 import { resolveLLMProviderConfig, getLLMProviderBaseUrl } from '../utils/llm-provider-utils';
+import { sharedModels } from '../config/agent-models';
 
 const logger = createLogger('system', 'ModelProvider');
 
@@ -343,7 +344,7 @@ export class ModelProvider {
    * Get LM Studio configuration for local or network development
    */
   static getLMStudioConfig(
-    modelName: string = 'llama-3.2-3b-instruct'
+    modelName: string = sharedModels().quick
   ): ModelConfig {
   const providerConfig = resolveLLMProviderConfig('local_lmstudio');
     return {
@@ -361,7 +362,7 @@ export class ModelProvider {
    * Get LM Studio configuration for network accessible instance
    */
   static getLMStudioNetworkConfig(
-    modelName: string = 'llama-3.2-3b-instruct'
+    modelName: string = sharedModels().quick
   ): ModelConfig {
   const providerConfig = resolveLLMProviderConfig('remote_lmstudio');
     return {
@@ -378,7 +379,7 @@ export class ModelProvider {
   /**
    * Get Ollama configuration for local development
    */
-  static getOllamaConfig(modelName: string = 'llama3.2:3b'): ModelConfig {
+  static getOllamaConfig(modelName: string = sharedModels().quick): ModelConfig {
   const providerConfig = resolveLLMProviderConfig('ollama');
     return {
       provider: 'ollama',
@@ -394,22 +395,22 @@ export class ModelProvider {
   /**
    * Get OpenAI configuration with official API
    * 
-   * @param modelName OpenAI model name (default: gpt-4o-mini)
+   * @param modelName OpenAI model name (default: the configured fast model)
    * @returns ModelConfig for OpenAI provider
    * 
    * @example
    * ```typescript
-   * // Use default GPT-4o-mini model
+   * // Use the configured fast model
    * const config = ModelProvider.getOpenAIConfig();
    * 
-   * // Use GPT-4o model
-   * const config = ModelProvider.getOpenAIConfig('gpt-4o');
+   * // Use another model
+   * const config = ModelProvider.getOpenAIConfig('<model>');
    * 
    * // Create model instance
    * const model = await ModelProvider.createModelAsync(config);
    * ```
    */
-  static getOpenAIConfig(modelName: string = 'gpt-4o-mini'): ModelConfig {
+  static getOpenAIConfig(modelName: string = sharedModels().quick): ModelConfig {
     const providerConfig = resolveLLMProviderConfig('openai');
     return {
       provider: 'openai',

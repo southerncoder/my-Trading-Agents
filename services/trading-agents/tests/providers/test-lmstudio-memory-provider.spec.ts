@@ -13,7 +13,7 @@ describe('LMStudioMemoryProvider', () => {
 
     config = {
       provider: 'remote_lmstudio',
-      model: 'nomic-embed-text',
+      model: 'your-embedding-model',
       baseUrl: 'http://localhost:1234/v1'
     };
 
@@ -34,7 +34,7 @@ describe('LMStudioMemoryProvider', () => {
     test('should use default model when not specified', () => {
       const configWithoutModel: AgentLLMConfig = {
         provider: 'remote_lmstudio',
-        model: 'nomic-embed-text', // Default model
+        model: 'your-embedding-model', // Default model
         baseUrl: 'http://localhost:1234/v1'
       };
       const providerWithoutModel = new LMStudioMemoryProvider(configWithoutModel);
@@ -60,7 +60,7 @@ describe('LMStudioMemoryProvider', () => {
       await provider.embedText('test text');
 
       expect(mockEnsureModelLoaded).toHaveBeenCalledWith(
-        'nomic-embed-text',
+        'your-embedding-model',
         'http://localhost:1234/v1',
         {
           pollIntervalMs: 1000,
@@ -112,7 +112,7 @@ describe('LMStudioMemoryProvider', () => {
         .mockRejectedValue(new Error('Model loading failed'));
 
       await expect(provider.embedText('test text')).rejects.toThrow(
-        'LM Studio model \'nomic-embed-text\' could not be loaded'
+        'LM Studio model \'your-embedding-model\' could not be loaded'
       );
 
       mockEnsureModelLoaded.mockRestore();
@@ -151,7 +151,7 @@ describe('LMStudioMemoryProvider', () => {
           },
           body: JSON.stringify({
             input: 'test text',
-            model: 'nomic-embed-text',
+            model: 'your-embedding-model',
             encoding_format: 'float'
           })
         })

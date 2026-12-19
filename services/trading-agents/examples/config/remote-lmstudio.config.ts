@@ -51,11 +51,11 @@ export const REMOTE_LM_STUDIO_BASE_URL = getRemoteLMStudioBaseURL();
 
 // Model capability detection patterns
 const MODEL_CAPABILITY_PATTERNS = {
-  reasoning: ['reasoning', 'thinking', 'phi', 'qwen.*thinking'],
-  analysis: ['analysis', 'research', 'gemma', 'mistral.*instruct'],
+  reasoning: ['reasoning', 'thinking'],
+  analysis: ['analysis', 'research'],
   fast: ['1\\.7b', 'small', 'fast', 'quick'],
-  large: ['14b', '20b', 'large', 'gpt-oss'],
-  creative: ['dolphin', 'creative', 'uncensored'],
+  large: ['14b', '20b', 'large'],
+  creative: ['creative', 'uncensored'],
   specialized: ['rag', 'context', 'obedient']
 } as const;
 
@@ -63,7 +63,7 @@ const MODEL_CAPABILITY_PATTERNS = {
 const MODEL_SIZE_PATTERNS = {
   small: ['1\\.7b', 'small', 'mini', '1b', '2b', '3b'],
   medium: ['4b', '5b', '6b', '7b', '8b', '9b', '10b', '11b', '12b', '13b'],
-  large: ['14b', '15b', '16b', '17b', '18b', '19b', '20b', '21b', '22b', '23b', '24b', '25b', '30b', '40b', '70b', 'large', 'gpt-oss', 'phi-4', 'phi4']
+  large: ['14b', '15b', '16b', '17b', '18b', '19b', '20b', '21b', '22b', '23b', '24b', '25b', '30b', '40b', '70b', 'large']
 } as const;
 
 /**
@@ -94,7 +94,7 @@ export async function fetchAvailableModels(): Promise<DiscoveredModel[]> {
 
     if (!response.ok) {
       console.warn(`⚠️ Failed to fetch models from LM Studio: ${response.status}`);
-      return getFallbackModels();
+      throw new Error(`HTTP ${response.status}`);
     }
 
     const data = await response.json();
@@ -102,8 +102,7 @@ export async function fetchAvailableModels(): Promise<DiscoveredModel[]> {
 
     return models.map((model: any) => discoverModelCapabilities(model.id));
   } catch (error) {
-    console.warn('⚠️ Could not connect to LM Studio, using fallback model list:', error);
-    return getFallbackModels();
+    throw new Error(`Could not get the model list from LM Studio: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
 
@@ -161,68 +160,6 @@ export function discoverModelCapabilities(modelName: string): DiscoveredModel {
     speed,
     quality
   };
-}
-
-/**
- * Fallback models when LM Studio is not available
- */
-export function getFallbackModels(): DiscoveredModel[] {
-  return [
-    {
-      id: 'example/reasoning-14b',
-      name: 'example/reasoning-14b',
-      size: 'large',
-      capabilities: ['reasoning', 'analysis'],
-      estimatedParams: 14.7,
-      speed: 'medium',
-      quality: 'excellent'
-    },
-    {
-      id: 'example/fast-1.7b',
-      name: 'example/fast-1.7b',
-      size: 'small',
-      capabilities: ['fast'],
-      estimatedParams: 1.7,
-      speed: 'fast',
-      quality: 'good'
-    },
-    {
-      id: 'example/thinking-4b',
-      name: 'example/thinking-4b',
-      size: 'medium',
-      capabilities: ['reasoning', 'analysis'],
-      estimatedParams: 4,
-      speed: 'medium',
-      quality: 'very_good'
-    },
-    {
-      id: 'example/instruct-7b',
-      name: 'example/instruct-7b',
-      size: 'medium',
-      capabilities: ['analysis'],
-      estimatedParams: 7,
-      speed: 'medium',
-      quality: 'very_good'
-    },
-    {
-      id: 'example/creative-8b',
-      name: 'example/creative-8b',
-      size: 'medium',
-      capabilities: ['creative'],
-      estimatedParams: 8,
-      speed: 'medium',
-      quality: 'very_good'
-    },
-    {
-      id: 'example/analysis-12b',
-      name: 'example/analysis-12b',
-      size: 'large',
-      capabilities: ['analysis'],
-      estimatedParams: 12,
-      speed: 'medium',
-      quality: 'very_good'
-    }
-  ];
 }
 
 /**
@@ -549,6 +486,5 @@ export default {
   fetchAvailableModels,
   discoverModelCapabilities,
   createDynamicModelAssignments,
-  generateDynamicPerformanceProfiles,
-  getFallbackModels
+  generateDynamicPerformanceProfiles
 };

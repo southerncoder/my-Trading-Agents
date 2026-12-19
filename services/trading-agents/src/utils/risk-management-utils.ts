@@ -6,6 +6,7 @@
  */
 
 import { createLogger } from '../utils/enhanced-logger';
+import { configuredModel } from '../config/agent-models';
 
 const logger = createLogger('system', 'RiskManagementUtils');
 
@@ -749,7 +750,7 @@ async function assessTechnicalIndicatorRisk(symbol: string): Promise<{ score: nu
     
     // Create a basic config for the engine
     const config = {
-      llm: { provider: 'openai', model: 'gpt-4' },
+      llm: { provider: 'openai', model: configuredModel('deep') },
       dataProviders: {},
       agents: {}
     };
@@ -784,7 +785,7 @@ async function getSectorSentiment(symbol: string): Promise<number> {
     
     // Create a basic config for the engine
     const config = {
-      llm: { provider: 'openai', model: 'gpt-4' },
+      llm: { provider: 'openai', model: configuredModel('deep') },
       dataProviders: {},
       agents: {}
     };
@@ -831,7 +832,7 @@ async function applyQuantitativeFundamentalRiskModels(symbol: string): Promise<{
     
     // Create a basic config for the engine
     const config = {
-      llm: { provider: 'openai', model: 'gpt-4' },
+      llm: { provider: 'openai', model: configuredModel('deep') },
       dataProviders: {},
       agents: {}
     };
@@ -889,7 +890,7 @@ async function getRecentVolatility(symbol: string): Promise<number> {
     
     // Create a basic config for the engine
     const config = {
-      llm: { provider: 'openai', model: 'gpt-4' },
+      llm: { provider: 'openai', model: configuredModel('deep') },
       dataProviders: {},
       agents: {}
     };
@@ -916,7 +917,7 @@ async function detectVolatilityClustering(symbol: string): Promise<boolean> {
     
     // Create a basic config for the engine
     const config = {
-      llm: { provider: 'openai', model: 'gpt-4' },
+      llm: { provider: 'openai', model: configuredModel('deep') },
       dataProviders: {},
       agents: {}
     };

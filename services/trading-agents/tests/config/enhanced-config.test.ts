@@ -46,10 +46,6 @@ async function testEnhancedConfiguration(): Promise<void> {
     try {
       const llm = LLMProviderFactory.createLLM(marketAnalystConfig);
       console.log(`✅ LLM created for market_analyst: ${llm.constructor.name}`);
-      
-      // Test available models
-      const availableModels = LLMProviderFactory.getAvailableModels(marketAnalystConfig.provider);
-      console.log(`   Available models: ${availableModels.slice(0, 3).join(', ')}...\n`);
     } catch (error) {
       console.log(`❌ LLM creation failed: ${(error as Error).message}\n`);
     }
@@ -84,23 +80,13 @@ async function testEnhancedConfiguration(): Promise<void> {
     console.log(`   Original trader model: ${originalConfig.model}`);
     
     enhancedConfigLoader.updateAgentConfig('trader', {
-      model: 'gpt-4o',
+      model: 'test-model',
       temperature: 0.3
     });
     
     const updatedConfig = enhancedConfigLoader.getAgentConfig('trader');
     console.log(`   Updated trader model: ${updatedConfig.model}`);
     console.log(`   Updated trader temperature: ${updatedConfig.temperature}\n`);
-
-    // Test 9: Provider Cost Estimation
-    console.log('9️⃣ Testing Provider Cost Estimation...');
-    const providers = ['openai', 'anthropic', 'google', 'remote_lmstudio'];
-    providers.forEach(provider => {
-      const defaultModel = LLMProviderFactory.getDefaultModel(provider as any);
-      const costs = LLMProviderFactory.getTokenCost(provider as any, defaultModel);
-      console.log(`   ${provider}: $${costs.input}/1K input, $${costs.output}/1K output`);
-    });
-    console.log();
 
     // Test 10: Backward Compatibility
     console.log('🔟 Testing Backward Compatibility...');
@@ -153,10 +139,8 @@ function demonstrateProviderDiversity(): void {
   
   agentTypes.forEach(agentType => {
     const config = enhancedConfigLoader.getAgentConfig(agentType);
-    const costs = LLMProviderFactory.getTokenCost(config.provider, config.model);
-    const costStr = costs.input > 0 ? `$${costs.input}/1K` : 'Free';
     
-    console.log(`${agentType.padEnd(20)}: ${config.provider.padEnd(12)} | ${config.model.padEnd(25)} | ${costStr}`);
+    console.log(`${agentType.padEnd(20)}: ${config.provider.padEnd(12)} | ${config.model.padEnd(25)}`);
   });
 }
 

@@ -82,7 +82,7 @@ class GraphitiEntityTester:
             logger.info("Using environment OPENAI_BASE_URL")
             
             # Model configuration
-            model_name = os.getenv("OPENAI_MODEL", "text-embedding-3-small")
+            model_name = os.environ["OPENAI_MODEL"]
             
             logger.info(f"Connecting to Neo4j at: {neo4j_uri}")
             logger.info(f"Using LM Studio at: {openai_base_url}")

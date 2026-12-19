@@ -12,7 +12,7 @@ async function run() {
     // Use OpenAI provider with Docker container
     const agentConfig = { 
       provider: 'openai' as const, 
-      model: 'gpt-4o-mini', 
+      model: 'test-model', 
       apiKey: process.env.OPENAI_API_KEY || 'test-key-placeholder', 
       baseUrl: process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1', 
       temperature: 0.3, 

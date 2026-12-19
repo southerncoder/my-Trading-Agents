@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { createApp } from './app.js'
-import { reviewModelFrom, universeFrom, watchlistFrom } from './config.js'
+import { universeFrom, watchlistFrom } from './config.js'
 import { createPool, dbConfig } from './db/pool.js'
 import { migrate } from './db/migrate.js'
 import { createYahoo } from './market/yahoo.js'
@@ -43,7 +43,7 @@ async function main() {
     ledgerPath,
     newsUrl: process.env.NEWS_URL ?? 'http://news-aggregator:3004',
     ollamaUrl: process.env.OLLAMA_URL ?? 'http://host.docker.internal:11434',
-    reviewModel: () => process.env.REVIEW_MODEL || reviewModelFrom(toolsDir),
+    reviewModel: () => process.env.REVIEW_MODEL || null,
     watchlist: () => watchlistFrom(watchlistPath),
     universe: () => universeFrom(toolsDir),
   })

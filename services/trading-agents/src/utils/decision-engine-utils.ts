@@ -27,6 +27,7 @@
  */
 
 import { createLogger } from './enhanced-logger';
+import { configuredModel } from '../config/agent-models';
 
 export interface DecisionFeatures {
   riskScore: number;
@@ -571,8 +572,8 @@ export class DecisionEngineUtils {
           exportsDir: './exports',
           logsDir: './logs',
           llmProvider: 'openai',
-          deepThinkLlm: 'gpt-4',
-          quickThinkLlm: 'gpt-3.5-turbo',
+          deepThinkLlm: configuredModel('deep'),
+          quickThinkLlm: configuredModel(),
           backendUrl: 'http://localhost:1234',
           maxDebateRounds: 3,
           maxRiskDiscussRounds: 2,

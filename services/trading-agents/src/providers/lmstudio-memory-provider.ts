@@ -2,6 +2,7 @@ import { AgentLLMConfig } from '../types/agent-config';
 import { MemoryProvider } from './memory-provider';
 import { createLogger } from '../utils/enhanced-logger';
 import LMStudioManager from '../models/lmstudio-manager';
+import { embeddingModel } from '../config/agent-models';
 
 /**
  * LM Studio API response types
@@ -138,7 +139,7 @@ export class LMStudioMemoryProvider implements MemoryProvider {
    * Ensure the required model is loaded and ready
    */
   private async ensureModelLoaded(): Promise<void> {
-    const modelName = this.config.model || 'nomic-embed-text';
+    const modelName = this.config.model || embeddingModel();
 
     try {
       await LMStudioManager.ensureModelLoaded(modelName, this.baseUrl, {
@@ -160,7 +161,7 @@ export class LMStudioMemoryProvider implements MemoryProvider {
    * Call LM Studio embedding API for single text
    */
   private async callEmbeddingAPI(text: string): Promise<number[]> {
-    const modelName = this.config.model || 'nomic-embed-text';
+    const modelName = this.config.model || embeddingModel();
 
     try {
       const response = await fetch(`${this.baseUrl}/embeddings`, {
@@ -200,7 +201,7 @@ export class LMStudioMemoryProvider implements MemoryProvider {
    * Call LM Studio embedding API for batch processing
    */
   private async callBatchEmbeddingAPI(texts: string[]): Promise<number[][]> {
-    const modelName = this.config.model || 'nomic-embed-text';
+    const modelName = this.config.model || embeddingModel();
 
     try {
       const response = await fetch(`${this.baseUrl}/embeddings`, {

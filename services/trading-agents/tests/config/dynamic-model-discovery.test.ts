@@ -25,8 +25,7 @@ import {
   createAgentModelConfigs,
   createRemoteLMStudioConfig,
   getDiscoveredModels,
-  generateDynamicTestScenarios,
-  getFallbackModels
+  generateDynamicTestScenarios
 } from '../../examples/config/remote-lmstudio.config';
 
 // Mock fetch for testing
@@ -36,24 +35,25 @@ global.fetch = mockFetch;
 describe('Dynamic Model Discovery', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockFetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({ data: [{ id: 'your-1.7b-model' }, { id: 'your-14b-reasoning-model' }] }) } as Response);
     // NOTE: Do NOT clear REMOTE_LMSTUDIO_BASE_URL - tests require it to be set
   });
 
   describe('Model Discovery', () => {
     it('should discover model capabilities from model names', () => {
-      const phiModel = discoverModelCapabilities('microsoft/phi-4-reasoning-plus');
-      expect(phiModel.capabilities).toContain('reasoning');
-      expect(phiModel.size).toBe('large'); // Phi-4 should be detected as large due to 14B+ params
-      expect(phiModel.quality).toBe('excellent');
+      const reasoningModel = discoverModelCapabilities('your-14b-reasoning-model');
+      expect(reasoningModel.capabilities).toContain('reasoning');
+      expect(reasoningModel.size).toBe('large'); // 14B and up counts as large
+      expect(reasoningModel.quality).toBe('excellent');
 
-      const fastModel = discoverModelCapabilities('qwen/qwen3-1.7b');
+      const fastModel = discoverModelCapabilities('your-1.7b-model');
       expect(fastModel.capabilities).toContain('fast');
       expect(fastModel.size).toBe('small');
       expect(fastModel.speed).toBe('fast');
 
-      const creativeModel = discoverModelCapabilities('dolphin-2.9-llama3-8b');
+      const creativeModel = discoverModelCapabilities('your-creative-14b-model');
       expect(creativeModel.capabilities).toContain('creative');
-      expect(creativeModel.quality).toBe('excellent'); // Creative models get excellent quality
+      expect(creativeModel.quality).toBe('excellent');
     });
 
     it('should handle connection failures gracefully', async () => {
@@ -156,9 +156,9 @@ describe('Dynamic Model Discovery', () => {
     });
 
     it('should generate appropriate use cases based on capabilities', () => {
-      const reasoningModel = discoverModelCapabilities('microsoft/phi-4-reasoning-plus');
-      const fastModel = discoverModelCapabilities('qwen/qwen3-1.7b');
-      const creativeModel = discoverModelCapabilities('dolphin-2.9-llama3-8b');
+      const reasoningModel = discoverModelCapabilities('your-14b-reasoning-model');
+      const fastModel = discoverModelCapabilities('your-1.7b-model');
+      const creativeModel = discoverModelCapabilities('your-creative-14b-model');
 
       // This would be tested through the profile generation function
       // but we're testing the capability detection here
