@@ -40,17 +40,20 @@ function Use-ModelProfile {
   if (-not $p) { throw "Unknown model profile '$Name'. Known: $(($cfg.profiles.PSObject.Properties.Name) -join ', ')" }
   if (-not $Fast) { $Fast = $p.fast }
   if (-not $Decision) { $Decision = $p.decision }
-  $missing = @()
-  if (-not $Fast) { $missing += 'fast' }
-  if (-not $Decision) { $missing += 'decision' }
-  if (-not $p.memory) { $missing += 'memory' }
-  if (-not $p.embedding) { $missing += 'embedding' }
-  if ($missing) { throw "Model profile '$Name' has no model for: $($missing -join ', ')" }
   $own = @{}
   if ($p.agents) { foreach ($x in $p.agents.PSObject.Properties) { $own[$x.Name] = $x.Value } }
   foreach ($k in $Agents.Keys) { $own[$k] = $Agents[$k] }
   $unknown = @($own.Keys | Where-Object { -not $script:ModelAgents.Contains($_) })
   if ($unknown) { throw "Unknown agent '$($unknown -join "', '")' in model profile '$Name'. Known: $($script:ModelAgents.Keys -join ', ')" }
+  # A <model> left over from the example is not a model.
+  $blank = { param($v) -not $v -or $v -match '^\s*<.*>\s*$' }
+  $missing = @()
+  if (& $blank $Fast) { $missing += 'fast' }
+  if (& $blank $Decision) { $missing += 'decision' }
+  if (& $blank $p.memory) { $missing += 'memory' }
+  if (& $blank $p.embedding) { $missing += 'embedding' }
+  foreach ($a in $own.Keys) { if (& $blank $own[$a]) { $missing += "agents.$a" } }
+  if ($missing) { throw "Model profile '$Name' has no model for: $($missing -join ', '). Fill them in, or delete the agents you do not need" }
 
   $env:DEFAULT_LLM_MODEL = $Fast; $env:QUICK_THINK_LLM = $Fast; $env:DEEP_THINK_LLM = $Decision
   $env:GRAPHITI_LLM_MODEL = $p.memory; $env:EMBEDDING_MODEL = $p.embedding

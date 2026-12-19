@@ -70,7 +70,8 @@ Models are chosen by profile: a "fast" model for analysts, debate, risk and slid
 Research Manager, Trader, Portfolio Manager and Professor. Any agent can have a model of its own.
 
 No model is built in. Copy `tools/model-profiles.example.json` to `docker/secrets/model-profiles.json` (gitignored) and fill
-in the models you want to run, never in scripts, code or docs. The stack does not start without them:
+in the models you want to run, never in scripts, code or docs. The stack does not start while one is missing or still says
+`<model>`. A short version:
 
 ```json
 {

@@ -38,7 +38,7 @@ cd my-Trading-Agents
 #    At minimum the Postgres and Neo4j files plus one LLM source. Create them in an editor,
 #    and never paste a key into an issue, PR or chat.
 
-# 3. Choose your models: copy the blank example and fill it in (see docs/PORTFOLIO-APP.md#models)
+# 3. Choose your models: copy the example and replace each <model> (see docs/PORTFOLIO-APP.md#models)
 Copy-Item tools\model-profiles.example.json docker\secrets\model-profiles.json
 
 # 4. Start the stack (the wrapper loads docker/secrets for Compose)

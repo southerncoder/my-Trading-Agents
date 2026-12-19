@@ -50,8 +50,21 @@ Describe 'Use-ModelProfile' {
 }
 
 Describe 'model-profiles.example.json' {
-  It 'names no model' {
-    $p = (Get-Content "$PSScriptRoot\model-profiles.example.json" -Raw | ConvertFrom-Json).profiles.mine
-    "$($p.fast)$($p.decision)$($p.memory)$($p.embedding)" | Should BeNullOrEmpty
+  $raw = Get-Content "$PSScriptRoot\model-profiles.example.json" -Raw
+  $p = ($raw | ConvertFrom-Json).profiles.mine
+
+  It 'shows every setting and agent, and names no model' {
+    $values = @($p.fast, $p.decision, $p.memory, $p.embedding) + @($p.agents.PSObject.Properties.Value)
+    ($values | Select-Object -Unique) | Should Be '<model>'
+    ($p.agents.PSObject.Properties.Name -join ' ') | Should Be ($script:ModelAgents.Keys -join ' ')
+  }
+  It 'is refused until it is filled in, and works once it is' {
+    $saved = @{}; foreach ($n in $names) { $saved[$n] = [Environment]::GetEnvironmentVariable($n) }
+    $file = Join-Path $TestDrive 'model-profiles.json'
+    Set-Content $file $raw
+    { Use-ModelProfile -SecretsDir $TestDrive } | Should Throw 'no model for: fast, decision, memory, embedding, agents.'
+    Set-Content $file ($raw -replace '"<model>"', '"m"')
+    (Use-ModelProfile -SecretsDir $TestDrive).Agents.trader | Should Be 'm'
+    Restore-ModelEnv $saved
   }
 }
