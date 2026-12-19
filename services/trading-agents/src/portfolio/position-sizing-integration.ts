@@ -206,7 +206,7 @@ export class PositionSizingWorkflowIntegration {
       const approvalRequired = this.requiresApproval(constrainedPosition, riskAssessment, context);
 
       // Generate alternative position sizes
-      const alternatives = this.generateAlternatives(constrainedPosition, context);
+      const alternatives = await this.generateAlternatives(constrainedPosition, context);
 
       const recommendation: PositionSizingRecommendation = {
         signal: enhancedSignal,
@@ -454,9 +454,11 @@ export class PositionSizingWorkflowIntegration {
   ): Promise<{ projectedVolatility: number | null; correlationRisk: number | null; concentrationRisk: number }> {
     
     const volatility = await this.riskManager.projectVolatility(signal.symbol, portfolio);
-    const projectedVolatility = volatility && volatility(positionSize.portfolioPercentage);
+    // A SELL takes exposure away: closing a long or opening a short both move the weight down.
+    const sign = signal.signal === 'SELL' ? -1 : 1;
+    const projectedVolatility = volatility && volatility(sign * positionSize.portfolioPercentage);
     const { correlation: correlationRisk } = await this.riskManager.measure(signal.symbol, portfolio);
-    const concentrationRisk = Math.max(0, ...portfolio.holdings.map(h => Math.abs(h.weight))) + positionSize.portfolioPercentage;
+    const concentrationRisk = Math.max(0, ...portfolio.holdings.map(h => Math.abs(h.weight))) + (sign > 0 ? positionSize.portfolioPercentage : 0);
     
     return {
       projectedVolatility,
@@ -495,8 +497,8 @@ export class PositionSizingWorkflowIntegration {
            riskAssessment.concentrationRisk > 0.2; // > 20% concentration
   }
 
-  /** Half the recommended size and, for an aggressive portfolio, a fifth more. */
-  private generateAlternatives(recommended: PositionSize, context: PositionSizingContext): PositionSize[] {
+  /** Half the recommended size and, for an aggressive portfolio, a fifth more within the same risk limits. */
+  private async generateAlternatives(recommended: PositionSize & { symbol: string }, context: PositionSizingContext): Promise<PositionSize[]> {
     const scale = (factor: number): PositionSize => {
       const shares = Math.floor(recommended.shares * factor);
       const part = recommended.shares > 0 ? shares / recommended.shares : 0;
@@ -508,7 +510,14 @@ export class PositionSizingWorkflowIntegration {
         reasoning: `${Math.round(factor * 100)}% of the recommended size`
       };
     };
-    return context.riskTolerance === 'aggressive' ? [scale(0.5), scale(1.2)] : [scale(0.5)];
+    const half = scale(0.5);
+    if (context.riskTolerance !== 'aggressive') return [half];
+    // The larger option goes through the same limits as the recommendation, so it cannot exceed them.
+    const aggressive = scale(1.2);
+    const capped = aggressive.shares > 0
+      ? await this.riskManager.enforceRiskLimits({ ...aggressive, symbol: recommended.symbol }, context.portfolio)
+      : aggressive;
+    return [half, capped];
   }
 
   private generateRecommendationReasoning(

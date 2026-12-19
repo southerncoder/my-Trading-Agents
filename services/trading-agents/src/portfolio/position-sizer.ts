@@ -616,7 +616,7 @@ export class PortfolioRiskManager extends PositionSizer {
   async enforceRiskLimits(
     proposedPosition: PositionSize & { symbol: string; sector?: string },
     portfolio: Portfolio
-  ): Promise<PositionSize> {
+  ): Promise<PositionSize & { symbol: string }> {
     
     this.logger.info('Enforcing portfolio risk limits', {
       symbol: proposedPosition.symbol,
@@ -738,7 +738,7 @@ export class PortfolioRiskManager extends PositionSizer {
         if (Math.abs(correlation) > this.riskLimits.maxCorrelation) {
           correlatedAssets.push(holding.symbol);
         }
-        totalCorrelation += Math.abs(correlation) * holding.weight;
+        totalCorrelation += Math.abs(correlation) * Math.abs(holding.weight);
         maxCorrelation = Math.max(maxCorrelation, Math.abs(correlation));
       }
 
@@ -889,8 +889,8 @@ export class PortfolioRiskManager extends PositionSizer {
 
       // 2. Check position concentration
       for (const holding of portfolio.holdings) {
-        if (holding.weight > this.riskLimits.maxConcentration) {
-          violations.push(`${holding.symbol} weight ${(holding.weight * 100).toFixed(2)}% exceeds limit ${(this.riskLimits.maxConcentration * 100).toFixed(2)}%`);
+        if (Math.abs(holding.weight) > this.riskLimits.maxConcentration) {
+          violations.push(`${holding.symbol} weight ${(Math.abs(holding.weight) * 100).toFixed(2)}% exceeds limit ${(this.riskLimits.maxConcentration * 100).toFixed(2)}%`);
           recommendations.push(`Reduce ${holding.symbol} position to below ${(this.riskLimits.maxConcentration * 100).toFixed(2)}%`);
         }
       }

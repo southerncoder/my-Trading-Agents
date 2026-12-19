@@ -10,7 +10,7 @@ import { PortfolioRiskLimitsSchema } from './position-sizer';
 
 export interface SizedCall {
   sized: true;
-  action: 'buy' | 'sell';
+  action: 'buy' | 'sell' | 'short';
   portfolio: string;
   shares: number;
   price: number;
@@ -54,17 +54,23 @@ const money = (value: number) => `$${Math.round(value).toLocaleString('en-US')}`
 const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
 
 export async function sizeCall(
-  call: { symbol: string; decision: string; tradeDate: string },
+  call: { symbol: string; decision: string; actionNow?: string | undefined; tradeDate: string },
   overrides: Partial<CallSizerSources> = {}
 ): Promise<CallSize> {
   try {
-    return await size(call.symbol.toUpperCase(), call.decision, call.tradeDate, { ...SOURCES, ...overrides });
+    return await size(call.symbol.toUpperCase(), call.decision, call.actionNow, call.tradeDate, { ...SOURCES, ...overrides });
   } catch (error) {
     return { sized: false, reason: error instanceof Error ? error.message : String(error) };
   }
 }
 
-async function size(symbol: string, decision: string, tradeDate: string, sources: CallSizerSources): Promise<CallSize> {
+async function size(
+  symbol: string,
+  decision: string,
+  actionNow: string | undefined,
+  tradeDate: string,
+  sources: CallSizerSources
+): Promise<CallSize> {
   const no = (reason: string): CallSize => ({ sized: false, reason });
   if (decision !== 'BUY' && decision !== 'SELL') return no(`a ${decision} call needs no size`);
   if ((Date.parse(sources.today()) - Date.parse(tradeDate)) / DAY_MS > MAX_AGE_DAYS) {
@@ -74,20 +80,39 @@ async function size(symbol: string, decision: string, tradeDate: string, sources
   const portfolio = await sources.loadPortfolio();
   const held = portfolio.positions.filter((p) => p.ticker === symbol);
   const long = held.filter((p) => p.direction === 'long').reduce((sum, p) => sum + p.quantity, 0);
-  const short = held.some((p) => p.direction === 'short');
-  if (decision === 'SELL' && !(long > 0)) return no(`${portfolio.name} holds no ${symbol} to sell`);
-  if (decision === 'BUY' && short) return no(`${portfolio.name} is short ${symbol}; that has to be closed first`);
-  if (decision === 'BUY' && long > 0 && portfolio.kind === 'shadow') {
-    return no(`${portfolio.name} already holds ${long} shares of ${symbol} and does not add to a position`);
-  }
+  const short = held.filter((p) => p.direction === 'short').reduce((sum, p) => sum + p.quantity, 0);
+  // The label says which kind of SELL this is: enter_now opens a short, reduce trims, exit (or no action) sells all.
+  const opensShort = decision === 'SELL' && actionNow === 'enter_now';
+  const trims = decision === 'SELL' && actionNow === 'reduce';
 
   const last = (await sources.loadCloses(symbol, tradeDate)).pop();
   if (!last) return no(`there is no recent price for ${symbol}`);
-  const done = (action: 'buy' | 'sell', shares: number, notes: string[]): CallSize => ({
+  const done = (action: 'buy' | 'sell' | 'short', shares: number, notes: string[]): CallSize => ({
     sized: true, action, portfolio: portfolio.name, shares, price: last.close, priceDate: last.date,
     dollarAmount: shares * last.close, portfolioPercentage: (shares * last.close) / portfolio.equity, notes
   });
-  if (decision === 'SELL') return done('sell', long, ['every share held']);
+
+  if (opensShort) {
+    // The baseline portfolio is long only: a short call closes any held long and opens nothing.
+    if (portfolio.kind === 'baseline') {
+      return long > 0 ? done('sell', long, ['every share held']) : no(`${portfolio.name} holds no ${symbol} to sell (it trades long only)`);
+    }
+    // The shadow and owner portfolios exit a held long on any SELL call instead of flipping to a short.
+    if (long > 0) return done('sell', long, ['every share held']);
+    if (short > 0) return no(`${portfolio.name} is already short ${symbol}`);
+  } else if (decision === 'SELL') {
+    if (!(long > 0)) return no(`${portfolio.name} holds no ${symbol} to sell`);
+    // The baseline trims the follow size; the shadow and owner close the position on any SELL call.
+    if (trims && portfolio.kind === 'baseline') {
+      const qty = Math.min(portfolio.rules.follow_shares ?? 1, long);
+      return done('sell', qty, [qty === long ? 'every share held' : `the ${qty}-share trim`]);
+    }
+    return done('sell', long, ['every share held']);
+  } else if (short > 0) {
+    return done('buy', short, ['covers the short']);
+  } else if (long > 0 && portfolio.kind === 'shadow') {
+    return no(`${portfolio.name} already holds ${long} shares of ${symbol} and does not add to a position`);
+  }
 
   const { rules, equity } = portfolio;
   const tickers = new Set(portfolio.positions.map((p) => p.ticker));
@@ -96,6 +121,8 @@ async function size(symbol: string, decision: string, tradeDate: string, sources
   }
 
   const notes: string[] = [];
+  // A short entry adds a negative share of the portfolio; everything else adds a positive one.
+  const sign = opensShort ? -1 : 1;
   let amount = portfolio.kind === 'baseline' ? (rules.follow_shares ?? 1) * last.close : rules.position_size;
   const limit = (most: number, why: string) => {
     if (amount <= most + 0.005) return; // less than a cent is rounding
@@ -104,7 +131,8 @@ async function size(symbol: string, decision: string, tradeDate: string, sources
   };
   const valueOf = (list: typeof portfolio.positions) => list.reduce((sum, p) => sum + p.value, 0);
 
-  limit(portfolio.buyingPower, 'the cash available');
+  // A short sale does not spend cash.
+  if (!opensShort) limit(portfolio.buyingPower, 'the cash available');
   limit(equity * rules.max_position_pct / 100 - valueOf(held), `the ${rules.max_position_pct}% limit per stock`);
   if (rules.max_sector_pct < 100) {
     const sector = held[0]?.sector ?? await sources.loadSector(symbol).catch(() => null);
@@ -118,14 +146,16 @@ async function size(symbol: string, decision: string, tradeDate: string, sources
     const histories = await loadHistories([symbol, ...weights.map((w) => w.symbol)], sources.loadHistory(tradeDate));
     const volatility = volatilityWith(weights, histories, symbol);
     if (volatility) {
-      limit(capByVolatility(volatility, amount / equity, sources.maxVolatility) * equity, `the ${percent(sources.maxVolatility)} volatility limit`);
-      notes.push(`portfolio volatility ${percent(volatility(0))} before, ${percent(volatility(amount / equity))} after`);
+      const cap = capByVolatility((part) => volatility(sign * part), amount / equity, sources.maxVolatility);
+      limit(cap * equity, `the ${percent(sources.maxVolatility)} volatility limit`);
+      notes.push(`portfolio volatility ${percent(volatility(0))} before, ${percent(volatility(sign * amount / equity))} after`);
     } else notes.push('volatility limit not checked: too little price history');
   }
 
   // Parts of a share, like the paper portfolios.
   const shares = Math.floor((amount / last.close) * 10_000) / 10_000;
-  return shares > 0 ? done('buy', shares, notes) : no(notes.join('; ') || 'the amount is too small for any share');
+  const action = opensShort ? 'short' : 'buy';
+  return shares > 0 ? done(action, shares, notes) : no(notes.join('; ') || 'the amount is too small for any share');
 }
 
 /** One line for the report. */

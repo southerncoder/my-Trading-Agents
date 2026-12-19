@@ -520,6 +520,7 @@ export class EnhancedTradingAgentsGraph {
 
     // The decision comes from the Portfolio Manager's explicit final lines, never from
     // keyword-scanning every message (which made the last mention of "buy"/"bearish" win).
+    let actionNow: string | undefined;
     if (!ensembleSignal) {
       const pmText = String(
         execution.result?.risk_debate_state?.judge_decision ?? execution.result?.final_trade_decision ?? ''
@@ -527,6 +528,7 @@ export class EnhancedTradingAgentsGraph {
       const parsed = parseDecision(pmText);
       decision = parsed.decision;
       confidence = parsed.confidence;
+      actionNow = parsed.actionNow;
       if (parsed.source === 'default') {
         reasoning.push('No explicit decision from the Portfolio Manager; defaulting to HOLD with low confidence.');
       }
@@ -555,7 +557,7 @@ export class EnhancedTradingAgentsGraph {
 
     // Size the call for the chosen paper portfolio. The decision is already made and stays as it is.
     if (this.enablePositionSizing && decision !== 'HOLD') {
-      const size = await sizeCall({ symbol: companyOfInterest, decision, tradeDate });
+      const size = await sizeCall({ symbol: companyOfInterest, decision, actionNow, tradeDate });
       if (size.sized) positionSize = size;
       const line = describeCallSize(size);
       logger.info('analyzeAndDecide', line);

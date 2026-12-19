@@ -271,8 +271,9 @@ services:
       - NEWS_AGGREGATOR_URL=http://news-aggregator:3004
       - YAHOO_FINANCE_URL=http://yahoo-finance:3002
       # BUY and SELL calls are sized for this paper portfolio: shadow, owner, baseline, random or a portfolio number.
-      - PORTFOLIO_URL=http://portfolio-service:3008/api/portfolio
-      - POSITION_SIZING_PORTFOLIO=${POSITION_SIZING_PORTFOLIO:-shadow}
+      # Set either one empty in the environment to turn sizing off (the "-" form keeps an empty value empty).
+      - PORTFOLIO_URL=${PORTFOLIO_URL-http://portfolio-service:3008/api/portfolio}
+      - POSITION_SIZING_PORTFOLIO=${POSITION_SIZING_PORTFOLIO-shadow}
       - REDDIT_SERVICE_URL=http://social-sentiment:3007
       - ZEP_GRAPHITI_URL=http://zep-graphiti:8000
       - REDIS_URL=redis://redis:6379

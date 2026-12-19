@@ -295,7 +295,7 @@ Remember: Your role is to ensure optimal portfolio construction while maintainin
     const riskFactors = {
       highConcentration: recommendation.positionSize.portfolioPercentage > 0.15, // > 15%
       highPortfolioRisk: (recommendation.riskAssessment.portfolioRisk ?? Infinity) > 0.2, // > 20%, or not measured
-      highCorrelation: (recommendation.riskAssessment.correlationRisk ?? 0) > 0.7, // > 70%
+      highCorrelation: (recommendation.riskAssessment.correlationRisk ?? 1) > 0.7, // > 70%, or not measured
       lowConfidence: recommendation.positionSize.confidence < 0.6, // < 60%
       requiresApproval: recommendation.approvalRequired
     };

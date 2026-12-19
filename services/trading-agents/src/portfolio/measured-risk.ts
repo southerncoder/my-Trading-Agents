@@ -25,21 +25,40 @@ export interface Weight {
 }
 
 /**
+ * True once the US market has closed for `lastDay`, so the bar for that date is final. An intraday bar must
+ * never be cached: a later run the same day would size with a half-formed close.
+ */
+export function dayIsOver(lastDay: string, now = new Date()): boolean {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(now);
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  const today = `${part('year')}-${part('month')}-${part('day')}`;
+  if (today !== lastDay) return today > lastDay;
+  const clock = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hour12: false }).format(now);
+  const [hour = 0, minute = 0] = clock.split(':').map(Number);
+  return (hour % 24) * 60 + minute >= 16 * 60 + 5;
+}
+
+/**
  * Loads a year of closes up to `lastDay`. Every stock of a night is analyzed in its own process and looks at
  * the same holdings, so the closes are kept in the temp folder instead of asking the price service again.
  */
 export function historyLoader(lastDay: string): LoadHistory {
   const dir = join(tmpdir(), 'trading-agents-closes', lastDay);
+  const finished = dayIsOver(lastDay);
   return async (symbol) => {
     const file = join(dir, `${encodeURIComponent(symbol)}.json`);
-    try {
-      return JSON.parse(await readFile(file, 'utf8')) as DatedClose[];
-    } catch {
-      // Not loaded yet.
+    if (finished) {
+      try {
+        return JSON.parse(await readFile(file, 'utf8')) as DatedClose[];
+      } catch {
+        // Not loaded yet.
+      }
     }
     const closes = await fetchClosesUpTo(symbol, lastDay, HISTORY_DAYS);
     // Keep only a finished day: before the last bar is in, a later run must look again.
-    if (closes[closes.length - 1]?.date === lastDay) {
+    if (finished && closes[closes.length - 1]?.date === lastDay) {
       try {
         await mkdir(dir, { recursive: true });
         const part = `${file}.${process.pid}`;

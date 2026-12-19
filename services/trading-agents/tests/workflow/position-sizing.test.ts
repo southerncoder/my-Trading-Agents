@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import axios from 'axios';
 import { describeCallSize, sizeCall, type CallSizerSources } from '../../src/portfolio/call-sizer';
-import { capByVolatility, measuredCorrelation, volatilityWith } from '../../src/portfolio/measured-risk';
+import { capByVolatility, dayIsOver, measuredCorrelation, volatilityWith } from '../../src/portfolio/measured-risk';
 import { loadPaperPortfolio, type PaperPortfolio, type PaperPosition } from '../../src/portfolio/paper-portfolio';
 import { PortfolioRiskManager, PositionSizer } from '../../src/portfolio/position-sizer';
 import { fetchClosesUpTo, type DatedClose } from '../../src/utils/recent-prices';
@@ -22,8 +22,8 @@ const book = (change: Partial<PaperPortfolio> = {}): PaperPortfolio => ({
   rules: { position_size: 1000, max_position_pct: 15, max_sector_pct: 100, max_open_positions: 5 }, positions: [], ...change
 });
 const rules = (change: object) => ({ rules: { ...book().rules, ...change } });
-const ask = (decision: string, portfolio: PaperPortfolio, more: Partial<CallSizerSources> = {}, tradeDate = '2030-06-03') =>
-  sizeCall({ symbol: 'AAA', decision, tradeDate }, {
+const ask = (decision: string, portfolio: PaperPortfolio, more: Partial<CallSizerSources> = {}, tradeDate = '2030-06-03', actionNow?: string) =>
+  sizeCall({ symbol: 'AAA', decision, actionNow, tradeDate }, {
     loadPortfolio: async () => portfolio,
     loadCloses: async () => [{ date: '2030-06-03', close: 50 }],
     loadHistory: () => async () => wave(0.002),
@@ -77,7 +77,23 @@ try {
   assert.equal((await sized('SELL', book({ positions: [long('AAA', 700)] }))).shares, 70);
   await refused(/holds no AAA to sell/, 'SELL', book());
   await refused(/does not add to a position/, 'BUY', book({ kind: 'shadow', positions: [long('AAA', 700)] }));
-  await refused(/short AAA/, 'BUY', book({ positions: [{ ...long('AAA', 700), direction: 'short' }] }));
+  const cover = await sized('BUY', book({ positions: [{ ...long('AAA', 700), direction: 'short', quantity: 40 }] }));
+  assert.deepEqual([cover.action, cover.shares], ['buy', 40], 'a BUY against a short covers it');
+  assert.match(cover.notes.join(), /covers the short/);
+
+  // action_now decides which kind of SELL this is
+  const shortEntry = await sized('SELL', book(), {}, '2030-06-03', 'enter_now');
+  assert.deepEqual([shortEntry.action, shortEntry.shares, shortEntry.dollarAmount], ['short', 20, 1000]);
+  assert.match(describeCallSize(shortEntry), /^Position size: short 20 shares/);
+  assert.equal((await sized('SELL', book({ buyingPower: 10 }), {}, '2030-06-03', 'enter_now')).dollarAmount, 1000, 'a short does not spend cash');
+  const hedged = await sized('SELL', book({ positions: [long('BBB', 5000)] }), {}, '2030-06-03', 'enter_now');
+  const beforeAfter = hedged.notes.join().match(/volatility ([\d.]+)% before, ([\d.]+)% after/)!;
+  assert.ok(Number(beforeAfter[2]) < Number(beforeAfter[1]), `shorting a correlated holding should lower risk: ${hedged.notes.join()}`);
+  assert.equal((await sized('SELL', book({ kind: 'shadow', positions: [long('AAA', 700)] }), {}, '2030-06-03', 'enter_now')).shares, 70, 'a held long is closed, not flipped');
+  await refused(/already short/, 'SELL', book({ positions: [{ ...long('AAA', 700), direction: 'short', quantity: 40 }] }), {}, '2030-06-03', 'enter_now');
+  await refused(/long only/, 'SELL', book({ kind: 'baseline' }), {}, '2030-06-03', 'enter_now');
+  assert.equal((await sized('SELL', book({ kind: 'baseline', ...rules({ follow_shares: 2 }), positions: [long('AAA', 700)] }), {}, '2030-06-03', 'reduce')).shares, 2, 'the baseline trims the follow size');
+  assert.equal((await sized('SELL', book({ positions: [long('AAA', 700)] }), {}, '2030-06-03', 'reduce')).shares, 70, 'the shadow and owner close the position');
 
   // Reading the chosen portfolio
   delete process.env.PORTFOLIO_URL;
@@ -129,6 +145,12 @@ near(capByVolatility(alone, 1, alone(0.4)), 0.4, 1e-4);
 assert.equal(capByVolatility(alone, 0.3, alone(0.4)), 0.3);
 near(capByVolatility(volatilityWith([{ symbol: 'ANTI', weight: 1 }], histories, 'AAA')!, 0.5, 0.01), 0.5, 1e-9);
 
+// A bar is final only after the US market has closed for that day, so an intraday one is never cached
+assert.equal(dayIsOver('2030-06-03', new Date('2030-06-03T19:00:00Z')), false, 'before the 16:00 close in New York');
+assert.equal(dayIsOver('2030-06-03', new Date('2030-06-03T21:00:00Z')), true, 'after the close');
+assert.equal(dayIsOver('2030-06-02', new Date('2030-06-03T12:00:00Z')), true, 'an earlier day is finished');
+assert.equal(dayIsOver('2030-06-04', new Date('2030-06-03T23:00:00Z')), false, 'a later day has not happened');
+
 // The other sizing methods refuse to guess, and a limit really changes the number of shares
 const signal: any = { symbol: 'AAA', signal: 'BUY', strength: 3, confidence: 80, price: 50, riskLevel: 'moderate' };
 const portfolio: any = { totalValue: 10_000, availableCash: 10_000, holdings: [], riskMetrics: {} };
@@ -143,5 +165,15 @@ const proposed: any = { symbol: 'AAA', shares: 100, dollarAmount: 5000, portfoli
 const limited = await manager.enforceRiskLimits(proposed, portfolio);
 assert.deepEqual([limited.shares, limited.dollarAmount, limited.portfolioPercentage], [40, 2000, 0.2]);
 await assert.rejects(manager.enforceRiskLimits({ ...proposed, shares: NaN }, portfolio), /Not sized/);
+
+// A short counts by its size, not its sign
+const diversifier = new PortfolioRiskManager({}, { minDiversification: 0 }, async () => wave(0.01));
+const holding = (weight: number, symbol = 'AAA') => ({ symbol, quantity: 1, average_cost: 100, current_price: 100, weight });
+const risky: any = { totalValue: 10_000, availableCash: 0, holdings: [holding(-0.3)], riskMetrics: {} };
+const rulesCheck = await diversifier.checkDiversificationRules(risky);
+assert.ok(rulesCheck.violations.some((v) => /AAA/.test(v)), 'a 30% short is over the 20% concentration limit');
+const correlated: any = { totalValue: 10_000, availableCash: 0, holdings: [holding(-0.5), holding(-0.5, 'SAME')], riskMetrics: {} };
+const adjustment = await diversifier.calculateCorrelationAdjustment({ ...proposed, symbol: 'AAA' }, correlated);
+assert.ok(adjustment.diversificationBenefit <= 1, `diversificationBenefit stays in 0..1: ${adjustment.diversificationBenefit}`);
 
 console.log('position-sizing: all checks passed');
