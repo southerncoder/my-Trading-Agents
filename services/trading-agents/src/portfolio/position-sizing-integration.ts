@@ -28,6 +28,7 @@ import {
 } from './position-sizer';
 import { Asset, PortfolioHolding } from './modern-portfolio-theory';
 import { createLogger } from '../utils/enhanced-logger.js';
+import { loadPaperPortfolio } from './paper-portfolio';
 
 /**
  * Enhanced trading signal with position sizing recommendations
@@ -36,8 +37,9 @@ export interface EnhancedTradingSignal extends TradingSignal {
   positionSizeRecommendation?: PositionSize;
   riskAdjustment?: number;
   portfolioImpact?: {
-    projectedVolatility: number;
-    correlationRisk: number;
+    // null: too little price history to measure
+    projectedVolatility: number | null;
+    correlationRisk: number | null;
     concentrationRisk: number;
   };
 }
@@ -49,8 +51,8 @@ export interface PositionSizingContext {
   portfolio: Portfolio;
   availableCash: number;
   riskTolerance: 'conservative' | 'moderate' | 'aggressive';
-  investmentHorizon: 'short' | 'medium' | 'long';
-  marketConditions: 'bull' | 'bear' | 'sideways' | 'volatile';
+  investmentHorizon?: 'short' | 'medium' | 'long';
+  marketConditions?: 'bull' | 'bear' | 'sideways' | 'volatile';
 }
 
 /**
@@ -60,10 +62,10 @@ export interface PositionSizingRecommendation {
   signal: EnhancedTradingSignal;
   positionSize: PositionSize;
   riskAssessment: {
-    portfolioRisk: number;
+    // null: too little price history to measure
+    portfolioRisk: number | null;
     concentrationRisk: number;
-    correlationRisk: number;
-    liquidityRisk: number;
+    correlationRisk: number | null;
   };
   approvalRequired: boolean;
   reasoning: string;
@@ -78,9 +80,8 @@ export interface PortfolioUpdateResult {
   updatedPortfolio: Portfolio;
   rebalanceSignals: RebalanceSignal[];
   riskMetrics: {
-    totalRisk: number;
-    diversificationRatio: number;
-    maxDrawdown: number;
+    totalRisk: number | null;
+    diversificationRatio: number | null;
   };
   warnings: string[];
   errors: string[];
@@ -160,19 +161,7 @@ export class PositionSizingWorkflowIntegration {
         error: error instanceof Error ? error.message : 'Unknown error'
       });
       
-      // Return original signal with minimal enhancement
-      return {
-        ...signal,
-        positionSizeRecommendation: {
-          shares: 0,
-          dollarAmount: 0,
-          portfolioPercentage: 0.01, // 1% fallback
-          riskAdjustment: 2.0,
-          reasoning: 'Fallback due to position sizing error',
-          algorithm: 'kelly',
-          confidence: 0.3
-        }
-      };
+      throw error;
     }
   }
 
@@ -217,7 +206,7 @@ export class PositionSizingWorkflowIntegration {
       const approvalRequired = this.requiresApproval(constrainedPosition, riskAssessment, context);
 
       // Generate alternative position sizes
-      const alternatives = await this.generateAlternatives(signal, context, historicalPerformance);
+      const alternatives = this.generateAlternatives(constrainedPosition, context);
 
       const recommendation: PositionSizingRecommendation = {
         signal: enhancedSignal,
@@ -311,7 +300,7 @@ export class PositionSizingWorkflowIntegration {
         warnings.push(`${rebalanceSignals.length} rebalancing signals generated`);
       }
 
-      if (riskMetrics.totalRisk > 0.15) {
+      if (riskMetrics.totalRisk !== null && riskMetrics.totalRisk > 0.15) {
         warnings.push('Portfolio risk exceeds 15% threshold');
       }
 
@@ -345,9 +334,8 @@ export class PositionSizingWorkflowIntegration {
         updatedPortfolio: currentPortfolio,
         rebalanceSignals: [],
         riskMetrics: {
-          totalRisk: 0,
-          diversificationRatio: 0,
-          maxDrawdown: 0
+          totalRisk: null,
+          diversificationRatio: null
         },
         warnings: [],
         errors: [error instanceof Error ? error.message : 'Unknown error']
@@ -370,7 +358,7 @@ export class PositionSizingWorkflowIntegration {
 
     try {
       // Extract portfolio context from state
-      const context = this.extractPortfolioContext(state);
+      const context = await this.loadPortfolioContext();
       
       // Enhance all signals with position sizing
       const enhancedSignals: EnhancedTradingSignal[] = [];
@@ -435,31 +423,27 @@ export class PositionSizingWorkflowIntegration {
       };
       
       return await this.positionSizer.calculateKellySize(signal, context.portfolio, kellyParams);
-    } else if (context.riskTolerance === 'conservative') {
+    }
+
+    const measured = await this.riskManager.measure(signal.symbol, context.portfolio);
+    if (measured.volatility === null) {
+      throw new Error(`Not sized: too little price history for ${signal.symbol}`);
+    }
+    if (context.riskTolerance === 'conservative') {
       // Use risk parity for conservative approach
-      const asset: Asset = {
-        symbol: signal.symbol,
-        name: signal.symbol,
-        expected_return: 0.08, // Placeholder
-        volatility: 0.2, // Placeholder
-        current_price: signal.price
-      };
+      const asset = { symbol: signal.symbol, current_price: signal.price };
       
       const riskParityParams: RiskParityParameters = {
         targetRisk: 0.15,
-        currentRisk: context.portfolio.riskMetrics.totalRisk,
-        assetVolatility: 0.2, // Placeholder
-        correlationAdjustment: 0.3 // Placeholder
+        assetVolatility: measured.volatility,
+        // Nothing measured means nothing held to correlate with: no reduction.
+        correlationAdjustment: measured.correlation ?? 0
       };
       
       return await this.positionSizer.calculateRiskParitySize(context.portfolio, asset, riskParityParams);
     } else {
-      // Use confidence-based sizing as default
-      return await this.positionSizer.calculateConfidenceBasedSize(
-        signal,
-        context.portfolio,
-        historicalPerformance?.winRate
-      );
+      // Without a track record, size by how much the stock really moves
+      return await this.positionSizer.calculateVolatilityAdjustedSize(signal, measured.volatility, context.portfolio);
     }
   }
 
@@ -467,12 +451,12 @@ export class PositionSizingWorkflowIntegration {
     signal: TradingSignal,
     portfolio: Portfolio,
     positionSize: PositionSize
-  ): Promise<{ projectedVolatility: number; correlationRisk: number; concentrationRisk: number }> {
+  ): Promise<{ projectedVolatility: number | null; correlationRisk: number | null; concentrationRisk: number }> {
     
-    // Simplified portfolio impact calculation
-    const projectedVolatility = portfolio.riskMetrics.volatility * (1 + positionSize.portfolioPercentage * 0.1);
-    const correlationRisk = 0.3; // Placeholder - would calculate actual correlations
-    const concentrationRisk = Math.max(...portfolio.holdings.map(h => h.weight)) + positionSize.portfolioPercentage;
+    const volatility = await this.riskManager.projectVolatility(signal.symbol, portfolio);
+    const projectedVolatility = volatility && volatility(positionSize.portfolioPercentage);
+    const { correlation: correlationRisk } = await this.riskManager.measure(signal.symbol, portfolio);
+    const concentrationRisk = Math.max(0, ...portfolio.holdings.map(h => Math.abs(h.weight))) + positionSize.portfolioPercentage;
     
     return {
       projectedVolatility,
@@ -486,17 +470,15 @@ export class PositionSizingWorkflowIntegration {
     positionSize: PositionSize,
     portfolio: Portfolio
   ): Promise<{
-    portfolioRisk: number;
+    portfolioRisk: number | null;
     concentrationRisk: number;
-    correlationRisk: number;
-    liquidityRisk: number;
+    correlationRisk: number | null;
   }> {
-    
+    const impact = await this.calculatePortfolioImpact(signal, portfolio, positionSize);
     return {
-      portfolioRisk: portfolio.riskMetrics.totalRisk + (positionSize.portfolioPercentage * 0.2),
+      portfolioRisk: impact.projectedVolatility,
       concentrationRisk: positionSize.portfolioPercentage,
-      correlationRisk: 0.3, // Placeholder
-      liquidityRisk: 0.1 // Placeholder
+      correlationRisk: impact.correlationRisk
     };
   }
 
@@ -506,46 +488,27 @@ export class PositionSizingWorkflowIntegration {
     context: PositionSizingContext
   ): boolean {
     
-    // Require approval for large positions or high risk
+    // Require approval for large positions, high risk, or a risk that could not be measured
     return positionSize.portfolioPercentage > 0.1 || // > 10%
+           riskAssessment.portfolioRisk === null ||
            riskAssessment.portfolioRisk > 0.15 || // > 15% portfolio risk
            riskAssessment.concentrationRisk > 0.2; // > 20% concentration
   }
 
-  private async generateAlternatives(
-    signal: TradingSignal,
-    context: PositionSizingContext,
-    historicalPerformance?: StrategyPerformance
-  ): Promise<PositionSize[]> {
-    
-    const alternatives: PositionSize[] = [];
-    
-    try {
-      // Conservative alternative (50% of recommended)
-      const conservativeSize = await this.positionSizer.calculateConfidenceBasedSize(
-        { ...signal, confidence: signal.confidence * 0.5 },
-        context.portfolio,
-        historicalPerformance?.winRate
-      );
-      alternatives.push(conservativeSize);
-      
-      // Aggressive alternative (if appropriate)
-      if (context.riskTolerance === 'aggressive') {
-        const aggressiveSize = await this.positionSizer.calculateConfidenceBasedSize(
-          { ...signal, confidence: Math.min(100, signal.confidence * 1.2) },
-          context.portfolio,
-          historicalPerformance?.winRate
-        );
-        alternatives.push(aggressiveSize);
-      }
-    } catch (error) {
-      this.logger.warn('Failed to generate alternatives', {
-        symbol: signal.symbol,
-        error: error instanceof Error ? error.message : 'Unknown error'
-      });
-    }
-    
-    return alternatives;
+  /** Half the recommended size and, for an aggressive portfolio, a fifth more. */
+  private generateAlternatives(recommended: PositionSize, context: PositionSizingContext): PositionSize[] {
+    const scale = (factor: number): PositionSize => {
+      const shares = Math.floor(recommended.shares * factor);
+      const part = recommended.shares > 0 ? shares / recommended.shares : 0;
+      return {
+        ...recommended,
+        shares,
+        dollarAmount: recommended.dollarAmount * part,
+        portfolioPercentage: recommended.portfolioPercentage * part,
+        reasoning: `${Math.round(factor * 100)}% of the recommended size`
+      };
+    };
+    return context.riskTolerance === 'aggressive' ? [scale(0.5), scale(1.2)] : [scale(0.5)];
   }
 
   private generateRecommendationReasoning(
@@ -558,7 +521,9 @@ export class PositionSizingWorkflowIntegration {
     
     reasons.push(`${positionSize.algorithm} algorithm selected based on ${context.riskTolerance} risk tolerance`);
     reasons.push(`Position size: ${(positionSize.portfolioPercentage * 100).toFixed(2)}% of portfolio`);
-    reasons.push(`Projected portfolio risk: ${(riskAssessment.portfolioRisk * 100).toFixed(2)}%`);
+    reasons.push(riskAssessment.portfolioRisk === null
+      ? 'Portfolio risk not measured: too little price history'
+      : `Projected portfolio risk: ${(riskAssessment.portfolioRisk * 100).toFixed(2)}%`);
     
     if (riskAssessment.concentrationRisk > 0.15) {
       reasons.push('High concentration risk - consider reducing position size');
@@ -581,46 +546,46 @@ export class PositionSizingWorkflowIntegration {
   }
 
   private async calculatePortfolioRiskMetrics(portfolio: Portfolio): Promise<{
-    totalRisk: number;
-    diversificationRatio: number;
-    maxDrawdown: number;
+    totalRisk: number | null;
+    diversificationRatio: number | null;
   }> {
-    
-    // Simplified risk metrics calculation
-    const weights = portfolio.holdings.map(h => h.weight);
-    const hhi = weights.reduce((sum, w) => sum + w * w, 0);
-    
+    const hhi = portfolio.holdings.reduce((sum, h) => sum + h.weight * h.weight, 0);
+    const first = portfolio.holdings[0];
+    const volatility = first ? await this.riskManager.projectVolatility(first.symbol, portfolio) : null;
     return {
-      totalRisk: Math.sqrt(hhi) * 0.2, // Simplified
-      diversificationRatio: 1 / Math.sqrt(hhi),
-      maxDrawdown: 0.1 // Placeholder
+      totalRisk: volatility && volatility(0),
+      diversificationRatio: hhi > 0 ? 1 / Math.sqrt(hhi) : null
     };
   }
 
-  private extractPortfolioContext(state: AgentState): PositionSizingContext {
-    // Extract portfolio context from agent state
-    // This would be enhanced with actual portfolio data from state
-    
-    return {
-      portfolio: {
-        holdings: [], // Would extract from state
-        totalValue: 100000, // Placeholder
-        availableCash: 20000, // Placeholder
-        riskMetrics: {
-          totalValue: 100000,
-          totalRisk: 0.12,
-          concentration: {},
-          correlationRisk: 0.3,
-          diversificationRatio: 2.5,
-          maxDrawdown: 0.08,
-          volatility: 0.15
-        }
-      },
-      availableCash: 20000,
-      riskTolerance: 'moderate', // Would extract from state/config
-      investmentHorizon: 'medium',
-      marketConditions: 'sideways' // Would extract from market analysis
+  /** The chosen paper portfolio with its real value, cash and holdings. */
+  private async loadPortfolioContext(): Promise<PositionSizingContext> {
+    const paper = await loadPaperPortfolio();
+    const holdings = paper.positions.map((p) => ({
+      symbol: p.ticker,
+      quantity: p.quantity,
+      average_cost: p.avgCost,
+      current_price: p.mark,
+      weight: ((p.direction === 'short' ? -1 : 1) * p.value) / paper.equity,
+      ...(p.sector ? { sector: p.sector } : {})
+    }));
+    const portfolio: Portfolio = {
+      holdings,
+      totalValue: paper.equity,
+      availableCash: paper.buyingPower,
+      riskMetrics: {
+        totalValue: paper.equity,
+        totalRisk: null,
+        concentration: Object.fromEntries(holdings.map((h) => [h.symbol, Math.abs(h.weight)])),
+        correlationRisk: null,
+        diversificationRatio: null,
+        maxDrawdown: paper.maxDrawdown,
+        volatility: null
+      }
     };
+    const { totalRisk, diversificationRatio } = await this.calculatePortfolioRiskMetrics(portfolio);
+    portfolio.riskMetrics = { ...portfolio.riskMetrics, totalRisk, volatility: totalRisk, diversificationRatio };
+    return { portfolio, availableCash: paper.buyingPower, riskTolerance: 'moderate' };
   }
 
   private async generatePortfolioRiskAssessment(portfolio: Portfolio): Promise<any> {

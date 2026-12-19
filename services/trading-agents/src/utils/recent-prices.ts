@@ -6,28 +6,51 @@ import axios from 'axios';
 
 const TRADING_DAYS = 252;
 
-/** Closing prices from the price service's CSV (Date,Open,High,Low,Close,...), oldest first. */
-export function parseCloses(csv: unknown): number[] {
+export interface DatedClose {
+  date: string;
+  close: number;
+}
+
+/** Dated closes from the price service's CSV (Date,Open,High,Low,Close,...), oldest first. */
+export function parseDatedCloses(csv: unknown): DatedClose[] {
   if (typeof csv !== 'string') return [];
   return csv
     .split('\n')
     .filter((line) => /^\d{4}-\d{2}-\d{2}/.test(line))
-    .map((line) => Number.parseFloat(line.split(',')[4] ?? ''))
-    .filter((close) => Number.isFinite(close) && close > 0);
+    .map((line) => ({ date: line.slice(0, 10), close: Number.parseFloat(line.split(',')[4] ?? '') }))
+    .filter(({ close }) => Number.isFinite(close) && close > 0);
+}
+
+export function parseCloses(csv: unknown): number[] {
+  return parseDatedCloses(csv).map(({ close }) => close);
+}
+
+async function fetchDaily(symbol: string, startDate: string, endDate: string): Promise<unknown> {
+  const baseUrl = process.env.YAHOO_FINANCE_URL || 'http://localhost:3002';
+  const response = await axios.get(`${baseUrl}/api/historical/${encodeURIComponent(symbol)}`, {
+    params: { startDate, endDate },
+    timeout: 30000
+  });
+  return response.data;
+}
+
+function addDays(day: string, days: number): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
 }
 
 /** Closes for the last `days` calendar days. Throws when the price service fails. */
 export async function fetchRecentCloses(symbol: string, days: number): Promise<number[]> {
-  const day = (date: Date) => date.toISOString().slice(0, 10);
-  const end = new Date();
-  const start = new Date(end);
-  start.setDate(start.getDate() - days);
-  const baseUrl = process.env.YAHOO_FINANCE_URL || 'http://localhost:3002';
-  const response = await axios.get(`${baseUrl}/api/historical/${encodeURIComponent(symbol)}`, {
-    params: { startDate: day(start), endDate: day(end) },
-    timeout: 30000
-  });
-  return parseCloses(response.data);
+  const today = new Date().toISOString().slice(0, 10);
+  return parseCloses(await fetchDaily(symbol, addDays(today, -days), today));
+}
+
+/** Dated closes for the `days` calendar days up to and including `lastDay`, never later ones. */
+export async function fetchClosesUpTo(symbol: string, lastDay: string, days: number): Promise<DatedClose[]> {
+  // The price service leaves the end date itself out.
+  const csv = await fetchDaily(symbol, addDays(lastDay, -days), addDays(lastDay, 1));
+  return parseDatedCloses(csv).filter(({ date }) => date <= lastDay);
 }
 
 export function dailyReturns(closes: number[]): number[] {

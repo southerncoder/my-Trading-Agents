@@ -35,7 +35,7 @@ export function calculateAdvancedPositionSizing(traderPlan: string, riskScore: n
     const volatilityAdjustedSize = calculateVolatilityAdjustedSize(riskAdjustedSize, planParams.volatility || 0.2);
 
     // Portfolio constraints
-    const portfolioConstrainedSize = applyPortfolioConstraints(volatilityAdjustedSize, planParams.portfolioSize || 100000);
+    const portfolioConstrainedSize = applyPortfolioConstraints(volatilityAdjustedSize);
 
     // Final recommended size (conservative approach)
     const recommendedSize = Math.min(kellySize * 0.5, riskAdjustedSize, volatilityAdjustedSize, portfolioConstrainedSize);
@@ -160,7 +160,7 @@ export function calculateVolatilityAdjustedSize(baseSize: number, volatility: nu
 /**
  * Apply portfolio-level constraints to position sizing
  */
-export function applyPortfolioConstraints(baseSize: number, portfolioSize: number): number {
+export function applyPortfolioConstraints(baseSize: number): number {
   // Maximum position size as percentage of portfolio
   const maxPositionPercent = 0.25; // 25% maximum per position
 
