@@ -23,7 +23,8 @@ import { ModelProvider, LLMProvider } from '../models/provider';
 import { createLogger } from '../utils/enhanced-logger';
 import { YahooFinanceAPI } from '../dataflows/yahoo-finance';
 import { TradingAgentsConfig } from '../types/config';
-import { agentModel, AgentName, configuredProvider } from '../config/agent-models';
+import { AGENT_TEMPERATURE, agentModel, AgentName, configuredProvider } from '../config/agent-models';
+import { VercelAISDKProviderFactory } from '../providers/vercel-ai-sdk-provider-factory';
 import { AnalystType } from './langgraph-working';
 
 const logger = createLogger('graph', 'agent-factory');
@@ -330,10 +331,14 @@ export class AgentFactory {
     const modelConfig: any = {
       provider,
       modelName,
-      temperature: 0.3,
       maxTokens: 2000
     };
-    
+
+    // Ollama and LM Studio never received the 0.3 that hosted providers get; agents without a setting of their own keep
+    // the model's default there, so their answers do not change unmeasured.
+    const temperature = AGENT_TEMPERATURE[agent] ?? (VercelAISDKProviderFactory.isProviderSupported(provider) ? undefined : 0.3);
+    if (temperature !== undefined) modelConfig.temperature = temperature;
+
     if (apiKey) {
       modelConfig.apiKey = apiKey;
     }

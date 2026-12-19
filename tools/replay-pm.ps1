@@ -4,7 +4,7 @@
 
 .DESCRIPTION
   Asks the Portfolio Manager again about past cases, using the analyst reports, plan and risk views saved that night, and
-  compares: one model as today, temperature 0, the same model voting three times, three models voting, and a second model
+  compares: one model at its default temperature, at temperature 0, the same model voting three times, three models voting, and a second model
   confirming new positions. Two controls need no model: Wall Street's average rating, and buying everything.
   Makes 12 model calls per case. Ballots and the report go to logs/replay/<stamp>/ (gitignored).
 

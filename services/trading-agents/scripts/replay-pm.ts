@@ -4,8 +4,8 @@
  * Run it through tools/replay-pm.ps1, which supplies the models, the provider settings and the price service.
  *
  * Every setup is worked out from the same saved ballots, so comparing them costs no extra model calls:
- *   single      the Portfolio Manager as it runs today
- *   temp0       the same model at temperature 0
+ *   single      the Portfolio Manager at the model's default temperature
+ *   temp0       the same model at temperature 0, as the nightly runs it
  *   same x3     majority of three answers from the same model
  *   cross x3    majority of one answer from each of three models
  *   confirm     the first model, with new positions only when the second model agrees
@@ -15,12 +15,10 @@
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { wrapLanguageModel } from 'ai';
 import { PortfolioManager } from '../src/agents/risk-mgmt/portfolio-manager';
 import { confirmEntry, disagreement, majority, toIntent, type Intent } from '../src/committee/ballots';
 import { configuredProvider } from '../src/config/agent-models';
 import { ModelProvider, type ModelConfig } from '../src/models/provider';
-import { VercelAISDKLangChainWrapper } from '../src/models/vercel-ai-sdk-wrapper';
 import { AgentStateHelpers, type AgentState } from '../src/types/agent-states';
 
 interface Case { id: string; date: string; ticker: string; rating: number | null; state: AgentState }
@@ -85,30 +83,10 @@ function loadCases(): Case[] {
   return [...found.values()].sort((a, b) => order(a).localeCompare(order(b))).slice(0, CASES);
 }
 
-/**
- * The live wrapper does not send a temperature, so "m1" runs at the model's own default, as the nightly does. For the
- * temperature arm it is put in Ollama's `options`, the only place Ollama reads it.
- */
+/** "m1" runs at the model's own default temperature, as the nightly did until the Portfolio Manager was set to 0. */
 async function managerFor(arm: Arm): Promise<PortfolioManager> {
-  const provider = configuredProvider();
-  if (arm.temperature === undefined) {
-    return new PortfolioManager(await ModelProvider.createModelAsync({ provider, modelName: arm.model } as ModelConfig));
-  }
-  if (provider !== 'ollama') throw new Error(`The temperature arm only knows how to set it for ollama, not ${provider}.`);
-  // Built here, not by ModelProvider: that one shares an instance per model whatever the temperature, and would change "m1" too.
-  const llm = new VercelAISDKLangChainWrapper({ provider, model: arm.model });
-  const inner = llm as unknown as { vercelModel: Parameters<typeof wrapLanguageModel>[0]['model'] };
-  inner.vercelModel = wrapLanguageModel({
-    model: inner.vercelModel,
-    middleware: {
-      specificationVersion: 'v4',
-      transformParams: async ({ params }) => {
-        const ollama = (params.providerOptions?.ollama ?? {}) as Record<string, any>;
-        return { ...params, providerOptions: { ...params.providerOptions, ollama: { ...ollama, options: { ...ollama.options, temperature: arm.temperature } } } };
-      }
-    }
-  });
-  return new PortfolioManager(llm);
+  const config = { provider: configuredProvider(), modelName: arm.model, ...(arm.temperature === undefined ? {} : { temperature: arm.temperature }) };
+  return new PortfolioManager(await ModelProvider.createModelAsync(config as ModelConfig));
 }
 
 async function collect(cases: Case[]): Promise<Ballot[]> {
