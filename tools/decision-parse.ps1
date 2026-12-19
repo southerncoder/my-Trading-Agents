@@ -64,6 +64,14 @@ function Read-ProfessorReview([string]$Text) {
   try { return ($last -replace '\\(?!["\\/bfnrtu])', '') | ConvertFrom-Json } catch { return $null }
 }
 
+# The size of a BUY or SELL for the chosen paper portfolio, from the graph's own log line (never the models' text).
+# $null when there is none, as for a HOLD.
+function Read-PositionSize([string]$Text) {
+  $ms = [regex]::Matches($Text, 'analyzeAndDecide - (?:\x1b\[\d+m)?Position size: ([^\r\n\x1b]+)')
+  if (-not $ms.Count) { return $null }
+  return ($ms[$ms.Count - 1].Groups[1].Value -replace '\s*\(trace:.*$', '').Trim()
+}
+
 # The Professor's slide specs: one unfenced line the CLI prints (the last one wins). $null when absent or broken.
 function Read-ProfessorInfographics([string]$Text) {
   $ms = [regex]::Matches($Text, '(?m)^PROFESSOR_INFOGRAPHICS_JSON: (.+?)\r?$')

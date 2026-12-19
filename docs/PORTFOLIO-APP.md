@@ -169,7 +169,7 @@ The universe is `tools/universe.json`: the S&P 500 plus the S&P MidCap 400, abou
 
 ## How a call is sized
 
-After a BUY or SELL is decided, the run log and the CLI's report give its size for one paper portfolio. The nightly brief does not show it. `POSITION_SIZING_PORTFOLIO` picks it: a kind (`shadow`, the default; `owner`, `baseline`, `random`) or a portfolio number. The size never changes the decision and places no order.
+After a BUY or SELL is decided, the run log, the CLI's report and the nightly brief give its size for one paper portfolio. `POSITION_SIZING_PORTFOLIO` picks it: a kind (`shadow`, the default; `owner`, `baseline`, `random`) or a portfolio number. The size never changes the decision and places no order.
 
 - **BUY:** the portfolio's fixed dollars per position at the latest close, held back by its cash, its limits per stock and sector, its number of positions, and a 15% yearly volatility limit. Volatility is measured from a year of daily closes of everything it holds. The shadow portfolio never adds to a stock it already holds.
 - **SELL:** the shares held.

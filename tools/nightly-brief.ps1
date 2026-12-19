@@ -116,6 +116,7 @@ foreach ($t in $Tickers) {
   $o['top_risk'] = Cut (@($json.key_risks)[0]) 90
   $o['change_my_mind'] = Cut $json.what_would_change_my_mind 120
   $o['pm_raw'] = if ($json) { ($json | ConvertTo-Json -Compress -Depth 4) } else { $null }
+  $o['position_size'] = Read-PositionSize $text
   $o['educational_review'] = $review
   $o['educational_infographics'] = Read-ProfessorInfographics $text
   $o['group'] = $groupOf[$t]; if ($lessons[$t] -and $groupOf[$t] -eq 'brands') { $o['lesson'] = $lessons[$t] }
@@ -201,6 +202,7 @@ $lines = foreach ($r in $rows) {
     price = $r.price; ma50 = $r.ma50; ma200 = $r.ma200; target = $r.target; range_pos = $r.range_pos
     pm = if ($r.pm_raw) { $r.pm_raw | ConvertFrom-Json } else { $null }
     stance = if ($trace[$r.ticker]) { [ordered]@{ market = $trace[$r.ticker].market; rm = $trace[$r.ticker].rm; trader = $trace[$r.ticker].trader; pm = $trace[$r.ticker].pm } } else { $null }
+    position_size = $r.position_size
     educational_review = $r.educational_review
     educational_infographics = $r.educational_infographics
     trigger_price = $r.trigger_price; trigger_type = $r.trigger_type; trigger_reason = $r.trigger_reason; walk_away = $r.walk_away; atr = $r.atr; seconds = $secondsOf[$r.ticker]
