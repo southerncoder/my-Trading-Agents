@@ -277,7 +277,7 @@ This repository follows strict security practices:
 
 **TradingAgents** was originally developed by **Tauric Research** (Yijia Xiao, Edward Sun, Di Luo, Wei Wang).
 
-This TypeScript implementation is a complete rewrite by **[SouthernCoder](https://github.com/southerncoder)** with graph memory, multi-provider data and a local web app.
+This TypeScript implementation was written by **[SouthernCoder](https://github.com/southerncoder)** using AI coding agents, with graph memory, multi-provider data and a local web app.
 
 **Full Attribution**: See [docs/ATTRIBUTION.md](docs/ATTRIBUTION.md) for complete project history, enhancements, and citation information.
 

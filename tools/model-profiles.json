@@ -16,7 +16,7 @@
                                },
                      "ollama-cloud":  {
                                           "fast":  "gemma4:31b-cloud",
-                                          "decision":  "gpt-oss:20b-cloud"
+                                          "decision":  "deepseek-v4.1-flash:cloud"
                                       }
                  }
 }
