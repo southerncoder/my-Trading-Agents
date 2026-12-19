@@ -2,6 +2,8 @@
 # Meant for Windows Task Scheduler (no AI session needed). Output: logs\nightly\run.log and logs\nightly\<date>\status.txt
 param(
   [string]$YahooUrl = 'http://localhost:38402',
+  # The portfolio service's host URL; PORTFOLIO_PORT matches the port Compose publishes (38408 by default).
+  [string]$PortfolioUrl = $(if ($env:PORTFOLIO_PORT) { "http://localhost:$env:PORTFOLIO_PORT/api/portfolio" } else { 'http://localhost:38408/api/portfolio' }),
   [int]$PriceRetryMinutes = 15,
   [switch]$Force   # run again even if tonight already finished
 )
@@ -92,7 +94,6 @@ $wlRun = Get-Watchlist -Date $date
 if (-not $wlRun) { $wlRun = [pscustomobject]@{ Core = @(1..12); Brands = @(1..12); Once = @() } }
 
 # 1b. Paper portfolios: make sure the service is up, then ask it for tonight's screen and news picks.
-$portfolioUrl = 'http://localhost:38408/api/portfolio'
 $pfLines = @()
 function Post-Portfolio([string]$path, $body, [int]$timeout = 600) {
   $bytes = [Text.Encoding]::UTF8.GetBytes(($body | ConvertTo-Json -Compress))

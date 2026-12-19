@@ -12,7 +12,8 @@
   .\tools\portfolio-worker.ps1 -MaxJobs 3
 #>
 param(
-  [string]$PortfolioUrl = 'http://localhost:38408/api/portfolio',
+  # PORTFOLIO_PORT matches the port Compose publishes (38408 by default).
+  [string]$PortfolioUrl = $(if ($env:PORTFOLIO_PORT) { "http://localhost:$env:PORTFOLIO_PORT/api/portfolio" } else { 'http://localhost:38408/api/portfolio' }),
   [int]$MaxJobs = 3,
   [switch]$FromNightly
 )

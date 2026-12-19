@@ -7,7 +7,7 @@ import { httpSnapshotStore } from '../services/snapshots.js'
 
 const ledgerPath = resolve(process.env.NIGHTLY_LEDGER_PATH || '../../data/ledger/decisions.jsonl')
 const api = (process.env.WEB_API_URL || 'http://localhost:38401').replace(/\/$/, '')
-const portfolioApi = (process.env.PORTFOLIO_API_URL || 'http://localhost:38408/api/portfolio').replace(/\/$/, '')
+const portfolioApi = (process.env.PORTFOLIO_API_URL || `http://localhost:${process.env.PORTFOLIO_PORT || '38408'}/api/portfolio`).replace(/\/$/, '')
 const store = httpSnapshotStore(portfolioApi)
 const CONCURRENCY = 3
 
