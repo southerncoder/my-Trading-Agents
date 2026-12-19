@@ -1,0 +1,3 @@
+#!/usr/bin/env sh
+# Checks every commit the remote does not have yet: messages, branch names and added lines. Git gives the refs on stdin.
+exec sh "$(dirname "$0")/privacy-check.sh" --push

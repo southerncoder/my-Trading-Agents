@@ -9,4 +9,4 @@ for f in "$root"/scripts/hooks/*; do
   chmod +x "$root/.git/hooks/$(basename "$f")"
   echo "Installed $(basename "$f")"
 done
-echo "Done. The pre-commit hook now scans staged files for secrets and runs the lint ratchet."
+echo "Done. Commits and pushes are now checked for secrets and private values, and commits also for lint."

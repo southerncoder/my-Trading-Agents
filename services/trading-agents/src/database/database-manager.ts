@@ -764,13 +764,15 @@ export function createDatabaseManager(config: DatabaseConfig): DatabaseManager {
  * Default database configuration
  */
 export function getDefaultDatabaseConfig(): DatabaseConfig {
+  const password = process.env.POSTGRES_PASSWORD;
+  if (!password) throw new Error('POSTGRES_PASSWORD is not set');
   return {
     postgresql: {
       host: process.env.POSTGRES_HOST || 'localhost',
       port: parseInt(process.env.POSTGRES_PORT || '5432'),
       database: process.env.POSTGRES_DB || 'trading_agents',
       username: process.env.POSTGRES_USER || 'postgres',
-      password: process.env.POSTGRES_PASSWORD || 'password',
+      password,
       ssl: process.env.POSTGRES_SSL === 'true',
       poolSize: parseInt(process.env.POSTGRES_POOL_SIZE || '10'),
       connectionTimeoutMillis: parseInt(process.env.POSTGRES_CONNECTION_TIMEOUT || '60000'),

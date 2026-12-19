@@ -136,7 +136,7 @@ Compose, so nothing sensitive goes in a `.env` file or on a command line. See `t
 This is a public repository:
 - Create the files in an editor. Never paste a key into an issue, PR, chat or commit message.
 - Never commit anything from `docker/secrets/`, `.env*` (except the `*.example` templates), `.mcp.json` or `.claude/`.
-- The pre-commit hook scans for keys; install it (`.\scripts\setup-hooks.ps1`, see [Git hooks](GIT-HOOKS.md)) and do not bypass it.
+- The git hooks check every commit and push for keys, private values and collected data; install them (`.\scripts\setup-hooks.ps1`, see [Git hooks](GIT-HOOKS.md)) and do not bypass them.
 - portfolio-service has no authentication because it listens on localhost only. Add auth before exposing it anywhere else.
 
 ## Development

@@ -803,7 +803,7 @@ export function createMonitoringIntegration(config?: Partial<MonitoringConfig>):
   const defaultConfig: MonitoringConfig = {
     database: {
       enabled: true,
-      config: getDefaultDatabaseConfig()
+      config: config?.database?.config ?? getDefaultDatabaseConfig()
     },
     performance: {
       enabled: true,

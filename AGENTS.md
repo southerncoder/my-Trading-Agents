@@ -68,7 +68,7 @@ python -m unittest tools/test_archive_run.py        # run-archive step
 - The Learning/Detailed switch only shows on pages listed in `src/components/learn/modePages.ts`; a guard test fails if a page reacts to the switch without being listed.
 - Tables must not scroll sideways for a little missing room: hide low-priority columns with container queries (`@container`, `@4xl:table-cell`); note the app root font is 13px, so `rem`-based container breakpoints are smaller than the Tailwind defaults.
 - The decision ledger and run archive (`data/ledger/`) are append-only; never rewrite history or delete runs.
-- Pre-commit hook (`scripts/hooks/pre-commit.ps1`, installed by `scripts/setup-hooks.ps1`) scans for secrets and runs a per-service lint ratchet: errors block, and a file's warning count may not rise versus `HEAD`.
+- Pre-commit hook (`scripts/hooks/pre-commit.ps1`, installed by `scripts/setup-hooks.ps1`) scans for secrets and runs a per-service lint ratchet: errors block, and a file's warning count may not rise versus `HEAD`. It also runs `tools/privacy_check.py` (private values, magic strings, collected data), as do the commit-msg and pre-push hooks. Run it with `--text FILE` on PR or issue text before posting. Tests: `python -m unittest tools/test_privacy_check.py`.
 
 ## Public repository: no secrets
 

@@ -18,13 +18,13 @@ scripts\build-and-push-local.cmd
 
 TLS and trusting the registry (recommended for LAN use)
 
-The compose file now supports TLS. To use a registry accessible on your LAN (e.g., 192.168.1.10:5000), generate a self-signed certificate for the registry domain/ip and place the files under `docker/certs` as `domain.crt` and `domain.key`.
+The compose file now supports TLS. To use a registry accessible on your LAN (e.g., 192.0.2.10:5000), generate a self-signed certificate for the registry domain/ip and place the files under `docker/certs` as `domain.crt` and `domain.key`.
 
-Example (PowerShell) - generate self-signed cert for 192.168.1.10:
+Example (PowerShell) - generate self-signed cert for 192.0.2.10:
 
 ```powershell
 mkdir .\docker\certs
-$ip = '192.168.1.10'
+$ip = '192.0.2.10'
 $cert = New-SelfSignedCertificate -DnsName $ip -CertStoreLocation "cert:\LocalMachine\My" -NotAfter (Get-Date).AddYears(1) -KeyExportPolicy Exportable
 $pwd = ConvertTo-SecureString -String "changeit" -Force -AsPlainText
 Export-PfxCertificate -Cert $cert -FilePath .\docker\certs\domain.pfx -Password $pwd
@@ -35,13 +35,13 @@ openssl pkcs12 -in .\docker\certs\domain.pfx -clcerts -nokeys -out .\docker\cert
 
 Trust the certificate on your development machines (so Docker and browsers accept it):
 
-- On Windows, import `domain.crt` into "Trusted Root Certification Authorities" (Local Machine). Docker Desktop will then accept pushes/pulls to `192.168.1.10:5000` without marking it insecure.
+- On Windows, import `domain.crt` into "Trusted Root Certification Authorities" (Local Machine). Docker Desktop will then accept pushes/pulls to `192.0.2.10:5000` without marking it insecure.
 - On Linux/macOS, add the certificate to system trust stores (platform steps vary).
 
-Start the registry bound to a LAN IP (replace 192.168.1.10 with your host IP):
+Start the registry bound to a LAN IP (replace 192.0.2.10 with your host IP):
 
 ```cmd
-set LOCAL_REGISTRY_BIND=192.168.1.10
+set LOCAL_REGISTRY_BIND=192.0.2.10
 docker compose -f docker-compose.local.yml up -d
 ```
 

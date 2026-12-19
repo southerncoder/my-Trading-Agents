@@ -26,6 +26,8 @@ for f in $staged_files; do
   fi
 done
 
+sh "$hook_dir/privacy-check.sh" --staged || failed=1
+
 if [ "$failed" -ne 0 ]; then
   echo "[pre-commit] Commit aborted: remove or rotate the secret and retry." >&2
   exit 1

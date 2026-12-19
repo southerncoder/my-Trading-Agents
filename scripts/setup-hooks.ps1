@@ -14,4 +14,4 @@ foreach ($f in Get-ChildItem $src -File) {
   }
   Write-Host "Installed $($f.Name)"
 }
-Write-Host 'Done. The pre-commit hook now scans staged files for secrets and runs the lint ratchet.'
+Write-Host 'Done. Commits and pushes are now checked for secrets and private values, and commits also for lint.'
