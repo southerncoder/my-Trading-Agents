@@ -12,6 +12,14 @@ describe('config files', () => {
     expect(reviewModelFrom(dir)).toBe('big:cloud')
     expect(watchlistFrom(join(dir, 'watchlist.json'))).toEqual(['KO', 'BRK-B'])
   })
+  it('local model choices win over the committed starter, profile by profile', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tools-'))
+    writeFileSync(join(dir, 'model-profiles.json'), JSON.stringify({ default: 'a', profiles: { a: { decision: 'starter' } } }))
+    writeFileSync(join(dir, 'model-profiles.local.json'), JSON.stringify({ profiles: { b: { decision: 'mine' } } }))
+    expect(reviewModelFrom(dir)).toBe('starter')
+    writeFileSync(join(dir, 'model-profiles.local.json'), JSON.stringify({ default: 'b', profiles: { b: { decision: 'mine' } } }))
+    expect(reviewModelFrom(dir)).toBe('mine')
+  })
   it('missing files give null and an empty list', () => {
     const dir = mkdtempSync(join(tmpdir(), 'tools-'))
     expect(reviewModelFrom(dir)).toBeNull()

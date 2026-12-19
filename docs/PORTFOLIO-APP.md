@@ -66,9 +66,15 @@ hide their least important columns instead of scrolling sideways.
 
 ## Models
 
-Models are chosen by profile in `tools/model-profiles.json` (`hybrid`, `local`, `cloud`): a "fast" model for analysts,
-debate and risk, and a "decision" model for the Research Manager, Trader and Portfolio Manager. Change model names there,
-never in scripts or code. Local models need a server (Ollama or LM Studio); raise `LLM_TIMEOUT_MS` for slow ones.
+Models are chosen by profile: a "fast" model for analysts, debate and risk, and a "decision" model for the Research
+Manager, Trader and Portfolio Manager. `tools/model-profiles.json` holds a starter profile. Put the models you run in
+`tools/model-profiles.local.json` (gitignored), never in scripts or code; its `default` and profiles win:
+
+```json
+{ "default": "mine", "profiles": { "mine": { "fast": "<model>", "decision": "<model>" } } }
+```
+
+Local models need a server (Ollama or LM Studio); raise `LLM_TIMEOUT_MS` for slow ones.
 
 ## Data and backups
 

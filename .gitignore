@@ -176,3 +176,6 @@ docker/registry_data/
 
 # Local image-backend names
 tools/art-profiles.local.json
+
+# The models you chose to run
+tools/model-profiles.local.json

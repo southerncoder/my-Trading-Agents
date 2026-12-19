@@ -49,7 +49,7 @@ The web app, paper portfolios, scheduling, ledger and backups are documented in 
 
 `nightly-brief.ps1` runs `node cli.js analyze <ticker> <date>` inside the `trading-agents` container once per ticker (~2.5 min each on local models), parses the Portfolio Manager JSON from the log, enriches with yahoo-finance data, appends to the decision ledger, then calls `tools/build-brief-page.py`. `-ReuseEvalDir` rebuilds from earlier logs without re-running models. The viewer (`tools/brief-viewer.html`) is copied once to `logs/nightly/latest.html`; each night only adds `brief-data.js` and `nights.js` (data as `.js` so the page works from `file://`).
 
-Models are chosen by profile in `tools/model-profiles.json` (`hybrid`/`local`/`cloud`): a "fast" model for analysts/debate/risk, a "decision" model for Research Manager, Trader and Portfolio Manager. Edit model names there, never in scripts or code.
+Models are chosen by profile: a "fast" model for analysts/debate/risk, a "decision" model for Research Manager, Trader and Portfolio Manager. `tools/model-profiles.json` is a starter; the models actually run go in the gitignored `tools/model-profiles.local.json`, which wins. Never write them in scripts or code.
 
 `ANALYSIS_ADJUSTMENTS` (comma list `indicators,entrycheck,flat,noise` or `all`) toggles prompt/analysis variants via `adjustmentOn()` in `src/agents/base/evidence.ts`, so each can be A/B measured (`tools/trace-stance.py`) before becoming default. It only takes effect in the container when set at container creation (`-ModelProfile` / nightly script recreate it).
 
@@ -74,7 +74,7 @@ python -m unittest tools/test_archive_run.py        # run-archive step
 
 This repo is public. Never write a real key, token, password, hostname, IP or personal path into code, docs, tests, commit messages, PR text or issues; use placeholders. Never commit `docker/secrets/*`, `.env*` (except `*.example`), `.mcp.json` or `.claude/`. Do not ask the user to paste a secret.
 
-The same goes for collected data: nothing the app fetches, computes or records (prices, news, odds, analyses, decisions, portfolios, run reports, screenshots of the running app) is committed. It lives in Postgres and in the gitignored `data/`, `logs/`, `results/` and `exports/`; a new writer must use one of those. Test fixtures are hand-written, never copied from a real run. The only data files in the repo are seed inputs: `tools/watchlist.example.json` (the live list is `data/watchlist/watchlist.json`, made from it on first use) and the two `universe.json` stock lists.
+The same goes for collected data: nothing the app fetches, computes or records (prices, news, odds, analyses, decisions, portfolios, run reports, screenshots of the running app) is committed. It lives in Postgres and in the gitignored `data/`, `logs/`, `results/` and `exports/`; a new writer must use one of those. Test fixtures are hand-written, never copied from a real run. Nor are the models an installation runs: keep their names out of committed files, docs, branch names, commit messages and PR text (the generic starter default is fine). The only data files in the repo are seed inputs: `tools/watchlist.example.json` (the live list is `data/watchlist/watchlist.json`, made from it on first use) and the two `universe.json` stock lists.
 
 ## Working notes for automated tools
 

@@ -11,11 +11,14 @@ function readJson(path: string): unknown {
   }
 }
 
-/** The decision model of the default profile in tools/model-profiles.json (model names live only there). */
+type Profiles = { default?: string; profiles?: Record<string, { decision?: string }> } | null
+
+/** The decision model of the default profile: tools/model-profiles.json with the gitignored model-profiles.local.json on top. */
 export function reviewModelFrom(toolsDir: string): string | null {
-  const cfg = readJson(join(toolsDir, 'model-profiles.json')) as { default?: string; profiles?: Record<string, { decision?: string }> } | null
-  if (!cfg?.profiles) return null
-  return cfg.profiles[cfg.default ?? '']?.decision ?? null
+  const base = readJson(join(toolsDir, 'model-profiles.json')) as Profiles
+  const local = readJson(join(toolsDir, 'model-profiles.local.json')) as Profiles
+  const profiles = { ...base?.profiles, ...local?.profiles }
+  return profiles[local?.default || base?.default || '']?.decision ?? null
 }
 
 /** The stocks the random picker draws from: tools/universe.json (see tools/refresh-universe.ps1). */
