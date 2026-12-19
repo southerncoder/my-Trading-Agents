@@ -99,7 +99,7 @@ export class VercelAISDKLangChainWrapper extends BaseChatModel {
         model: this.vercelModel,
         ...(system ? { system } : {}),
         messages: vercelMessages,
-        // Reasoning models (qwen3.5, lfm3) otherwise spend the token budget thinking; opt in with OLLAMA_THINK=true
+        // Reasoning models otherwise spend the token budget thinking; opt in with OLLAMA_THINK=true
         ...(this.config.provider === 'ollama'
           ? {
               providerOptions: {

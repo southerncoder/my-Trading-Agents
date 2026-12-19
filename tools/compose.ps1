@@ -15,21 +15,20 @@ $env:FRED_API_KEY    = Read-Secret 'fred_api_key.txt'
 $env:BLS_API_KEY     = Read-Secret 'bls_api_key.txt'
 # Optional: Census now refuses keyless requests (free key: https://api.census.gov/data/key_signup.html).
 $env:CENSUS_API_KEY  = Read-Secret 'census_api_key.txt'
-# Your own models. Any model setting the caller already has wins, and is put back afterwards.
-$modelEnv = @{}
-if (Test-Path (Join-Path $sec 'model-profiles.json')) {
+$starts = @($args | Where-Object { $_ -in 'up', 'create', 'run', 'start', 'restart' }).Count -gt 0
+# Your own models, read when containers are created. A model setting the caller already has wins.
+$modelEnv = $null
+if ($starts -and (Test-Path (Join-Path $sec 'model-profiles.json'))) {
   . (Join-Path $PSScriptRoot 'model-profile.ps1')
-  foreach ($n in Get-ModelEnvNames) { $modelEnv[$n] = [Environment]::GetEnvironmentVariable($n) }
-  $null = Use-ModelProfile
-  foreach ($n in $modelEnv.Keys) { if ($modelEnv[$n]) { [Environment]::SetEnvironmentVariable($n, $modelEnv[$n]) } }
+  $modelEnv = Enter-ModelProfile
 }
 # A fresh clone has no watchlist yet: make one before starting containers (not for ps, logs, down...), so the Stocks page
 # has something to show.
-if (@($args | Where-Object { $_ -in 'up', 'create', 'run', 'start', 'restart' }).Count -gt 0) {
+if ($starts) {
   try { . (Join-Path $PSScriptRoot 'watchlist.ps1'); $null = Initialize-Watchlist } catch { Write-Warning "Could not start a watchlist: $($_.Exception.Message)" }
 }
 Push-Location $root
 try { docker compose @args } finally {
   Pop-Location
-  foreach ($n in $modelEnv.Keys) { [Environment]::SetEnvironmentVariable($n, $modelEnv[$n]) }
+  if ($modelEnv) { Restore-ModelEnv $modelEnv }
 }

@@ -322,9 +322,14 @@ export class AgentFactory {
       apiKey = process.env.GOOGLE_API_KEY;
     }
 
+    const modelName = agentModel(agent, this.config[modelKey]);
+    if (!modelName) {
+      throw new Error(`No model is set for ${agent}: set ${agent.toUpperCase()}_LLM_MODEL or DEFAULT_LLM_MODEL`);
+    }
+
     const modelConfig: any = {
       provider,
-      modelName: agentModel(agent, this.config[modelKey]) || 'gpt-4o-mini',
+      modelName,
       temperature: 0.3,
       maxTokens: 2000
     };

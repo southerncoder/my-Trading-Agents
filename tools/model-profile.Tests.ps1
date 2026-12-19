@@ -23,6 +23,19 @@ Describe 'Use-ModelProfile' {
     $null = Use-ModelProfile -SecretsDir $TestDrive -Name c
     "$env:NEWS_ANALYST_LLM_MODEL $env:TRADER_LLM_MODEL" | Should Be 'f3 d3'
   }
+  It 'refuses a profile without a decision model' {
+    Set-Content (Join-Path $TestDrive 'model-profiles.json') '{"default":"b","profiles":{"b":{"fast":"f2","decison":"d2"}}}'
+    { Use-ModelProfile -SecretsDir $TestDrive } | Should Throw "needs both"
+  }
+  It 'lets the caller override a shared model for every agent that uses it, then puts the shell back' {
+    Set-Content (Join-Path $TestDrive 'model-profiles.json') '{"default":"b","profiles":{"b":{"fast":"f2","decision":"d2","agents":{"news_analyst":"n"}}}}'
+    foreach ($n in $names) { [Environment]::SetEnvironmentVariable($n, $null) }
+    $env:DEEP_THINK_LLM = 'big'; $env:SAFE_ANALYST_LLM_MODEL = 'safe'
+    $mine = Enter-ModelProfile -SecretsDir $TestDrive
+    "$env:DEEP_THINK_LLM $env:TRADER_LLM_MODEL $env:SAFE_ANALYST_LLM_MODEL $env:NEWS_ANALYST_LLM_MODEL $env:RISKY_ANALYST_LLM_MODEL" | Should Be 'big big safe n f2'
+    Restore-ModelEnv $mine
+    "[$env:DEEP_THINK_LLM][$env:TRADER_LLM_MODEL][$env:SAFE_ANALYST_LLM_MODEL]" | Should Be '[big][][safe]'
+  }
   It 'refuses an agent it does not know' {
     { Use-ModelProfile -SecretsDir $TestDrive -Agents @{ news_analist = 'x' } } | Should Throw 'news_analist'
   }

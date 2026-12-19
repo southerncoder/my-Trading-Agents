@@ -29,13 +29,17 @@ function Use-ModelProfile {
     [string]$SecretsDir = (Join-Path $PSScriptRoot '..\docker\secrets')
   )
   $file = Join-Path $SecretsDir 'model-profiles.json'
-  if (-not (Test-Path $file)) { $file = Join-Path $PSScriptRoot 'model-profiles.json' }
+  if (-not (Test-Path $file)) {
+    $file = Join-Path $PSScriptRoot 'model-profiles.json'
+    Write-Warning 'No docker/secrets/model-profiles.json: using the starter models in tools/model-profiles.json.'
+  }
   $cfg = Get-Content $file -Raw | ConvertFrom-Json
   if (-not $Name) { $Name = $cfg.default }
   $p = $cfg.profiles.$Name
   if (-not $p) { throw "Unknown model profile '$Name'. Known: $(($cfg.profiles.PSObject.Properties.Name) -join ', ')" }
   if (-not $Fast) { $Fast = $p.fast }
   if (-not $Decision) { $Decision = $p.decision }
+  if (-not $Fast -or -not $Decision) { throw "Model profile '$Name' needs both a 'fast' and a 'decision' model" }
   $own = @{}
   if ($p.agents) { foreach ($x in $p.agents.PSObject.Properties) { $own[$x.Name] = $x.Value } }
   foreach ($k in $Agents.Keys) { $own[$k] = $Agents[$k] }
@@ -50,3 +54,17 @@ function Use-ModelProfile {
   }
   [pscustomobject]@{ Profile = $Name; Fast = $Fast; Decision = $Decision; Agents = $models }
 }
+
+# For compose.ps1: the default profile, except where the caller already set a model. A shared model the caller set also
+# goes to the agents that use it. Returns the caller's own values, to put back with Restore-ModelEnv.
+function Enter-ModelProfile([string]$SecretsDir = (Join-Path $PSScriptRoot '..\docker\secrets')) {
+  $mine = @{}
+  foreach ($n in Get-ModelEnvNames) { $mine[$n] = [Environment]::GetEnvironmentVariable($n) }
+  $fast = if ($mine.QUICK_THINK_LLM) { $mine.QUICK_THINK_LLM } else { $mine.DEFAULT_LLM_MODEL }
+  $decision = if ($mine.DEEP_THINK_LLM) { $mine.DEEP_THINK_LLM } else { $mine.DEFAULT_LLM_MODEL }
+  $null = Use-ModelProfile -Fast $fast -Decision $decision -SecretsDir $SecretsDir
+  foreach ($n in $mine.Keys) { if ($mine[$n]) { [Environment]::SetEnvironmentVariable($n, $mine[$n]) } }
+  $mine
+}
+
+function Restore-ModelEnv([hashtable]$Values) { foreach ($n in $Values.Keys) { [Environment]::SetEnvironmentVariable($n, $Values[$n]) } }

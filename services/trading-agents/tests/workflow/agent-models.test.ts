@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { agentModel } from '../../src/config/agent-models';
+import { agentModel, sharedModels } from '../../src/config/agent-models';
 import { AgentFactory } from '../../src/graph/agent-factory';
 import { ModelProvider } from '../../src/models/provider';
 
@@ -8,6 +8,11 @@ assert.equal(agentModel('trader', 'shared', {}), 'shared');
 assert.equal(agentModel('trader', 'shared', { TRADER_LLM_MODEL: '' }), 'shared', 'a blank setting means not set');
 assert.equal(agentModel('news_analyst', 'shared', { ANALYSTS_LLM_MODEL: 'group' }), 'group');
 assert.equal(agentModel('news_analyst', 'shared', { ANALYSTS_LLM_MODEL: 'group', NEWS_ANALYST_LLM_MODEL: 'own' }), 'own');
+
+assert.deepEqual(sharedModels({ DEFAULT_LLM_MODEL: 'd' }), { quick: 'd', deep: 'd' });
+assert.deepEqual(sharedModels({ DEFAULT_LLM_MODEL: 'd', DEEP_THINK_LLM: 'deep' }), { quick: 'd', deep: 'deep' });
+assert.throws(() => sharedModels({}), /No fast model is set/);
+assert.throws(() => sharedModels({ QUICK_THINK_LLM: 'q', DEEP_THINK_LLM: '' }), /No decision model is set/);
 
 // Every agent the pipeline creates asks for its own model, and falls back to the shared one
 const AGENTS: Record<string, [string, 'fast' | 'decision']> = {

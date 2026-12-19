@@ -16,7 +16,7 @@ param(
   [string]$Date = (Get-Date -Format yyyy-MM-dd),
   [string]$YahooUrl = 'http://localhost:38402',
   [string]$OutFile,
-  [string]$ModelProfile   # if set: apply this profile from tools/model-profiles.json and recreate the container
+  [string]$ModelProfile   # if set: apply this profile from docker/secrets/model-profiles.json and recreate the container
 )
 # Continue, not Stop: Windows PowerShell turns every stderr line of a native command (dotenv's banner, warnings)
 # into an error record, and Stop would abort on the first one. Real failures are thrown explicitly below.

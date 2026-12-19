@@ -254,6 +254,11 @@ services:
       - TRADER_LLM_MODEL=${TRADER_LLM_MODEL:-}
       - PROFESSOR_LLM_MODEL=${PROFESSOR_LLM_MODEL:-}
       - PROFESSOR_ILLUSTRATOR_LLM_MODEL=${PROFESSOR_ILLUSTRATOR_LLM_MODEL:-}
+      # One model for a group of agents; an agent setting above wins, and the model profiles fill in all of those.
+      - ANALYSTS_LLM_MODEL=${ANALYSTS_LLM_MODEL:-}
+      - RESEARCHERS_LLM_MODEL=${RESEARCHERS_LLM_MODEL:-}
+      - RISK_ANALYSTS_LLM_MODEL=${RISK_ANALYSTS_LLM_MODEL:-}
+      - MANAGERS_LLM_MODEL=${MANAGERS_LLM_MODEL:-}
       - ANALYSIS_ADJUSTMENTS=${ANALYSIS_ADJUSTMENTS:-}
       # Professor slide specs (1 on, 0 off); like the line above, read when the container is created.
       - PROFESSOR_INFOGRAPHICS=${PROFESSOR_INFOGRAPHICS:-1}

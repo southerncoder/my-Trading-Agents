@@ -28,6 +28,7 @@ import { LoggingManager, configureVerboseLogging, logSystemInfo, createOperation
 import { mkdirSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { select, confirm, Separator } from '@inquirer/prompts';
+import { sharedModels } from '../config/agent-models';
 
 /** Exit only after stdout/stderr drain so piped output (final decision, report) is not truncated. */
 function exitAfterFlush(code: number): void {
@@ -250,6 +251,7 @@ export class TradingAgentsCLI {
       if (ticker && analysisDate) {
         console.log('🔍 DEBUG: Using command-line arguments');
         // Use default selections with CLI arguments
+        const models = sharedModels();
         selections = {
           ticker: ticker.toUpperCase(),
           analysisDate,
@@ -257,8 +259,8 @@ export class TradingAgentsCLI {
           researchDepth: 1, // Default depth
           // Provider/models come from the environment (LLM_PROVIDER, QUICK_THINK_LLM, DEEP_THINK_LLM, DEFAULT_LLM_MODEL)
           llmProvider: (process.env.LLM_PROVIDER as LLMProvider | undefined) || 'remote_lmstudio',
-          shallowThinker: process.env.QUICK_THINK_LLM || process.env.DEFAULT_LLM_MODEL || 'qwen3.5:9b',
-          deepThinker: process.env.DEEP_THINK_LLM || process.env.DEFAULT_LLM_MODEL || 'qwen3.5:9b'
+          shallowThinker: models.quick,
+          deepThinker: models.deep
         };
         console.log('🔍 DEBUG: Using selections:', selections);
       } else {

@@ -21,3 +21,13 @@ export function agentModel(agent: AgentName, shared: string | undefined, env: No
   const group = GROUP[agent] ? env[`${GROUP[agent]}_LLM_MODEL`]?.trim() : '';
   return own || group || shared;
 }
+
+/** The two shared models. No model is built in: which one to run is always a setting. */
+export function sharedModels(env: NodeJS.ProcessEnv = process.env): { quick: string; deep: string } {
+  const quick = env.QUICK_THINK_LLM?.trim() || env.DEFAULT_LLM_MODEL?.trim();
+  const deep = env.DEEP_THINK_LLM?.trim() || env.DEFAULT_LLM_MODEL?.trim();
+  if (!quick || !deep) {
+    throw new Error(`No ${quick ? 'decision' : 'fast'} model is set. With Docker, start the stack through tools/compose.ps1; otherwise set DEFAULT_LLM_MODEL, or both QUICK_THINK_LLM and DEEP_THINK_LLM.`);
+  }
+  return { quick, deep };
+}

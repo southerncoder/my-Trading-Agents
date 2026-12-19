@@ -15,7 +15,7 @@ param(
   [string[]]$Tickers = @('NVDA', 'AAPL', 'MSFT'),
   [int]$Repeats = 3,
   [string]$Date = (Get-Date -Format yyyy-MM-dd),
-  [string]$ModelProfile,   # if set: apply this profile from tools/model-profiles.json and recreate the container
+  [string]$ModelProfile,   # if set: apply this profile from docker/secrets/model-profiles.json and recreate the container
   [string]$Adjustments = $env:ANALYSIS_ADJUSTMENTS   # comma list: indicators,entrycheck,flat or all (needs -ModelProfile to take effect)
 )
 $env:ANALYSIS_ADJUSTMENTS = $Adjustments
