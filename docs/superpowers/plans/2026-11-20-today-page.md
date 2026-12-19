@@ -48,7 +48,7 @@
   - `expectedNightDate(now: Date): string` (YYYY-MM-DD in America/Chicago: most recent weekday on or before today if local time is 18:00 or later, otherwise the most recent weekday strictly before today)
 
 - [ ] **Step 1: Add vitest** - `npm install -D vitest` in `services/web-api` (run on Windows), add the `test` script, confirm `npm test` reports no tests.
-- [ ] **Step 2: Write failing tests** in `nightly-derive.test.ts`: `change_pct is null when ticker absent from previous night`; `change_pct is (price/prev.price-1)*100`; `buy-now row without trigger_price has null distance and inside_half_day false`; `inside_half_day matches the launcher rule` (price 100, atr 4, trigger 101.9 true, 102.1 false); `summarize picks biggest absolute mover` (NVDA -14.01 beats +3); `summarize counts by label`; `expectedNightDate Saturday 10:00 -> Friday`, `Monday 10:00 -> previous Friday`, `Tuesday 19:00 -> Tuesday`.
+- [ ] **Step 2: Write failing tests** in `nightly-derive.test.ts`: `change_pct is null when ticker absent from previous night`; `change_pct is (price/prev.price-1)*100`; `buy-now row without trigger_price has null distance and inside_half_day false`; `inside_half_day matches the launcher rule` (price 100, atr 4, trigger 101.9 true, 102.1 false); `summarize picks biggest absolute mover` (-5 beats +3); `summarize counts by label`; `expectedNightDate Saturday 10:00 -> Friday`, `Monday 10:00 -> previous Friday`, `Tuesday 19:00 -> Tuesday`.
 - [ ] **Step 3: Run** `npm test` in web-api; expect FAIL (module missing).
 - [ ] **Step 4: Implement** the signatures above in `nightly-derive.ts`; pure functions, no I/O. Use `Intl.DateTimeFormat` with `timeZone: 'America/Chicago'` for the local date/hour.
 - [ ] **Step 5: Run** `npm test`, `npm run lint`, `npm run type-check`; expect all pass.
@@ -104,7 +104,7 @@
 - [ ] **Step 1: Failing test** for `barPosition`: `0 distance -> 100`, `distance equal to one atr% -> 50`, `distance beyond 2 atr% clamps to 0`, `atrPct 0 -> 0`.
 - [ ] **Step 2: Implement** `barPosition`, then the components and page; wire routes and nav.
 - [ ] **Step 3: Run** `npm test`, `npm run lint`, `npm run type-check`, `npm run build`; expect pass.
-- [ ] **Step 4: Browser check** against the real ledger: start web-api with `NIGHTLY_LEDGER_PATH=<repo>\data\ledger\decisions.jsonl` and the Vite dev server (proxy to it); open `/` and confirm the Nov 20 night shows 24 rows (20 triggers; KO, XOM, PFE, GME buy-now), NVDA as biggest mover at about -14%, and the stale banner absent for a current night; screenshot at desktop and 390px widths.
+- [ ] **Step 4: Browser check** against the real ledger: start web-api with `NIGHTLY_LEDGER_PATH=<repo>\data\ledger\decisions.jsonl` and the Vite dev server (proxy to it); open `/` and confirm the newest night shows one row per ledger line, the buy-now list, trigger count and biggest mover match the ledger, and the stale banner is absent for a current night; screenshot at desktop and 390px widths.
 - [ ] **Step 5: Commit** `feat(web-frontend): Today page`.
 
 ### Task 5: Cross-service check and docs
@@ -113,7 +113,7 @@
 - Modify: `services/web-api/README.md` (one short section: the three endpoints, the env var, the read-only mount)
 
 - [ ] **Step 1: Run** lint, type-check, build and test in web-api and web-frontend; confirm `npm audit` still reports zero.
-- [ ] **Step 2: Run** `docker compose build web-api web-frontend` and `docker compose up -d web-api web-frontend`; `curl http://localhost:38401/api/nightly/latest` returns the Nov 20 night; open `http://localhost:38400/`.
+- [ ] **Step 2: Run** `docker compose build web-api web-frontend` and `docker compose up -d web-api web-frontend`; `curl http://localhost:38401/api/nightly/latest` returns the newest night; open `http://localhost:38400/`.
 - [ ] **Step 3: Commit** `docs: nightly API and Today page`.
 
 ---

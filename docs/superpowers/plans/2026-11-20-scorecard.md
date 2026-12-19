@@ -3,7 +3,7 @@
 > Executed inline with superpowers:executing-plans. Approach approved in chat 2026-11-20 ("agree, continue").
 
 **Goal:** Show whether past calls worked, fairly: forward returns at fixed horizons, as excess return over SPY, split by call type, confidence band and model profile.
-**Why this shape:** `tools/score-ledger.ps1` compares every call to the latest quote (mixed horizons, no benchmark). This week SPY fell 6.8% and the watchlist 7.5%, so raw returns mostly say "the market fell". The JSON file is the stable seam: the engine can be replaced later (e.g. by portfolio work) without touching the API or page.
+**Why this shape:** `tools/score-ledger.ps1` compares every call to the latest quote (mixed horizons, no benchmark). When the whole market moves, raw returns mostly show the market, not the calls. The JSON file is the stable seam: the engine can be replaced later (e.g. by portfolio work) without touching the API or page.
 **Non-goals:** portfolio/paper positions, intraday data, deleting `score-ledger.ps1` (left in place; the README says the scorecard supersedes it).
 **Anti-goals:** the API stays read-only and network-free; a failed scoring run must never destroy the last good `scorecard.json`; the page must not imply conclusions from tiny samples.
 
