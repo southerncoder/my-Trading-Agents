@@ -45,6 +45,7 @@ The web app, paper portfolios, scheduling, ledger and backups are documented in 
 .\tools\nightly-brief.ps1 -Tickers NVDA,KO -BrandTickers @()   # analyze -> logs/nightly/<date>/brief-data.json + brief page
 .\tools\eval-decisions.ps1 -Tickers NVDA -Repeats 3            # decision-stability spread (logs/eval/<stamp>/)
 .\tools\score-ledger.ps1 -MinDays 5                            # forward returns of past calls in data/ledger/decisions.jsonl
+.\tools\replay-pm.ps1 -Profiles a,b,c -Cases 100            # would a second opinion help the Portfolio Manager? (logs/replay/<stamp>/)
 ```
 
 `nightly-brief.ps1` runs `node cli.js analyze <ticker> <date>` inside the `trading-agents` container once per ticker (~2.5 min each on local models), parses the Portfolio Manager JSON from the log, enriches with yahoo-finance data, appends to the decision ledger, then calls `tools/build-brief-page.py`. `-ReuseEvalDir` rebuilds from earlier logs without re-running models. The viewer (`tools/brief-viewer.html`) is copied once to `logs/nightly/latest.html`; each night only adds `brief-data.js` and `nights.js` (data as `.js` so the page works from `file://`).
