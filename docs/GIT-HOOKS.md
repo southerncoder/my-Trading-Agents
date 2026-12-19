@@ -47,7 +47,7 @@ This repository is public, so the check looks for more than keys. It runs on thi
 | Your private values | `docker/secrets/*`, `.env*` files, this computer's name and network addresses |
 | Magic strings | model names in code, personal folder paths, private network addresses, built-in defaults for keys, passwords and models |
 | Collected data in tests and examples | prices in `data/ledger/`, text in `logs/nightly/` |
-| Files that stay local | `docker/secrets/*`, `.env*`, `data/`, `logs/`, `results/`, `exports/`, `.mcp.json`, `.claude/` |
+| Files that stay local | `docker/secrets/*`, `.env*`, `data/`, `logs/`, `results/`, `exports/`, `.mcp.json`, `.claude/` (its `skills/` are shared) |
 
 A fresh clone has no private files or collected data yet, so those two parts have nothing to compare with.
 

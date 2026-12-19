@@ -90,8 +90,9 @@ class Patterns(unittest.TestCase):
         self.assertEqual(found('password = hunter22', 'commit message:1'), ['a password or key being set'])
 
     def test_paths(self):
-        bad = ['docker/secrets/model-profiles.json', 'services/a/.env.local', 'data/ledger/decisions.jsonl', '.mcp.json']
-        fine = ['docker/secrets/.gitignore', '.env.example', 'services/a/.env.local.example', 'services/a/src/data/x.ts']
+        bad = ['docker/secrets/model-profiles.json', 'services/a/.env.local', 'data/ledger/decisions.jsonl', '.mcp.json',
+               '.claude/settings.json', '.claude/worktrees/x/a.ts']
+        fine = ['docker/secrets/.gitignore', '.claude/skills/x/SKILL.md', '.env.example', 'services/a/.env.local.example', 'services/a/src/data/x.ts']
         self.assertEqual([p for p, _ in pc.path_findings(bad + fine)], bad)
 
 

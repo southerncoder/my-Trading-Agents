@@ -72,7 +72,7 @@ python -m unittest tools/test_archive_run.py        # run-archive step
 
 ## Public repository: no secrets
 
-This repo is public. Never write a real key, token, password, hostname, IP or personal path into code, docs, tests, commit messages, PR text or issues; use placeholders. Never commit `docker/secrets/*`, `.env*` (except `*.example`), `.mcp.json` or `.claude/`. Do not ask the user to paste a secret.
+This repo is public. Never write a real key, token, password, hostname, IP or personal path into code, docs, tests, commit messages, PR text or issues; use placeholders. Never commit `docker/secrets/*`, `.env*` (except `*.example`), `.mcp.json` or anything in `.claude/` except `.claude/skills/`. Do not ask the user to paste a secret.
 
 The same goes for collected data: nothing the app fetches, computes or records (prices, news, odds, analyses, decisions, portfolios, run reports, screenshots of the running app) is committed. It lives in Postgres and in the gitignored `data/`, `logs/`, `results/` and `exports/`; a new writer must use one of those. Test fixtures are hand-written, never copied from a real run. Nor are the models an installation runs: keep their names out of committed files, docs, branch names, commit messages and PR text. The only data files in the repo are seed inputs: `tools/watchlist.example.json` (the live list is `data/watchlist/watchlist.json`, made from it on first use) and the two `universe.json` stock lists.
 

@@ -176,7 +176,7 @@ def pattern_findings(lines):
 
 
 BLOCKED_PATHS = re.compile(
-    r'^docker/secrets/(?!\.gitignore$)|(?:^|/)\.env(?!.*example)[^/]*$|^(?:data|logs|results|exports)/|^\.mcp\.json$|^\.claude/', re.I)
+    r'^docker/secrets/(?!\.gitignore$)|(?:^|/)\.env(?!.*example)[^/]*$|^(?:data|logs|results|exports)/|^\.mcp\.json$|^\.claude/(?!skills/)', re.I)
 
 
 def path_findings(paths):
