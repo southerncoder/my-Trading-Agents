@@ -104,7 +104,7 @@
 - [ ] **Step 1: Failing test** for `barPosition`: `0 distance -> 100`, `distance equal to one atr% -> 50`, `distance beyond 2 atr% clamps to 0`, `atrPct 0 -> 0`.
 - [ ] **Step 2: Implement** `barPosition`, then the components and page; wire routes and nav.
 - [ ] **Step 3: Run** `npm test`, `npm run lint`, `npm run type-check`, `npm run build`; expect pass.
-- [ ] **Step 4: Browser check** against the real ledger: start web-api with `NIGHTLY_LEDGER_PATH=D:\Code\PersonalDev\my-Trading-Agents\data\ledger\decisions.jsonl` and the Vite dev server (proxy to it); open `/` and confirm the Nov 20 night shows 24 rows (20 triggers; KO, XOM, PFE, GME buy-now), NVDA as biggest mover at about -14%, and the stale banner absent for a current night; screenshot at desktop and 390px widths.
+- [ ] **Step 4: Browser check** against the real ledger: start web-api with `NIGHTLY_LEDGER_PATH=<repo>\data\ledger\decisions.jsonl` and the Vite dev server (proxy to it); open `/` and confirm the Nov 20 night shows 24 rows (20 triggers; KO, XOM, PFE, GME buy-now), NVDA as biggest mover at about -14%, and the stale banner absent for a current night; screenshot at desktop and 390px widths.
 - [ ] **Step 5: Commit** `feat(web-frontend): Today page`.
 
 ### Task 5: Cross-service check and docs

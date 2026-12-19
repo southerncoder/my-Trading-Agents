@@ -57,7 +57,6 @@ if ($LASTEXITCODE -ne 0) {
   if ($LASTEXITCODE -ne 0) { $problems.Add('Docker Desktop did not start within 5 minutes') }
 }
 if (-not (Test-Url 'http://localhost:11434/api/tags')) {
-  if (-not $env:OLLAMA_MODELS -and (Test-Path 'D:\ollama\models')) { $env:OLLAMA_MODELS = 'D:\ollama\models' }
   Start-Process ollama -ArgumentList 'serve' -WindowStyle Hidden
   $deadline = (Get-Date).AddMinutes(2)
   while (-not (Test-Url 'http://localhost:11434/api/tags') -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 5 }
