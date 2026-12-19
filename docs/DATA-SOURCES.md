@@ -19,17 +19,18 @@ flowchart LR
     FI[FINRA<br/>daily short sale volume]
   end
   subgraph optional[Optional, needs your own key]
-    AF[AssetFeed<br/>daily post counts, sentiment index]
+    AF[AssetFeed, analysts only<br/>daily post counts, sentiment index]
   end
   Y --> yfs[yahoo-finance-service]
   S & F & G --> gov[government-data-service]
   N --> news[news-aggregator-service]
-  SS & AF --> soc[social-sentiment-service]
+  SS --> soc[social-sentiment-service]
   yfs & gov & news & soc --> api[web-api<br/>merges, caches, trims]
   ST --> api
   FI --> api
   api --> ui[web-frontend<br/>tabs, glossary, charts]
   yfs & gov & news & soc --> agents[trading-agents<br/>nightly analysts]
+  AF -->|via social-sentiment-service| agents
   agents --> api
 ```
 
@@ -54,7 +55,7 @@ Two consumers read the same sources: the **nightly analysts** (which write the o
 Knowing the gaps is half of the lesson.
 
 - **SentiSense documents carry no headline or text** — only a link, a publisher and a sentiment number. We read a title off the link address when it has a real slug, and say plainly when it doesn't. Its **stories** have titles written by its own AI, with no summary in the list; full story detail is limited to 20 views a month on the free plan, so we don't use it.
-- **AssetFeed is optional and is not one of the free sources above.** It needs your own AssetFeed key, and the nightly run is unchanged without one. It gives daily counts, the newest complete day can be a day or more back, and the digest states the date it used.
+- **AssetFeed is the one optional source here: it needs your own AssetFeed key, and the nightly run is unchanged without one.** It gives daily counts; the newest complete day can be a day or more back, and the digest states the date it used.
 - **StockTwits is individuals' opinions.** Most posts carry no bullish/bearish tag, so the bar counts only tagged posts and says how many were untagged.
 - **Reddit's API is not usable here**, so the Street tab links to Reddit searches instead of showing posts. SentiSense can list Reddit documents, but without their text.
 - **FINRA short sale volume is not short interest.** It counts trades, including market makers hedging, so a typical stock sits around 40 to 50 percent. The panel shows the trend against the stock's own 20-day average and says so. Short interest (shares currently owed) is published separately on a slower schedule and is not used.
