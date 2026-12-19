@@ -92,7 +92,7 @@ describe('nightly routes', () => {
   it('a ledger file that starts with a UTF-8 BOM still loads its first row', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'ledger-'))
     const file = join(dir, 'decisions.jsonl')
-    const line = '{"date":"2026-11-16","ticker":"NVDA","group":"core","profile":"hybrid","label":"x","action_now":"a","decision":"HOLD","confidence":0.5,"price":156.14,"stance":{},"pm":{}}'
+    const line = '{"date":"2026-11-16","ticker":"NVDA","group":"core","profile":"hybrid","label":"x","action_now":"a","decision":"HOLD","confidence":0.5,"price":100.5,"stance":{},"pm":{}}'
     writeFileSync(file, '\uFEFF' + line + '\n', 'utf8')
     const { body } = await get('/latest', file)
     expect(body.data.rows).toHaveLength(1)

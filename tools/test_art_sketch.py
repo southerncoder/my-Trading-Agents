@@ -10,9 +10,9 @@ sketch = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sketch)
 
 SIZE = (640, 384)
-WAITS = {'ticker': 'ORCL', 'price': 97.52, 'ma50': 126.14, 'ma200': 151.23, 'action_now': 'wait_for_trigger', 'trigger_price': 98.5, 'trigger_type': 'breakout', 'walk_away': 90, 'atr': 7.52, 'confidence': 0.48}
-BUYS = {'ticker': 'HQY', 'price': 101.12, 'ma50': 96.85, 'ma200': 91.16, 'action_now': 'enter_now', 'walk_away': 85.12}
-EXITS = {'ticker': 'IQV', 'price': 265.18, 'ma50': 264.6, 'ma200': 215.28, 'action_now': 'exit'}
+WAITS = {'ticker': 'AAA', 'price': 95, 'ma50': 120, 'ma200': 140, 'action_now': 'wait_for_trigger', 'trigger_price': 96, 'trigger_type': 'breakout', 'walk_away': 88, 'atr': 6.25, 'confidence': 0.48}
+BUYS = {'ticker': 'BBB', 'price': 104, 'ma50': 98, 'ma200': 93, 'action_now': 'enter_now', 'walk_away': 87.5}
+EXITS = {'ticker': 'CCC', 'price': 250, 'ma50': 248, 'ma200': 205, 'action_now': 'exit'}
 CANDLES = [160 - i * 2 for i in range(30)] + [130 - i * 1.1 for i in range(30)]  # a long slide down, oldest first
 
 
@@ -61,10 +61,10 @@ class SketchTests(unittest.TestCase):
         self.assertNotIn('floor', draw('summary', {}, EXITS)[1])
         cards = [{'figure_key': k, 'plain_name': k} for k in ('price', 'trigger_price', 'atr', 'confidence')]
         values = {k: sketch.figure_value(k, WAITS, WAITS['price'], WAITS['trigger_price'], WAITS['walk_away']) for k in (c['figure_key'] for c in cards)}
-        self.assertEqual(values['price'], '$97.52')
+        self.assertEqual(values['price'], '$95.00')
         self.assertEqual(values['confidence'], '48% confident')
-        self.assertEqual(values['atr'], '$7.52')
-        self.assertEqual(sketch.figure_value('downside_pct', WAITS, WAITS['price'], None, WAITS['walk_away']), '7.7% down to the floor')
+        self.assertEqual(values['atr'], '$6.25')
+        self.assertEqual(sketch.figure_value('downside_pct', WAITS, WAITS['price'], None, WAITS['walk_away']), '7.4% down to the floor')
         self.assertEqual(sketch.figure_value('price_change_pct', WAITS, WAITS['price'], None, None), '')
         self.assertTrue(draw('figures', {'cards': cards}, WAITS)[1])
 
@@ -214,7 +214,7 @@ class SketchTests(unittest.TestCase):
         panel = {'who': 'professor', 'action': 'point', 'object': 'flag', 'proof': 'trigger_price'}
         bare, marks = sketch.sketch_story(panel, SIZE)
         self.assertNotIn('proof', marks)
-        with_chip, marks = sketch.sketch_story(panel, SIZE, facts={'trigger_price': '$98.50'})
+        with_chip, marks = sketch.sketch_story(panel, SIZE, facts={'trigger_price': '$96.00'})
         self.assertIn('proof', marks, 'the real figure is drawn beside what the professor points at')
         self.assertNotEqual(bare.tobytes(), with_chip.tobytes())
 

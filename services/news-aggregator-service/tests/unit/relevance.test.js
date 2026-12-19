@@ -37,7 +37,7 @@ describe('filterRelevant', () => {
 
   it('drops package listings that only mention the ticker in the description', () => {
     const { articles, stats } = filterRelevant(
-      [{ title: 'alphadataforge added to PyPI', description: 'tickers like MSFT, AAPL', publishedAt: day(1) }],
+      [{ title: 'samplepackage added to PyPI', description: 'tickers like MSFT, AAPL', publishedAt: day(1) }],
       opts
     );
     expect(articles).toHaveLength(0);
@@ -104,11 +104,11 @@ describe('short tickers and names glued to other words', () => {
   const att = { symbol: 'T', company: 'AT&T Inc.', lookBackDays: 7, now: NOW }
   it('drops T-Mobile, L&T, T-bills and T. Rowe Price for AT&T, keeps AT&T itself and unmistakable ticker forms', () => {
     const titles = [
-      'What Could Send T-Mobile Stock Higher?',
-      'L&T Technology Services clarifies cyber incident reports',
-      'CBN raises T-bills offer in Q4',
-      'T. Rowe Price crypto ETF put 38% in Bitcoin',
-      'Buy or Sell AT&T Stock - T Stock Price Quote',
+      'T-Mobile opens more stores',
+      'L&T Technology wins a contract',
+      'Central bank sells more T-bills',
+      'T. Rowe Price launches a fund',
+      'AT&T stock page - T quote',
       'Telecom stocks rally; shares of (T) up 2%',
       'NYSE: T hits a 52-week high',
       'Verizon and $T add subscribers',

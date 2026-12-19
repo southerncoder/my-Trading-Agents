@@ -56,12 +56,12 @@ describe('deriveRows', () => {
 describe('summarize', () => {
   it('picks biggest absolute mover', () => {
     const rows = deriveRows(
-      [row({ ticker: 'NVDA', price: 85.99 }), row({ ticker: 'XYZ', price: 103 })],
+      [row({ ticker: 'NVDA', price: 95 }), row({ ticker: 'XYZ', price: 103 })],
       [row({ ticker: 'NVDA', price: 100 }), row({ ticker: 'XYZ', price: 100 })],
     )
     const s = summarize(rows)
     expect(s.biggest_mover?.ticker).toBe('NVDA')
-    expect(s.biggest_mover?.change_pct).toBeCloseTo(-14.01, 2)
+    expect(s.biggest_mover?.change_pct).toBeCloseTo(-5, 2)
   })
 
   it('counts by label and inside-half-day', () => {

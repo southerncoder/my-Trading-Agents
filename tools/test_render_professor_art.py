@@ -65,7 +65,7 @@ class FakeHttp:
 
 
 SKETCH = {**PROFILE, 'render_style': 'drawn: {scene}', 'sketch': {'denoise': 0.7}, 'history_url': 'http://yahoo/h/{ticker}?{start}&{end}'}
-HISTORY = '# Stock data\n# fetched today\n\n2026-12-03,105.6,110.1,104.5,107.69,107.69,26880700\n2026-12-04,101.4,102.5,96.6,97.52,97.52,56511500\n'
+HISTORY = '# Stock data\n# fetched today\n\n2026-12-03,100,104,99,102,102,1000000\n2026-12-04,98,99,94,95,95,2000000\n'
 
 
 def row(ticker='KO', sections=('summary', 'timing'), **facts):
@@ -163,9 +163,9 @@ class RenderTests(unittest.TestCase):
         out = self.run_render(FakeHttp(), [row(sections=('timing',), price=100)], art_profile=SKETCH)
         self.assertIn('no price history', out)
         http = FakeHttp(history=HISTORY)
-        closes = art.load_closes(SKETCH, 'ORCL', '2026-12-04', http)
-        self.assertEqual(closes, [107.69, 97.52])
-        self.assertTrue(http.calls[0][1].endswith('/ORCL?2026-09-05&2026-12-04'), http.calls[0][1])
+        closes = art.load_closes(SKETCH, 'AAA', '2026-12-04', http)
+        self.assertEqual(closes, [102, 95])
+        self.assertTrue(http.calls[0][1].endswith('/AAA?2026-09-05&2026-12-04'), http.calls[0][1])
 
     def test_prompt_and_seed_are_deterministic(self):
         self.assertEqual(art.full_prompt(PROFILE, ' owl reading '), 'owl style, owl reading')
