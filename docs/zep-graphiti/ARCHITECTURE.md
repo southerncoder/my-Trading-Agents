@@ -47,29 +47,29 @@ Individual Agent > Group Level > Global Default > Hardcoded Fallback
 ```bash
 # Individual agent overrides
 MARKET_ANALYST_LLM_PROVIDER=openai
-MARKET_ANALYST_LLM_MODEL=gpt-4o-mini
+MARKET_ANALYST_LLM_MODEL=<model>
 NEWS_ANALYST_LLM_PROVIDER=anthropic
-NEWS_ANALYST_LLM_MODEL=claude-3-5-sonnet-20241022
+NEWS_ANALYST_LLM_MODEL=<model>
 ```
 
 ### Group Level
 ```bash
 # Group-based configuration
 ANALYSTS_LLM_PROVIDER=openai
-ANALYSTS_LLM_MODEL=gpt-4o-mini
+ANALYSTS_LLM_MODEL=<model>
 RESEARCHERS_LLM_PROVIDER=anthropic
-RESEARCHERS_LLM_MODEL=claude-3-5-sonnet-20241022
+RESEARCHERS_LLM_MODEL=<model>
 MANAGERS_LLM_PROVIDER=openai
-MANAGERS_LLM_MODEL=gpt-4o
+MANAGERS_LLM_MODEL=<model>
 RISK_ANALYSTS_LLM_PROVIDER=openai
-RISK_ANALYSTS_LLM_MODEL=gpt-4o
+RISK_ANALYSTS_LLM_MODEL=<model>
 ```
 
 ### Global Default
 ```bash
 # System-wide defaults
 DEFAULT_LLM_PROVIDER=openai
-DEFAULT_LLM_MODEL=local-model
+DEFAULT_LLM_MODEL=<model>
 DEFAULT_LLM_TEMPERATURE=0.7
 DEFAULT_LLM_MAX_TOKENS=3000
 ```

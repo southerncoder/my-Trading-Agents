@@ -13,8 +13,8 @@ export const DEFAULT_CONFIG: TradingAgentsConfig = {
   logsDir: process.env.TRADINGAGENTS_LOGS_DIR || './logs',
 
   // LLM settings - provider and model are now specified in config.json
-  deepThinkLlm: process.env.DEEP_THINK_LLM || 'o1-mini',
-  quickThinkLlm: process.env.QUICK_THINK_LLM || 'gpt-4o-mini',
+  deepThinkLlm: process.env.DEEP_THINK_LLM || process.env.DEFAULT_LLM_MODEL || 'o1-mini',
+  quickThinkLlm: process.env.QUICK_THINK_LLM || process.env.DEFAULT_LLM_MODEL || 'gpt-4o-mini',
 
   // Debate and discussion settings
   maxDebateRounds: parseInt(process.env.MAX_DEBATE_ROUNDS || '1'),

@@ -71,7 +71,7 @@ $outDir = Join-Path $root "logs/nightly/$Date"
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 
 
-# 1. Models come from tools/model-profiles.json (never hardcoded here).
+# 1. Models come from the model profiles (never hardcoded here).
 . (Join-Path $PSScriptRoot 'model-profile.ps1')
 $prof = Use-ModelProfile -Name $ModelProfile -Fast $FastModel -Decision $DecisionModel
 if ($ReuseEvalDir) {
@@ -195,7 +195,7 @@ $newKeys = @($rows | ForEach-Object { "$Date|$($_.ticker)|$($prof.Profile)" })
 $keep = @($keep | Where-Object { $e = $_ | ConvertFrom-Json; "$($e.date)|$($e.ticker)|$($e.profile)" -notin $newKeys })
 $lines = foreach ($r in $rows) {
   [ordered]@{
-    date = $Date; ticker = $r.ticker; group = $r.group; profile = $prof.Profile; adjustments = $Adjustments; fast_model = $prof.Fast; decision_model = $prof.Decision
+    date = $Date; ticker = $r.ticker; group = $r.group; profile = $prof.Profile; adjustments = $Adjustments; fast_model = $prof.Fast; decision_model = $prof.Decision; agent_models = $prof.Agents
     decision = $r.decision; confidence = $r.confidence; action_now = $r.action_now; label = $r.label
     price = $r.price; ma50 = $r.ma50; ma200 = $r.ma200; target = $r.target; range_pos = $r.range_pos
     pm = if ($r.pm_raw) { $r.pm_raw | ConvertFrom-Json } else { $null }
@@ -219,7 +219,7 @@ try {
   }
   $archRowsFile = Join-Path $outDir 'archive-rows.json'; $archMetaFile = Join-Path $outDir 'archive-meta.json'
   ConvertTo-Json -InputObject @($archRows) -Depth 12 | Set-Content -Path $archRowsFile -Encoding utf8
-  [ordered]@{ profile = $prof.Profile; adjustments = $Adjustments; fast_model = $prof.Fast; decision_model = $prof.Decision; requested = @($Tickers); reused_eval = [bool]$ReuseEvalDir } |
+  [ordered]@{ profile = $prof.Profile; adjustments = $Adjustments; fast_model = $prof.Fast; decision_model = $prof.Decision; agent_models = $prof.Agents; requested = @($Tickers); reused_eval = [bool]$ReuseEvalDir } |
     ConvertTo-Json | Set-Content -Path $archMetaFile -Encoding utf8
   & python (Join-Path $PSScriptRoot 'archive-run.py') run --eval-dir $evalDir.FullName --date $Date --kind nightly --rows $archRowsFile --meta $archMetaFile | Out-Host
   if ($LASTEXITCODE -ne 0) { Write-Warning "Run archive FAILED (archive-run.py exit $LASTEXITCODE): tonight's transcripts and verdicts were not stored." }

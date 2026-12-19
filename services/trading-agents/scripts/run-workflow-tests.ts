@@ -15,6 +15,7 @@ const tests = [
   ,'tests/workflow/langgraph-enforcement.test.ts'
   ,'tests/workflow/sec-fundamentals.test.ts'
   ,'tests/workflow/macro-context.test.ts'
+  ,'tests/workflow/agent-models.test.ts'
 ];
 
 interface RawImportResult { name: string; ok: boolean; error?: string }

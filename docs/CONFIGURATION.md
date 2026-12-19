@@ -145,17 +145,20 @@ The system processes configuration in this priority order:
 
 ## 🔧 Configuration Levels
 
+With Docker, put models in `docker/secrets/model-profiles.json` (see [PORTFOLIO-APP.md](PORTFOLIO-APP.md#models)); it fills in
+the model settings below. Set them by hand only when you run the CLI outside Docker.
+
 ### Individual Agent Configuration
 ```bash
 # Market Analyst specific settings
 MARKET_ANALYST_LLM_PROVIDER=openai
-MARKET_ANALYST_LLM_MODEL=gpt-4o-mini
+MARKET_ANALYST_LLM_MODEL=<model>
 MARKET_ANALYST_LLM_TEMPERATURE=0.5
 MARKET_ANALYST_LLM_MAX_TOKENS=2000
 
 # News Analyst specific settings  
 NEWS_ANALYST_LLM_PROVIDER=anthropic
-NEWS_ANALYST_LLM_MODEL=claude-3-5-sonnet-20241022
+NEWS_ANALYST_LLM_MODEL=<model>
 NEWS_ANALYST_LLM_TEMPERATURE=0.3
 NEWS_ANALYST_LLM_MAX_TOKENS=3000
 ```
@@ -170,13 +173,13 @@ NEWS_ANALYST_LLM_MAX_TOKENS=3000
 ```bash
 # All Analysts (Market, News, Social, Fundamentals)
 ANALYSTS_LLM_PROVIDER=openai
-ANALYSTS_LLM_MODEL=gpt-4o-mini
+ANALYSTS_LLM_MODEL=<model>
 ANALYSTS_LLM_TEMPERATURE=0.4
 ANALYSTS_LLM_MAX_TOKENS=2500
 
 # All Researchers (Bull, Bear, Research Manager)
 RESEARCHERS_LLM_PROVIDER=anthropic
-RESEARCHERS_LLM_MODEL=claude-3-5-sonnet-20241022
+RESEARCHERS_LLM_MODEL=<model>
 RESEARCHERS_LLM_TEMPERATURE=0.6
 RESEARCHERS_LLM_MAX_TOKENS=4000
 ```
@@ -185,7 +188,7 @@ RESEARCHERS_LLM_MAX_TOKENS=4000
 ```bash
 # System-wide defaults
 DEFAULT_LLM_PROVIDER=openai
-DEFAULT_LLM_MODEL=local-model
+DEFAULT_LLM_MODEL=<model>
 DEFAULT_LLM_TEMPERATURE=0.7
 DEFAULT_LLM_MAX_TOKENS=3000
 ```
@@ -196,19 +199,19 @@ DEFAULT_LLM_MAX_TOKENS=3000
 ```bash
 OPENAI_API_KEY=your_openai_api_key
 OPENAI_BASE_URL=https://api.openai.com/v1  # Optional override
-OPENAI_DEFAULT_MODEL=gpt-4o-mini
+OPENAI_DEFAULT_MODEL=<model>
 ```
 
-**Available Models:** `gpt-4o`, `gpt-4o-mini`, `o1-mini`, `gpt-4-turbo`
+**Available models:** see the provider's own list
 
 ### Anthropic Configuration
 ```bash
 ANTHROPIC_API_KEY=your_anthropic_api_key
 ANTHROPIC_BASE_URL=https://api.anthropic.com  # Optional override
-ANTHROPIC_DEFAULT_MODEL=claude-3-5-sonnet-20241022
+ANTHROPIC_DEFAULT_MODEL=<model>
 ```
 
-**Available Models:** `claude-3-5-sonnet-20241022`, `claude-3-haiku-20240307`, `claude-3-opus-20240229`
+**Available models:** see the provider's own list
 
 ### LM Studio Configuration
 ```bash
@@ -226,30 +229,30 @@ LM_STUDIO_MODEL_CACHE_TTL_MS=30000         # Optional
 ```bash
 # Different providers for different purposes
 ANALYSTS_LLM_PROVIDER=openai          # Fast analysis
-ANALYSTS_LLM_MODEL=gpt-4o-mini
+ANALYSTS_LLM_MODEL=<model>
 
 RESEARCHERS_LLM_PROVIDER=anthropic    # Deep reasoning
-RESEARCHERS_LLM_MODEL=claude-3-5-sonnet-20241022
+RESEARCHERS_LLM_MODEL=<model>
 
 RISK_ANALYSTS_LLM_PROVIDER=google     # Balanced perspective
-RISK_ANALYSTS_LLM_MODEL=gemini-1.5-pro
+RISK_ANALYSTS_LLM_MODEL=<model>
 
 TRADER_LLM_PROVIDER=openai           # Final decisions
-TRADER_LLM_MODEL=gpt-4o
+TRADER_LLM_MODEL=<model>
 ```
 
 ### Cost-Optimized Setup
 ```bash
 # Cost-effective models for analysis
 ANALYSTS_LLM_PROVIDER=openai
-ANALYSTS_LLM_MODEL=gpt-4o-mini
+ANALYSTS_LLM_MODEL=<model>
 
 RESEARCHERS_LLM_PROVIDER=openai
-RESEARCHERS_LLM_MODEL=gpt-4o-mini
+RESEARCHERS_LLM_MODEL=<model>
 
 # Premium model for final decisions
 PORTFOLIO_MANAGER_LLM_PROVIDER=openai
-PORTFOLIO_MANAGER_LLM_MODEL=gpt-4o
+PORTFOLIO_MANAGER_LLM_MODEL=<model>
 ```
 
 ## ⚙️ Advanced Configuration

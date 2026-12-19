@@ -1,6 +1,6 @@
 {
   "provider": "lm_studio",
-  "model": "qwen3.5:9b",
+  "model": "",
   "temperature": 0.3,
   "maxTokens": 2000,
   "notes": "Conservative instructions and constrained outputs."

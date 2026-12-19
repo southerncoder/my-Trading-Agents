@@ -23,6 +23,7 @@ import { ModelProvider, LLMProvider } from '../models/provider';
 import { createLogger } from '../utils/enhanced-logger';
 import { YahooFinanceAPI } from '../dataflows/yahoo-finance';
 import { TradingAgentsConfig } from '../types/config';
+import { agentModel, AgentName } from '../config/agent-models';
 import { AnalystType } from './langgraph-working';
 
 const logger = createLogger('graph', 'agent-factory');
@@ -52,7 +53,7 @@ export class AgentFactory {
       logger.info('createMarketAnalyst', 'Creating Market Analyst instance');
 
       // Create LLM for market analysis
-      const llm = await this.createLLM();
+      const llm = await this.createLLM('market_analyst');
 
       // Create tools for market analyst
       const tools = await this.createMarketAnalystTools();
@@ -144,7 +145,7 @@ export class AgentFactory {
   async createSocialAnalyst(): Promise<SocialAnalyst> {
     logger.info('createSocialAnalyst', 'Creating Social Analyst instance');
     
-    const llm = await this.createLLM();
+    const llm = await this.createLLM('social_analyst');
     return new SocialAnalyst(llm, []);
   }
 
@@ -154,7 +155,7 @@ export class AgentFactory {
   async createNewsAnalyst(): Promise<NewsAnalyst> {
     logger.info('createNewsAnalyst', 'Creating News Analyst instance');
     
-    const llm = await this.createLLM();
+    const llm = await this.createLLM('news_analyst');
     return new NewsAnalyst(llm, []);
   }
 
@@ -164,7 +165,7 @@ export class AgentFactory {
   async createFundamentalsAnalyst(): Promise<FundamentalsAnalyst> {
     logger.info('createFundamentalsAnalyst', 'Creating Fundamentals Analyst instance');
     
-    const llm = await this.createLLM();
+    const llm = await this.createLLM('fundamentals_analyst');
     const tools = await this.createFundamentalsAnalystTools();
     return new FundamentalsAnalyst(llm, tools);
   }
@@ -202,7 +203,7 @@ export class AgentFactory {
   async createBullResearcher(): Promise<BullResearcher> {
     logger.info('createBullResearcher', 'Creating Bull Researcher instance');
     
-    const llm = await this.createLLM();
+    const llm = await this.createLLM('bull_researcher');
     return new BullResearcher(llm, []);
   }
 
@@ -212,7 +213,7 @@ export class AgentFactory {
   async createBearResearcher(): Promise<BearResearcher> {
     logger.info('createBearResearcher', 'Creating Bear Researcher instance');
     
-    const llm = await this.createLLM();
+    const llm = await this.createLLM('bear_researcher');
     return new BearResearcher(llm, []);
   }
 
@@ -222,7 +223,7 @@ export class AgentFactory {
   async createResearchManager(): Promise<ResearchManager> {
     logger.info('createResearchManager', 'Creating Research Manager instance');
     
-    const llm = await this.createLLM('deepThinkLlm'); // Use deep thinking model
+    const llm = await this.createLLM('research_manager', 'deepThinkLlm'); // Use deep thinking model
     return new ResearchManager(llm, []);
   }
 
@@ -232,7 +233,7 @@ export class AgentFactory {
   async createRiskyAnalyst(): Promise<RiskyAnalyst> {
     logger.info('createRiskyAnalyst', 'Creating Risky Analyst instance');
     
-    const llm = await this.createLLM();
+    const llm = await this.createLLM('risky_analyst');
     return new RiskyAnalyst(llm, []);
   }
 
@@ -242,7 +243,7 @@ export class AgentFactory {
   async createSafeAnalyst(): Promise<SafeAnalyst> {
     logger.info('createSafeAnalyst', 'Creating Safe Analyst instance');
     
-    const llm = await this.createLLM();
+    const llm = await this.createLLM('safe_analyst');
     return new SafeAnalyst(llm, []);
   }
 
@@ -252,7 +253,7 @@ export class AgentFactory {
   async createNeutralAnalyst(): Promise<NeutralAnalyst> {
     logger.info('createNeutralAnalyst', 'Creating Neutral Analyst instance');
     
-    const llm = await this.createLLM();
+    const llm = await this.createLLM('neutral_analyst');
     return new NeutralAnalyst(llm, []);
   }
 
@@ -262,7 +263,7 @@ export class AgentFactory {
   async createPortfolioManager(): Promise<PortfolioManager> {
     logger.info('createPortfolioManager', 'Creating Portfolio Manager instance');
 
-    const llm = await this.createLLM('deepThinkLlm'); // Use deep thinking model
+    const llm = await this.createLLM('portfolio_manager', 'deepThinkLlm'); // Use deep thinking model
     return new PortfolioManager(llm, []);
   }
 
@@ -272,7 +273,7 @@ export class AgentFactory {
   async createProfessor(): Promise<Professor> {
     logger.info('createProfessor', 'Creating Professor instance');
 
-    const llm = await this.createLLM('deepThinkLlm'); // Use deep thinking model
+    const llm = await this.createLLM('professor', 'deepThinkLlm'); // Use deep thinking model
     return new Professor(llm, []);
   }
 
@@ -282,8 +283,8 @@ export class AgentFactory {
   async createProfessorIllustrator(): Promise<ProfessorIllustrator> {
     logger.info('createProfessorIllustrator', 'Creating Professor Illustrator instance');
 
-    const llm = await this.createLLM('quickThinkLlm');
-    return new ProfessorIllustrator(llm, this.config.quickThinkLlm || 'unknown', liveDeps(this.config));
+    const llm = await this.createLLM('professor_illustrator', 'quickThinkLlm');
+    return new ProfessorIllustrator(llm, agentModel('professor_illustrator', this.config.quickThinkLlm) || 'unknown', liveDeps(this.config));
   }
 
   /**
@@ -292,7 +293,7 @@ export class AgentFactory {
   async createTrader(): Promise<Trader> {
     logger.info('createTrader', 'Creating Trader instance');
 
-    const llm = await this.createLLM('deepThinkLlm'); // the profile puts Trader with the decision models
+    const llm = await this.createLLM('trader', 'deepThinkLlm'); // the profile puts Trader with the decision models
     return new Trader(llm, []);
   }
 
@@ -302,14 +303,14 @@ export class AgentFactory {
   async createLearningTrader(): Promise<LearningTrader> {
     logger.info('createLearningTrader', 'Creating Learning Trader instance');
     
-    const llm = await this.createLLM('deepThinkLlm'); // Use deep thinking model
+    const llm = await this.createLLM('trader', 'deepThinkLlm'); // Use deep thinking model
     return new LearningTrader(llm, []);
   }
 
   /**
    * Helper method to create LLM with API key
    */
-  private async createLLM(modelKey: 'quickThinkLlm' | 'deepThinkLlm' = 'quickThinkLlm'): Promise<any> {
+  private async createLLM(agent: AgentName, modelKey: 'quickThinkLlm' | 'deepThinkLlm' = 'quickThinkLlm'): Promise<any> {
     const provider = (this.config.llmProvider || 'openai') as LLMProvider;
     let apiKey: string | undefined;
     
@@ -323,7 +324,7 @@ export class AgentFactory {
 
     const modelConfig: any = {
       provider,
-      modelName: this.config[modelKey] || 'gpt-4o-mini',
+      modelName: agentModel(agent, this.config[modelKey]) || 'gpt-4o-mini',
       temperature: 0.3,
       maxTokens: 2000
     };
@@ -332,6 +333,7 @@ export class AgentFactory {
       modelConfig.apiKey = apiKey;
     }
     
+    logger.info('createLLM', 'Agent model', { agent, model: modelConfig.modelName });
     return ModelProvider.createModelAsync(modelConfig);
   }
 

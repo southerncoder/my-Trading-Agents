@@ -197,15 +197,15 @@ const client = createLLMClient(llmProvider);
 ```bash
 # Agent-specific provider override
 MARKET_ANALYST_LLM_PROVIDER=anthropic
-MARKET_ANALYST_LLM_MODEL=claude-3-5-sonnet-20241022
+MARKET_ANALYST_LLM_MODEL=<model>
 
 # Fallback to group setting
 ANALYSTS_LLM_PROVIDER=openai
-ANALYSTS_LLM_MODEL=gpt-4o-mini
+ANALYSTS_LLM_MODEL=<model>
 
 # Global default
 DEFAULT_LLM_PROVIDER=local_lm_studio
-DEFAULT_LLM_MODEL=llama-3.2-3b-instruct
+DEFAULT_LLM_MODEL=<model>
 ```
 
 ### Provider Interface Requirements

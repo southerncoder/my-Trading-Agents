@@ -1,9 +1,9 @@
 {
   "provider": "lm_studio",
-  "model": "qwen3.5:9b",
+  "model": "",
   "temperature": 0.3,
   "maxTokens": 1500,
-  "embeddingModel": "qwen3-embedding:4b",
+  "embeddingModel": "",
   "allowEmbeddingModel": false,
   "notes": "Technical analysis summaries. embeddingModel is for memory, never the main model."
 }

@@ -1,7 +1,7 @@
 {
   "market_analyst": {
     "provider": "remote_lmstudio",
-    "model": "qwen3.5:9b",
+    "model": "",
   "allowEmbeddingModel": false,
   "embeddingModel": "",
     "confidence": "high",
@@ -10,7 +10,7 @@
   },
   "news_analyst": {
     "provider": "remote_lmstudio",
-    "model": "qwen3.5:9b",
+    "model": "",
   "allowEmbeddingModel": false,
   "embeddingModel": "",
     "confidence": "medium",
@@ -19,7 +19,7 @@
   },
   "fundamentals_analyst": {
     "provider": "remote_lmstudio",
-    "model": "qwen3.5:9b",
+    "model": "",
   "allowEmbeddingModel": false,
   "embeddingModel": "",
     "confidence": "medium-high",
@@ -28,7 +28,7 @@
   },
   "social_analyst": {
     "provider": "remote_lmstudio",
-    "model": "qwen3.5:9b",
+    "model": "",
   "allowEmbeddingModel": false,
   "embeddingModel": "",
     "confidence": "medium",
@@ -37,28 +37,28 @@
   },
   "bull_researcher": {
     "provider": "remote_lmstudio",
-    "model": "qwen3.5:9b",
+    "model": "",
     "confidence": "medium",
     "reasons": ["research depth required"],
     "notes": "Large model for deep reasoning and scenario generation."
   },
   "bear_researcher": {
     "provider": "remote_lmstudio",
-    "model": "qwen3.5:9b",
+    "model": "",
     "confidence": "medium",
     "reasons": ["research depth required"],
     "notes": "Same as bull_researcher for parity in capabilities."
   },
   "research_manager": {
     "provider": "remote_lmstudio",
-    "model": "qwen3.5:9b",
+    "model": "",
     "confidence": "medium",
     "reasons": ["summaries and reasoning across reports"],
     "notes": "Summaries and reasoning across reports."
   },
   "risky_analyst": {
     "provider": "remote_lmstudio",
-    "model": "qwen3.5:9b",
+    "model": "",
   "allowEmbeddingModel": false,
   "embeddingModel": "",
     "confidence": "medium",
@@ -67,7 +67,7 @@
   },
   "safe_analyst": {
     "provider": "remote_lmstudio",
-    "model": "qwen3.5:9b",
+    "model": "",
   "allowEmbeddingModel": false,
   "embeddingModel": "",
     "confidence": "medium",
@@ -76,7 +76,7 @@
   },
   "neutral_analyst": {
     "provider": "remote_lmstudio",
-    "model": "qwen3.5:9b",
+    "model": "",
   "allowEmbeddingModel": false,
   "embeddingModel": "",
     "confidence": "low",
@@ -85,21 +85,21 @@
   },
   "portfolio_manager": {
     "provider": "remote_lmstudio",
-    "model": "qwen3.5:9b",
+    "model": "",
     "confidence": "medium",
     "reasons": ["manager-level reasoning for portfolio decisions"],
     "notes": "Manager-level reasoning."
   },
   "trader": {
     "provider": "remote_lmstudio",
-    "model": "qwen3.5:9b",
+    "model": "",
     "confidence": "medium",
     "reasons": ["low latency"],
     "notes": "Smaller, fast model for trade decision support where latency matters."
   },
   "default": {
     "provider": "remote_lmstudio",
-    "model": "qwen3.5:9b",
+    "model": "",
     "confidence": "low",
     "notes": "Fallback default for any agent not explicitly mapped."
   }

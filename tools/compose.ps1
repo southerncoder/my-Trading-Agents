@@ -15,9 +15,14 @@ $env:FRED_API_KEY    = Read-Secret 'fred_api_key.txt'
 $env:BLS_API_KEY     = Read-Secret 'bls_api_key.txt'
 # Optional: Census now refuses keyless requests (free key: https://api.census.gov/data/key_signup.html).
 $env:CENSUS_API_KEY  = Read-Secret 'census_api_key.txt'
-# Your own models, unless the calling script has already chosen a profile.
-$ownModels = -not $env:DEEP_THINK_LLM -and (Test-Path (Join-Path $sec 'model-profiles.json'))
-if ($ownModels) { . (Join-Path $PSScriptRoot 'model-profile.ps1'); $null = Use-ModelProfile }
+# Your own models. Any model setting the caller already has wins, and is put back afterwards.
+$modelEnv = @{}
+if (Test-Path (Join-Path $sec 'model-profiles.json')) {
+  . (Join-Path $PSScriptRoot 'model-profile.ps1')
+  foreach ($n in Get-ModelEnvNames) { $modelEnv[$n] = [Environment]::GetEnvironmentVariable($n) }
+  $null = Use-ModelProfile
+  foreach ($n in $modelEnv.Keys) { if ($modelEnv[$n]) { [Environment]::SetEnvironmentVariable($n, $modelEnv[$n]) } }
+}
 # A fresh clone has no watchlist yet: make one before starting containers (not for ps, logs, down...), so the Stocks page
 # has something to show.
 if (@($args | Where-Object { $_ -in 'up', 'create', 'run', 'start', 'restart' }).Count -gt 0) {
@@ -26,5 +31,5 @@ if (@($args | Where-Object { $_ -in 'up', 'create', 'run', 'start', 'restart' })
 Push-Location $root
 try { docker compose @args } finally {
   Pop-Location
-  if ($ownModels) { $env:DEEP_THINK_LLM = $null }   # so the next call reads the file again
+  foreach ($n in $modelEnv.Keys) { [Environment]::SetEnvironmentVariable($n, $modelEnv[$n]) }
 }

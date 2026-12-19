@@ -66,14 +66,31 @@ hide their least important columns instead of scrolling sideways.
 
 ## Models
 
-Models are chosen by profile: a "fast" model for analysts, debate and risk, and a "decision" model for the Research
-Manager, Trader and Portfolio Manager. `tools/model-profiles.json` holds a starter profile. Put the models you run in
-`docker/secrets/model-profiles.json` (gitignored), never in scripts or code; it is used instead. The weekly
-review picks up a change when the portfolio service is next recreated (`.\tools\compose.ps1 up -d portfolio-service`):
+Models are chosen by profile: a "fast" model for analysts, debate, risk and slide scenes, and a "decision" model for the
+Research Manager, Trader, Portfolio Manager and Professor. Any agent can have a model of its own.
+
+`tools/model-profiles.json` holds a starter profile. Put the models you run in `docker/secrets/model-profiles.json`
+(gitignored), never in scripts, code or docs; it is used instead of the starter:
 
 ```json
-{ "default": "mine", "profiles": { "mine": { "fast": "<model>", "decision": "<model>" } } }
+{
+  "default": "mine",
+  "profiles": {
+    "mine": {
+      "fast": "<model>",
+      "decision": "<model>",
+      "agents": { "news_analyst": "<model>", "trader": "<model>" }
+    }
+  }
+}
 ```
+
+`agents` is optional; agents you leave out use `fast` or `decision`. The names are `market_analyst`, `social_analyst`,
+`news_analyst`, `fundamentals_analyst`, `bull_researcher`, `bear_researcher`, `research_manager`, `trader`, `risky_analyst`,
+`safe_analyst`, `neutral_analyst`, `portfolio_manager`, `professor` and `professor_illustrator`.
+
+`tools/compose.ps1` turns the file into the `<AGENT>_LLM_MODEL` settings the services read, so there is nothing to set twice.
+The nightly run applies a change by itself; otherwise run `.\tools\compose.ps1 up -d`. The ledger records each agent's model.
 
 Local models need a server (Ollama or LM Studio); raise `LLM_TIMEOUT_MS` for slow ones.
 

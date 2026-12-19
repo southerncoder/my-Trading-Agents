@@ -138,7 +138,7 @@ export class TradingAgentsGraph {
     // Create deep thinking LLM config
     const deepThinkConfig: AgentLLMConfig = {
       provider: providerDeep,
-      model: deepModelConfig.model,
+      model: deepModelConfig.model || process.env.DEEP_THINK_LLM || process.env.DEFAULT_LLM_MODEL,
       temperature,
       maxTokens,
       timeout,
@@ -151,7 +151,7 @@ export class TradingAgentsGraph {
     // Create quick thinking LLM config
     const quickThinkConfig: AgentLLMConfig = {
       provider: providerQuick,
-      model: quickModelConfig.model,
+      model: quickModelConfig.model || process.env.QUICK_THINK_LLM || process.env.DEFAULT_LLM_MODEL,
       temperature,
       maxTokens,
       timeout,

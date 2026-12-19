@@ -242,7 +242,7 @@ export const DEFAULT_AGENT_CONFIGS: AgentTypeConfigs = {
   
   researchManager: {
     provider: 'remote_lmstudio',
-    model: process.env.RESEARCH_MANAGER_LLM_MODEL || process.env.MANAGERS_LLM_MODEL || process.env.DEFAULT_LLM_MODEL || 'gpt-4o',
+    model: process.env.RESEARCH_MANAGER_LLM_MODEL || process.env.MANAGERS_LLM_MODEL || process.env.DEEP_THINK_LLM || process.env.DEFAULT_LLM_MODEL || 'gpt-4o',
     temperature: 0.5,
     maxTokens: 3000
   },
@@ -277,7 +277,7 @@ export const DEFAULT_AGENT_CONFIGS: AgentTypeConfigs = {
   
   portfolioManager: {
     provider: 'remote_lmstudio',
-    model: process.env.PORTFOLIO_MANAGER_LLM_MODEL || process.env.MANAGERS_LLM_MODEL || process.env.DEFAULT_LLM_MODEL || 'o1-mini',
+    model: process.env.PORTFOLIO_MANAGER_LLM_MODEL || process.env.MANAGERS_LLM_MODEL || process.env.DEEP_THINK_LLM || process.env.DEFAULT_LLM_MODEL || 'o1-mini',
     temperature: 0.4,
     maxTokens: 2500
   },
@@ -285,7 +285,7 @@ export const DEFAULT_AGENT_CONFIGS: AgentTypeConfigs = {
   // Trader - precise model for trading decisions
   trader: {
     provider: 'remote_lmstudio',
-    model: process.env.TRADER_LLM_MODEL || process.env.DEFAULT_LLM_MODEL || 'gpt-4o',
+    model: process.env.TRADER_LLM_MODEL || process.env.DEEP_THINK_LLM || process.env.DEFAULT_LLM_MODEL || 'gpt-4o',
     temperature: 0.3,
     maxTokens: 2000
   }
