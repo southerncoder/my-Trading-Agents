@@ -1,8 +1,11 @@
-# Model Committee Plan: Measure First
+# Model Committee Plan: Stopped After Measuring
 
 **Date:** 2026-12-19 (revised the same day after a review against the archived runs)
 **Branch:** `feature/by-committee`
-**Status:** Task 0 tooling is built; its full run has not been done. No committee code runs in the live pipeline.
+**Status: committee stopped.** A 30-case replay did not pass the gate: bringing in other models, by vote or by confirmation, made the PM's answers less steady, and temperature 0 was about as steady as three votes at a third of the calls. Task 1 is done for the PM. Task 2 will not be built.
+
+**What matters more:** scored over every mature nightly call, the PM's "buy now" calls trailed the stocks it chose not to buy, and trailed both controls. Nearly all of those calls came from an earlier PM model, so the current one is still unproven. Work on which stocks it buys comes before any more work on steadiness.
+
 **Goal:** find out whether a second opinion (another model, more samples, or an outside source) makes the Portfolio Manager's (PM) calls steadier without making them worse, and build only the version that proves it.
 
 ## What changed in this revision
@@ -63,8 +66,8 @@ Voting rules (`src/committee/ballots.ts`): more than half of all configured memb
 
 - [x] Voting rules as pure functions, with tests in `tests/workflow/committee-ballots.test.ts`.
 - [x] `tools/replay-pm.ps1` and `services/trading-agents/scripts/replay-pm.ts`: rebuild the PM's inputs from the run archive, collect 12 answers per case, and score every setup from the same answers.
-- [ ] Run it: `.\tools\replay-pm.ps1 -Profiles <a>,<b>,<c> -Cases 100`. Interrupted runs continue with `-Resume <folder>`.
-- [ ] Decide with the gate below.
+- [x] Run on 30 cases, the first stage. The rest was skipped: no cross-model setup was close to passing. To repeat: `.\tools\replay-pm.ps1 -Profiles <a>,<b>,<c> -Cases 100`. Interrupted runs continue with `-Resume <folder>`.
+- [x] Decided with the gate below: stop.
 
 Limits to keep in mind: the replay holds the analysts, Trader and risk team fixed, so it measures the PM stage only. It uses today's PM prompt on older reports. Nearby nights on one stock are not separate evidence, so the report resamples by ticker.
 
@@ -83,15 +86,17 @@ Return differences will probably sit inside the noise at this sample size. Treat
 
 ## Task 1: Make the model settings real
 
-`AgentFactory.createLLM()` sets a temperature and a token limit, but `VercelAISDKLangChainWrapper` sends neither, so every agent runs at the model's own defaults.
+`AgentFactory.createLLM()` set a temperature and a token limit, but `VercelAISDKLangChainWrapper` sent neither, so every agent ran at the model's own defaults. The temperature is now sent when an agent has one.
 
-- [ ] Send the temperature inside Ollama's `options`. The provider package puts its own `temperature` setting at the top level of the request, where Ollama's chat API does not read it.
-- [ ] Include the temperature in `ModelProvider`'s cache key. Agents that share a model currently share one instance.
-- [ ] Do **not** switch on the 2000-token limit together with this: the PM's JSON comes last, so a limit could cut it off. Measure memo lengths first.
-- [ ] Test the request body against a fake local server.
-- [ ] Choose the PM temperature from Task 0. Changing the other agents is a separate measured change, because it alters every nightly call.
+- [x] Send the temperature inside Ollama's `options`. The provider package puts its own `temperature` setting at the top level of the request, where Ollama's chat API does not read it.
+- [x] Include the temperature in `ModelProvider`'s cache key, so agents that share a model do not share a temperature.
+- [ ] The 2000-token limit is still not sent, on purpose: the PM's JSON comes last, so a limit could cut it off. Measure memo lengths first.
+- [x] Test the request body against a fake local server (`tests/workflow/model-temperature.test.ts`).
+- [x] The PM runs at temperature 0 (`AGENT_TEMPERATURE` in `src/config/agent-models.ts`). Changing the other agents is a separate measured change, because it alters every nightly call.
 
-## Task 2: Build the winner, only if the gate passes
+## Task 2: Build the winner (stopped: the gate did not pass)
+
+Kept for reference only.
 
 - **`temp0` wins:** Task 1 is the whole change.
 - **`confirm` wins:** add one optional agent, `portfolio_manager_second`, to the existing `agents` block. It runs after the PM and only for new positions.

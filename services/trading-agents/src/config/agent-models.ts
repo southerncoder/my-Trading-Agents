@@ -23,6 +23,12 @@ export function agentModel(agent: AgentName, shared: string | undefined, env: No
   return own || group || shared;
 }
 
+/**
+ * Agents that run at a fixed temperature. The Portfolio Manager turns finished reports into one decision, so the same
+ * reports should give the same answer.
+ */
+export const AGENT_TEMPERATURE: Partial<Record<AgentName, number>> = { portfolio_manager: 0 };
+
 /** The fast or the decision model from the settings; blank when none is set. No model is built in. */
 export function configuredModel(kind: 'quick' | 'deep' = 'quick', env: NodeJS.ProcessEnv = process.env): string {
   return (kind === 'deep' ? env.DEEP_THINK_LLM : env.QUICK_THINK_LLM)?.trim() || env.DEFAULT_LLM_MODEL?.trim() || '';

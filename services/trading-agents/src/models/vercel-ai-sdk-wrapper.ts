@@ -99,6 +99,8 @@ export class VercelAISDKLangChainWrapper extends BaseChatModel {
         model: this.vercelModel,
         ...(system ? { system } : {}),
         messages: vercelMessages,
+        // Ollama reads the temperature only from its own options, below. maxTokens is not sent to either provider.
+        ...(this.config.provider !== 'ollama' && this.config.temperature !== undefined ? { temperature: this.config.temperature } : {}),
         // Reasoning models otherwise spend the token budget thinking; opt in with OLLAMA_THINK=true
         ...(this.config.provider === 'ollama'
           ? {
@@ -106,7 +108,10 @@ export class VercelAISDKLangChainWrapper extends BaseChatModel {
                 ollama: {
                   think: process.env.OLLAMA_THINK === 'true',
                   // Without num_ctx Ollama may load the model's full context window (262k) and spill to CPU
-                  options: { num_ctx: Number(process.env.OLLAMA_NUM_CTX) || 16384 }
+                  options: {
+                    num_ctx: Number(process.env.OLLAMA_NUM_CTX) || 16384,
+                    ...(this.config.temperature === undefined ? {} : { temperature: this.config.temperature })
+                  }
                 }
               }
             }
