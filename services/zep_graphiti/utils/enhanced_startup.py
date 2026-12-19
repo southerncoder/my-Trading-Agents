@@ -214,7 +214,7 @@ class EnhancedStartupManager:
                 async with session.get(models_url) as resp:
                     if resp.status == 200:
                         data = await resp.json()
-                        embedding_model = os.getenv('EMBEDDING_MODEL', 'text-embedding-qwen3-embedding-4b')
+                        embedding_model = os.getenv('EMBEDDING_MODEL', 'text-embedding-3-small')
                         models_available = []
                         if isinstance(data, dict) and 'data' in data:
                             models_available = [model.get('id', '') for model in data['data']]
@@ -248,7 +248,7 @@ class EnhancedStartupManager:
             logger.warning("LM Studio circuit breaker is open, skipping model load")
             return False
         
-        embedding_model = os.getenv('EMBEDDING_MODEL', 'text-embedding-qwen3-embedding-4b')
+        embedding_model = os.getenv('EMBEDDING_MODEL', 'text-embedding-3-small')
         embedder_provider = os.getenv('EMBEDDER_PROVIDER', '')
         
         if embedder_provider != 'lm_studio':

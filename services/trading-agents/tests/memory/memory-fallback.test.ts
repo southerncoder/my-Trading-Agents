@@ -52,7 +52,7 @@ async function testMemoryProviderSelection() {
       name: 'Ollama Agent',
       config: {
         provider: 'ollama',
-        model: 'llama3.2',
+        model: 'your-model',
         baseUrl: process.env.OLLAMA_BASE_URL || 'http://localhost:11434',
       },
       expectation: 'Should use fallback (local provider)'

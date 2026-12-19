@@ -21,7 +21,7 @@ class EmbedderReliabilityFix:
     
     def __init__(self):
     self.lm_studio_url = os.getenv('OPENAI_BASE_URL', 'http://host.docker.internal:1234')
-        self.embedding_model = os.getenv('EMBEDDING_MODEL', 'text-embedding-qwen3-embedding-4b')
+        self.embedding_model = os.getenv('EMBEDDING_MODEL', 'text-embedding-3-small')
         self.max_retries = 5
         self.base_delay = 1.0
         self.max_delay = 30.0
@@ -161,7 +161,7 @@ logger = logging.getLogger('ZepEnhancedStartup')
 def ensure_embedding_model_ready():
     """Ensure the embedding model is loaded before starting Zep"""
     lm_studio_url = os.getenv('OPENAI_BASE_URL', 'http://host.docker.internal:1234')
-    embedding_model = os.getenv('EMBEDDING_MODEL', 'text-embedding-qwen3-embedding-4b')
+    embedding_model = os.getenv('EMBEDDING_MODEL', 'text-embedding-3-small')
     
     logger.info(f"Ensuring embedding model '{embedding_model}' is ready...")
     logger.info(f"LM Studio URL: {lm_studio_url}")

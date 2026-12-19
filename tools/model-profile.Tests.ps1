@@ -36,6 +36,12 @@ Describe 'Use-ModelProfile' {
     Restore-ModelEnv $mine
     "[$env:DEEP_THINK_LLM][$env:TRADER_LLM_MODEL][$env:SAFE_ANALYST_LLM_MODEL]" | Should Be '[big][][safe]'
   }
+  It 'takes the memory graph models from the profile, or the starter when left out' {
+    Set-Content (Join-Path $TestDrive 'model-profiles.json') '{"default":"b","profiles":{"b":{"fast":"f","decision":"d","memory":"m"}}}'
+    $p = Use-ModelProfile -SecretsDir $TestDrive
+    "$env:GRAPHITI_LLM_MODEL $($p.Memory)" | Should Be 'm m'
+    $env:EMBEDDING_MODEL | Should Not BeNullOrEmpty
+  }
   It 'refuses an agent it does not know' {
     { Use-ModelProfile -SecretsDir $TestDrive -Agents @{ news_analist = 'x' } } | Should Throw 'news_analist'
   }

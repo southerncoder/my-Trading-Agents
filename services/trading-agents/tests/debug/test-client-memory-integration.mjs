@@ -23,7 +23,7 @@ async function testClientMemoryIntegration() {
       llmProvider: 'lm_studio',
       openaiApiKey: 'test-key',
       backendUrl: 'http://localhost:1234/v1',
-      quickThinkLlm: 'dolphin-2.9-llama3-8b'
+      quickThinkLlm: 'your-creative-model'
     };
 
     const clientMemoryProvider = await createZepGraphitiMemory(zepConfig, agentConfig);

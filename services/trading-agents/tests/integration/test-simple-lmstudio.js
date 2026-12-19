@@ -45,7 +45,7 @@ async function testCompletion() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: 'microsoft/phi-4-mini-reasoning',
+        model: 'your-model',
         messages: [{ role: 'user', content: 'Say "Hello from LM Studio!"' }],
         max_tokens: 20,
         temperature: 0.1
@@ -75,7 +75,7 @@ async function testCompletion() {
 
 async function runSimpleTest() {
   console.log('🚀 SIMPLE LM STUDIO API TEST');
-  console.log('Testing microsoft/phi-4-mini-reasoning');
+  console.log('Testing your-model');
   console.log('='.repeat(50));
 
   const modelsOk = await simpleLMStudioTest();

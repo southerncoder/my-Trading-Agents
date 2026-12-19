@@ -1,11 +1,11 @@
 /**
  * Comprehensive Agent Integration Tests with LM Studio
- * Tests all 12 agents against remote_lmstudio provider with microsoft/phi-4-mini-reasoning
+ * Tests all 12 agents against remote_lmstudio provider with your-model
  * 
  * This test suite verifies:
  * 1. Each agent can be instantiated with LM Studio provider
  * 2. Each agent can process a basic trading scenario
- * 3. LLM connections work correctly with phi-4-mini-reasoning model
+ * 3. LLM connections work correctly with your-model model
  * 4. Agent responses are properly formatted and contain expected content
  * 5. Error handling works correctly for connection failures
  */
@@ -31,7 +31,7 @@ import { PortfolioManager } from '../dist/agents/risk-mgmt/portfolio-manager.js'
 // Test configuration
 const TEST_CONFIG = {
   provider: 'remote_lmstudio',
-  modelName: 'microsoft/phi-4-mini-reasoning',
+  modelName: 'your-model',
   baseURL: 'http://localhost:1234/v1',
   temperature: 0.3, // Lower temperature for more consistent test results
   maxTokens: 1024, // Smaller tokens for faster tests
@@ -211,7 +211,7 @@ async function testLMStudioConnection() {
   } catch (error) {
     console.error('❌ LM Studio connection failed:', error.message);
     console.error('   Make sure LM Studio is running on http://localhost:1234');
-    console.error('   with microsoft/phi-4-mini-reasoning model loaded');
+    console.error('   with your-model model loaded');
     return false;
   }
 }
@@ -370,7 +370,7 @@ function generateTestReport(instantiationResults, agentTestResults) {
   
   if (testSuccesses === totalAgents) {
     console.log('🎉 All agents are working perfectly with LM Studio!');
-    console.log('🚀 The microsoft/phi-4-mini-reasoning model is fully compatible');
+    console.log('🚀 The your-model model is fully compatible');
     console.log('✨ Ready for production use with this configuration');
   } else if (testSuccesses > totalAgents * 0.8) {
     console.log('👍 Most agents are working well with LM Studio');
@@ -389,7 +389,7 @@ function generateTestReport(instantiationResults, agentTestResults) {
  */
 async function runIntegrationTests() {
   console.log('🚀 TRADING AGENTS - LM STUDIO INTEGRATION TESTS');
-  console.log('Testing all 12 agents with microsoft/phi-4-mini-reasoning');
+  console.log('Testing all 12 agents with your-model');
   console.log('=' * 60);
   
   try {

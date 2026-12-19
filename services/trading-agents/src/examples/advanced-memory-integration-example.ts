@@ -1,7 +1,7 @@
 /**
  * Advanced Memory & Context Tools        llmProvider: 'remote_lmstudio',
-        deepThinkLlm: 'microsoft/phi-4-mini-reasoning',
-        quickThinkLlm: 'microsoft/phi-4-mini-reasoning',
+        deepThinkLlm: process.env.DEEP_THINK_LLM || process.env.DEFAULT_LLM_MODEL || 'your-model',
+        quickThinkLlm: process.env.QUICK_THINK_LLM || process.env.DEFAULT_LLM_MODEL || 'your-model',
         maxDebateRounds: 3,gration Example
  *
  * This example demonstrates how to integrate the comprehensive advanced memory
@@ -41,8 +41,8 @@ export class AdvancedMemoryIntegrationExample {
         exportsDir: './exports',
         logsDir: './logs',
         llmProvider: 'remote_lmstudio',
-        deepThinkLlm: 'microsoft/phi-4-mini-reasoning',
-        quickThinkLlm: 'microsoft/phi-4-mini-reasoning',
+        deepThinkLlm: process.env.DEEP_THINK_LLM || process.env.DEFAULT_LLM_MODEL || 'your-model',
+        quickThinkLlm: process.env.QUICK_THINK_LLM || process.env.DEFAULT_LLM_MODEL || 'your-model',
         maxDebateRounds: 3,
         maxRiskDiscussRounds: 3,
         maxRecurLimit: 5,

@@ -82,7 +82,7 @@ Edit `config.json`:
     "models": {
       "quickThinking": {
         "provider": "anthropic",
-        "model": "claude-3-5-haiku-20241022"
+        "model": "<model>"
       }
     }
   }
@@ -169,7 +169,7 @@ npm run build
 ```bash
 # Analyze S&P 500
 npm run cli
-# Select: SPY, all analysts, gpt-4o-mini
+# Select: SPY, all analysts, <model>
 
 # Analyze portfolio holdings
 npm run cli
@@ -192,8 +192,8 @@ npm run cli
 {
   "analysis": {
     "models": {
-      "quickThinking": { "provider": "openai", "model": "gpt-4o-mini" },
-      "deepThinking": { "provider": "openai", "model": "gpt-4o-mini" }
+      "quickThinking": { "provider": "openai", "model": "<model>" },
+      "deepThinking": { "provider": "openai", "model": "<model>" }
     }
   },
   "flow": {

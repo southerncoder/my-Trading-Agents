@@ -6,7 +6,7 @@
 // Test configuration for LM Studio
 const LM_STUDIO_CONFIG = {
   provider: 'remote_lmstudio',
-  modelName: 'microsoft/phi-4-mini-reasoning',
+  modelName: 'your-model',
   baseURL: 'http://localhost:1234/v1',
   temperature: 0.3,
   maxTokens: 512,
@@ -24,12 +24,12 @@ async function testBasicConnection() {
       console.log('✅ LM Studio connection successful');
       console.log(`🤖 Models available: ${data.data?.length || 0}`);
       
-      const hasPhiModel = data.data?.some(model => model.id.includes('phi-4'));
+      const hasPhiModel = data.data?.some(model => model.id.includes('your-model'));
       if (hasPhiModel) {
-        console.log('✅ phi-4-mini-reasoning model found');
+        console.log('✅ your-model model found');
         return true;
       } else {
-        console.log('⚠️  phi-4-mini-reasoning model not found');
+        console.log('⚠️  your-model model not found');
         return false;
       }
     } else {
@@ -154,7 +154,7 @@ async function testAllAgentImports() {
 
 async function runWorkingValidation() {
   console.log('🚀 WORKING AGENT VALIDATION WITH LM STUDIO');
-  console.log('Testing all 12 agents with microsoft/phi-4-mini-reasoning');
+  console.log('Testing all 12 agents with your-model');
   console.log('='.repeat(60));
   
   let allPassed = true;
@@ -194,7 +194,7 @@ async function runWorkingValidation() {
   
   if (finalSuccess) {
     console.log('\n🎉 ALL VALIDATIONS PASSED!');
-    console.log('✨ LM Studio + microsoft/phi-4-mini-reasoning is working correctly');
+    console.log('✨ LM Studio + your-model is working correctly');
     console.log('🚀 All agents are ready for testing');
     console.log('\n💡 Next steps:');
     console.log('   npm run test-agent-integration   # Full integration tests');

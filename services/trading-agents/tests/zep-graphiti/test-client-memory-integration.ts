@@ -24,7 +24,7 @@ async function testClientMemoryIntegration() {
 
     const agentConfig = {
       provider: 'remote_lmstudio' as const,
-      model: 'dolphin-2.9-llama3-8b',
+      model: 'your-creative-model',
       apiKey: process.env.OPENAI_API_KEY || 'test-key-placeholder',
       baseUrl: 'http://localhost:1234/v1',
       temperature: 0.3,

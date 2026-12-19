@@ -26,7 +26,7 @@ async function validateWorkingComponents() {
     
     // Quick LangGraph test
     const model = new ChatOpenAI({
-      modelName: 'microsoft/phi-4-mini-reasoning',
+      modelName: 'your-model',
       openAIApiKey: 'not-needed-for-local',
       configuration: { baseURL: 'http://localhost:1234/v1' },
       temperature: 0.1,
@@ -98,7 +98,7 @@ async function validateWorkingComponents() {
       selectedAnalysts: ['market'],
       config: {
         provider: 'remote_lmstudio',
-        modelName: 'microsoft/phi-4-mini-reasoning',
+        modelName: 'your-model',
         baseURL: 'http://localhost:1234/v1',
         temperature: 0.1,
         maxTokens: 150,
@@ -144,7 +144,7 @@ async function generateProductionReport() {
     console.log('  • LangGraph StateGraph workflows');
     console.log('  • LangChain ChatOpenAI integration');
     console.log('  • LM Studio API connectivity');
-    console.log('  • microsoft/phi-4-mini-reasoning model');
+    console.log('  • your-model model');
     console.log('  • All 12 trading agents');
     console.log('  • Enhanced trading graph orchestrator');
     console.log('  • Message processing and state management');
@@ -158,7 +158,7 @@ async function generateProductionReport() {
     console.log('');
     console.log('🔧 PRODUCTION CONFIGURATION:');
     console.log('  • Provider: LM Studio (localhost:1234)');
-    console.log('  • Model: microsoft/phi-4-mini-reasoning');
+    console.log('  • Model: your-model');
     console.log('  • Timeout: 60 seconds (recommended)');
     console.log('  • Temperature: 0.1 (consistent results)');
     console.log('  • Max tokens: 150-200 (optimal performance)');

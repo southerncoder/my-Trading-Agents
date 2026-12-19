@@ -170,7 +170,7 @@ async def get_graphiti(settings: ZepEnvDep):
         embedder_config = OpenAIEmbedderConfig(
             api_key=api_key,
             embedding_model=settings.embedding_model_name or "text-embedding-3-small",
-            embedding_dim=2560,  # Dimensions for text-embedding-qwen3-embedding-4b used in debug
+            embedding_dim=2560,  # Must match the embedding model
             base_url=base_url,
         )
 

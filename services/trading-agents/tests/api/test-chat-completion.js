@@ -5,7 +5,7 @@ const testChatCompletion = async () => {
     console.log('🤖 Testing Chat Completion...');
     
     const requestData = {
-        model: "dolphin-2.9-llama3-8b",
+        model: "your-creative-model",
         messages: [
             {
                 role: "user", 

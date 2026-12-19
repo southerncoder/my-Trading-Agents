@@ -79,7 +79,9 @@ Research Manager, Trader, Portfolio Manager and Professor. Any agent can have a 
     "mine": {
       "fast": "<model>",
       "decision": "<model>",
-      "agents": { "news_analyst": "<model>", "trader": "<model>" }
+      "agents": { "news_analyst": "<model>", "trader": "<model>" },
+      "memory": "<model>",
+      "embedding": "<model>"
     }
   }
 }
@@ -88,6 +90,9 @@ Research Manager, Trader, Portfolio Manager and Professor. Any agent can have a 
 `agents` is optional; agents you leave out use `fast` or `decision`. The names are `market_analyst`, `social_analyst`,
 `news_analyst`, `fundamentals_analyst`, `bull_researcher`, `bear_researcher`, `research_manager`, `trader`, `risky_analyst`,
 `safe_analyst`, `neutral_analyst`, `portfolio_manager`, `professor` and `professor_illustrator`.
+
+`memory` and `embedding` are optional too: the memory graph's own models, the starter's when left out. After changing
+either, run `tools/setup-ollama-models.ps1`. A new embedding model cannot read vectors stored with the old one.
 
 `tools/compose.ps1` turns the file into the `<AGENT>_LLM_MODEL` settings the services read, so there is nothing to set twice.
 The nightly run applies a change by itself; otherwise run `.\tools\compose.ps1 up -d`. The ledger records each agent's model.

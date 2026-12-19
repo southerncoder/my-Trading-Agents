@@ -5,7 +5,7 @@ const testChatWithSystem = async () => {
     console.log('🤖 Testing Chat Completion with System Role...');
     
     const requestData = {
-        model: "dolphin-2.9-llama3-8b",
+        model: "your-creative-model",
         messages: [
             {
                 role: "system", 

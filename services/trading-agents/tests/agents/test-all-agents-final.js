@@ -8,11 +8,11 @@ async function createLMStudioModel() {
   
   return ModelProvider.createModel({
     provider: 'remote_lmstudio',
-    modelName: 'microsoft/phi-4-mini-reasoning',
+    modelName: 'your-model',
     baseURL: 'http://localhost:1234/v1',
     temperature: 0.1,
     maxTokens: 200,
-    timeout: 60000 // 60 second timeout - sufficient for phi-4-mini-reasoning
+    timeout: 60000 // 60 second timeout - sufficient for your-model
   });
 }
 
@@ -66,7 +66,7 @@ async function testAgent(agentName, agentPath, testPrompt) {
 
 async function runComprehensiveAgentTest() {
   console.log('🚀 COMPREHENSIVE AGENT INTEGRATION TEST');
-  console.log('Testing all 12 agents with LM Studio + microsoft/phi-4-mini-reasoning');
+  console.log('Testing all 12 agents with LM Studio + your-model');
   console.log('='.repeat(70));
   
   const testCases = [
@@ -195,7 +195,7 @@ async function runComprehensiveAgentTest() {
   console.log('\n🎯 INTEGRATION ASSESSMENT:');
   if (successCount === testCases.length) {
     console.log('🎉 PERFECT! All agents working with LM Studio');
-    console.log('✨ microsoft/phi-4-mini-reasoning integration complete');
+    console.log('✨ your-model integration complete');
     console.log('🚀 Ready for production testing');
   } else if (successCount >= testCases.length * 0.8) {
     console.log('✅ GOOD! Most agents working with LM Studio');

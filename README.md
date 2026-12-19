@@ -10,6 +10,8 @@
 
 **A multi-agent LLM pipeline that gathers information about stocks and analyses it.** For each stock on a watchlist it collects prices, fundamentals, news, social sentiment, regulatory filings, macro data and crowd odds (Polymarket), has a team of LLM agents argue it out, and writes up a call with its reasoning, trigger price, walk-away price and risks. If you act on a call, you do that yourself, elsewhere: nothing here can.
 
+**Choosing models is up to you.** This repo has no opinion on which models should be used for the various agents and functions; model selection is solely the responsibility of whoever clones and hosts the system. Any model named in these files is only a placeholder or a starting value so that a fresh clone runs, not a recommendation.
+
 A personal project that began as a learning exercise. It is in active development.
 
 ## What it does

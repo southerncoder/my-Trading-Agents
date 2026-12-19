@@ -3,7 +3,8 @@
   Dot-source to get Use-ModelProfile: sets the LLM env vars every service reads from your own
   docker/secrets/model-profiles.json (gitignored) or, without one, the starter tools/model-profiles.json.
 
-  A profile has a 'fast' and a 'decision' model and, optionally, 'agents': a model for any single agent.
+  A profile has a 'fast' and a 'decision' model and, optionally, 'agents' (a model for any single agent) and
+  'memory' and 'embedding' (the memory graph's models; the starter's when left out).
 
 .EXAMPLE
   . .\tools\model-profile.ps1
@@ -18,7 +19,7 @@ $script:ModelAgents = [ordered]@{
   professor = 'decision'; professor_illustrator = 'fast'
 }
 
-function Get-ModelEnvNames { 'DEFAULT_LLM_MODEL', 'QUICK_THINK_LLM', 'DEEP_THINK_LLM'; $script:ModelAgents.Keys | ForEach-Object { "$($_.ToUpper())_LLM_MODEL" } }
+function Get-ModelEnvNames { 'DEFAULT_LLM_MODEL', 'QUICK_THINK_LLM', 'DEEP_THINK_LLM', 'GRAPHITI_LLM_MODEL', 'EMBEDDING_MODEL'; $script:ModelAgents.Keys | ForEach-Object { "$($_.ToUpper())_LLM_MODEL" } }
 
 function Use-ModelProfile {
   param(
@@ -34,6 +35,8 @@ function Use-ModelProfile {
     Write-Warning 'No docker/secrets/model-profiles.json: using the starter models in tools/model-profiles.json.'
   }
   $cfg = Get-Content $file -Raw | ConvertFrom-Json
+  $starter = Get-Content (Join-Path $PSScriptRoot 'model-profiles.json') -Raw | ConvertFrom-Json
+  $starter = $starter.profiles.($starter.default)
   if (-not $Name) { $Name = $cfg.default }
   $p = $cfg.profiles.$Name
   if (-not $p) { throw "Unknown model profile '$Name'. Known: $(($cfg.profiles.PSObject.Properties.Name) -join ', ')" }
@@ -47,12 +50,14 @@ function Use-ModelProfile {
   if ($unknown) { throw "Unknown agent '$($unknown -join "', '")' in model profile '$Name'. Known: $($script:ModelAgents.Keys -join ', ')" }
 
   $env:DEFAULT_LLM_MODEL = $Fast; $env:QUICK_THINK_LLM = $Fast; $env:DEEP_THINK_LLM = $Decision
+  $env:GRAPHITI_LLM_MODEL = if ($p.memory) { $p.memory } else { $starter.memory }
+  $env:EMBEDDING_MODEL = if ($p.embedding) { $p.embedding } else { $starter.embedding }
   $models = [ordered]@{}
   foreach ($a in $script:ModelAgents.Keys) {
     $models[$a] = if ($own[$a]) { $own[$a] } elseif ($script:ModelAgents[$a] -eq 'decision') { $Decision } else { $Fast }
     [Environment]::SetEnvironmentVariable("$($a.ToUpper())_LLM_MODEL", $models[$a])
   }
-  [pscustomobject]@{ Profile = $Name; Fast = $Fast; Decision = $Decision; Agents = $models }
+  [pscustomobject]@{ Profile = $Name; Fast = $Fast; Decision = $Decision; Agents = $models; Memory = $env:GRAPHITI_LLM_MODEL; Embedding = $env:EMBEDDING_MODEL }
 }
 
 # For compose.ps1: the default profile, except where the caller already set a model. A shared model the caller set also

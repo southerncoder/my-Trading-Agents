@@ -13,7 +13,7 @@ async function debugLLMResponse() {
     // Create real LM Studio LLM
     const llmConfig: AgentLLMConfig = {
       provider: 'remote_lmstudio',
-      model: 'mistralai/devstral-small-2507',
+      model: 'your-model',
       baseUrl: process.env.REMOTE_LM_STUDIO_BASE_URL,
       temperature: 0.3,
       maxTokens: 1000

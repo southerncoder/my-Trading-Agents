@@ -3,8 +3,8 @@
  * 
  * This module creates a basic LangGraph StateGraph workflow for trading agents.
  * U        llmProvider: 'remote_lmstudio',
-        deepThinkLlm: 'llama-3.2-3b-instruct',
-        quickThinkLlm: 'llama-3.2-3b-instruct',
+        deepThinkLlm: process.env.DEEP_THINK_LLM || process.env.DEFAULT_LLM_MODEL || 'your-model',
+        quickThinkLlm: process.env.QUICK_THINK_LLM || process.env.DEFAULT_LLM_MODEL || 'your-model',
         maxDebateRounds: 3,he correct LangGraph.js API based on available exports.
  */
 
@@ -154,8 +154,8 @@ export class SimplifiedLangGraphSetup {
         exportsDir: process.env.TRADINGAGENTS_EXPORTS_DIR || './exports',
         logsDir: process.env.TRADINGAGENTS_LOGS_DIR || './logs',
         llmProvider: 'remote_lmstudio',
-        deepThinkLlm: 'llama-3.2-3b-instruct',
-        quickThinkLlm: 'llama-3.2-3b-instruct',
+        deepThinkLlm: process.env.DEEP_THINK_LLM || process.env.DEFAULT_LLM_MODEL || 'your-model',
+        quickThinkLlm: process.env.QUICK_THINK_LLM || process.env.DEFAULT_LLM_MODEL || 'your-model',
         maxDebateRounds: 3,
         maxRiskDiscussRounds: 3,
         maxRecurLimit: 5,

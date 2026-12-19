@@ -9,7 +9,7 @@ async function main() {
   console.log('🧪 LM Studio connection manual test...');
   const config = {
     provider: 'remote_lmstudio' as LLMProvider,
-    model: 'mistralai/devstral-small-2507',
+    model: 'your-model',
     baseUrl: process.env.REMOTE_LM_STUDIO_BASE_URL,
     temperature: 0.7,
     maxTokens: 100

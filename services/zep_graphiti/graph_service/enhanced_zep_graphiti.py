@@ -252,7 +252,7 @@ async def create_enhanced_graphiti(
     neo4j_password: str,
     openai_api_key: str,
     openai_base_url: str,
-    embedding_model: str = "text-embedding-qwen3-embedding-4b",
+    embedding_model: str = "text-embedding-3-small",
     embedding_dim: int = 2560
 ) -> EnhancedZepGraphiti:
     """Create enhanced Graphiti client with retry logic"""
@@ -296,7 +296,7 @@ def load_enhanced_config_from_env() -> dict:
         "neo4j_password": os.getenv("NEO4J_PASSWORD", ""),
         "openai_api_key": os.getenv("OPENAI_API_KEY", "dummy-key"),
     "openai_base_url": os.getenv("OPENAI_BASE_URL", "http://host.docker.internal:1234/v1"),
-        "embedding_model": os.getenv("EMBEDDING_MODEL", "text-embedding-qwen3-embedding-4b"),
+        "embedding_model": os.getenv("EMBEDDING_MODEL", "text-embedding-3-small"),
         "embedding_dim": int(os.getenv("EMBEDDING_DIM", "2560"))
     }
 

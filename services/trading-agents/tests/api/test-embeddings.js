@@ -13,7 +13,7 @@ async function testEmbeddings() {
         'Authorization': 'Bearer demo-key'
       },
       body: JSON.stringify({
-        model: 'text-embedding-qwen3-embedding-4b',
+        model: 'text-embedding-your-model',
         input: 'Apple Inc. stock entity'
       })
     });

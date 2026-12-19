@@ -70,7 +70,7 @@ export class ModernConfigLoader {
         return {
             // Provider configuration
             provider: provider,
-            model: process.env.LLM_MODEL_NAME || 'llama-3.2-3b-instruct',
+            model: process.env.LLM_MODEL_NAME || process.env.DEFAULT_LLM_MODEL || 'your-model',
             // Connection configuration
             baseURL: providerConfig.baseUrl,
             apiKey: providerConfig.apiKey,

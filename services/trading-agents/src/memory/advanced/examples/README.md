@@ -29,7 +29,7 @@ const memoryProvider = await createZepGraphitiMemory({
   userId: 'trading-agent'
 }, {
   provider: 'openai',
-  model: 'gpt-4o-mini',
+  model: '<model>',
   temperature: 0.3,
   maxTokens: 1000
 });

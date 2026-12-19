@@ -58,7 +58,7 @@ describe('EnhancedConfigLoader embedding model opt-in', () => {
   const mapping = require(mappingPath);
     mapping['market_analyst'] = {
       provider: 'remote_lmstudio',
-      model: 'text-embedding-qwen3-embedding-4b',
+      model: 'text-embedding-your-model',
       allowEmbeddingModel: false
     };
 
@@ -93,7 +93,7 @@ describe('EnhancedConfigLoader embedding model opt-in', () => {
   const mapping = require(mappingPath);
     mapping['market_analyst'] = {
       provider: 'remote_lmstudio',
-      model: 'text-embedding-qwen3-embedding-4b',
+      model: 'text-embedding-your-model',
       allowEmbeddingModel: true
     };
     const fs = require('fs');
