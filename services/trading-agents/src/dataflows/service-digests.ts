@@ -111,8 +111,84 @@ async function fetchSentiSenseDigest(symbol: string): Promise<string> {
   }
 }
 
+const ASSETFEED_MAX_CHARS = 700;
+const ASSETFEED_RECENT_DAYS = 7;
+const ASSETFEED_TIMEOUT_MS = 8000;
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? String(v) : 'n/a');
+
+/**
+ * AssetFeed block: daily counts of posts mentioning the stock, and the AssetFeed sentiment index, as plain facts.
+ * 4 to 6 lines, at most ASSETFEED_MAX_CHARS characters. The dates used are always stated: the newest complete day
+ * can be a day or more back. The index unit is whatever the response says; no scale is assumed here.
+ * The header time is the data's own fetchedAt; without a valid one it says "digest built" with the time `retrieved`.
+ */
+export function formatAssetFeedBlock(data: any, retrieved: string): string {
+  const m = data?.mentions;
+  const ix = data?.index;
+  const sym = clip(data?.symbol, 12) || 'this stock';
+  const fetchedAt =
+    typeof data?.fetchedAt === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(data.fetchedAt) && !Number.isNaN(Date.parse(data.fetchedAt))
+      ? data.fetchedAt
+      : null;
+  const stamp = fetchedAt ? `retrieved ${fetchedAt}` : `digest built ${retrieved}`;
+
+  let mentions = `Posts mentioning ${sym}: ${num(m?.latestMentions)} on ${m?.latestDate}; `;
+  if (m?.avgPrevMentions === null || m?.avgPrevMentions === undefined) {
+    mentions += 'no earlier days to compare';
+  } else {
+    mentions += `average of the ${m.daysUsed} days before: ${num(m.avgPrevMentions)}; `;
+    mentions += m.ratio === null || m.ratio === undefined ? 'ratio not defined (average is 0)' : `latest divided by that average: ${num(m.ratio)}`;
+  }
+
+  const index = ix
+    ? `AssetFeed sentiment index: latest ${num(ix.latestValue)} (${clip(ix.unit, 80) || 'unit not stated'}) on ${ix.latestDate}`
+    : 'AssetFeed sentiment index: no value in this window';
+
+  const build = (days: number): string => {
+    const lines = [
+      `SOCIAL DIGEST via AssetFeed (${stamp}; daily counts, latest complete day ${m?.latestDate}, may lag by a day or more):`,
+      mentions,
+      index,
+      'Recent daily mention counts: ' + (m?.recent ?? []).slice(-days).map((p: any) => `${p?.date} ${num(p?.mentions)}`).join(', ')
+    ];
+    const recentIndex: any[] = Array.isArray(ix?.recent) ? ix.recent.slice(-days) : [];
+    if (recentIndex.length > 1) lines.push('Recent index values: ' + recentIndex.map(p => `${p?.date} ${num(p?.value)}`).join(', '));
+    return lines.join('\n');
+  };
+  // Fewer recent days until it fits.
+  for (let days = ASSETFEED_RECENT_DAYS; days > 1; days--) {
+    const text = build(days);
+    if (text.length <= ASSETFEED_MAX_CHARS) return text;
+  }
+  return build(1).slice(0, ASSETFEED_MAX_CHARS);
+}
+
+/**
+ * The AssetFeed block, or null when there is nothing to add: not configured, any error, or no data.
+ * Null is deliberate. A failure here must not put UNAVAILABLE text into the digest, because the social analyst
+ * and the data-quality guard read that text as missing social data, and AssetFeed is only an optional extra.
+ */
+export async function fetchAssetFeedBlock(symbol: string): Promise<string | null> {
+  const base = REDDIT_URL();
+  if (!base) return null;
+  const retrieved = new Date().toISOString();
+  try {
+    const body = await getJson(`${base}/api/assetfeed/${encodeURIComponent(symbol)}`, ASSETFEED_TIMEOUT_MS);
+    const m = body?.data?.mentions;
+    if (body?.success !== true || typeof m?.latestDate !== 'string' || typeof m?.latestMentions !== 'number') return null;
+    return formatAssetFeedBlock(body.data, retrieved);
+  } catch {
+    return null;
+  }
+}
+
 // SentiSense is the primary social source; Reddit is kept as a fallback only.
 export async function fetchSocialDigest(symbol: string): Promise<string> {
   // SentiSense only: Reddit is no longer supported, so there is no fallback.
-  return fetchSentiSenseDigest(symbol);
+  // AssetFeed (optional): its block is added after the SentiSense text, and only when it has data.
+  const [sentiSense, assetFeed] = await Promise.all([fetchSentiSenseDigest(symbol), fetchAssetFeedBlock(symbol)]);
+  if (!assetFeed) return sentiSense;
+  // With SentiSense unavailable the block stands alone, so its unavailable line is not carried along.
+  if (sentiSense.startsWith('SOCIAL DATA UNAVAILABLE')) return assetFeed;
+  return `${sentiSense}\n\n${assetFeed}`;
 }

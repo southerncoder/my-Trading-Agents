@@ -8,6 +8,7 @@ import dotenv from 'dotenv';
 import { RedditAPIClient } from './reddit-client.js';
 import { SentimentAnalyzer } from './sentiment-analyzer.js';
 import { SentiSenseClient } from './sentisense-client.js';
+import { AssetFeedClient } from './assetfeed-client.js';
 import { loadSecrets } from './utils/secrets.js';
 
 // Load environment variables
@@ -28,6 +29,7 @@ const redditConfig = {
 const redditClient = new RedditAPIClient(redditConfig);
 const sentimentAnalyzer = new SentimentAnalyzer();
 const sentiSense = new SentiSenseClient(process.env.SENTISENSE_API_KEY);
+const assetFeed = new AssetFeedClient(process.env.ASSETFEED_API_KEY);
 
 // Simple in-memory cache
 const cache = new Map();
@@ -146,7 +148,8 @@ app.get('/health', (req, res) => {
     version: '1.0.0',
     uptime: process.uptime(),
     platforms: {
-      sentisense: { configured: sentiSense.configured, ok: sentiSense.configured }
+      sentisense: { configured: sentiSense.configured, ok: sentiSense.configured },
+      assetfeed: { configured: assetFeed.configured, ok: assetFeed.configured }
     }
   });
 });
@@ -359,6 +362,17 @@ app.get('/api/sentisense/:symbol', async (req, res) => {
     res.json({ success: true, data: await sentiSense.getSymbol(req.params.symbol) });
   } catch (error) {
     logger.error('SentiSense request failed', { error: error.message });
+    res.status(503).json({ success: false, error: error.message });
+  }
+});
+
+// AssetFeed (optional, own key): daily mention counts and sentiment index per ticker (3 hour in-client cache)
+app.get('/api/assetfeed/:symbol', async (req, res) => {
+  try {
+    res.json({ success: true, data: await assetFeed.getSymbol(req.params.symbol) });
+  } catch (error) {
+    // Without a key every call answers 503; that is not worth an error line per request.
+    if (assetFeed.configured) logger.error('AssetFeed request failed', { error: error.message });
     res.status(503).json({ success: false, error: error.message });
   }
 });
