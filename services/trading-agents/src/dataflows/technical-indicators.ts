@@ -150,26 +150,12 @@ export class TechnicalIndicatorsAPI {
       return mappedResult as PriceData[];
     } catch (error) {
       console.error(`Error fetching market data for ${symbol}:`, error);
-      // Return fallback simulated data for development/testing
-      return this.generateFallbackPriceData(symbol, currDate, lookBackDays);
+      return [];
     }
   }
 
   /**
-   * Real historical data fetching with multiple provider fallback system
-   * 
-   * Implementation now includes:
-   * - Multiple data source integration (Yahoo Finance primary, fallback to simulation)
-   * - Comprehensive error handling with graceful degradation
-   * - Data validation and cleansing pipeline
-   * - Historical data backfill capabilities
-   * - Intelligent caching system for expensive API calls
-   * - Rate limiting compliance and retry logic
-   * - Sector-specific volatility pattern modeling
-   * - Market correlation analysis with major indices
-   * - Realistic volume distribution patterns
-   * - Gap detection and trend continuation modeling
-   * - Earnings and news event impact simulation
+   * Daily prices from the configured sources, or an empty list when none has them.
    */
   private async fetchHistoricalData(symbol: string, currDate: string, lookBackDays: number): Promise<PriceData[]> {
     try {
@@ -197,13 +183,11 @@ export class TechnicalIndicatorsAPI {
         }
       }
 
-      // Final fallback: Enhanced realistic simulation
-      console.warn(`All external data sources failed for ${symbol}, using enhanced simulation`);
-      return this.generateAdvancedSimulatedData(symbol, currDate, lookBackDays);
+      return [];
 
     } catch (error) {
       console.error(`Historical data fetching failed for ${symbol}:`, error);
-      return this.generateAdvancedSimulatedData(symbol, currDate, lookBackDays);
+      return [];
     }
   }
 
@@ -247,132 +231,6 @@ export class TechnicalIndicatorsAPI {
       ...item,
       volume: Math.max(0, item.volume || 0) // Ensure non-negative volume
     }));
-  }
-
-  /**
-   * Generate enhanced realistic fallback data with sophisticated market modeling
-   */
-  private generateFallbackPriceData(symbol: string, currDate: string, lookBackDays: number): PriceData[] {
-    const data: PriceData[] = [];
-    const endDate = new Date(currDate);
-    
-    // Sector-specific base volatility and trend characteristics
-    const sectorParams = this.getSectorParameters(symbol);
-    let basePrice = sectorParams.basePrice;
-    const trend = sectorParams.trend; // 0.001 to 0.003 daily trend
-    const volatility = sectorParams.volatility; // 0.01 to 0.05 daily volatility
-    
-    for (let i = lookBackDays - 1; i >= 0; i--) {
-      const date = new Date(endDate);
-      date.setDate(date.getDate() - i);
-      
-      // Skip weekends for realistic trading days
-      if (date.getDay() === 0 || date.getDay() === 6) {
-        continue;
-      }
-      
-      // Market correlation factor (simulate market-wide movements)
-      const marketFactor = this.getMarketCorrelationFactor(date);
-      
-      // Earnings/news event simulation (random events affecting price)
-      const eventFactor = this.getNewsEventFactor(date, symbol);
-      
-      // Price movement calculation with trend, volatility, and external factors
-      const randomFactor = (Math.random() - 0.5) * 2; // -1 to 1
-      const dailyReturn = trend + (volatility * randomFactor * marketFactor * eventFactor);
-      
-      basePrice *= (1 + dailyReturn);
-      
-      // Generate realistic OHLC based on daily volatility
-      const intraday = volatility * 0.5; // Intraday range as fraction of daily volatility
-      const open = basePrice * (1 + (Math.random() - 0.5) * intraday);
-      const close = basePrice * (1 + (Math.random() - 0.5) * intraday);
-      
-      const high = Math.max(open, close) * (1 + Math.random() * intraday * 0.5);
-      const low = Math.min(open, close) * (1 - Math.random() * intraday * 0.5);
-      
-      // Volume modeling based on price movement and volatility
-      const baseVolume = sectorParams.averageVolume;
-      const volumeMultiplier = 1 + (Math.abs(dailyReturn) * 10); // Higher volume on big moves
-      const volume = Math.floor(baseVolume * volumeMultiplier * (0.5 + Math.random()));
-      
-      data.push({
-        date: date.toISOString().split('T')[0] || currDate,
-        open: Math.max(0.01, open),
-        high: Math.max(0.01, high),
-        low: Math.max(0.01, low),
-        close: Math.max(0.01, close),
-        volume: Math.max(1000, volume)
-      });
-    }
-    
-    return data.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-  }
-
-  /**
-   * Advanced simulated data with sophisticated market modeling
-   */
-  private generateAdvancedSimulatedData(symbol: string, currDate: string, lookBackDays: number): PriceData[] {
-    // Use the enhanced fallback method
-    return this.generateFallbackPriceData(symbol, currDate, lookBackDays);
-  }
-
-  /**
-   * Get sector-specific parameters for realistic simulation
-   */
-  private getSectorParameters(symbol: string): { basePrice: number; trend: number; volatility: number; averageVolume: number } {
-    // Sector mapping based on common stock symbols
-    const sectorMap: { [key: string]: { basePrice: number; trend: number; volatility: number; averageVolume: number } } = {
-      // Technology stocks - higher volatility, growth trend
-      'AAPL': { basePrice: 150, trend: 0.0008, volatility: 0.025, averageVolume: 50000000 },
-      'MSFT': { basePrice: 300, trend: 0.0006, volatility: 0.022, averageVolume: 25000000 },
-      'GOOGL': { basePrice: 2500, trend: 0.0005, volatility: 0.028, averageVolume: 1500000 },
-      'AMZN': { basePrice: 120, trend: 0.0004, volatility: 0.030, averageVolume: 35000000 },
-      'TSLA': { basePrice: 200, trend: 0.0002, volatility: 0.045, averageVolume: 45000000 },
-      
-      // Financial stocks - moderate volatility, economic sensitivity
-      'JPM': { basePrice: 140, trend: 0.0003, volatility: 0.020, averageVolume: 12000000 },
-      'BAC': { basePrice: 35, trend: 0.0002, volatility: 0.025, averageVolume: 40000000 },
-      'WFC': { basePrice: 45, trend: 0.0001, volatility: 0.023, averageVolume: 25000000 },
-      
-      // Energy stocks - high volatility, commodity correlation
-      'XOM': { basePrice: 110, trend: 0.0001, volatility: 0.035, averageVolume: 20000000 },
-      'CVX': { basePrice: 160, trend: 0.0002, volatility: 0.032, averageVolume: 12000000 },
-      
-      // Healthcare - low volatility, steady growth
-      'JNJ': { basePrice: 165, trend: 0.0003, volatility: 0.015, averageVolume: 8000000 },
-      'PFE': { basePrice: 30, trend: 0.0001, volatility: 0.018, averageVolume: 25000000 },
-      
-      // Utilities - very low volatility, dividend-focused
-      'NEE': { basePrice: 80, trend: 0.0002, volatility: 0.012, averageVolume: 3000000 },
-      'SO': { basePrice: 70, trend: 0.0001, volatility: 0.010, averageVolume: 4000000 }
-    };
-    
-    return sectorMap[symbol] || { basePrice: 100, trend: 0.0002, volatility: 0.020, averageVolume: 10000000 };
-  }
-
-  /**
-   * Market correlation factor simulation
-   */
-  private getMarketCorrelationFactor(date: Date): number {
-    // Simulate market-wide sentiment affecting all stocks
-    const dayOfYear = Math.floor((date.getTime() - new Date(date.getFullYear(), 0, 0).getTime()) / 86400000);
-    const marketCycle = Math.sin(dayOfYear / 365 * 2 * Math.PI) * 0.3 + 1; // Seasonal effects
-    const randomMarketSentiment = 0.7 + (Math.random() * 0.6); // 0.7 to 1.3
-    return marketCycle * randomMarketSentiment;
-  }
-
-  /**
-   * News/earnings event factor simulation
-   */
-  private getNewsEventFactor(date: Date, symbol: string): number {
-    // Simulate random news events that might affect stock price
-    const eventProbability = 0.05; // 5% chance of significant news on any given day
-    if (Math.random() < eventProbability) {
-      // Simulate event impact: can be positive or negative
-      return Math.random() < 0.6 ? (1.2 + Math.random() * 0.3) : (0.7 + Math.random() * 0.2);
-    }
-    return 1.0; // No event impact
   }
 
   /**

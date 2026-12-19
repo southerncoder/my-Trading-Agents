@@ -128,9 +128,9 @@ export class AlertDashboardManager {
         activeAlerts: dashboard.summary.activeAlerts,
         resolvedAlerts: dashboard.summary.resolvedAlerts,
         acknowledgedAlerts: dashboard.summary.acknowledgedAlerts,
-        alertsByHour: this.generateTimeSeriesData(24, timeRange),
-        alertsByDay: this.generateTimeSeriesData(7, timeRange),
-        alertsByWeek: this.generateTimeSeriesData(4, timeRange),
+        alertsByHour: [], // no alert history is stored yet
+        alertsByDay: [],
+        alertsByWeek: [],
         topStrategies: this.calculateTopStrategies(dashboard),
         averageResolutionTime: this.calculateAverageResolutionTime(dashboard),
         escalationRate: this.calculateEscalationRate(dashboard)
@@ -377,15 +377,6 @@ export class AlertDashboardManager {
     (enhanced as any).lastUpdated = now.toISOString();
 
     return enhanced;
-  }
-
-  /**
-   * Generate time series data for charts
-   */
-  private generateTimeSeriesData(periods: number, timeRange: string): number[] {
-    // This would typically query historical data from the database
-    // For now, generate mock data
-    return Array.from({ length: periods }, () => Math.floor(Math.random() * 10));
   }
 
   /**

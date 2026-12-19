@@ -22,6 +22,7 @@ import {
   performComprehensiveRiskAssessment
 } from '../../src/utils/risk-management-utils.js';
 import { RiskManagementEngine } from '../../src/utils/risk-management-engine-simple.js';
+import { sampleCloses } from '../utils/sample-closes.js';
 
 // Performance thresholds (in milliseconds)
 const PERFORMANCE_THRESHOLDS = {
@@ -69,7 +70,7 @@ describe('Risk Management Performance Benchmarks', () => {
       agents: {}
     };
     
-    engine = new RiskManagementEngine(mockConfig);
+    engine = new RiskManagementEngine({ ...mockConfig, loadCloses: sampleCloses });
 
     // Mock fetch for consistent performance testing
     global.fetch = jest.fn().mockResolvedValue({

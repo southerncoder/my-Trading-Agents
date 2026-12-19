@@ -299,13 +299,12 @@ export async function assessRealtimeVolatilityRisk(symbol: string): Promise<{ sc
     const factors: string[] = [];
     let riskScore = 0.3; // Base volatility risk
 
-    // In a real implementation, this would fetch live market data
-    // For now, simulate real-time volatility assessment
-
-    // Check for recent volatility spikes (simulated)
+    // Check for recent volatility spikes
     const recentVolatility = await getRecentVolatility(symbol);
 
-    if (recentVolatility > 0.3) {
+    if (recentVolatility === null) {
+      factors.push('Recent volatility unavailable');
+    } else if (recentVolatility > 0.3) {
       riskScore += 0.3;
       factors.push('High recent volatility detected');
     } else if (recentVolatility > 0.2) {
@@ -883,7 +882,7 @@ async function applyQuantitativeFundamentalRiskModels(symbol: string): Promise<{
 /**
  * Get recent volatility using the RiskManagementEngine
  */
-async function getRecentVolatility(symbol: string): Promise<number> {
+async function getRecentVolatility(symbol: string): Promise<number | null> {
   try {
     // Import and use the simplified RiskManagementEngine
     const { RiskManagementEngine } = await import('./risk-management-engine-simple');
@@ -902,8 +901,7 @@ async function getRecentVolatility(symbol: string): Promise<number> {
       error: error instanceof Error ? error.message : String(error)
     });
     
-    // Return moderate volatility estimate on error
-    return 0.2;
+    return null;
   }
 }
 

@@ -1,6 +1,7 @@
 import { TradingAgentsConfig } from '@/types/config';
 import axios from 'axios';
 import { createLogger } from '../utils/enhanced-logger.js';
+import { TradingAgentError, ErrorType, ErrorSeverity, createErrorContext } from '../utils/error-handler';
 import {
   withDataflowResilience,
   NEWS_API_CONFIG,
@@ -111,7 +112,7 @@ export class GoogleNewsAPI {
         return `## ${query} News API Rate Limited\n\nRate limit exceeded for news API. Please try again later.`;
       }
 
-      // Fallback to sample data if service fails
+      // Try the other news sources
       return this.getFallbackNews(query, currDate);
     });
   }
@@ -158,16 +159,6 @@ export class GoogleNewsAPI {
         return rssResult;
       }
 
-      // Try cached news as final fallback
-      const cachedResult = this.getCachedNews(query, currDate);
-      if (cachedResult && cachedResult.length > 100) {
-        this.logger.info('fallback-cache-success', `Cached news fallback used for ${query}`, {
-          query,
-          contentLength: cachedResult.length
-        });
-        return cachedResult;
-      }
-
     } catch (error) {
       this.logger.error('fallback-providers-failed', `All fallback news providers failed for ${query}`, {
         query,
@@ -175,13 +166,18 @@ export class GoogleNewsAPI {
       });
     }
 
-    // Return comprehensive fallback message with alternative data sources
+    // Say the news is missing; never stand in for it
     this.logger.warn('all-fallbacks-exhausted', `All news fallback providers exhausted for ${query}`, {
       query,
       currDate
     });
 
-    return `## ${query} News Service Temporarily Unavailable\n\n**Primary Google News service is currently unavailable.**\n\n### Alternative Information Sources:\n\n- **Direct Company Website**: Check the investor relations section of the company's official website\n- **SEC Filings**: Recent 10-K, 10-Q, and 8-K filings available at sec.gov\n- **Financial Media**: Visit Reuters, Bloomberg, MarketWatch, or Yahoo Finance directly\n- **Social Media**: Check official company Twitter/LinkedIn accounts for announcements\n\n### Service Status:\n- Primary news service: UNAVAILABLE\n- Yahoo Finance fallback: ATTEMPTED\n- NewsAPI fallback: ATTEMPTED\n- RSS aggregation: ATTEMPTED\n- Cached data: CHECKED\n\n*Service monitoring in progress. News data will be restored once providers are accessible.*`;
+    throw new TradingAgentError(
+      `News data unavailable for ${query}: every news source failed or had nothing`,
+      ErrorType.MISSING_DATA,
+      ErrorSeverity.MEDIUM,
+      createErrorContext('GoogleNewsDataflow', 'getFallbackNews', { metadata: { query, currDate } })
+    );
   }
 
   /**
@@ -328,32 +324,6 @@ export class GoogleNewsAPI {
   }
 
   /**
-   * Local cached news fallback
-   */
-  private getCachedNews(query: string, currDate: string): string | null {
-    try {
-      this.logger.info('cache-fallback', `Checking cached news for ${query}`, { query });
-
-      // Check if we have cached news for this query (simplified implementation)
-      const cacheKey = `news_${query.toLowerCase().replace(/\s+/g, '_')}_${currDate}`;
-      
-      // In a real implementation, this would check Redis or file-based cache
-      // For now, return sample cached content if certain conditions are met
-      if (query.toLowerCase().includes('market') || query.toLowerCase().includes('stock')) {
-        return `## ${query} Cached News Summary\n\n**Source**: Local Cache\n\n### Recent Market Analysis\n\nMarket conditions remain dynamic with ongoing analysis of economic indicators. Key factors include:\n\n- **Volatility**: Current market volatility reflects uncertainty in economic outlook\n- **Trading Volume**: Recent trading patterns suggest institutional activity\n- **Sector Performance**: Technology and financial sectors showing varied performance\n\n*Note: This is cached summary data. For real-time updates, please check when news services are restored.*\n\n**Last Updated**: ${new Date().toISOString().split('T')[0]}`;
-      }
-
-      return null;
-    } catch (error) {
-      this.logger.warn('cache-fallback-failed', `Cached news retrieval failed for ${query}`, {
-        query,
-        error: error instanceof Error ? error.message : String(error)
-      });
-      return null;
-    }
-  }
-
-  /**
    * Parse RSS feed XML content
    */
   private parseRSSFeed(xmlContent: string, source: string): any[] {
@@ -379,7 +349,7 @@ export class GoogleNewsAPI {
                 title: titleMatch[1] || titleMatch[2] || 'No title',
                 description: descMatch ? (descMatch[1] || descMatch[2] || '') : '',
                 url: linkMatch ? (linkMatch[1] || linkMatch[2] || '') : '',
-                publishedAt: pubMatch ? pubMatch[1] : new Date().toISOString(),
+                publishedAt: pubMatch ? pubMatch[1] : undefined,
                 source: source
               });
             }
@@ -417,7 +387,7 @@ export class GoogleNewsAPI {
 
     let newsStr = '';
     for (const article of articles.slice(0, 10)) { // Limit to 10 articles
-      const publishedDate = new Date(article.publishedAt).toLocaleDateString();
+      const publishedDate = article.publishedAt ? new Date(article.publishedAt).toLocaleDateString() : 'date unknown';
       newsStr += `### ${article.title} (${article.source}, ${publishedDate})\n\n`;
 
       if (article.description && article.description.length > 0) {

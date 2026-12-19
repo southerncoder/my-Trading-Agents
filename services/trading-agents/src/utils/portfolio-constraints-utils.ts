@@ -5,11 +5,12 @@ export interface PortfolioConstraintsResult {
   status: 'PASS' | 'WARNING' | 'VIOLATION' | 'ERROR';
   violations: string[];
   warnings: string[];
-  positionLimit: number;
-  sectorLimit: number;
-  correlationRisk: number;
-  maxDrawdown: number;
-  portfolioMetrics: {
+  // Absent when the limits could not be checked
+  positionLimit?: number;
+  sectorLimit?: number;
+  correlationRisk?: number;
+  maxDrawdown?: number;
+  portfolioMetrics?: {
     totalValue: number;
     totalExposure: number;
     sectorAllocations: Record<string, number>;
@@ -71,7 +72,7 @@ export class PortfolioConstraintsUtils {
   async assessPortfolioLevelConstraints(
     state: any,
     riskAssessment: any,
-    getCurrentPortfolioState: () => Promise<PortfolioState>,
+    getCurrentPortfolioState: () => Promise<PortfolioState | null>,
     checkPositionSizingConstraints: (symbol: string, proposedSize: number, portfolioState: PortfolioState) => PositionSizingConstraints,
     checkSectorAllocationConstraints: (symbol: string, proposedSize: number, portfolioState: PortfolioState) => SectorAllocationConstraints,
     checkCorrelationRisk: (symbol: string, portfolioState: PortfolioState) => Promise<CorrelationRiskResult>,
@@ -85,6 +86,13 @@ export class PortfolioConstraintsUtils {
 
       // Get current portfolio state
       const portfolioState = await getCurrentPortfolioState();
+      if (!portfolioState) {
+        return {
+          status: 'WARNING',
+          violations: [],
+          warnings: ['Portfolio limits not checked: no portfolio is connected']
+        };
+      }
 
       // Assess position sizing constraints
       const positionSizingCheck = checkPositionSizingConstraints(
@@ -165,18 +173,7 @@ export class PortfolioConstraintsUtils {
       return {
         status: 'ERROR',
         violations: ['Portfolio constraints assessment failed'],
-        warnings: [],
-        positionLimit: 0.05, // 5% default
-        sectorLimit: 0.25, // 25% default
-        correlationRisk: 0.5,
-        maxDrawdown: 0.20, // 20% default
-        portfolioMetrics: {
-          totalValue: 100000, // Default portfolio value
-          totalExposure: 0,
-          sectorAllocations: {},
-          positionSizes: {},
-          currentDrawdown: 0
-        }
+        warnings: []
       };
     }
   }
@@ -394,30 +391,9 @@ export class PortfolioConstraintsUtils {
     }
   }
 
-  /**
-   * Get current portfolio state (simplified implementation)
-   */
-  async getCurrentPortfolioState(): Promise<PortfolioState> {
-    // In a real implementation, this would fetch from portfolio service
-    // For now, return simulated portfolio state
-    return {
-      totalValue: 100000, // $100K portfolio
-      totalExposure: 0.6,  // 60% invested
-      sectorAllocations: {
-        'technology': 0.25,
-        'finance': 0.20,
-        'healthcare': 0.15,
-        'energy': 0.10,
-        'consumer_defensive': 0.10
-      },
-      positionSizes: {
-        'AAPL': 0.08,
-        'MSFT': 0.07,
-        'JPM': 0.06,
-        'JNJ': 0.05
-      },
-      currentDrawdown: 0.05 // 5% current drawdown
-    };
+  /** No portfolio is connected to this graph, so there is no state to check against. */
+  async getCurrentPortfolioState(): Promise<PortfolioState | null> {
+    return null;
   }
 
   /**

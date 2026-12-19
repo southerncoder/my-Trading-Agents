@@ -27,7 +27,7 @@
  */
 
 import { createLogger } from './enhanced-logger';
-import { configuredModel } from '../config/agent-models';
+import { fetchRecentCloses } from './recent-prices';
 
 export interface DecisionFeatures {
   riskScore: number;
@@ -45,9 +45,6 @@ export interface DecisionFeatures {
   marketHours: number;
   volume: number;
   liquidity: number;
-  winRate: number;
-  avgReturn: number;
-  maxDrawdown: number;
 }
 
 export interface DecisionWeights {
@@ -99,10 +96,8 @@ export class DecisionEngineUtils {
   async extractDecisionFeatures(
     state: any,
     riskAssessment: any,
-    traderSentiment: string,
-    fundamentalAnalysisUtils: any
+    traderSentiment: string
   ): Promise<DecisionFeatures> {
-    const symbol = state.ticker || state.symbol || state.companyOfInterest || 'UNKNOWN';
     const features: DecisionFeatures = {
       // Risk-based features
       riskScore: riskAssessment.overallScore || 0.5,
@@ -127,10 +122,7 @@ export class DecisionEngineUtils {
       // Market condition features
       marketHours: this.isMarketHours() ? 1 : 0,
       volume: 0,
-      liquidity: 0,
-
-      // Historical performance features
-      ...fundamentalAnalysisUtils.getHistoricalMetrics(symbol)
+      liquidity: 0
     };
 
     // Extract additional features from available data
@@ -178,10 +170,7 @@ export class DecisionEngineUtils {
       growth: 0.08,
       marketHours: 0.05,
       volume: 0.05,
-      liquidity: 0.05,
-      winRate: 0.15,
-      avgReturn: 0.10,
-      maxDrawdown: 0.10
+      liquidity: 0.05
     };
 
     // Adaptive weight adjustment based on feature reliability
@@ -545,199 +534,17 @@ export class DecisionEngineUtils {
     return sectorMap[symbol] || 'general';
   }
 
+  /** Recent closes, or an empty list when the price service has none. */
   private async getRecentPriceData(symbol: string, days: number): Promise<number[]> {
     try {
-      // Calculate date range for historical data
-      const endDate = new Date();
-      const startDate = new Date();
-      startDate.setDate(endDate.getDate() - days);
-
-      const startDateStr = startDate.toISOString().split('T')[0]; // YYYY-MM-DD
-      const endDateStr = endDate.toISOString().split('T')[0]; // YYYY-MM-DD
-
-      this.logger.info('getRecentPriceData', `Fetching real price data for ${symbol}`, {
-        symbol,
-        days,
-        startDate: startDateStr,
-        endDate: endDateStr
-      });
-
-      // Try to get historical data from Yahoo Finance API
-      try {
-        const yahooFinanceAPI = new (await import('../dataflows/yahoo-finance')).YahooFinanceAPI({
-          projectDir: process.cwd(),
-          resultsDir: './results',
-          dataDir: './data',
-          dataCacheDir: './data/cache',
-          exportsDir: './exports',
-          logsDir: './logs',
-          llmProvider: 'openai',
-          deepThinkLlm: configuredModel('deep'),
-          quickThinkLlm: configuredModel(),
-          backendUrl: 'http://localhost:1234',
-          maxDebateRounds: 3,
-          maxRiskDiscussRounds: 2,
-          maxRecurLimit: 10,
-          onlineTools: true
-        });
-        const historicalData = await yahooFinanceAPI.getData(symbol, startDateStr || '', endDateStr || '', true);
-
-        // Parse the response data
-        if (typeof historicalData === 'string' && historicalData.includes('## Raw Market Data')) {
-          // Parse CSV-like data from the response
-          const lines = historicalData.split('\n');
-          const prices: number[] = [];
-
-          // Skip header and process data lines
-          for (let i = 1; i < lines.length; i++) {
-            const line = lines[i];
-            if (line) {
-              const trimmedLine = line.trim();
-              if (trimmedLine) {
-                const parts = trimmedLine.split(',');
-                if (parts.length >= 5 && parts[4]) {
-                  const closePrice = parseFloat(parts[4]); // Close price
-                  if (!isNaN(closePrice) && closePrice > 0) {
-                    prices.push(closePrice);
-                  }
-                }
-              }
-            }
-          }
-
-          if (prices.length >= Math.min(days, 5)) { // At least 5 data points or requested days
-            this.logger.info('getRecentPriceData', `Successfully retrieved ${prices.length} price points for ${symbol}`, {
-              symbol,
-              priceRange: `${Math.min(...prices).toFixed(2)} - ${Math.max(...prices).toFixed(2)}`,
-              dataPoints: prices.length
-            });
-            return prices;
-          }
-        }
-
-        // If we get here, try to get current quote as fallback
-        const quoteData = await yahooFinanceAPI.getQuote(symbol);
-        if (quoteData && typeof quoteData === 'object' && quoteData.regularMarketPrice) {
-          const currentPrice = quoteData.regularMarketPrice;
-          this.logger.info('getRecentPriceData', `Using current quote price for ${symbol}`, {
-            symbol,
-            currentPrice
-          });
-
-          // Generate a simple price series around the current price with realistic volatility
-          const prices: number[] = [];
-          let currentPriceSim = currentPrice;
-
-          for (let i = 0; i < days; i++) {
-            // Use sector-based deterministic volatility instead of random
-            const { baseVolatility } = this.getSectorBasedVolatility(symbol);
-            const dailyVolatility = baseVolatility / Math.sqrt(252) * 0.8; // Conservative fallback
-            const cycleComponent = Math.sin(i / 15) * dailyVolatility * 0.3;
-            const change = currentPriceSim * cycleComponent;
-            currentPriceSim = Math.max(0.01, currentPriceSim + change);
-            prices.push(currentPriceSim);
-          }
-
-          return prices;
-        }
-
-      } catch (apiError) {
-        this.logger.warn('getRecentPriceData', `API call failed for ${symbol}, using fallback`, {
-          symbol,
-          error: apiError instanceof Error ? apiError.message : String(apiError)
-        });
-      }
-
-      // Final fallback: generate conservative price series
-      const basePrice = this.getSectorBasedPriceEstimate(symbol);
-      const prices: number[] = [];
-      let currentPrice = basePrice;
-
-      for (let i = 0; i < days; i++) {
-        // Use sector-based deterministic volatility instead of random
-        const { baseVolatility } = this.getSectorBasedVolatility(symbol);
-        const dailyVolatility = baseVolatility / Math.sqrt(252) * 0.6; // Very conservative fallback
-        const cycleComponent = Math.sin(i / 20) * dailyVolatility * 0.2;
-        const change = currentPrice * cycleComponent;
-        currentPrice = Math.max(0.01, currentPrice + change);
-        prices.push(currentPrice);
-      }
-
-      this.logger.warn('getRecentPriceData', `Using final fallback for ${symbol}`, {
-        symbol,
-        days,
-        priceRange: `${Math.min(...prices).toFixed(2)} - ${Math.max(...prices).toFixed(2)}`
-      });
-
-      return prices;
-
+      return await fetchRecentCloses(symbol, days);
     } catch (error) {
-      this.logger.error('getRecentPriceData', `Critical error fetching price data for ${symbol}`, {
+      this.logger.warn('getRecentPriceData', `No price data for ${symbol}`, {
         symbol,
-        days,
         error: error instanceof Error ? error.message : String(error)
       });
-
-      // Emergency fallback with very conservative parameters
-      const basePrice = this.getSectorBasedPriceEstimate(symbol);
-      return Array.from({ length: days }, (_, i) =>
-        basePrice + Math.sin(i / 20) * 3 + (Math.sin(i * 0.1) * 1.5)
-      );
+      return [];
     }
-  }
-
-  private getSectorBasedPriceEstimate(symbol: string): number {
-    const sector = this.determineSector(symbol);
-
-    // Realistic price ranges by sector (approximate market averages)
-    const sectorPriceRanges: { [key: string]: { min: number; max: number } } = {
-      'technology': { min: 50, max: 300 },
-      'finance': { min: 30, max: 150 },
-      'energy': { min: 40, max: 120 },
-      'healthcare': { min: 60, max: 200 },
-      'consumer_defensive': { min: 25, max: 100 },
-      'utilities': { min: 20, max: 80 },
-      'general': { min: 30, max: 150 }
-    };
-
-    const range = sectorPriceRanges[sector] || sectorPriceRanges.general;
-
-    // Use symbol hash for consistent but varied pricing within sector
-    const symbolHash = Math.abs(symbol.split('').reduce((a, b) => a + b.charCodeAt(0), 0));
-    const normalizedHash = (symbolHash % 100) / 100; // 0-1 range
-
-    if (range) {
-      return range.min + (range.max - range.min) * normalizedHash;
-    }
-
-    // Fallback if range is somehow undefined
-    return 50;
-  }
-
-  private getSectorBasedVolatility(symbol: string): { baseVolatility: number; trendDirection: number } {
-    const sector = this.determineSector(symbol);
-
-    // Sector-specific base volatility (annualized, realistic ranges)
-    const sectorVolatilities: { [key: string]: number } = {
-      'technology': 0.35,    // High volatility: 35%
-      'energy': 0.28,        // Commodity sensitivity: 28%
-      'finance': 0.25,       // Interest rate sensitivity: 25%
-      'healthcare': 0.22,    // Regulatory risk: 22%
-      'consumer_defensive': 0.18,  // Stable: 18%
-      'utilities': 0.16,     // Very stable: 16%
-      'general': 0.20        // Default: 20%
-    };
-
-    const baseVolatility = sectorVolatilities[sector] || sectorVolatilities.general;
-
-    // Calculate trend direction based on symbol hash for consistency
-    const symbolHash = Math.abs(symbol.split('').reduce((a, b) => a + b.charCodeAt(0), 0));
-    const trendDirection = (symbolHash % 200 - 100) / 1000; // Small trend bias (-0.1 to +0.1)
-
-    return {
-      baseVolatility: baseVolatility || 0.2,
-      trendDirection
-    };
   }
 
   private calculateStandardDeviation(values: number[]): number {

@@ -327,19 +327,6 @@ export class DataProviderFailover {
         throw new Error('Twitter provider not yet implemented');
       }
     });
-
-    // Tertiary: Cached Sentiment Data
-    this.registerProvider({
-      name: 'cached-sentiment',
-      type: 'social',
-      priority: 3,
-      enabled: true,
-      config: SOCIAL_PROVIDER_CONFIG,
-      healthCheck: async () => true, // Cache is always available
-      execute: async (operation: string, params: any) => {
-        return await this.getCachedSentimentData(operation, params);
-      }
-    });
   }
 
   /**
@@ -432,19 +419,6 @@ export class DataProviderFailover {
           default:
             throw new Error(`Unknown operation: ${operation}`);
         }
-      }
-    });
-
-    // Quaternary: Cached Financial Data
-    this.registerProvider({
-      name: 'cached-financial',
-      type: 'fundamentals',
-      priority: 4,
-      enabled: true,
-      config: FINANCIAL_PROVIDER_CONFIG,
-      healthCheck: async () => true, // Cache is always available
-      execute: async (operation: string, params: any) => {
-        return await this.getCachedFinancialData(operation, params);
       }
     });
 
@@ -795,7 +769,7 @@ export class DataProviderFailover {
   /**
    * Format NewsAPI response
    */
-  private formatNewsApiResponse(data: any, query: string, currDate: string): string {
+  private formatNewsApiResponse(data: any, query: string, _currDate: string): string {
     if (!data.articles || data.articles.length === 0) {
       return `## ${query} News (NewsAPI)\n\nNo articles found.`;
     }
@@ -818,7 +792,7 @@ export class DataProviderFailover {
   /**
    * Parse Brave News response
    */
-  private parseBraveNewsResponse(html: string, query: string, currDate: string): string {
+  private parseBraveNewsResponse(html: string, query: string, _currDate: string): string {
     // Simple HTML parsing for news results
     // In production, use proper HTML parser like cheerio
     const titleMatches = html.match(/<h3[^>]*>([^<]+)<\/h3>/gi) || [];
@@ -827,12 +801,12 @@ export class DataProviderFailover {
     );
 
     if (titles.length === 0) {
-      return `## ${query} News (Brave News)\n\nNo articles found.`;
+      throw new Error('No articles in the Brave News results');
     }
 
     let newsStr = '';
     titles.forEach((title, index) => {
-      newsStr += `### ${title} (Brave News, ${currDate})\n\n`;
+      newsStr += `### ${title} (Brave News, date unknown)\n\n`;
       newsStr += `Article ${index + 1} from Brave News search results.\n\n`;
     });
 
@@ -890,7 +864,7 @@ export class DataProviderFailover {
     }
 
     if (totalArticles === 0) {
-      return `## ${query} News (RSS Aggregation)\n\nNo relevant articles found in RSS feeds.`;
+      throw new Error('No relevant articles in the RSS feeds');
     }
 
     return `## ${query} News (RSS Aggregation Fallback)\n\n**Retrieved**: ${totalArticles} articles from multiple RSS sources\n\n${aggregatedNews}`;
@@ -939,88 +913,6 @@ export class DataProviderFailover {
     if (url.includes('bloomberg')) return 'Bloomberg';
     if (url.includes('marketwatch')) return 'MarketWatch';
     return 'RSS Feed';
-  }
-
-  /**
-   * Get cached sentiment data
-   */
-  private async getCachedSentimentData(operation: string, params: any): Promise<any> {
-    logger.info('cached-sentiment-fallback', `Using cached sentiment data for ${operation}`, {
-      operation,
-      ticker: params.ticker || params.symbol
-    });
-
-    const ticker = params.ticker || params.symbol || 'UNKNOWN';
-    const currentDate = new Date().toISOString().split('T')[0];
-
-    switch (operation) {
-      case 'getCompanyNews':
-        return `## ${ticker} Social Sentiment (Cached Data)\n\n**Source**: Cached sentiment analysis\n**Last Updated**: ${currentDate}\n\n### Sentiment Summary\n\nCached sentiment data indicates neutral market sentiment for ${ticker}. Social media monitoring services are temporarily unavailable.\n\n**Recommendation**: Monitor official company communications and financial news sources for current sentiment indicators.\n\n*Note: This is cached data. Real-time social sentiment will be restored when services are available.*`;
-
-      case 'getGlobalNews':
-        return `## Global Market Sentiment (Cached Data)\n\n**Source**: Cached sentiment analysis\n**Last Updated**: ${currentDate}\n\n### Market Overview\n\nCached data suggests stable market conditions with typical trading patterns. Social media sentiment monitoring is temporarily unavailable.\n\n**Key Indicators**:\n- Overall sentiment: Neutral\n- Market volatility: Moderate\n- Trading volume: Normal ranges\n\n*Note: This is cached data. Real-time social sentiment will be restored when services are available.*`;
-
-      case 'analyzeSentiment':
-        return {
-          symbol: ticker,
-          sentiment: 'neutral',
-          confidence: 0.5,
-          mentions: 0,
-          posts: [],
-          analysis: {
-            total_score: 0,
-            average_sentiment: 0,
-            trending_topics: ['Cached data'],
-            volume_trend: 'stable',
-            subreddit_breakdown: {}
-          }
-        };
-
-      default:
-        return `## Cached Social Data\n\nCached social sentiment data available. Real-time social media monitoring temporarily unavailable.`;
-    }
-  }
-
-  /**
-   * Get cached financial data
-   */
-  private async getCachedFinancialData(operation: string, params: any): Promise<any> {
-    logger.info('cached-financial-fallback', `Using cached financial data for ${operation}`, {
-      operation,
-      symbol: params.symbol
-    });
-
-    const symbol = params.symbol || 'UNKNOWN';
-    const currentDate = new Date().toISOString().split('T')[0];
-
-    switch (operation) {
-      case 'getData':
-        return `## Cached Market Data for ${symbol}\n\n**Source**: Local cache\n**Last Updated**: ${currentDate}\n\nHistorical market data temporarily unavailable from live providers. Using cached data for analysis.\n\n*Note: This is cached data. Live market data will be restored when providers are available.*`;
-
-      case 'getQuote':
-        return {
-          symbol: symbol,
-          price: 0,
-          change: 0,
-          changePercent: 0,
-          volume: 0,
-          source: 'cached',
-          timestamp: currentDate
-        };
-
-      case 'getFundamentals':
-        return {
-          symbol: symbol,
-          marketCap: 0,
-          peRatio: 0,
-          eps: 0,
-          source: 'cached',
-          timestamp: currentDate
-        };
-
-      default:
-        return `## Cached Financial Data\n\nCached financial data available for ${symbol}. Live data providers temporarily unavailable.`;
-    }
   }
 
   /**

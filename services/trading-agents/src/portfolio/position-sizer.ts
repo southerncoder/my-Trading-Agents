@@ -762,6 +762,7 @@ export class PortfolioRiskManager extends PositionSizer {
       // Calculate correlations with existing holdings
       for (const holding of portfolio.holdings) {
         const correlation = this.getCorrelation(newPosition.symbol, holding.symbol);
+        if (correlation === undefined) continue;
         if (Math.abs(correlation) > this.riskLimits.maxCorrelation) {
           correlatedAssets.push(holding.symbol);
         }
@@ -1032,16 +1033,9 @@ export class PortfolioRiskManager extends PositionSizer {
     return this.riskLimits.maxPortfolioVolatility / projectedVolatility;
   }
 
-  private getCorrelation(symbol1: string, symbol2: string): number {
-    // Placeholder correlation calculation
-    // In practice, this would use historical price data
-    const correlations = this.correlationMatrix.get(symbol1);
-    if (correlations) {
-      return correlations.get(symbol2) || 0;
-    }
-    
-    // Return random correlation for demonstration
-    return Math.random() * 0.8 - 0.4; // Range: -0.4 to 0.4
+  /** Known correlation between two holdings, or undefined when it was never measured. */
+  private getCorrelation(symbol1: string, symbol2: string): number | undefined {
+    return this.correlationMatrix.get(symbol1)?.get(symbol2) ?? this.correlationMatrix.get(symbol2)?.get(symbol1);
   }
 
   private calculateRebalancePriority(adjustmentMagnitude: number): 'low' | 'medium' | 'high' {
@@ -1072,7 +1066,7 @@ export class PortfolioRiskManager extends PositionSizer {
       for (let j = i + 1; j < portfolio.holdings.length; j++) {
         const symbol1 = portfolio.holdings[i]!.symbol;
         const symbol2 = portfolio.holdings[j]!.symbol;
-        const correlation = Math.abs(this.getCorrelation(symbol1, symbol2));
+        const correlation = Math.abs(this.getCorrelation(symbol1, symbol2) ?? 0);
         
         if (correlation > this.riskLimits.maxCorrelation) {
           pairs.push({ symbol1, symbol2, correlation });

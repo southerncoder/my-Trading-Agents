@@ -17,6 +17,7 @@ const tests = [
   ,'tests/workflow/macro-context.test.ts'
   ,'tests/workflow/agent-models.test.ts'
   ,'tests/workflow/model-list.test.ts'
+  ,'tests/workflow/no-invented-data.test.ts'
 ];
 
 interface RawImportResult { name: string; ok: boolean; error?: string }
