@@ -346,5 +346,19 @@ class RenderTests(unittest.TestCase):
         self.assertEqual(art.load_rows(ledger, '2026-12-01', ['PEP']), [])
 
 
+class CommittedProfileTest(unittest.TestCase):
+    def test_names_no_model_machine_or_launcher(self):
+        root = Path(__file__).resolve().parent
+        profile = json.loads((root / 'art-profiles.json').read_text(encoding='utf-8-sig'))
+        self.assertEqual(profile['text_check']['model'], '')
+        for name, settings in profile['backends'].items():
+            self.assertEqual(settings['checkpoint'], '<checkpoint>', name)
+            self.assertTrue(settings['url'].startswith('http://127.0.0.1:'), name)
+        forge = profile['backends']['forge']
+        self.assertEqual([forge['start'], forge['start_dir'], forge['start_args']], ['', '', ''])
+        graph = json.loads((root / 'art' / 'comfy-professor.json').read_text(encoding='utf-8'))
+        self.assertEqual(graph['1']['inputs']['ckpt_name'], '')
+
+
 if __name__ == '__main__':
     unittest.main()

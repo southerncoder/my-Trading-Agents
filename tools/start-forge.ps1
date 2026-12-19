@@ -1,4 +1,4 @@
-# Starts the local image service (Forge / Forge Neo) for the nightly run, if it is configured and not already up.
+# Starts the local image service (Forge) for the nightly run, if it is configured and not already up.
 # "If available" means: a launch command is set in docker/secrets/art-profiles.json (gitignored, host-specific) under
 # backends.forge.start. A public clone has no such command, so this prints one line and does nothing — the slide
 # pictures then fall back exactly as before (code-drawn owl, or no banner image without Pillow). Always exits 0:
@@ -9,10 +9,10 @@
 #
 # Put the real, machine-specific launch in docker/secrets/art-profiles.json, for example:
 #   { "backends": { "forge": {
-#       "start": "D:\\stable-diffusion-webui-forge\\run.bat",   // or webui-user.bat with --api in it
-#       "start_dir": "D:\\stable-diffusion-webui-forge",          // working directory (defaults to the start file's folder)
-#       "start_args": "--api --nowebui --skip-torch-cuda-test",   // optional extra arguments
-#       "start_wait_s": 300                                        // how long to wait for the API (default 300)
+#       "start": "<path to the launcher, e.g. a .bat>",     // it must start the API
+#       "start_dir": "<folder>",                            // working directory (defaults to the start file's folder)
+#       "start_args": "--api",                              // optional extra arguments
+#       "start_wait_s": 300                                 // how long to wait for the API (default 300)
 #   } } }
 param([switch]$Quiet)
 $ErrorActionPreference = 'Continue'
