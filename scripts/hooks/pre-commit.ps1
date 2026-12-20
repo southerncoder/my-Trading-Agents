@@ -22,7 +22,7 @@ $exitCode = 0
 # =====================================
 Write-Host "1. Checking for .env files..." -ForegroundColor Yellow
 
-$envFiles = git diff --cached --name-only | Select-String -Pattern '\.env($|\.local|\.production|\.development)'
+$envFiles = git diff --cached --name-only | Select-String -Pattern '\.env($|\.local|\.production|\.development)' | Where-Object { $_.Line -notmatch '\.example$' }
 if ($envFiles) {
     Write-Host "  [FAIL] .env files detected in commit!" -ForegroundColor Red
     $envFiles | ForEach-Object { Write-Host "    - $_" -ForegroundColor Red }
