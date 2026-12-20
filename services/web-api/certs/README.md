@@ -35,15 +35,15 @@ npm run generate-certs:windows
 
 3. Generate certificates:
    ```bash
-   mkcert -key-file api-key.pem -cert-file api-cert.pem localhost 127.0.0.1 ::1
+   mkcert -key-file api-key.pem -cert-file api-cert.pem <host>
    ```
 
 ### Manual Generation with OpenSSL (Fallback)
 
 ```bash
 openssl req -x509 -newkey rsa:4096 -keyout api-key.pem -out api-cert.pem \
-  -days 365 -nodes -subj "/CN=localhost" \
-  -addext "subjectAltName=DNS:localhost,IP:127.0.0.1,IP:::1"
+  -days 365 -nodes -subj "/CN=<host>" \
+  -addext "subjectAltName=DNS:<host>"
 ```
 
 ## 🚀 Usage
@@ -51,7 +51,7 @@ openssl req -x509 -newkey rsa:4096 -keyout api-key.pem -out api-cert.pem \
 1. Generate certificates (see above)
 2. Set environment variable: `HTTPS_ENABLED=true`
 3. Start the server: `npm run dev:https`
-4. Access API at: `https://localhost:3001`
+4. Access API at: `https://<host>:<port>`
 
 ## 🔒 Security Notes
 
@@ -77,7 +77,7 @@ Error: ENOENT: no such file or directory, open 'certs/api-cert.pem'
 
 ### Browser Security Warning
 **With mkcert**: No warnings (certificates are locally trusted)
-**With OpenSSL**: Click "Advanced" → "Proceed to localhost"
+**With OpenSSL**: Click "Advanced" → "Proceed"
 
 ### Node.js Certificate Error
 ```

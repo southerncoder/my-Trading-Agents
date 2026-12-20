@@ -35,7 +35,7 @@ The system is designed to handle Reddit service availability gracefully:
 
 **Reddit Feature Control:**
 - `REDDIT_ENABLED=true/false` - Enable/disable Reddit integration (default: false)
-- `REDDIT_SERVICE_URL=http://reddit-service:3001` - Service endpoint
+- `REDDIT_SERVICE_URL=http://reddit-service:<port>` - Service endpoint
 - `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET` - OAuth credentials
 
 ### Code Implementation
@@ -77,7 +77,7 @@ if (!isHealthy) {
 ### Services with Reddit Profile
 
 All default services plus:
-- `reddit-service`: Reddit sentiment analysis (port 3001)
+- `reddit-service`: Reddit sentiment analysis
 - `reddit-network`: Isolated network for Reddit service
 
 ### Re-enabling Reddit
@@ -107,7 +107,7 @@ docker compose exec trading-agents node cli.js --help
 docker compose --profile reddit up -d
 
 # Check Reddit service health
-curl http://localhost:3001/health
+curl http://<host>:<port>/health
 ```
 
 ### Benefits

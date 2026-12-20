@@ -7,6 +7,8 @@ export interface Bar {
   high: number
   low: number
   close: number
+  /** Shares traded; missing when the source gave none. */
+  volume?: number
 }
 
 export const round = (n: number, places = 4) => {

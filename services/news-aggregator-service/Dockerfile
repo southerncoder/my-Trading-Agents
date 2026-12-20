@@ -41,9 +41,6 @@ RUN chmod +x healthcheck.cjs
 RUN chown -R newsaggregator:nodejs /app
 USER newsaggregator
 
-# Expose port
-EXPOSE 3004
-
 # Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
     CMD node healthcheck.cjs

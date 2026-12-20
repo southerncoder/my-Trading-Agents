@@ -13,8 +13,8 @@ from zep_service.main import app
 import uvicorn
 
 if __name__ == "__main__":
-    host = os.getenv("ZEP_SERVICE_HOST", "0.0.0.0")
-    port = int(os.getenv("ZEP_SERVICE_PORT", "8080"))
+    host = os.environ["ZEP_SERVICE_HOST"]
+    port = int(os.environ["ZEP_SERVICE_PORT"])
     debug = os.getenv("ZEP_SERVICE_DEBUG", "false").lower() == "true"
     
     print(f"Starting Zep Graphiti service on {host}:{port}")

@@ -93,7 +93,7 @@ $env:NEO4J_PASSWORD
 echo $NEO4J_PASSWORD
 
 # Test Neo4j browser login
-# Go to http://localhost:7474
+# Go to http://<host>:<port>
 # Username: neo4j
 # Password: [generated password from secrets/neo4j_password.txt]
 ```

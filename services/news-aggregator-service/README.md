@@ -57,7 +57,7 @@ Get your Brave API key from: https://api-dashboard.search.brave.com/
 2. **Build and Run**
    ```bash
    docker build -t news-aggregator-service .
-   docker run -p 3004:3004 --env-file .env.local news-aggregator-service
+   docker run -p <port>:<port> --env-file .env.local news-aggregator-service
    ```
 
 ### Using Docker Compose
@@ -69,11 +69,11 @@ services:
   news-aggregator:
     build: ./services/news-aggregator-service
     ports:
-      - "3004:3004"
+      - "<port>:<port>"
     env_file:
       - ./services/news-aggregator-service/.env.local
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3004/health"]
+      test: ["CMD", "curl", "-f", "http://<host>:<port>/health"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -183,7 +183,7 @@ Get cache performance statistics and hit rates.
 |----------|-------------|---------|----------|
 | `NODE_ENV` | Environment mode | `production` | No |
 | `LOG_LEVEL` | Logging level | `info` | No |
-| `PORT` | Service port | `3004` | No |
+| `PORT` | Service port | none | Yes |
 | `BRAVE_NEWS_API_KEY` | Brave News API key | - | Yes |
 | `NEWS_API_KEY` | NewsAPI key | - | Yes |
 | `YAHOO_FINANCE_API_KEY` | Yahoo Finance API key | - | No |
@@ -308,7 +308,7 @@ npm run lint
 docker build -t news-aggregator-service .
 
 # Run in production
-docker run -d --name news-aggregator -p 3004:3004 --env-file .env.local news-aggregator-service
+docker run -d --name news-aggregator -p <port>:<port> --env-file .env.local news-aggregator-service
 ```
 
 ## Integration Examples
@@ -319,7 +319,7 @@ const axios = require('axios');
 
 async function getFinancialNews(symbol) {
   try {
-    const response = await axios.get(`http://localhost:3004/api/news/financial?symbol=${symbol}`);
+    const response = await axios.get(`http://<host>:<port>/api/news/financial?symbol=${symbol}`);
     return response.data;
   } catch (error) {
     console.error('Failed to fetch financial news:', error.message);
@@ -328,7 +328,7 @@ async function getFinancialNews(symbol) {
 
 async function searchNews(query) {
   try {
-    const response = await axios.get(`http://localhost:3004/api/news/search?q=${query}`);
+    const response = await axios.get(`http://<host>:<port>/api/news/search?q=${query}`);
     return response.data;
   } catch (error) {
     console.error('Failed to search news:', error.message);
@@ -342,7 +342,7 @@ import requests
 
 def get_news(query, limit=10):
     try:
-        response = requests.get(f'http://localhost:3004/api/news/search?q={query}&limit={limit}')
+        response = requests.get(f'http://<host>:<port>/api/news/search?q={query}&limit={limit}')
         return response.json()
     except Exception as e:
         print(f'Failed to fetch news: {e}')

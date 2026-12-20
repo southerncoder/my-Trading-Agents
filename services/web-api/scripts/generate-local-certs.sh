@@ -7,8 +7,8 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CERTS_DIR="$SCRIPT_DIR/../certs"
-API_HOST="${API_HOST:-localhost}"
-FRONTEND_HOST="${FRONTEND_HOST:-localhost}"
+API_HOST="${API_HOST:?set API_HOST to the host name the certificate is for}"
+FRONTEND_HOST="${FRONTEND_HOST:?set FRONTEND_HOST to the host name the certificate is for}"
 
 echo "🔐 Generating SSL certificates for TradingAgents Web API..."
 
@@ -28,12 +28,10 @@ if command -v mkcert &> /dev/null; then
     # Generate certificates for API and frontend
     cd "$CERTS_DIR"
     mkcert -key-file api-key.pem -cert-file api-cert.pem \
-        "$API_HOST" "*.${API_HOST}" \
-        127.0.0.1 ::1
+        "$API_HOST" "*.${API_HOST}"
     
     mkcert -key-file frontend-key.pem -cert-file frontend-cert.pem \
-        "$FRONTEND_HOST" "*.${FRONTEND_HOST}" \
-        127.0.0.1 ::1
+        "$FRONTEND_HOST" "*.${FRONTEND_HOST}"
     
     echo "✅ Generated locally trusted certificates using mkcert"
     
@@ -46,12 +44,12 @@ elif command -v openssl &> /dev/null; then
     # Generate API certificate
     openssl req -x509 -newkey rsa:4096 -keyout api-key.pem -out api-cert.pem \
         -days 365 -nodes -subj "/CN=$API_HOST" \
-        -addext "subjectAltName=DNS:$API_HOST,DNS:*.$API_HOST,IP:127.0.0.1,IP:::1"
+        -addext "subjectAltName=DNS:$API_HOST,DNS:*.$API_HOST"
     
     # Generate frontend certificate
     openssl req -x509 -newkey rsa:4096 -keyout frontend-key.pem -out frontend-cert.pem \
         -days 365 -nodes -subj "/CN=$FRONTEND_HOST" \
-        -addext "subjectAltName=DNS:$FRONTEND_HOST,DNS:*.$FRONTEND_HOST,IP:127.0.0.1,IP:::1"
+        -addext "subjectAltName=DNS:$FRONTEND_HOST,DNS:*.$FRONTEND_HOST"
     
     echo "✅ Generated self-signed certificates using OpenSSL"
     
@@ -74,15 +72,15 @@ echo ""
 echo "🚀 To use HTTPS in development:"
 echo "   1. Set HTTPS_ENABLED=true in .env.local"
 echo "   2. Restart the web services"
-echo "   3. Access API at: https://$API_HOST:3001"
-echo "   4. Access Frontend at: https://$FRONTEND_HOST:3000"
+echo "   3. Access API at: https://$API_HOST:<port>"
+echo "   4. Access Frontend at: https://$FRONTEND_HOST:<port>"
 echo ""
 
 if command -v mkcert &> /dev/null; then
     echo "✅ Certificates are locally trusted (no browser warnings)"
 else
     echo "⚠️  Self-signed certificates will show browser warnings"
-    echo "   Click 'Advanced' -> 'Proceed to localhost' to continue"
+    echo "   Click 'Advanced' -> 'Proceed' to continue"
 fi
 
 echo ""

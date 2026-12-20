@@ -9,6 +9,7 @@
  * - Docker environment compatibility
  */
 
+import { requiredPort } from '../config/required-env';
 import { readFile } from 'fs/promises';
 import { join } from 'path';
 import { createLogger } from '../utils/enhanced-logger.js';
@@ -289,7 +290,7 @@ async function waitForDependencies(timeout: number): Promise<void> {
         const dbConfig = {
           postgresql: {
             host: process.env.POSTGRES_HOST,
-            port: parseInt(process.env.POSTGRES_PORT || '5432'),
+            port: requiredPort('POSTGRES_PORT'),
             database: process.env.POSTGRES_DB || 'trading_agents',
             username: process.env.POSTGRES_USER || 'postgres',
             password,

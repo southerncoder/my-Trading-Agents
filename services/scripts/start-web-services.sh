@@ -49,8 +49,9 @@ docker-compose -f docker-compose.web.yml ps
 
 echo ""
 echo "🌐 Web Services are now running:"
-echo "   Frontend: http://localhost:3000"
-echo "   API:      http://localhost:3001"
+. "$(dirname "$0")/../../tools/endpoints.sh"
+echo "   Frontend: http://${PUBLIC_HOST}:${FRONTEND_PORT}"
+echo "   API:      http://${PUBLIC_HOST}:${WEB_API_PORT}"
 echo ""
 echo "📝 To view logs: docker-compose -f docker-compose.web.yml logs -f"
 echo "🛑 To stop:      docker-compose -f docker-compose.web.yml down"

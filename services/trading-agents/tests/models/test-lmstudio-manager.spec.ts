@@ -1,8 +1,8 @@
 import LMStudioManager from '../../src/models/lmstudio-manager';
 
 describe('LMStudioManager ensureModelLoaded + preloadModel', () => {
-  const baseUrl = 'http://localhost:1234/v1';
-  const adminUrl = 'http://localhost:1234/admin';
+  const baseUrl = 'http://lm-studio.test/v1';
+  const adminUrl = 'http://lm-studio.test/admin';
 
   beforeEach(() => {
     // Reset internal caches/locks

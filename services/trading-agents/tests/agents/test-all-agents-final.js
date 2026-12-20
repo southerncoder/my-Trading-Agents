@@ -1,3 +1,4 @@
+import { requiredEnv } from '../required-env.js';
 /**
  * COMPREHENSIVE AGENT INTEGRATION TEST
  * Final validation that all 12 agents work with LM Studio
@@ -9,7 +10,7 @@ async function createLMStudioModel() {
   return ModelProvider.createModel({
     provider: 'remote_lmstudio',
     modelName: 'your-model',
-    baseURL: 'http://localhost:1234/v1',
+    baseURL: requiredEnv('REMOTE_LM_STUDIO_BASE_URL'),
     temperature: 0.1,
     maxTokens: 200,
     timeout: 60000 // 60 second timeout - sufficient for your-model

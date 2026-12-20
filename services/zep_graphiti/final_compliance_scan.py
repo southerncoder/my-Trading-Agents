@@ -17,7 +17,7 @@ def scan_file_for_patterns(file_path):
             'direct_http_calls': [
                 r'requests\.',
                 r'aiohttp\.',
-                r'http://localhost:8000',
+                r'https?://[\w.-]+:\d+',
                 r'\.post\(.*http',
                 r'\.get\(.*http'
             ],
@@ -125,7 +125,7 @@ def main():
         if has_direct_http:
             # Check if they're just config URLs (allowed)
             http_calls = results['direct_http_calls']
-            config_urls = [call for call in http_calls if 'host.docker.internal' in call or 'OPENAI_BASE_URL' in call]
+            config_urls = [call for call in http_calls if 'OPENAI_BASE_URL' in call]
             if len(config_urls) < len(http_calls):
                 is_compliant = False
                 compliance_notes.append("❌ Contains direct HTTP API calls")

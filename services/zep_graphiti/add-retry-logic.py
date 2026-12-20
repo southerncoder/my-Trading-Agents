@@ -62,7 +62,7 @@ async def test_neo4j_connection():
     try:
         from neo4j import AsyncGraphDatabase
         
-        neo4j_uri = os.getenv('NEO4J_URI', 'bolt://trading-agents-neo4j:7687')
+        neo4j_uri = os.environ['NEO4J_URI']
         neo4j_user = os.getenv('NEO4J_USER', 'neo4j')
         neo4j_password = os.getenv('NEO4J_PASSWORD')
         
@@ -160,8 +160,8 @@ async def start_service_with_retry():
         logger.info("Starting uvicorn server...")
         uvicorn.run(
             "graph_service.main:app",
-            host="0.0.0.0",
-            port=8000,
+            host=os.environ["ZEP_SERVICE_HOST"],
+            port=int(os.environ["ZEP_SERVICE_PORT"]),
             log_level="info"
         )
         

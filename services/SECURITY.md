@@ -15,7 +15,7 @@ Content-Security-Policy: default-src 'self';
   style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; 
   font-src 'self' https://fonts.gstatic.com; 
   img-src 'self' data: https:; 
-  connect-src 'self' ws://localhost:3001 wss://localhost:3001; 
+  connect-src 'self' ws://<host>:<port> wss://<host>:<port>; 
   frame-ancestors 'none'; 
   base-uri 'self'; 
   form-action 'self';
@@ -146,7 +146,7 @@ res.setHeader('Server', 'TradingAgents-Web')
 ### Development Environment
 - **Rate Limits**: More lenient (1000 requests/minute)
 - **HSTS**: Disabled (no HTTPS requirement)
-- **CSP**: Includes localhost WebSocket connections
+- **CSP**: Includes the app's own WebSocket address
 - **Logging**: Verbose security logging
 
 ### Production Environment
@@ -199,7 +199,7 @@ export const securityConfig: SecurityConfig = {
 export const trustedDomains = {
   fonts: ['fonts.googleapis.com', 'fonts.gstatic.com'],
   apis: ['api.tradingagents.local'],
-  websockets: ['ws://localhost:3001', 'wss://localhost:3001']
+  websockets: ['ws://<host>:<port>', 'wss://<host>:<port>']
 }
 ```
 
@@ -275,14 +275,14 @@ For security-related issues or vulnerabilities:
 # Test CSP violations
 curl -H "Content-Type: application/json" \
      -d '{"symbol":"<script>alert(1)</script>"}' \
-     http://localhost:3001/api/analysis/start
+     http://<host>:<port>/api/analysis/start
 
 # Test rate limiting
-for i in {1..150}; do curl http://localhost:3001/api/health; done
+for i in {1..150}; do curl http://<host>:<port>/api/health; done
 
 # Test CORS violations
 curl -H "Origin: https://malicious-site.com" \
-     http://localhost:3001/api/health
+     http://<host>:<port>/api/health
 ```
 
 ### Automated Security Scanning

@@ -1,3 +1,4 @@
+import { hostname } from 'node:os';
 import { startMockOtlpCollector } from './mock-otlp-collector';
 import { logger } from '../../src/utils/enhanced-logger';
 
@@ -5,9 +6,9 @@ describe('OTLP Logs Exporter Integration', () => {
   let server: { port:number, close: ()=>Promise<void>, getLastPayload?: ()=>any } | null = null;
 
   beforeAll(async () => {
-    server = await startMockOtlpCollector(4319);
+    server = await startMockOtlpCollector(0);
     process.env.ENABLE_OTEL = '1';
-    process.env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT = `http://localhost:${server.port}/v1/logs`;
+    process.env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT = `http://${hostname()}:${server.port}/v1/logs`;
     // Require opentelemetry bridge to initialize lazily when logger emits
   });
 

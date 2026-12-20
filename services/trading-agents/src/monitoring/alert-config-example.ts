@@ -5,6 +5,7 @@
  * the alerting and notification system for various scenarios.
  */
 
+import { requiredEnv, requiredPort } from '../config/required-env';
 import { AlertConfig, NotificationChannel } from './alert-manager.js';
 import { EmailProviderConfig } from './notification-providers/email-provider.js';
 import { SmsProviderConfig } from './notification-providers/sms-provider.js';
@@ -447,8 +448,8 @@ export const emailProviderConfigs: Record<string, EmailProviderConfig> = {
   smtp: {
     provider: 'smtp',
     smtp: {
-      host: process.env.SMTP_HOST || 'smtp.gmail.com',
-      port: parseInt(process.env.SMTP_PORT || '587'),
+      get host() { return requiredEnv('SMTP_HOST'); },
+      get port() { return requiredPort('SMTP_PORT'); },
       secure: false,
       auth: {
         user: process.env.SMTP_USER || 'your-email@gmail.com',
@@ -496,7 +497,7 @@ export const smsProviderConfigs: Record<string, SmsProviderConfig> = {
     cloudflare: {
       apiToken: process.env.CLOUDFLARE_API_TOKEN || 'your-cloudflare-api-token',
       accountId: process.env.CLOUDFLARE_ACCOUNT_ID || 'your-account-id',
-      workerUrl: process.env.CLOUDFLARE_SMS_WORKER_URL || 'https://sms-worker.your-account.workers.dev'
+      get workerUrl() { return requiredEnv('CLOUDFLARE_SMS_WORKER_URL'); }
     }
   },
   
@@ -553,8 +554,8 @@ export const environmentConfigs = {
 export const completeAlertSystemConfig = {
   // Database configuration
   database: {
-    host: process.env.POSTGRES_HOST || 'localhost',
-    port: parseInt(process.env.POSTGRES_PORT || '5432'),
+    get host() { return requiredEnv('POSTGRES_HOST'); },
+    get port() { return requiredPort('POSTGRES_PORT'); },
     database: process.env.POSTGRES_DB || 'trading_agents',
     username: process.env.POSTGRES_USER || 'postgres',
     password: process.env.POSTGRES_PASSWORD || 'your-postgres-password'

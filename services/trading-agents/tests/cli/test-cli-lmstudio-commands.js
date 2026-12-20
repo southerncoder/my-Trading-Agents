@@ -39,7 +39,7 @@ async function testLmStudioCommands() {
 
     // Test: preload command (should call ModelProvider.preloadModel -> LMStudioManager.ensureModelLoaded)
     console.log('1) Testing lmstudio:preload...');
-    process.argv = ['node', 'cli.js', 'lmstudio:preload', '-m', 'test-model', '-h', 'http://localhost:1234/v1'];
+    process.argv = ['node', 'cli.js', 'lmstudio:preload', '-m', 'test-model', '-h', 'http://lm-studio.test/v1'];
     try {
       await program.parseAsync(process.argv);
       console.log('   ✓ lmstudio:preload executed without throwing');
@@ -51,7 +51,7 @@ async function testLmStudioCommands() {
 
     // Test: unload command should call LMStudioManager.requestModelUnload and exit with code 0
     console.log('2) Testing lmstudio:unload...');
-    process.argv = ['node', 'cli.js', 'lmstudio:unload', '-m', 'test-model', '-a', 'http://localhost:1234/admin'];
+    process.argv = ['node', 'cli.js', 'lmstudio:unload', '-m', 'test-model', '-a', 'http://lm-studio.test/admin'];
     try {
       await program.parseAsync(process.argv);
     } catch (err) {
@@ -65,7 +65,7 @@ async function testLmStudioCommands() {
 
     // Test: switch command should call requestModelSwitch and exit 0
     console.log('3) Testing lmstudio:switch...');
-    process.argv = ['node', 'cli.js', 'lmstudio:switch', '-t', 'test-model', '-h', 'http://localhost:1234/v1', '-a', 'http://localhost:1234/admin', '-f', 'old-model'];
+    process.argv = ['node', 'cli.js', 'lmstudio:switch', '-t', 'test-model', '-h', 'http://lm-studio.test/v1', '-a', 'http://lm-studio.test/admin', '-f', 'old-model'];
     try {
       await program.parseAsync(process.argv);
     } catch (err) {

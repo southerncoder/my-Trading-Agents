@@ -72,9 +72,11 @@ Write-Host ""
 Write-Host "🎉 TradingAgents Web Services Started Successfully!" -ForegroundColor Green
 Write-Host "=================================================" -ForegroundColor Green
 Write-Host ""
-Write-Host "🌐 Web Frontend:  http://localhost" -ForegroundColor Cyan
-Write-Host "🔌 API Backend:   http://localhost:3001" -ForegroundColor Cyan
-Write-Host "📡 WebSocket:     ws://localhost:3001/ws" -ForegroundColor Cyan
+. (Join-Path $PSScriptRoot '..\tools\service-url.ps1')
+$web = Get-ServiceUrl -Service web-frontend; $api = Get-ServiceUrl -Service web-api
+Write-Host "🌐 Web Frontend:  $web" -ForegroundColor Cyan
+Write-Host "🔌 API Backend:   $api" -ForegroundColor Cyan
+Write-Host "📡 WebSocket:     $($api -replace '^http', 'ws')/ws" -ForegroundColor Cyan
 Write-Host ""
 Write-Host "📊 Service Status:" -ForegroundColor Yellow
 docker-compose -f docker-compose.web.yml ps

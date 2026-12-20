@@ -77,8 +77,8 @@ Write-Host "`nLocal LLM Configuration:" -ForegroundColor Blue
 $useLocalLLM = (Read-Host "Use local LLM (LM Studio)? (Y/n)").ToLower() -ne 'n'
 
 if ($useLocalLLM) {
-    $lmStudioPort = Read-WithDefault "LM Studio port" "1234"
-    $lmStudioUrl = "http://localhost:$lmStudioPort"
+    $lmStudioPort = Read-WithDefault "LM Studio port" $env:LM_STUDIO_PORT
+    $lmStudioUrl = "http://${env:LM_STUDIO_HOST}:$lmStudioPort"
     $openAIBaseUrl = "$lmStudioUrl/v1"
 } else {
     $lmStudioUrl = ""
@@ -93,12 +93,12 @@ $envContent = @"
 # =====================================
 # Neo4j Database Configuration  
 # =====================================
-NEO4J_URI=bolt://localhost:7687
+NEO4J_URI=bolt://<host>:<port>
 NEO4J_USER=neo4j
 NEO4J_PASSWORD=$neo4jPassword
 
 # For Docker environment:
-# NEO4J_URI=bolt://neo4j:7687
+# NEO4J_URI=bolt://neo4j:<port>
 
 # =====================================
 # API Configuration
@@ -133,8 +133,8 @@ LM_STUDIO_URL=$lmStudioUrl
 OPENAI_BASE_URL=$openAIBaseUrl
 
 # For Docker environment:
-# LM_STUDIO_URL=http://host.docker.internal:$lmStudioPort
-# OPENAI_BASE_URL=http://host.docker.internal:$lmStudioPort/v1
+# LM_STUDIO_URL=http://<host>:<port>
+# OPENAI_BASE_URL=http://<host>:<port>/v1
 "@
 } else {
     $envContent += @"
@@ -142,12 +142,12 @@ OPENAI_BASE_URL=$openAIBaseUrl
 # =====================================
 # Local LLM Configuration (LM Studio)
 # =====================================
-# LM_STUDIO_URL=http://localhost:1234
-# OPENAI_BASE_URL=http://localhost:1234/v1
+# LM_STUDIO_URL=http://<host>:<port>
+# OPENAI_BASE_URL=http://<host>:<port>/v1
 
 # For Docker environment:
-# LM_STUDIO_URL=http://host.docker.internal:1234
-# OPENAI_BASE_URL=http://host.docker.internal:1234/v1
+# LM_STUDIO_URL=http://<host>:<port>
+# OPENAI_BASE_URL=http://<host>:<port>/v1
 "@
 }
 
@@ -168,8 +168,8 @@ GRAPHITI_TELEMETRY_ENABLED=false
 # =====================================
 # Service Configuration
 # =====================================
-ZEP_SERVICE_HOST=localhost
-ZEP_SERVICE_PORT=8000
+ZEP_SERVICE_HOST=<host>
+ZEP_SERVICE_PORT=<port>
 ZEP_SERVICE_DEBUG=false
 "@
 

@@ -89,7 +89,7 @@ const { ZepClient } = require('@getzep/zep-js');
 try {
     const client = new ZepClient({
         apiKey: 'test-key',
-        baseURL: 'http://localhost:8000'
+        baseURL: process.env.ZEP_GRAPHITI_URL
     });
     
     console.log('✅ ZepClient creation successful');

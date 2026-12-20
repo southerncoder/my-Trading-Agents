@@ -1,3 +1,4 @@
+import { requiredEnv } from './config/required-env.js'
 import express from 'express'
 import cors from 'cors'
 import helmet from 'helmet'
@@ -19,7 +20,7 @@ import { securityConfig, securityHeaders } from './config/security.js'
 import { performanceMiddleware, responseCache } from './middleware/performance.js'
 
 const app = express()
-const PORT = process.env.PORT || 3001
+const PORT = requiredEnv('PORT')
 const HTTPS_ENABLED = process.env.HTTPS_ENABLED === 'true'
 
 // Enhanced Security Middleware
@@ -178,8 +179,8 @@ if (HTTPS_ENABLED) {
 server.listen(PORT, () => {
   const protocol = HTTPS_ENABLED ? 'https' : 'http'
   
-  console.log(`🚀 TradingAgents Web API server running on ${protocol}://localhost:${PORT}`)
-  console.log(`🌐 CORS enabled for: ${process.env.FRONTEND_URL || 'http://localhost:3000'}`)
+  console.log(`🚀 TradingAgents Web API server listening on port ${PORT} (${protocol})`)
+  console.log(`🌐 CORS enabled for: ${requiredEnv('FRONTEND_URL')}`)
   
   if (HTTPS_ENABLED) {
     console.log('🔒 HTTPS is enabled for secure local development')

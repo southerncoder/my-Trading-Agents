@@ -36,8 +36,8 @@ graph TB
 | Service | Port | Purpose | Dependencies |
 |---------|------|---------|--------------|
 | **neo4j** | 7474, 7687 | Knowledge graph database | None |
-| **zep-graphiti** | 8000 | Memory & learning service | neo4j |
-| **reddit-service** | 3001 | Social sentiment analysis | None |
+| **zep-graphiti** | (setting) | Memory & learning service | neo4j |
+| **reddit-service** | (setting) | Social sentiment analysis | None |
 | **trading-agents** | - | Main application | All others |
 
 ## 🚀 Quick Start
@@ -121,7 +121,7 @@ NEO4J_PASSWORD=your_secure_password_here
 
 # LLM Configuration
 OPENAI_API_KEY=your_openai_key
-LM_STUDIO_BASE_URL=http://your-lm-studio-server:1234/v1
+LM_STUDIO_BASE_URL=http://your-lm-studio-server:<port>/v1
 ```
 
 **🔐 Centralized Secret Management:**
@@ -171,13 +171,13 @@ Once all services are running:
 
 | Service | URL | Purpose |
 |---------|-----|---------|
-| Neo4j Browser | http://localhost:7474 | Database management |
-| Zep Graphiti API | http://localhost:8000 | Memory service API |
+| Neo4j Browser | http://<host>:<port> | Database management |
+| Zep Graphiti API | http://<host>:<port> | Memory service API |
 | Trading Agents CLI | - | Interactive application |
 
 ### API Documentation
 
-- **Zep Graphiti**: http://localhost:8000/docs (Swagger UI)
+- **Zep Graphiti**: http://<host>:<port>/docs (Swagger UI)
 
 ## 🔧 Troubleshooting
 
@@ -189,7 +189,7 @@ Once all services are running:
 docker --version
 
 # Check for port conflicts
-netstat -an | findstr "7474\|7687\|8000"
+netstat -an | findstr "<port>"
 
 # Check logs for errors
 docker compose logs

@@ -2,6 +2,7 @@
  * Closing prices and the measures built on them. Nothing here fills a gap: when the price
  * service has no data the result is empty or null, and the caller leaves that factor out.
  */
+import { requiredEnv } from '../config/required-env';
 import axios from 'axios';
 
 const TRADING_DAYS = 252;
@@ -26,7 +27,7 @@ export function parseCloses(csv: unknown): number[] {
 }
 
 async function fetchDaily(symbol: string, startDate: string, endDate: string): Promise<unknown> {
-  const baseUrl = process.env.YAHOO_FINANCE_URL || 'http://localhost:3002';
+  const baseUrl = requiredEnv('YAHOO_FINANCE_URL');
   const response = await axios.get(`${baseUrl}/api/historical/${encodeURIComponent(symbol)}`, {
     params: { startDate, endDate },
     timeout: 30000

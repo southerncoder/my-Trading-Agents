@@ -3,6 +3,7 @@
 Main FastAPI application for Zep Graphiti service
 """
 
+import os
 import logging
 from contextlib import asynccontextmanager
 from typing import List
@@ -135,4 +136,4 @@ async def delete_episode(uuid: str, graphiti: ZepGraphitiDep = None):
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run(app, host=os.environ["ZEP_SERVICE_HOST"], port=int(os.environ["ZEP_SERVICE_PORT"]))

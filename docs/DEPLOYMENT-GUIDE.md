@@ -84,7 +84,7 @@ LOG_LEVEL=info
 
 # Database Configuration
 POSTGRES_HOST=postgresql
-POSTGRES_PORT=5432
+POSTGRES_PORT=<port>
 POSTGRES_DB=trading_agents
 POSTGRES_USER=postgres
 POSTGRES_PASSWORD=your_secure_password
@@ -95,7 +95,7 @@ POSTGRES_IDLE_TIMEOUT=10000
 
 # Redis Configuration
 REDIS_HOST=redis
-REDIS_PORT=6379
+REDIS_PORT=<port>
 REDIS_PASSWORD=your_redis_password
 REDIS_DB=0
 
@@ -132,7 +132,7 @@ STORAGE_BACKTEST_RESULTS=postgresql
 STORAGE_AGENT_MEMORY=postgresql
 
 # Government Data Service
-GOVERNMENT_DATA_URL=http://government-data:3005
+GOVERNMENT_DATA_URL=http://government-data:<port>
 GOVERNMENT_DATA_ENABLED=true
 ```
 
@@ -321,7 +321,7 @@ docker-compose logs -f government-data
 docker-compose exec trading-agents npm run db:health
 
 # Check government data service
-curl http://localhost:3005/health
+curl http://<host>:<port>/health
 
 # Check main application
 docker-compose exec trading-agents npm run health-check
@@ -378,7 +378,7 @@ spec:
               name: postgres-secret
               key: password
         ports:
-        - containerPort: 5432
+        - containerPort: <port>
         volumeMounts:
         - name: postgres-storage
           mountPath: /var/lib/postgresql/data
@@ -464,13 +464,13 @@ Set up health check endpoints:
 
 ```bash
 # System health check
-curl http://localhost:8080/health
+curl http://<host>:<port>/health
 
 # Database health check
-curl http://localhost:8080/health/database
+curl http://<host>:<port>/health/database
 
 # Service dependencies health
-curl http://localhost:8080/health/dependencies
+curl http://<host>:<port>/health/dependencies
 ```
 
 ---

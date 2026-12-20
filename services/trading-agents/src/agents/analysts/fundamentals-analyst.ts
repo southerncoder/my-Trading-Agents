@@ -2,7 +2,7 @@ import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { StructuredTool } from '@langchain/core/tools';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { AbstractAgent } from '../base/index';
-import { VERDICT_LINE } from '../base/evidence';
+import { VERDICT_LINE, pointInTime } from '../base/evidence';
 import { fetchToolData, fetchError, compactFundamentals } from '../base/tool-data';
 import { secFundamentalsBlock } from '../base/sec-fundamentals';
 import { regulatoryFlagsBlock } from '../base/regulatory-flags';
@@ -49,10 +49,12 @@ export class FundamentalsAnalyst extends AbstractAgent {
       const systemPrompt = this.getSystemPrompt();
       
       // Create human message with context
-      const dataBlock = await fetchToolData(this.tools, [
+      // Vendor figures are today's, so a replay rests on the SEC filings alone (and cannot go on without them).
+      const replay = pointInTime();
+      const dataBlock = replay ? '' : await fetchToolData(this.tools, [
         { tool: 'get_fundamentals', args: { symbol: state.company_of_interest, startDate: state.trade_date }, transform: compactFundamentals, maxChars: 9000 }
       ]);
-      const fundError = fetchError(dataBlock, 'get_fundamentals');
+      const fundError = replay ? undefined : fetchError(dataBlock, 'get_fundamentals');
       if (fundError) {
         this.logger.warn('process', 'Fundamentals unavailable; skipping LLM analysis', { error: fundError, company: state.company_of_interest });
         return {
@@ -66,9 +68,12 @@ export class FundamentalsAnalyst extends AbstractAgent {
       // Regulatory flags (8-K events, insider trading, FDA recalls, CFPB complaints) come with the reason each matters.
       const [secBlock, vendorBlock, regulatoryBlock] = await Promise.all([
         secFundamentalsBlock(state.company_of_interest, state.trade_date),
-        vendorFundamentalsBlock(state.company_of_interest, state.trade_date),
+        replay ? '' : vendorFundamentalsBlock(state.company_of_interest, state.trade_date),
         regulatoryFlagsBlock(state.company_of_interest, state.trade_date),
       ]);
+      if (replay && /^SEC EDGAR FILINGS for \S+: unavailable/.test(secBlock)) {
+        return { messages: state.messages, fundamentals_report: `FUNDAMENTALS DATA UNAVAILABLE: ${secBlock}`, sender: this.name };
+      }
       const baseRequest = this.createAnalysisRequest(state);
       const humanMessage = new HumanMessage(
         [baseRequest.content.toString(), dataBlock, secBlock, regulatoryBlock, vendorBlock].filter(Boolean).join('\n\n'),

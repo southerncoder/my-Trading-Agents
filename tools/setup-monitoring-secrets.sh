@@ -70,7 +70,8 @@ if [ -f "$ENV_FILE" ]; then
         echo "POSTGRES_HOST=postgresql" >> "$ENV_FILE"
     fi
     if ! grep -q "^POSTGRES_PORT=" "$ENV_FILE"; then
-        echo "POSTGRES_PORT=5432" >> "$ENV_FILE"
+        . "$(dirname "$0")/endpoints.sh"
+        echo "POSTGRES_PORT=${POSTGRES_CONTAINER_PORT}" >> "$ENV_FILE"
     fi
     if ! grep -q "^POSTGRES_DB=" "$ENV_FILE"; then
         echo "POSTGRES_DB=trading_agents" >> "$ENV_FILE"
@@ -90,7 +91,7 @@ echo "2. Start the monitoring system with:"
 echo "   docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d"
 echo ""
 echo -e "${YELLOW}Database Information:${NC}"
-echo "- PostgreSQL will be available at localhost:5432"
+echo "- PostgreSQL: BIND_HOST and POSTGRES_PORT in docker/secrets/endpoints.env"
 echo "- Database: trading_agents"
 echo "- Username: postgres"
 echo "- Password: (stored in $POSTGRES_SECRET)"

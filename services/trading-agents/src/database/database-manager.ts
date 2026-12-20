@@ -5,6 +5,7 @@
  * transaction management, and health monitoring for the trading system.
  */
 
+import { requiredEnv, requiredPort } from '../config/required-env';
 import { Pool, PoolClient, PoolConfig, QueryResult } from 'pg';
 import { createLogger } from '../utils/enhanced-logger.js';
 
@@ -768,8 +769,8 @@ export function getDefaultDatabaseConfig(): DatabaseConfig {
   if (!password) throw new Error('POSTGRES_PASSWORD is not set');
   return {
     postgresql: {
-      host: process.env.POSTGRES_HOST || 'localhost',
-      port: parseInt(process.env.POSTGRES_PORT || '5432'),
+      host: requiredEnv('POSTGRES_HOST'),
+      port: requiredPort('POSTGRES_PORT'),
       database: process.env.POSTGRES_DB || 'trading_agents',
       username: process.env.POSTGRES_USER || 'postgres',
       password,

@@ -71,7 +71,6 @@ jobs:
       working-directory: ./services/trading-agents
       env:
         ENABLE_OTEL: '1'
-        OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: 'http://localhost:4319/v1/logs'
       run: npm test -- tests/integration/otlp-logs-export.spec.ts --runInBand
       
     - name: Generate test coverage

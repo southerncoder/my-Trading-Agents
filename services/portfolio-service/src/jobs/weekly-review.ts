@@ -1,3 +1,4 @@
+import { requiredEnv } from '../required-env.js'
 import type { Db } from '../db/pool.js'
 import { addDays } from '../domain/calendar.js'
 import { round } from '../domain/types.js'
@@ -107,7 +108,7 @@ export async function weeklyReview(deps: ServiceDeps, weekEnding: string) {
   let body: string
   let usedModel: string | null = null
   try {
-    const ask = deps.llm ?? ((m: string, s: string, u: string) => ollamaChat(deps.ollamaUrl ?? 'http://host.docker.internal:11434', m, s, u))
+    const ask = deps.llm ?? ((m: string, s: string, u: string) => ollamaChat(deps.ollamaUrl ?? requiredEnv('OLLAMA_URL'), m, s, u))
     body = await ask(model, SYSTEM, `Week ${from} to ${weekEnding}. The numbers (JSON):\n${JSON.stringify(data, null, 1)}\n\nReminder: compare everything with SPY.`)
     usedModel = model
   } catch (e) {

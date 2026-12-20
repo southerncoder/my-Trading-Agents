@@ -708,8 +708,8 @@ interface TradingAPI {
   'GET /api/symbols/search': (query: string) => SymbolSearchResults;
   
   // WebSocket events (no authentication)
-  'ws://localhost:3001/analysis/progress': AnalysisProgressEvent;
-  'ws://localhost:3001/market/data': RealTimeMarketData;
+  'ws://<host>:<port>/analysis/progress': AnalysisProgressEvent;
+  'ws://<host>:<port>/market/data': RealTimeMarketData;
 }
 
 // Future authentication endpoints (Phase 2)

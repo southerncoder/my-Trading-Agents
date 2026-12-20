@@ -61,7 +61,7 @@ npm run start:https    # HTTPS
 
 ## Development
 
-The API server runs on `http://localhost:3001` and accepts requests from `http://localhost:3000` (frontend).
+The API server runs on `http://<host>:<port>` and accepts requests from `http://<host>:<port>` (frontend).
 
 ### Environment Variables
 
@@ -69,13 +69,13 @@ Create `.env.local` file:
 
 ```bash
 # Server Configuration
-PORT=3001
+PORT=<port>
 NODE_ENV=development
 
 # Security Configuration
 HTTPS_ENABLED=true
-FRONTEND_URL=https://localhost:3000
-ALLOWED_ORIGINS=https://localhost:3000,https://127.0.0.1:3000
+FRONTEND_URL=https://<host>:<port>
+ALLOWED_ORIGINS=https://<host>:<port>
 
 # Rate Limiting (optional - has defaults)
 API_RATE_LIMIT_MAX=1000          # Development: more lenient
@@ -99,7 +99,7 @@ npm run generate-certs          # Uses mkcert (recommended) or OpenSSL fallback
 
 # Manual certificate generation with mkcert
 mkcert -install
-mkcert -key-file certs/api-key.pem -cert-file certs/api-cert.pem localhost 127.0.0.1 ::1
+mkcert -key-file certs/api-key.pem -cert-file certs/api-cert.pem <host>
 
 # Enable HTTPS
 export HTTPS_ENABLED=true

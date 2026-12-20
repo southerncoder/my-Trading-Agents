@@ -46,7 +46,7 @@ async function testBasicConnection() {
     console.error('   4. ✅ Model is not busy processing another request');
     console.error('\n🔧 In LM Studio:');
     console.error('   - Go to Local Server tab');
-    console.error('   - Start server on port 1234');
+    console.error('   - Start server on its configured port');
     console.error('   - Load your-model model');
     console.error('   - Ensure "Cross-Origin-Requests" is enabled if needed');
     

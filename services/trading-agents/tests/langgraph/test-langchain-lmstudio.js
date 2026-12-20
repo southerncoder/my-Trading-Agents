@@ -1,3 +1,4 @@
+import { requiredEnv } from '../required-env.js';
 /**
  * LangChain + LM Studio Integration Test  
  * Tests LangChain ChatOpenAI with LM Studio configuration
@@ -16,7 +17,7 @@ async function testLangChainIntegration() {
       modelName: 'your-model',
       openAIApiKey: 'not-needed-for-local',
       configuration: {
-        baseURL: 'http://localhost:1234/v1'
+        baseURL: requiredEnv('REMOTE_LM_STUDIO_BASE_URL')
       },
       temperature: 0.1,
       maxTokens: 100,
@@ -62,7 +63,7 @@ async function testModelProviderWrapper() {
     const config = {
       provider: 'remote_lmstudio',
       modelName: 'your-model',
-      baseURL: 'http://localhost:1234/v1',
+      baseURL: requiredEnv('REMOTE_LM_STUDIO_BASE_URL'),
       temperature: 0.1,
       maxTokens: 100,
       timeout: 60000 // 60 second timeout

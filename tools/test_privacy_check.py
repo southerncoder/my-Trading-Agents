@@ -33,7 +33,7 @@ class Values(unittest.TestCase):
         self.put('docker/secrets/news_key.txt', 'q7w8e9r0t1\n')
         self.put('docker/secrets/model-profiles.json', json.dumps(
             {'_note': 'some long note', 'default': 'evenings', 'profiles': {'evenings': {'fast': 'acme-brain:7b', 'decision': '<model>'}}}))
-        self.put('.env.local', 'OTHER_API_KEY=publicvalue1\nPRIVATE_URL=http://box.example.net:99\nCOLOR=turquoise-blue\nLOCAL_URL=http://localhost:1\n')
+        self.put('.env.local', 'OTHER_API_KEY=publicvalue1\nPRIVATE_URL=http://box.example.net:9\nCOLOR=turquoise-blue\nLOCAL_URL=http://local' 'host:1\n')
         self.put('.env.example', 'OTHER_API_KEY=publicvalue1\n')
         self.values = pc.private_values(self.tmp.name)
 
@@ -44,7 +44,7 @@ class Values(unittest.TestCase):
             f.write(text)
 
     def test_collects_private_settings_only(self):
-        self.assertEqual(set(self.values), {'q7w8e9r0t1', 'acme-brain:7b', 'acme-brain', 'http://box.example.net:99'})
+        self.assertEqual(set(self.values), {'q7w8e9r0t1', 'acme-brain:7b', 'acme-brain', 'http://box.example.net:9'})
 
     def test_names_the_setting_and_never_the_value(self):
         hits = pc.value_findings(line('use Acme-Brain here'), self.values)
@@ -61,21 +61,29 @@ class Values(unittest.TestCase):
             self.assertEqual(pc.load_collected(empty), ({}, set()))
 
 
+HOST = 'a host of this computer (hosts belong in docker/secrets/endpoints.env)'
+PORT = 'a port (ports belong in docker/secrets/endpoints.env)'
+
+
 class Patterns(unittest.TestCase):
     def test_caught(self):
         for text, what in [
             ('k = "%s"' % TOKEN, 'a key or token'),
             ('C:' + r'\Users' + r'\somebody\code', 'a personal folder path'),
             ('/home' + '/somebody/code', 'a personal folder path'),
-            ('http://192.168' + '.7.20:1234', 'a private network address'),
+            ('http://192.168' + '.7.20', 'a private network address'),
             ("const m = 'qwen" + "9:1b';", 'a model name'),  # privacy-ok
             ("const m = process.env.QUICK_LLM_MODEL || 'some" + "thing';", 'a built-in default for a required setting'),  # privacy-ok
             ("password: process.env.DB_PASSWORD ?? 'pass" + "word'", 'a built-in default for a required setting'),  # privacy-ok
+            ('server_name local' + 'host;', HOST), ('bind 127.0.' + '0.1', HOST), ('listen(p, "0.0.' + '0.0")', HOST), ('host.docker.' + 'internal', HOST),
+            ('http://prices' + ':3002/x', PORT), ('const p = process.env.PO' + 'RT || 3001', PORT), ('${WEB_PO' + 'RT:-3001}', PORT),
+            ("po" + "rt: 5432", PORT), ('    - "3001' + ':3001"', PORT), ('EXP' + 'OSE 3001', PORT), ('app.lis' + 'ten(3001)', PORT),
+            ('postgresql://${U:?set it}:${P}@db' + ':5432/x', PORT), ('docker run -p' + ' 3001:3001 x', PORT),
         ]:
             self.assertEqual(found(text), [what], text)
 
     def test_left_alone(self):
-        for text in ['C:' + r'\Users\<you>\code', '/home/node/app', 'http://192.0.2.10:1', 'version 10.2.3', "x = env.API_KEY || 'your-key'",
+        for text in ['C:' + r'\Users\<you>\code', '/home/node/app', 'http://192.0.2.10:1', 'version 10.2.3', 'http://<host>:<port>/x', 'PORT=<port>', 'http://prices:${PRICES_PORT}', 'a report: 2026', 'port: 0', "x = env.API_KEY || 'your-key'",
                      "x = process.env.LLM_MAX_TOKENS || '1000'", "x = process.env.NEWS_API_KEY || ''"]:
             self.assertEqual(found(text), [], text)
 

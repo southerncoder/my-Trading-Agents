@@ -14,7 +14,7 @@
  * - REMOTE_LM_STUDIO_BASE_URL environment variable MUST be set
  * - Never hardcode server URLs, IPs, or ports in source code
  * - Use environment variables for all network endpoints
- * - LM Studio does NOT run on port 1234 by default
+ * - LM Studio has no port built in here: set it yourself
  */
 
 import { ModelConfig } from '../../src/models/provider';
@@ -26,9 +26,9 @@ const getRemoteLMStudioBaseURL = (): string => {
   if (!url) {
     throw new Error(
       '🚨 SECURITY ERROR: REMOTE_LM_STUDIO_BASE_URL environment variable is required.\n' +
-      'Set REMOTE_LM_STUDIO_BASE_URL=http://your-lm-studio-server:port/v1\n' +
-      'Example: REMOTE_LM_STUDIO_BASE_URL=http://192.0.2.10:8080/v1\n' +
-      'Note: LM Studio does NOT run on port 1234 by default'
+      'Set REMOTE_LM_STUDIO_BASE_URL=http://<host>:port/v1\n' +
+      'Example: REMOTE_LM_STUDIO_BASE_URL=http://<host>:<port>/v1\n' +
+      'Note: LM Studio has no port built in here: set it yourself'
     );
   }
 

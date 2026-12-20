@@ -79,7 +79,7 @@ export class LLMProviderFactory {
       openAIConfig.configuration = { 
         baseURL: config.baseUrl,
         // Support proxy configuration via fetchOptions if needed
-        // Example: fetchOptions: { dispatcher: new undici.ProxyAgent('http://proxy:8080') }
+        // Example: fetchOptions: { dispatcher: new undici.ProxyAgent(proxyUrl) }
       };
     }
 

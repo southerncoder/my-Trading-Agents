@@ -1,3 +1,4 @@
+import { requiredEnv } from '../config/required-env.js'
 import { readFile } from 'fs/promises'
 import { join } from 'path'
 import type { LedgerRow } from './nightly-derive.js'
@@ -85,16 +86,16 @@ export async function runMinutes(logsDir: string, dates: string[]): Promise<Reco
   return out
 }
 
-export const SERVICES: { name: string; role: string; url: string }[] = [
-  { name: 'Yahoo Finance', role: 'prices, quotes, company profiles', url: 'http://yahoo-finance:3002/health' },
-  { name: 'News', role: 'merged news from several providers', url: 'http://news-aggregator:3004/health' },
-  { name: 'Government data', role: 'SEC filings, BLS and FRED macro', url: 'http://government-data:3005/health' },
-  { name: 'Social sentiment', role: 'social chatter and sentiment', url: 'http://social-sentiment:3007/health' },
-  { name: 'Portfolios', role: 'paper portfolios, orders, picks', url: 'http://portfolio-service:3008/api/portfolio/health' },
+export const services = (): { name: string; role: string; url: string }[] => [
+  { name: 'Yahoo Finance', role: 'prices, quotes, company profiles', url: `${requiredEnv('YAHOO_URL')}/health` },
+  { name: 'News', role: 'merged news from several providers', url: `${requiredEnv('NEWS_URL')}/health` },
+  { name: 'Government data', role: 'SEC filings, BLS and FRED macro', url: `${requiredEnv('GOVERNMENT_DATA_URL')}/health` },
+  { name: 'Social sentiment', role: 'social chatter and sentiment', url: `${requiredEnv('SOCIAL_URL')}/health` },
+  { name: 'Portfolios', role: 'paper portfolios, orders, picks', url: `${requiredEnv('PORTFOLIO_URL')}/health` },
 ]
 
 /** Each service's health check, in parallel, three seconds at most. */
-export async function checkServices(fetchFn: typeof fetch = fetch, list = SERVICES): Promise<ServiceCheck[]> {
+export async function checkServices(fetchFn: typeof fetch = fetch, list = services()): Promise<ServiceCheck[]> {
   return Promise.all(
     list.map(async (s) => {
       const t0 = Date.now()

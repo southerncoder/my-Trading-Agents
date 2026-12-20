@@ -1,3 +1,4 @@
+import { requiredEnv } from '../required-env.js';
 /**
  * Working Agent Validation Test with LM Studio
  * Tests that all 12 agents can be instantiated and work with LM Studio
@@ -7,7 +8,7 @@
 const LM_STUDIO_CONFIG = {
   provider: 'remote_lmstudio',
   modelName: 'your-model',
-  baseURL: 'http://localhost:1234/v1',
+  baseURL: requiredEnv('REMOTE_LM_STUDIO_BASE_URL'),
   temperature: 0.3,
   maxTokens: 512,
   timeout: 15000
@@ -18,7 +19,7 @@ async function testBasicConnection() {
   console.log('-'.repeat(40));
   
   try {
-    const response = await fetch('http://localhost:1234/v1/models');
+    const response = await fetch(`${requiredEnv('REMOTE_LM_STUDIO_BASE_URL')}/models`);
     if (response.ok) {
       const data = await response.json();
       console.log('✅ LM Studio connection successful');

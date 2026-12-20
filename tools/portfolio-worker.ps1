@@ -23,8 +23,8 @@ $root = Split-Path $PSScriptRoot -Parent
 . (Join-Path $PSScriptRoot 'service-url.ps1')
 # Docker or a service is not up: try again on the next schedule.
 try {
-  $PortfolioUrl = Get-ServiceUrl -Service portfolio-service -ContainerPort 3008 -Path '/api/portfolio' -Url $PortfolioUrl
-  $YahooUrl = Get-ServiceUrl -Service yahoo-finance -ContainerPort 3002 -Url $YahooUrl
+  $PortfolioUrl = Get-ServiceUrl -Service portfolio-service -Path '/api/portfolio' -Url $PortfolioUrl
+  $YahooUrl = Get-ServiceUrl -Service yahoo-finance -Url $YahooUrl
 } catch { exit 0 }
 $logDir = Join-Path $root 'logs\portfolio-worker'
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
@@ -61,7 +61,7 @@ try {
     Say "claimed #$($job.id) $($job.ticker) ($($job.reason))"
     $tmp = Join-Path $env:TEMP "analysis-$($job.id).json"
     try {
-      & (Join-Path $PSScriptRoot 'analyze-ticker.ps1') -Ticker $job.ticker -YahooUrl $YahooUrl -OutFile $tmp | Out-Null
+      & (Join-Path $PSScriptRoot 'analyze-ticker.ps1') -Ticker $job.ticker -YahooUrl $YahooUrl -OutFile $tmp -LiveSocial | Out-Null
       $analysis = Get-Content $tmp -Raw -Encoding utf8 | ConvertFrom-Json
       $null = $analysis.PSObject.Properties.Remove('log')
       $res = (Post "/analysis-requests/$($job.id)/complete" @{ analysis = $analysis }).data
