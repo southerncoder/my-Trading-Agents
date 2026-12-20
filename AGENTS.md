@@ -58,6 +58,8 @@ Tests never call SentiSense: its free plan allows 1,000 requests a month and one
 
 `POINT_IN_TIME=1` replays a past date with only what was known then: news, social posts and vendor fundamentals (which can only be fetched as they are today) are withheld, prices, SEC filings and macro are read as of the date, and the Professor is skipped. Pass it to one run with `docker exec -e POINT_IN_TIME=1`. Keep replay results apart from the ledger: it is a cut-down pipeline, and the model may remember what followed.
 
+Tests never call SentiSense: its free plan allows 1,000 requests a month and one stock costs three. Analyses leave social data out unless `SOCIAL_DATA=live` is set, which only the nightly run and the portfolio worker do (`-LiveSocial`). Do not set it for tests, evaluations or runs by hand, and do not call the social service's `/api/sentisense` route or a SentiSense connector to check something.
+
 ## Web app and portfolio service
 
 `services/web-frontend` (React 19, Vite, Tailwind 4, vitest, no testing-library) and `services/portfolio-service` (Express/TS, Postgres schema `portfolio`). Details: `docs/PORTFOLIO-APP.md`.
