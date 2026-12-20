@@ -5,10 +5,17 @@ import { readFileSync, existsSync } from 'fs'
 import { resolve } from 'path'
 
 // https://vitejs.dev/config/
-export default defineConfig({
+const setting = (name: string): string => {
+  const value = process.env[name]
+  if (!value) throw new Error(`${name} is not set. Start the dev server with tools/compose.ps1, or set it from docker/secrets/endpoints.env.`)
+  return value
+}
+
+export default defineConfig(({ command }) => ({
   plugins: [tailwindcss(), react()],
-  server: {
-    port: Number(process.env.FRONTEND_DEV_PORT || 38440),
+  // Only the dev server needs these; a build reads no host or port.
+  server: command !== 'serve' || process.env.VITEST ? undefined : {
+    port: Number(setting('FRONTEND_DEV_PORT')),
     host: true,
     https: process.env.HTTPS_ENABLED === 'true' ? (() => {
       const keyPath = resolve(import.meta.dirname, 'certs/frontend-key.pem')
@@ -28,12 +35,11 @@ export default defineConfig({
     proxy: {
       // Paper portfolios have their own service (nginx routes it the same way in the container).
       '/api/portfolio': {
-        // Inside the dev container localhost is the container itself, so Compose sets PORTFOLIO_URL to the service name.
-        target: process.env.PORTFOLIO_URL || `http://localhost:${process.env.PORTFOLIO_PORT || '38408'}`,
+        target: setting('PORTFOLIO_URL'),
         changeOrigin: true,
       },
       '/api': {
-        target: process.env.HTTPS_ENABLED === 'true' ? `https://localhost:${process.env.WEB_API_PORT || '38401'}` : `http://localhost:${process.env.WEB_API_PORT || '38401'}`,
+        target: setting('WEB_API_URL'),
         changeOrigin: true,
         secure: false, // Allow self-signed certificates in development
       },
@@ -43,4 +49,4 @@ export default defineConfig({
     outDir: 'dist',
     sourcemap: true,
   },
-})
+}))

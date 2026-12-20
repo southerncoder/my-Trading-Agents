@@ -18,8 +18,8 @@ Add these variables to your `.env.local` file:
 
 ```bash
 # Redis Configuration
-REDIS_HOST=localhost          # Redis host (use 'redis' for Docker)
-REDIS_PORT=6379              # Redis port
+REDIS_HOST=<host>          # Redis host (use 'redis' for Docker)
+REDIS_PORT=<port>              # Redis port
 REDIS_PASSWORD=your_password  # Redis password (optional)
 REDIS_DB=0                   # Redis database number
 ```
@@ -34,7 +34,7 @@ services:
   redis:
     image: redis:7.4-alpine
     ports:
-      - "6379:6379"
+      - "<port>:<port>"
     # ... additional configuration
 ```
 
@@ -64,8 +64,8 @@ import { createClient } from 'redis';
 
 const client = createClient({
   socket: {
-    host: process.env.REDIS_HOST || 'localhost',
-    port: parseInt(process.env.REDIS_PORT || '6379')
+    host: requiredEnv('REDIS_HOST'),
+    port: parseInt(process.env.REDIS_PORT || '<port>')
   },
   password: process.env.REDIS_PASSWORD,
   database: parseInt(process.env.REDIS_DB || '0')

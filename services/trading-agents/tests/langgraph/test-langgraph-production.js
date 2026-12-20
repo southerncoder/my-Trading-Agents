@@ -1,3 +1,4 @@
+import { requiredEnv } from '../required-env.js';
 /**
  * LANGGRAPH PRODUCTION READINESS TEST
  * Comprehensive test of LangGraph components for production deployment
@@ -45,7 +46,7 @@ async function testLangGraphWorkflow() {
       modelName: 'your-model',
       openAIApiKey: 'not-needed-for-local',
       configuration: {
-        baseURL: 'http://localhost:1234/v1'
+        baseURL: requiredEnv('REMOTE_LM_STUDIO_BASE_URL')
       },
       temperature: 0.1,
       maxTokens: 150,

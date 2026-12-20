@@ -36,7 +36,8 @@ const yahooFinance = new YahooFinance({
 });
 
 const app = express();
-const PORT = process.env.PORT || 3002;
+const PORT = process.env.PORT;
+if (!PORT) throw new Error('PORT is not set. Compose sets it from docker/secrets/endpoints.env.');
 
 // Middleware
 app.use(helmet());

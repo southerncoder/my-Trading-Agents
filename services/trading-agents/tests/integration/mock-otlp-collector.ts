@@ -1,6 +1,6 @@
 import http from 'http';
 
-export function startMockOtlpCollector(port = 4318) {
+export function startMockOtlpCollector(port = 0) {
   let lastPayload: any = null;
 
   const server = http.createServer((req, res) => {
@@ -37,7 +37,8 @@ export function startMockOtlpCollector(port = 4318) {
 
   return new Promise<{port:number, close:()=>Promise<void>, getLastPayload:()=>any}>(resolve => {
     server.listen(port, () => {
-      resolve({ port, close: () => new Promise((r) => server.close(() => r())), getLastPayload: () => lastPayload });
+      const address = server.address();
+      resolve({ port: typeof address === 'object' && address ? address.port : port, close: () => new Promise((r) => server.close(() => r())), getLastPayload: () => lastPayload });
     });
   });
 }

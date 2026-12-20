@@ -1,7 +1,7 @@
 // Run: npx vite-node tests/agents/indicators.test.ts
 import assert from 'node:assert/strict';
 import { parseBars, rsi, macd, atr, indicatorBlock, typicalMoveLine } from '../../src/agents/base/indicators';
-import { adjustmentOn, noiseRule } from '../../src/agents/base/evidence';
+import { adjustmentOn, entryCheck, entryVerdictLine, noiseRule, tradePlanRequest, VERDICT_LINE } from '../../src/agents/base/evidence';
 
 const near = (a: number | undefined, b: number, tol = 0.01) => assert.ok(a !== undefined && Math.abs(a - b) <= tol, `${a} not within ${tol} of ${b}`);
 
@@ -65,6 +65,25 @@ process.env.ANALYSIS_ADJUSTMENTS = 'noise';
 assert.match(noiseRule(), /NOISE RULE/);
 process.env.ANALYSIS_ADJUSTMENTS = 'all';
 assert.match(noiseRule(), /NOISE RULE/);
+delete process.env.ANALYSIS_ADJUSTMENTS;
+
+// Neutral entry wording is under test: only its own name turns it on, and it replaces the wording that argues against waiting
+for (const setting of ['', 'entrycheck', 'all']) {
+  process.env.ANALYSIS_ADJUSTMENTS = setting;
+  assert.equal(adjustmentOn('neutral'), false);
+  assert.equal(entryVerdictLine(), VERDICT_LINE);
+  assert.match(tradePlanRequest(), /executed immediately/);
+}
+assert.match(entryCheck(), /Waiting has a cost/);
+for (const setting of ['neutral', 'all,neutral']) {
+  process.env.ANALYSIS_ADJUSTMENTS = setting;
+  assert.match(entryCheck(), /equally good answers/);
+  assert.doesNotMatch(entryCheck(), /Waiting has a cost/);
+  assert.match(entryVerdictLine(), /VERDICT: BULLISH or NEUTRAL or BEARISH/);
+  assert.match(entryVerdictLine(), /next 5 trading sessions/);
+  assert.doesNotMatch(entryVerdictLine(), /multi-month/);
+  assert.doesNotMatch(tradePlanRequest(), /immediately/);
+}
 delete process.env.ANALYSIS_ADJUSTMENTS;
 
 console.log('indicators tests passed');

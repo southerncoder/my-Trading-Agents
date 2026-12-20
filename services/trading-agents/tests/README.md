@@ -38,11 +38,11 @@ cp .env.example .env
 
 # Edit .env with your values:
 # Preferred base URL for OpenAI-compatible servers (LM Studio)
-LOCAL_LM_STUDIO_BASE_URL=http://localhost:1234/v1
-REMOTE_LM_STUDIO_BASE_URL=http://your-remote-server:1234/v1
+LOCAL_LM_STUDIO_BASE_URL=http://<host>:<port>/v1
+REMOTE_LM_STUDIO_BASE_URL=http://your-remote-server:<port>/v1
 # Alternatively, use OPENAI_BASE_URL; precedence is OPENAI_BASE_URL > REMOTE_LM_STUDIO_BASE_URL > LOCAL_LM_STUDIO_BASE_URL > LLM_BACKEND_URL
 # OPENAI_BASE_URL=http://your-server:port/v1
-ZEP_SERVICE_URL=http://localhost:8000
+ZEP_SERVICE_URL=http://<host>:<port>
 OPENAI_API_KEY=your_key_here
 ANTHROPIC_API_KEY=your_key_here
 ```
@@ -139,13 +139,13 @@ npx vite-node examples/memory/test-advanced-memory-phase6-simple.js
 3. **Start Local Server**:
    - Go to "Local Server" tab
    - Load `your-model` model
-   - Start server on port 1234
-   - Verify server shows: "Server running on http://localhost:1234"
+   - Start server on its configured port
+   - Verify server shows: "Server running on http://<host>:<port>"
 
 ### System Requirements
 - **Node.js**: Version 18.0.0 or higher
 - **Memory**: 8GB+ RAM recommended for your-model
-- **Network**: LM Studio server on localhost:1234
+- **Network**: LM Studio server on <host>:<port>
 
 ## 🎯 Test Categories
 
@@ -237,7 +237,7 @@ npm run test:performance:comprehensive # Run comprehensive benchmarks
 ### 1. Connection Issues
 ```bash
 # Check if LM Studio is accessible (OpenAI-compatible route)
-curl http://localhost:1234/v1/models
+curl http://<host>:<port>/v1/models
 
 # Expected response: JSON with model list
 ```
@@ -291,7 +291,7 @@ tsx src/index.ts          # Programmatic usage
 const TEST_CONFIG = {
   provider: 'remote_lmstudio',
   modelName: 'your-model',
-  baseURL: 'http://localhost:1234/v1',
+  baseURL: 'http://<host>:<port>/v1',
   temperature: 0.3,
   maxTokens: 1024,
   timeout: 30000
@@ -308,7 +308,7 @@ Edit test files to modify:
 ## 🎉 Success Criteria
 
 Your setup is ready when:
-- ✅ LM Studio server responds on port 1234
+- ✅ LM Studio server responds on its configured port
 - ✅ your-model model is loaded
 - ✅ All 12 agents instantiate without errors
 - ✅ Basic agent processing completes successfully

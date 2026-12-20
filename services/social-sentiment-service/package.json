@@ -11,7 +11,7 @@
     "test": "node --test",
     "lint": "eslint .",
     "docker:build": "docker build -t social-sentiment-service .",
-    "docker:run": "docker run -p 3007:3007 --env-file .env social-sentiment-service",
+    "docker:run": "powershell -File ../../tools/compose.ps1 up -d social-sentiment",
     "lint:fix": "eslint . --fix"
   },
   "dependencies": {

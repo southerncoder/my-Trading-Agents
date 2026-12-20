@@ -39,7 +39,7 @@ def change_neo4j_password():
         from neo4j import GraphDatabase
         
         # Try connecting with default password first
-        uri = "bolt://localhost:7687"
+        uri = os.environ["NEO4J_URI"]
         default_passwords = ["password", "neo4j", ""]
         
         driver = None

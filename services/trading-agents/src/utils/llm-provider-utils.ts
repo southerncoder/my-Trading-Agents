@@ -5,6 +5,7 @@
  * from environment variables based on the provider name.
  */
 
+import { requiredEnv } from '../config/required-env';
 import { LLMProvider } from '../types/config';
 
 /**
@@ -42,7 +43,7 @@ export function resolveLLMProviderConfig(provider: LLMProvider): LLMProviderConf
 
   // Special handling for OpenAI - prefer dedicated OPENAI variables, fallback to embedding
   if (provider === 'openai') {
-    const baseUrl = process.env.OPENAI_BASE_URL || process.env.EMBEDDING_LLM_URL || 'https://api.openai.com/v1';
+    const baseUrl = process.env.OPENAI_BASE_URL || process.env.EMBEDDING_LLM_URL || requiredEnv('OPENAI_BASE_URL');
     const apiKey = process.env.OPENAI_API_KEY || process.env.EMBEDDING_API_KEY;
 
     if (!apiKey) {

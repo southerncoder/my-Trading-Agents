@@ -1,3 +1,4 @@
+import { requiredEnv } from '../../config/required-env';
 import { GovernmentDataClient, type RegulatorySummary } from '../../clients/government-data-client';
 import { createLogger } from '../../utils/enhanced-logger';
 
@@ -8,7 +9,7 @@ type Fetcher = (ticker: string, asOf: string) => Promise<RegulatorySummary>;
 let client: GovernmentDataClient | null = null;
 function defaultFetcher(): Fetcher {
   // The first call per company reads up to 25 insider filings and two agency APIs; allow for it.
-  client ??= new GovernmentDataClient({ baseUrl: process.env.GOVERNMENT_DATA_URL ?? 'http://localhost:3005', timeout: 90000 });
+  client ??= new GovernmentDataClient({ baseUrl: requiredEnv('GOVERNMENT_DATA_URL'), timeout: 90000 });
   return (ticker, asOf) => client!.getRegulatory(ticker, asOf);
 }
 

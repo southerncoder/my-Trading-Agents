@@ -582,9 +582,9 @@ All major backend features have been successfully implemented and deployed. The 
       #!/bin/bash
       # scripts/validate-web-deployment.sh
       echo "Validating web deployment..."
-      curl -f http://localhost:3000/health || exit 1
-      curl -f http://localhost:3001/health || exit 1
-      curl -X POST http://localhost:3001/api/analysis/validate || exit 1
+      curl -f http://<host>:<port>/health || exit 1
+      curl -f http://<host>:<port>/health || exit 1
+      curl -X POST http://<host>:<port>/api/analysis/validate || exit 1
       echo "Web deployment validated successfully"
       ```
     - Create comprehensive deployment documentation with troubleshooting guide
@@ -767,7 +767,7 @@ All major backend features have been successfully implemented and deployed. The 
 ```
 Web Frontend (React) → Web API (Express) → Trading Agents Service (LangGraph)
      ↓                      ↓                        ↓
-  Port 3000              Port 3001              Internal/CLI
+  (port)                 (port)                 Internal/CLI
   Static Files           REST + WebSocket       12-Agent Workflow
 ```
 
@@ -780,13 +780,13 @@ Web Frontend (React) → Web API (Express) → Trading Agents Service (LangGraph
 ### Required Environment Variables
 ```bash
 # Web API Configuration
-WEB_API_PORT=3001
-WEB_API_CORS_ORIGIN=http://localhost:3000
-WEB_API_TRADING_AGENTS_URL=http://trading-agents:8080
+WEB_API_PORT=<port>
+WEB_API_CORS_ORIGIN=http://<host>:<port>
+WEB_API_TRADING_AGENTS_URL=http://trading-agents:<port>
 
 # Web Frontend Configuration  
-VITE_API_BASE_URL=http://localhost:3001
-VITE_WS_URL=ws://localhost:3001
+VITE_API_BASE_URL=http://<host>:<port>
+VITE_WS_URL=ws://<host>:<port>
 ```
 
 ### Docker Service Dependencies and Configuration
@@ -796,18 +796,18 @@ services:
   web-frontend:
     build: ./services/web-frontend
     ports:
-      - "3000:80"
+      - "<port>:<port>"
     depends_on:
       web-api:
         condition: service_healthy
     environment:
-      - VITE_API_BASE_URL=http://localhost:3001
-      - VITE_WS_URL=ws://localhost:3001
+      - VITE_API_BASE_URL=http://<host>:<port>
+      - VITE_WS_URL=ws://<host>:<port>
     volumes:
       - ./services/web-frontend/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./docker/secrets/ssl:/etc/ssl/certs:ro
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost/health"]
+      test: ["CMD", "curl", "-f", "http://<host>/health"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -815,7 +815,7 @@ services:
   web-api:
     build: ./services/web-api
     ports:
-      - "3001:3001"
+      - "<port>:<port>"
     depends_on:
       trading-agents:
         condition: service_healthy
@@ -823,15 +823,15 @@ services:
         condition: service_healthy
     environment:
       - NODE_ENV=production
-      - WEB_API_PORT=3001
-      - WEB_API_CORS_ORIGIN=http://localhost:3000
-      - TRADING_AGENTS_SERVICE_URL=http://trading-agents:8080
+      - WEB_API_PORT=<port>
+      - WEB_API_CORS_ORIGIN=http://<host>:<port>
+      - TRADING_AGENTS_SERVICE_URL=http://trading-agents:<port>
       - DATABASE_URL=${DATABASE_URL}
     volumes:
       - ./.env.local:/app/.env.local:ro
       - ./logs:/app/logs
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3001/health"]
+      test: ["CMD", "curl", "-f", "http://<host>:<port>/health"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -839,7 +839,7 @@ services:
   trading-agents:
     # Existing service - add health check if missing
     healthcheck:
-      test: ["CMD", "node", "-e", "require('http').get('http://localhost:8080/health', (res) => process.exit(res.statusCode === 200 ? 0 : 1))"]
+      test: ["CMD", "node", "-e", "require('http').get('http://<host>:<port>/health', (res) => process.exit(res.statusCode === 200 ? 0 : 1))"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -868,7 +868,7 @@ http {
     
     server {
         listen 80;
-        server_name localhost;
+        server_name <host>;
         root /usr/share/nginx/html;
         index index.html;
         
@@ -879,7 +879,7 @@ http {
         
         # API proxy to web-api service
         location /api/ {
-            proxy_pass http://web-api:3001/api/;
+            proxy_pass http://web-api:<port>/api/;
             proxy_http_version 1.1;
             proxy_set_header Upgrade $http_upgrade;
             proxy_set_header Connection 'upgrade';
@@ -892,7 +892,7 @@ http {
         
         # WebSocket proxy
         location /ws/ {
-            proxy_pass http://web-api:3001/ws/;
+            proxy_pass http://web-api:<port>/ws/;
             proxy_http_version 1.1;
             proxy_set_header Upgrade $http_upgrade;
             proxy_set_header Connection "upgrade";
@@ -933,9 +933,9 @@ cd services/web-api && npm run dev &
 docker-compose -f docker-compose.yml -f docker-compose.dev.yml up -d
 
 # 4. Verify services
-curl http://localhost:3000  # Frontend
-curl http://localhost:3001/health  # API
-curl http://localhost:8080/health  # Trading agents (if exposed)
+curl http://<host>:<port>  # Frontend
+curl http://<host>:<port>/health  # API
+curl http://<host>:<port>/health  # Trading agents (if exposed)
 ```
 
 #### Production Deployment
@@ -952,7 +952,7 @@ docker-compose logs web-frontend
 docker-compose logs web-api
 
 # 4. Test integration
-curl -X POST http://localhost:3001/api/analysis \
+curl -X POST http://<host>:<port>/api/analysis \
   -H "Content-Type: application/json" \
   -d '{"symbol": "AAPL", "analysisType": "market"}'
 ```
@@ -964,25 +964,25 @@ docker-compose logs -f web-api
 docker-compose logs -f trading-agents
 
 # Check service health
-docker-compose exec web-api curl http://localhost:3001/health
-docker-compose exec trading-agents curl http://localhost:8080/health
+docker-compose exec web-api curl http://<host>:<port>/health
+docker-compose exec trading-agents curl http://<host>:<port>/health
 
 # Restart specific services
 docker-compose restart web-api web-frontend
 
 # Check network connectivity
 docker-compose exec web-api ping trading-agents
-docker-compose exec web-api curl http://trading-agents:8080/health
+docker-compose exec web-api curl http://trading-agents:<port>/health
 ```
 
 #### Environment Variables Checklist
 ```bash
 # Required in .env.local for web integration
-WEB_API_PORT=3001
-WEB_API_CORS_ORIGIN=http://localhost:3000
-TRADING_AGENTS_SERVICE_URL=http://trading-agents:8080
-VITE_API_BASE_URL=http://localhost:3001
-VITE_WS_URL=ws://localhost:3001
+WEB_API_PORT=<port>
+WEB_API_CORS_ORIGIN=http://<host>:<port>
+TRADING_AGENTS_SERVICE_URL=http://trading-agents:<port>
+VITE_API_BASE_URL=http://<host>:<port>
+VITE_WS_URL=ws://<host>:<port>
 
 # Optional web service configuration
 WEB_API_REQUEST_TIMEOUT=60000
@@ -1000,12 +1000,12 @@ docker-compose exec web-api env | grep WEB_API
 # Update services/trading-agents/src/monitoring/monitoring-config.ts
 webServices: {
   webApi: {
-    url: 'http://web-api:3001',
+    url: 'http://web-api:<port>',
     healthEndpoint: '/health',
     metrics: ['response_time', 'request_count', 'error_rate']
   },
   webFrontend: {
-    url: 'http://web-frontend:80',
+    url: 'http://web-frontend:<port>',
     healthEndpoint: '/health',
     metrics: ['page_load_time', 'user_sessions', 'error_count']
   }
@@ -1077,8 +1077,8 @@ The web frontend and API have been implemented but need integration with the exi
     
     # Verify all services healthy
     docker-compose ps
-    curl http://localhost:3000/health  # Frontend health
-    curl http://localhost:3001/health  # API health
+    curl http://<host>:<port>/health  # Frontend health
+    curl http://<host>:<port>/health  # API health
     ```
   - Verify complete integration: web interface → analysis request → backend processing → results display
   - _Files to modify: `docker-compose.yml`, create `docker-compose.dev.yml`, update `.env.local` with web service variables_
@@ -1144,9 +1144,9 @@ The web frontend and API have been implemented but need integration with the exi
 ```
 
 ### Local Development Setup
-- **Frontend**: `http://localhost:3000` (Vite dev server)
-- **Backend API**: `http://localhost:3001` (Express server)
-- **WebSocket**: `ws://localhost:3001` (Real-time updates)
+- **Frontend**: `http://<host>:<port>` (Vite dev server)
+- **Backend API**: `http://<host>:<port>` (Express server)
+- **WebSocket**: `ws://<host>:<port>` (Real-time updates)
 - **No Authentication**: Direct API access for local development
 - **Data Persistence**: Browser localStorage for user preferences and history
 

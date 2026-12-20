@@ -17,7 +17,7 @@ param(
 )
 $root = Split-Path $PSScriptRoot -Parent
 . (Join-Path $PSScriptRoot 'service-url.ps1')
-$YahooUrl = Get-ServiceUrl -Service yahoo-finance -ContainerPort 3002 -Url $YahooUrl
+$YahooUrl = Get-ServiceUrl -Service yahoo-finance -Url $YahooUrl
 $file = Join-Path $root 'data/ledger/decisions.jsonl'
 if (-not (Test-Path $file)) { Write-Host 'No ledger yet.'; exit 0 }
 $entries = Get-Content $file | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json }

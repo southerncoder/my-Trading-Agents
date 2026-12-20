@@ -16,14 +16,18 @@ export const DEPTH_OPTIONS: DepthOption[] = [
   { display: "Deep - Comprehensive research, in depth debate and strategy discussion", value: 5 }
 ];
 
-export const PROVIDER_OPTIONS: ProviderOption[] = [
-  { display: "OpenAI", url: process.env.OPENAI_BASE_URL || "https://api.openai.com/v1" },
-  { display: "Anthropic", url: process.env.ANTHROPIC_BASE_URL || "https://api.anthropic.com/" },
-  { display: "Google", url: process.env.GOOGLE_BASE_URL || "https://generativelanguage.googleapis.com/v1" },
-  { display: "LM Studio", url: process.env.REMOTE_LM_STUDIO_BASE_URL || "http://your-lm-studio-server:1234/v1" },
-  { display: "Openrouter", url: process.env.OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1" },
-  { display: "Ollama", url: (process.env.OLLAMA_BASE_URL || "http://localhost:11434") + "/v1" }
-];
+/** Every provider; one without an address yet says which setting it needs. */
+export function providerOptions(): (ProviderOption & { setting: string })[] {
+  const at = (display: string, setting: string, path = '') => ({ display, setting, url: process.env[setting] ? process.env[setting] + path : '' });
+  return [
+    at('OpenAI', 'OPENAI_BASE_URL'),
+    at('Anthropic', 'ANTHROPIC_BASE_URL'),
+    at('Google', 'GOOGLE_BASE_URL'),
+    at('LM Studio', 'REMOTE_LM_STUDIO_BASE_URL'),
+    at('Openrouter', 'OPENROUTER_BASE_URL'),
+    at('Ollama', 'OLLAMA_BASE_URL', '/v1')
+  ];
+}
 
 export async function getTicker(): Promise<string> {
   const ticker = await input({
@@ -102,9 +106,10 @@ export async function selectResearchDepth(): Promise<number> {
 export async function selectLLMProvider(): Promise<{ provider: string; url: string }> {
   const providerChoice = await select({
     message: 'Select your LLM Provider:',
-    choices: PROVIDER_OPTIONS.map(option => ({
-      name: `${option.display} - ${option.url}`,
-      value: { provider: option.display, url: option.url }
+    choices: providerOptions().map(option => ({
+      name: `${option.display} - ${option.url || `set ${option.setting} first`}`,
+      value: { provider: option.display, url: option.url },
+      disabled: !option.url
     }))
   });
   

@@ -6,6 +6,7 @@ import { TickerName } from '../TickerLink'
 import { AlertTriangle, ArrowRight, Flag, LogOut, RefreshCw, Target } from 'lucide-react'
 import type { NightlyRow } from '../../services/nightly'
 import { fmtPct, fmtPrice, muted } from './format'
+import { chanceText, useChance } from './chanceView'
 import { PriceSpark, typicalDays, type Closes } from './triggerViz'
 import { newsSearches, riskQuery } from '../stock/research'
 import { useName } from '../brandStore'
@@ -43,6 +44,7 @@ function Fig({ icon: Icon, label, value, hint, color }: { icon: React.ElementTyp
 export function RowDetail({ row, closes = [] }: { row: NightlyRow; closes?: Closes }) {
   const risks = row.pm.key_risks ?? []
   const days = typicalDays(row)
+  const chance = chanceText(useChance(row.ticker, row.date))
   // Searches use the company's name: a bare ticker like "T" matches T-Mobile, T-bills and T. Rowe Price.
   const company = useName(row.ticker) ?? row.ticker
   const pre = `rd${useId().replace(/[^a-zA-Z0-9]/g, '')}`
@@ -72,7 +74,8 @@ export function RowDetail({ row, closes = [] }: { row: NightlyRow; closes?: Clos
           <Fig icon={Target} label={`Trigger${row.trigger_type ? ` · ${row.trigger_type}` : ''}`} value={fmtPrice(row.trigger_price)} hint={row.distance_to_trigger_pct !== null ? `${fmtPct(row.distance_to_trigger_pct)} away` : undefined} color="var(--tone-good, #0A8F80)" />
           <Fig icon={LogOut} label="Walk away below" value={fmtPrice(row.walk_away)} hint="the idea is dropped" color="var(--tone-bad, #D4501A)" />
           <Fig icon={Flag} label="Typical days away" value={days === null ? '—' : Math.abs(days).toFixed(1)} hint={row.atr ? `one day ≈ ${fmtPrice(row.atr)}` : undefined} />
-          <Fig icon={Flag} label="Confidence" value={`${Math.round(row.confidence * 100)}%`} hint="not yet calibrated" />
+          <Fig icon={Flag} label="Chance of beating SPY" value={chance.value} hint={`next 5 trading days; ${chance.hint}`} />
+          <Fig icon={Flag} label="Evidence agreement" value={`${Math.round(row.confidence * 100)}%`} hint="the model's own rating, not odds" />
         </div>
       </div>
 

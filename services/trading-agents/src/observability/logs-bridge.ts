@@ -1,3 +1,5 @@
+import { requiredEnv } from '../config/required-env';
+
 let initialized = false;
 let otelLogger: any = undefined;
 let SeverityNumber: any = undefined;
@@ -11,7 +13,7 @@ async function initLogsBridge() {
     const exporterMod: any = await import('@opentelemetry/exporter-logs-otlp-http');
     const apiLogs: any = await import('@opentelemetry/api-logs');
 
-    const collectorUrl = process.env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT || process.env.OTEL_EXPORTER_OTLP_ENDPOINT || 'http://localhost:4318/v1';
+    const collectorUrl = process.env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT || requiredEnv('OTEL_EXPORTER_OTLP_ENDPOINT');
     const logExporter = new exporterMod.OTLPLogExporter({ url: collectorUrl.endsWith('/logs') ? collectorUrl : `${collectorUrl}/logs` });
 
     const LoggerProvider = sdkLogs.LoggerProvider || sdkLogs.default?.LoggerProvider;

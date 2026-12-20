@@ -8,7 +8,7 @@ The TradingAgents Web API implements comprehensive security measures for local d
 
 #### 1. CORS (Cross-Origin Resource Sharing)
 - **Configured Origins**: Restricts API access to authorized domains
-- **Development**: `http://localhost:3000`, `https://localhost:3000`
+- **Development**: `http://<host>:<port>`, `https://<host>:<port>`
 - **Production**: Configurable via `FRONTEND_URL` environment variable
 - **Credentials Support**: Enabled for authenticated requests (future)
 
@@ -92,8 +92,8 @@ npm run generate-certs
 ```bash
 # Manual certificate generation
 openssl req -x509 -newkey rsa:4096 -keyout certs/api-key.pem -out certs/api-cert.pem \
-  -days 365 -nodes -subj "/CN=localhost" \
-  -addext "subjectAltName=DNS:localhost,IP:127.0.0.1,IP:::1"
+  -days 365 -nodes -subj "/CN=<host>" \
+  -addext "subjectAltName=DNS:<host>"
 ```
 
 ### Certificate Files
@@ -108,8 +108,8 @@ openssl req -x509 -newkey rsa:4096 -keyout certs/api-key.pem -out certs/api-cert
 HTTPS_ENABLED=true
 
 # Configure CORS for HTTPS
-FRONTEND_URL=https://localhost:3000
-CORS_ORIGIN=https://localhost:3000
+FRONTEND_URL=https://<host>:<port>
+CORS_ORIGIN=https://<host>:<port>
 ```
 
 ## 🛡️ Security Configuration
@@ -119,8 +119,8 @@ CORS_ORIGIN=https://localhost:3000
 #### Required Security Settings
 ```bash
 # CORS Configuration
-FRONTEND_URL=https://localhost:3000
-ALLOWED_ORIGINS=https://localhost:3000,https://127.0.0.1:3000
+FRONTEND_URL=https://<host>:<port>
+ALLOWED_ORIGINS=https://<host>:<port>
 
 # HTTPS Configuration
 HTTPS_ENABLED=true
@@ -137,7 +137,7 @@ ANALYSIS_RATE_LIMIT_MAX=10         # 10 analysis requests per window
 # Development (.env.local)
 NODE_ENV=development
 HTTPS_ENABLED=true
-FRONTEND_URL=https://localhost:3000
+FRONTEND_URL=https://<host>:<port>
 
 # Production
 NODE_ENV=production
@@ -201,15 +201,15 @@ The API monitors for:
 ### Manual Security Testing
 ```bash
 # Test rate limiting
-for i in {1..20}; do curl -X POST http://localhost:3001/api/analysis/market; done
+for i in {1..20}; do curl -X POST http://<host>:<port>/api/analysis/market; done
 
 # Test input validation
-curl -X POST http://localhost:3001/api/analysis/market \
+curl -X POST http://<host>:<port>/api/analysis/market \
   -H "Content-Type: application/json" \
   -d '{"symbol": "<script>alert(\"xss\")</script>"}'
 
 # Test CORS
-curl -X GET http://localhost:3001/api/health \
+curl -X GET http://<host>:<port>/api/health \
   -H "Origin: https://malicious-site.com"
 ```
 
@@ -259,7 +259,7 @@ Error: ENOENT: no such file or directory, open 'certs/api-cert.pem'
 
 #### CORS Errors
 ```
-Access to fetch at 'http://localhost:3001/api/health' from origin 'http://localhost:3000' has been blocked by CORS policy
+Access to fetch at 'http://<host>:<port>/api/health' from origin 'http://<host>:<port>' has been blocked by CORS policy
 ```
 **Solution**: Add the origin to `ALLOWED_ORIGINS` environment variable
 
@@ -271,7 +271,7 @@ Access to fetch at 'http://localhost:3001/api/health' from origin 'http://localh
 
 #### Browser Security Warnings
 **With mkcert**: No warnings (certificates are locally trusted)
-**With OpenSSL**: Click "Advanced" → "Proceed to localhost"
+**With OpenSSL**: Click "Advanced" → "Proceed"
 
 ### Debug Mode
 ```bash
@@ -279,7 +279,7 @@ Access to fetch at 'http://localhost:3001/api/health' from origin 'http://localh
 DEBUG=trading-agents:* npm run dev
 
 # Check security configuration
-curl -v http://localhost:3001/api/health
+curl -v http://<host>:<port>/api/health
 ```
 
 ## 📋 Security Checklist

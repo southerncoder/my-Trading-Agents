@@ -3,7 +3,7 @@ import { StructuredTool } from '@langchain/core/tools';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { AbstractAgent } from '../base/index';
 import { fetchToolData, fetchError, pickKeys } from '../base/tool-data';
-import { ENTRY_STANCE_LINE, VERDICT_LINE, adjustmentOn, entryCheck } from '../base/evidence';
+import { ENTRY_STANCE_LINE, adjustmentOn, entryCheck, entryVerdictLine, pointInTime } from '../base/evidence';
 import { indicatorBlock, typicalMoveLine, parseBars } from '../base/indicators';
 import { priceCrossCheck } from '../base/vendor-blocks';
 import { macroBlock } from '../base/macro-context';
@@ -61,7 +61,7 @@ export class MarketAnalyst extends AbstractAgent {
       const calls: any[] = [
         { tool: 'get_historical_price_data', args: { symbol: state.company_of_interest, startDate: iso(start), endDate: iso(end) }, maxChars: 9000 }
       ];
-      if (iso(tradeDay) >= iso(yesterday)) {
+      if (!pointInTime() && iso(tradeDay) >= iso(yesterday)) {
         calls.push({
           tool: 'get_current_quote',
           args: { symbol: state.company_of_interest },
@@ -87,7 +87,8 @@ export class MarketAnalyst extends AbstractAgent {
       // Second source for the closes (Tiingo, then Marketstack); a mismatch is carried into the report for the later stages.
       const [macro, priceCheck] = await Promise.all([
         macroBlock(state.trade_date),
-        priceCrossCheck(state.company_of_interest, state.trade_date, parseBars(dataBlock)),
+        // A replay would use up the second source's small monthly allowance.
+        pointInTime() ? { status: 'unavailable' as const, line: 'PRICE CROSS-CHECK: skipped (replay of a past date)' } : priceCrossCheck(state.company_of_interest, state.trade_date, parseBars(dataBlock)),
       ]);
       const humanMessage = new HumanMessage(baseRequest.content.toString() + '\n\n' + dataBlock + (indicators ? '\n\n' + indicators : '') + '\n\n' + priceCheck.line + '\n\n' + macro);
       
@@ -248,6 +249,6 @@ Analysis Date: ${trade_date}
 
 Focus on providing actionable technical analysis that will inform trading decisions. Be thorough but concise in your analysis.`;
 
-    return new HumanMessage(prompt + entryCheck() + VERDICT_LINE + ENTRY_STANCE_LINE);
+    return new HumanMessage(prompt + entryCheck() + entryVerdictLine() + ENTRY_STANCE_LINE);
   }
 }

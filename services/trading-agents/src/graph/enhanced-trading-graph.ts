@@ -6,6 +6,7 @@
  * Now includes lazy loading for performance optimization.
  */
 
+import { requiredEnv } from '../config/required-env';
 import { assessDataQuality } from '../agents/base/evidence';
 import { parseDecision } from '../agents/base/decision-parser';
 import { TradingAgentsConfig } from '../types/config';
@@ -287,7 +288,7 @@ export class EnhancedTradingAgentsGraph {
 
       // Initialize government data client
       if (this.enableGovernmentData) {
-        this.governmentDataClient = new GovernmentDataClient({ baseUrl: this.config.governmentData?.baseUrl ?? process.env.GOVERNMENT_DATA_URL ?? 'http://localhost:3005' });
+        this.governmentDataClient = new GovernmentDataClient({ baseUrl: this.config.governmentData?.baseUrl ?? requiredEnv('GOVERNMENT_DATA_URL') });
       }
 
       logger.info('initializeEnhancedComponents', 'Enhanced components initialized successfully', {

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { requiredEnv } from '../required-env.js';
 
 /**
  * Focused API Test Suite for Trading Agents
@@ -14,7 +15,7 @@ const TEST_CONFIG = createConfig({
   llmProvider: 'remote_lmstudio',
   deepThinkLlm: 'your-model',
   quickThinkLlm: 'your-model',
-  backendUrl: 'http://localhost:1234/v1',
+  backendUrl: requiredEnv('REMOTE_LM_STUDIO_BASE_URL'),
   onlineTools: true,
   maxRecurLimit: 3,
   maxDebateRounds: 1,
@@ -42,7 +43,7 @@ class FocusedAPITester {
       const modelConfig = {
         provider: 'remote_lmstudio',
         modelName: 'your-model',
-        baseURL: 'http://localhost:1234/v1',
+        baseURL: requiredEnv('REMOTE_LM_STUDIO_BASE_URL'),
         temperature: 0.7,
         maxTokens: 1024
       };

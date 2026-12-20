@@ -1,3 +1,4 @@
+import { requiredEnv } from '../required-env.js';
 // Test script to verify LM Studio chat completion with system role
 import fetch from 'node-fetch';
 
@@ -23,7 +24,7 @@ const testChatWithSystem = async () => {
     try {
         console.log('Request data:', JSON.stringify(requestData, null, 2));
         
-        const response = await fetch('http://localhost:1234/v1/chat/completions', {
+        const response = await fetch(`${requiredEnv('REMOTE_LM_STUDIO_BASE_URL')}/chat/completions`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',

@@ -8,6 +8,7 @@
  * and context tools into trading agents for superior analysis capabilities.
  */
 
+import { requiredEnv } from '../config/required-env';
 import { EnhancedTradingAgentsGraph } from '../graph/enhanced-trading-graph';
 import {
   AdvancedMemoryLearningSystem,
@@ -56,7 +57,7 @@ export class AdvancedMemoryIntegrationExample {
       enableAdvancedMemory: true,
       zepClientConfig: {
         api_key: process.env.ZEP_API_KEY || '',
-        base_url: process.env.ZEP_BASE_URL || 'http://localhost:8000',
+        base_url: requiredEnv('ZEP_GRAPHITI_URL'),
         session_id: 'advanced-memory-session',
         user_id: 'trading-agent-system'
       }
@@ -74,7 +75,7 @@ export class AdvancedMemoryIntegrationExample {
       // Create advanced memory system configuration
       const memoryConfig = createDefaultConfig({
         api_key: process.env.ZEP_API_KEY || '',
-        base_url: process.env.ZEP_BASE_URL || 'http://localhost:8000',
+        base_url: requiredEnv('ZEP_GRAPHITI_URL'),
         session_id: 'advanced-memory-session',
         user_id: 'trading-agent-system'
       });
@@ -369,7 +370,7 @@ export class AdvancedMemoryIntegrationExample {
     return {
       // Mock client for demonstration
       connected: true,
-      baseUrl: process.env.ZEP_BASE_URL || 'http://localhost:8000'
+      baseUrl: requiredEnv('ZEP_GRAPHITI_URL')
     };
   }
 

@@ -12,6 +12,7 @@ on:
 jobs:
   performance-tests:
     runs-on: ubuntu-latest
+    container: node:24   # on the services' network: they are reached by name
     timeout-minutes: 30
 
     services:
@@ -25,8 +26,6 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
-        ports:
-          - 5432:5432
 
       redis:
         image: redis:7-alpine
@@ -35,8 +34,6 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
-        ports:
-          - 6379:6379
 
     steps:
     - name: Checkout code
@@ -61,8 +58,8 @@ jobs:
       working-directory: services/trading-agents
       run: |
         cp .env.local.example .env.local
-        echo "DATABASE_URL=postgresql://postgres:postgres@localhost:5432/trading_agents_test" >> .env.local
-        echo "REDIS_URL=redis://localhost:6379" >> .env.local
+        echo "DATABASE_URL=postgresql://postgres:postgres@postgres/trading_agents_test" >> .env.local
+        echo "REDIS_URL=redis://redis" >> .env.local
         echo "NODE_ENV=test" >> .env.local
 
     - name: Build application

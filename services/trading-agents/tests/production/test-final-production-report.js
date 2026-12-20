@@ -1,3 +1,4 @@
+import { requiredEnv } from '../required-env.js';
 /**
  * FINAL PRODUCTION READINESS SUMMARY
  * Comprehensive validation of all working LangChain/LangGraph components
@@ -28,7 +29,7 @@ async function validateWorkingComponents() {
     const model = new ChatOpenAI({
       modelName: 'your-model',
       openAIApiKey: 'not-needed-for-local',
-      configuration: { baseURL: 'http://localhost:1234/v1' },
+      configuration: { baseURL: requiredEnv('REMOTE_LM_STUDIO_BASE_URL') },
       temperature: 0.1,
       maxTokens: 100,
       timeout: 60000
@@ -99,7 +100,7 @@ async function validateWorkingComponents() {
       config: {
         provider: 'remote_lmstudio',
         modelName: 'your-model',
-        baseURL: 'http://localhost:1234/v1',
+        baseURL: requiredEnv('REMOTE_LM_STUDIO_BASE_URL'),
         temperature: 0.1,
         maxTokens: 150,
         timeout: 60000
@@ -157,7 +158,7 @@ async function generateProductionReport() {
     console.log('  • Agent processing: 12-17 seconds per agent');
     console.log('');
     console.log('🔧 PRODUCTION CONFIGURATION:');
-    console.log('  • Provider: LM Studio (localhost:1234)');
+    console.log('  • Provider: LM Studio (<host>:<port>)');
     console.log('  • Model: your-model');
     console.log('  • Timeout: 60 seconds (recommended)');
     console.log('  • Temperature: 0.1 (consistent results)');

@@ -281,7 +281,7 @@
         "critical_apis": ["express", "express.json", "app.use", "app.get"]
       },
       "@getzep/zep-js": {
-        "test_script": "// Zep.js API Compatibility Test\nconst { ZepClient } = require('@getzep/zep-js');\nconst client = new ZepClient({apiKey: 'test', baseURL: 'http://localhost:8000'});\nconsole.log('✅ Zep.js API compatibility test passed');",
+        "test_script": "// Zep.js API Compatibility Test\nconst { ZepClient } = require('@getzep/zep-js');\nconst client = new ZepClient({apiKey: 'test', baseURL: process.env.ZEP_GRAPHITI_URL});\nconsole.log('✅ Zep.js API compatibility test passed');",
         "expected_output": ["Zep.js API compatibility test passed"],
         "critical_apis": ["ZepClient", "memory", "user"]
       }

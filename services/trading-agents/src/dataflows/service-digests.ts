@@ -5,7 +5,9 @@
  * downstream agents and the decision guard can see the gap.
  */
 
-const NEWS_URL = () => process.env.NEWS_AGGREGATOR_URL || 'http://news-aggregator:3004';
+import { requiredEnv } from '../config/required-env';
+
+const NEWS_URL = () => requiredEnv('NEWS_AGGREGATOR_URL');
 const REDDIT_URL = () => process.env.REDDIT_SERVICE_URL || '';
 
 async function getJson(url: string, timeoutMs = 20000): Promise<any> {
@@ -113,6 +115,11 @@ async function fetchSentiSenseDigest(symbol: string): Promise<string> {
 
 // SentiSense is the primary social source; Reddit is kept as a fallback only.
 export async function fetchSocialDigest(symbol: string): Promise<string> {
+  // SentiSense allows 1,000 requests a month and a stock costs three, so only real runs (the nightly run and requests
+  // from the app) may use it. They set SOCIAL_DATA=live; tests, evaluations and runs by hand go without.
+  if (process.env.SOCIAL_DATA !== 'live') {
+    return 'SOCIAL DATA UNAVAILABLE: not requested for this run (test runs do not use the monthly SentiSense allowance)';
+  }
   // SentiSense only: Reddit is no longer supported, so there is no fallback.
   return fetchSentiSenseDigest(symbol);
 }

@@ -106,8 +106,10 @@ Start-Sleep -Seconds 10
 Write-Host ""
 Write-Host "🏥 Checking service health endpoints..." -ForegroundColor Cyan
 
-$frontendHealthy = Test-ServiceHealth -ServiceName "Web Frontend" -Url "http://localhost:38400/health"
-$apiHealthy = Test-ServiceHealth -ServiceName "Web API" -Url "http://localhost:38401/api/health"
+. (Join-Path $PSScriptRoot '..\tools\service-url.ps1')
+$web = Get-ServiceUrl -Service web-frontend; $api = Get-ServiceUrl -Service web-api
+$frontendHealthy = Test-ServiceHealth -ServiceName "Web Frontend" -Url "$web/health"
+$apiHealthy = Test-ServiceHealth -ServiceName "Web API" -Url "$api/api/health"
 
 if (-not $frontendHealthy -or -not $apiHealthy) {
     Write-Host "❌ Critical services are not healthy. Exiting." -ForegroundColor $Red
@@ -117,19 +119,19 @@ if (-not $frontendHealthy -or -not $apiHealthy) {
 # Check WebSocket connection
 Write-Host ""
 Write-Host "🔌 Checking WebSocket connectivity..." -ForegroundColor Cyan
-Test-WebSocketConnection -WsUrl "ws://localhost:38401/ws"
+Test-WebSocketConnection -WsUrl "$($api -replace '^http', 'ws')/ws"
 
 # Test API endpoints
 Write-Host ""
 Write-Host "🧪 Testing API endpoints..." -ForegroundColor Cyan
 
 $endpoints = @(
-    @{ Url = "http://localhost:38401/api/health"; Method = "GET" },
-    @{ Url = "http://localhost:38401/api/symbols/search?q=AAPL"; Method = "GET" },
-    @{ Url = "http://localhost:38401/api/analysis/validate"; Method = "POST"; Data = '{"symbol":"AAPL","type":"market"}' },
-    @{ Url = "http://localhost:38401/api/analysis/history"; Method = "GET" },
-    @{ Url = "http://localhost:38401/api/analysis/active"; Method = "GET" },
-    @{ Url = "http://localhost:38401/api/analysis/stats"; Method = "GET" }
+    @{ Url = "$api/api/health"; Method = "GET" },
+    @{ Url = "$api/api/symbols/search?q=AAPL"; Method = "GET" },
+    @{ Url = "$api/api/analysis/validate"; Method = "POST"; Data = '{"symbol":"AAPL","type":"market"}' },
+    @{ Url = "$api/api/analysis/history"; Method = "GET" },
+    @{ Url = "$api/api/analysis/active"; Method = "GET" },
+    @{ Url = "$api/api/analysis/stats"; Method = "GET" }
 )
 
 $allEndpointsHealthy = $true
@@ -146,14 +148,14 @@ if (-not $SkipAnalysis) {
     Write-Host "🚀 Testing analysis request..." -ForegroundColor Cyan
     
     $analysisData = '{"symbol":"AAPL","type":"market","parameters":{}}'
-    $analysisResponse = Test-ApiEndpoint -Endpoint "http://localhost:38401/api/analysis" -Method "POST" -Data $analysisData
+    $analysisResponse = Test-ApiEndpoint -Endpoint "$api/api/analysis" -Method "POST" -Data $analysisData
     
     if ($analysisResponse -and $analysisResponse.data.id) {
         $analysisId = $analysisResponse.data.id
         Write-Host "Analysis ID: $analysisId" -ForegroundColor Cyan
         
         # Check analysis status
-        $statusResponse = Test-ApiEndpoint -Endpoint "http://localhost:38401/api/analysis/$analysisId/status" -Method "GET"
+        $statusResponse = Test-ApiEndpoint -Endpoint "$api/api/analysis/$analysisId/status" -Method "GET"
         
         if ($statusResponse -and $statusResponse.data.status) {
             Write-Host "Analysis status: $($statusResponse.data.status)" -ForegroundColor Cyan
@@ -185,9 +187,9 @@ Write-Host ""
 Write-Host "✅ Web deployment validation completed!" -ForegroundColor $Green
 Write-Host ""
 Write-Host "🌐 Access points:" -ForegroundColor Cyan
-Write-Host "  - Frontend: http://localhost:38400"
-Write-Host "  - API: http://localhost:38401/api"
-Write-Host "  - WebSocket: ws://localhost:38401/ws"
+Write-Host "  - Frontend: $web"
+Write-Host "  - API: $api/api"
+Write-Host "  - WebSocket: $($api -replace '^http', 'ws')/ws"
 Write-Host ""
 Write-Host "📚 API Documentation:" -ForegroundColor Cyan
 Write-Host "  - Health: GET /api/health"

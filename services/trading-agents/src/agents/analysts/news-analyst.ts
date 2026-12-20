@@ -2,7 +2,7 @@ import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { StructuredTool } from '@langchain/core/tools';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { AbstractAgent } from '../base/index';
-import { VERDICT_LINE } from '../base/evidence';
+import { VERDICT_LINE, pointInTime, withheldReport } from '../base/evidence';
 import { AgentState } from '../../types/agent-states';
 import { fetchNewsDigest } from '../../dataflows/service-digests';
 import { createLogger } from '../../utils/enhanced-logger';
@@ -40,6 +40,10 @@ export class NewsAnalyst extends AbstractAgent {
       tradeDate: state.trade_date,
       hasNewsReport: !!state.news_report
     });
+
+    if (pointInTime()) {
+      return { messages: state.messages, news_report: withheldReport('NEWS', state.trade_date), sender: this.name };
+    }
 
     try {
       // Create system prompt

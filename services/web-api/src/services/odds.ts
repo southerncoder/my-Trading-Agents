@@ -3,6 +3,7 @@
  * no key; kalshi.ts). A few topics that move markets are read; each is reduced to a handful of readable questions
  * (probability, recent change, money behind it, link back). Prices are crowd odds, not a forecast we vouch for.
  */
+import { requiredEnv } from '../config/required-env.js'
 import { KALSHI_SERIES, loadKalshiTopic, type KalshiDeps } from './kalshi.js'
 
 /**
@@ -173,7 +174,7 @@ export interface OddsDeps { fetchText: (url: string) => Promise<string>; base?: 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 async function polymarketTopic(deps: OddsDeps, t: Topic): Promise<OddsMarket[]> {
-  const base = deps.base ?? 'https://gamma-api.polymarket.com'
+  const base = deps.base ?? requiredEnv('POLYMARKET_URL')
   const url = t.tag
     ? `${base}/events?tag_slug=${encodeURIComponent(t.tag)}&active=true&closed=false&order=volume24hr&ascending=false&limit=8`
     : `${base}/public-search?q=${encodeURIComponent(t.query)}&events_status=active&limit_per_type=6`
@@ -254,7 +255,7 @@ export function mergeVenues(first: OddsMarket[], second: OddsMarket[], cap = 8):
 
 export async function loadCompanyOdds(deps: OddsDeps, name: string, ticker?: string): Promise<OddsMarket[]> {
   const n = searchName(name)
-  const base = deps.base ?? 'https://gamma-api.polymarket.com'
+  const base = deps.base ?? requiredEnv('POLYMARKET_URL')
   const byName = n.length < 3 ? [] : companyMarkets(JSON.parse(await deps.fetchText(`${base}/public-search?q=${encodeURIComponent(n)}&events_status=active&limit_per_type=8`)) as unknown, n)
   if (!ticker) return byName
   // The earnings search is a bonus: if it fails the by-name bets still stand.

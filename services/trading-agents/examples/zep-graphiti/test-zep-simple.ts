@@ -1,3 +1,4 @@
+import { requiredEnv } from '../../src/config/required-env';
 // moved from tests/memory/test-zep-simple.ts
 // ...existing code...
 /**
@@ -15,7 +16,7 @@ async function testSimple() {
     temperature: 0.1,
     maxTokens: 4000,
     apiKey: 'lm-studio',
-    baseUrl: process.env.REMOTE_LM_STUDIO_BASE_URL || 'http://localhost:1234/v1',
+    baseUrl: requiredEnv('REMOTE_LM_STUDIO_BASE_URL'),
     provider: 'remote_lmstudio'
   };
 
@@ -31,7 +32,7 @@ async function testSimple() {
     const zepConfig: ZepGraphitiConfig = {
       sessionId: 'test-session',
       userId: 'test-user',
-      serviceUrl: process.env.ZEP_SERVICE_URL || 'http://localhost:8000',
+      serviceUrl: requiredEnv('ZEP_GRAPHITI_URL'),
       maxResults: 5
     };
     

@@ -5,11 +5,12 @@
  * into trading strategies and analysis workflows.
  */
 
+import { requiredEnv } from '../config/required-env';
 import { GovernmentDataflow } from '../dataflows/government-data.js';
 
 // Initialize government data service
 const govDataflow = new GovernmentDataflow({
-  baseUrl: process.env.GOVERNMENT_DATA_URL || 'http://localhost:3005',
+  baseUrl: requiredEnv('GOVERNMENT_DATA_URL'),
   timeout: 30000,
   enabled: true
 });

@@ -201,7 +201,7 @@ details.stage[open] .teaser { display: none; }
   <footer>
     <h3>Words used on this page</h3>
     <div class="glossary" id="glossary"></div>
-    <p>Paper analysis for learning. These are a language model's calls on fetched market data, not financial advice, and nothing here has been shown to beat the market. The confidence number is the model's own and has not been checked against results yet. Prices are from the time of the run, not live.</p>
+    <p>Paper analysis for learning. These are a language model's calls on fetched market data, not financial advice, and nothing here has been shown to beat the market. The evidence agreement number is the model's own rating, not the odds of being right. The app shows a measured chance for each call. Prices are from the time of the run, not live.</p>
   </footer>
 </main>
 <script src="nights.js"></script>
@@ -648,7 +648,7 @@ function start(D) {
     h += deep(r);
     h += '<div class="facts"><span>30 days <span class="num ' + (r.ret30_pct >= 0 ? 'up' : 'down') + '">' + pct(r.ret30_pct, true) + '</span></span>';
     if (r.range_pos != null) h += '<span>' + r.range_pos + '% of the way from its 52-week low to high</span>';
-    h += '<span>model confidence <span class="num">' + Math.round((r.confidence || 0) * 100) + '%</span></span></div>';
+    h += '<span>evidence agreement (the model’s own rating) <span class="num">' + Math.round((r.confidence || 0) * 100) + '%</span></span></div>';
     return h + '</article>';
   }
 

@@ -54,8 +54,8 @@ Start-Process -FilePath "cmd" -ArgumentList "/c", "start", "`"Zep Services`"", $
 Write-Host "Services starting in new terminal window!" -ForegroundColor Green
 Write-Host "Monitor the services in the new terminal window" -ForegroundColor Yellow
 Write-Host "Services will be available at:" -ForegroundColor Cyan
-Write-Host "  - Neo4j Browser: http://localhost:7474"
-Write-Host "  - Zep API Health: http://localhost:8080/health"
+Write-Host "  - Neo4j Browser: http://<host>:<port>"
+Write-Host "  - Zep API Health: http://<host>:<port>/health"
 
 Write-Host "Waiting 30 seconds for services to start..." -ForegroundColor Yellow
 Start-Sleep -Seconds 10
@@ -68,7 +68,8 @@ $attempt = 1
 
 while ($attempt -le $maxAttempts) {
     try {
-        $healthResponse = Invoke-RestMethod -Uri "http://localhost:8080/health" -Method GET -TimeoutSec 5
+        if (-not $env:ZEP_GRAPHITI_URL) { throw 'ZEP_GRAPHITI_URL is not set (the address of the memory service).' }
+        $healthResponse = Invoke-RestMethod -Uri "$env:ZEP_GRAPHITI_URL/health" -Method GET -TimeoutSec 5
         Write-Host "Services are running!" -ForegroundColor Green
         Write-Host "Status: $($healthResponse.status)"
         break

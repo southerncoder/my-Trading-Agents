@@ -1,9 +1,10 @@
+import { requiredEnv } from './utils/required-env.js';
 import express from 'express';
 import { GovFinancialData } from './GovFinancialData.js';
 import { logger } from './utils/logger.js';
 
 const app = express();
-const port = process.env.PORT || 3005;
+const port = requiredEnv('PORT');
 
 // Middleware
 app.use(express.json());

@@ -52,7 +52,7 @@ class HealthMonitor {
   private metrics: MetricsData;
   private startTime: number;
 
-  constructor(private port: number = 3001) {
+  constructor(private port: number) {
     this.startTime = performance.now();
     this.metrics = this.initializeMetrics();
     this.setupServer();
@@ -316,10 +316,7 @@ class HealthMonitor {
   public start(): void {
     this.server.listen(this.port, () => {
       console.log(`Health monitor running on port ${this.port}`);
-      console.log(`Health check: http://localhost:${this.port}/health`);
-      console.log(`Metrics: http://localhost:${this.port}/metrics`);
-      console.log(`Readiness: http://localhost:${this.port}/ready`);
-      console.log(`Liveness: http://localhost:${this.port}/live`);
+      console.log('Paths: /health, /metrics, /ready, /live');
     });
   }
 

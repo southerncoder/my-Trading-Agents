@@ -42,11 +42,12 @@ $services = @(
     "news-aggregator", "government-data", "web-api", "web-frontend"
 )
 
-docker compose up -d $services
+& (Join-Path $PSScriptRoot 'compose.ps1') up -d @services
+. (Join-Path $PSScriptRoot 'service-url.ps1')
 
 Write-Host "`nServices started! Available at:" -ForegroundColor Green
-Write-Host "  Web Frontend: http://localhost:3000"
-Write-Host "  Neo4j Browser: http://localhost:7474"
+Write-Host "  Web Frontend: $(Get-ServiceUrl -Service web-frontend)"
+Write-Host "  Neo4j Browser: $(Get-ServiceUrl -Service neo4j)"
 Write-Host "`nTo run CLI:" -ForegroundColor Yellow
 Write-Host "  cd services/trading-agents"
 Write-Host "  npm run cli"

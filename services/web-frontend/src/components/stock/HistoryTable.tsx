@@ -56,7 +56,7 @@ export function HistoryTable({ history, selected, onSelect }: Props) {
                   <span>
                     Trigger {fmtPrice(h.trigger_price)} {h.trigger_type ?? ''}
                   </span>
-                  <span>Confidence {Math.round(h.confidence * 100)}%</span>
+                  <span>Agreement {Math.round(h.confidence * 100)}%</span>
                 </span>
               </button>
             </li>
@@ -72,7 +72,7 @@ export function HistoryTable({ history, selected, onSelect }: Props) {
               <th className="p-3 font-normal">Price</th>
               <th className="p-3 font-normal">Call</th>
               <th className="p-3 font-normal">Trigger</th>
-              <th className="p-3 font-normal">Confidence</th>
+              <th className="p-3 font-normal">Agreement</th>
             </tr>
           </thead>
           <tbody>

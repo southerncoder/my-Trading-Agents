@@ -56,7 +56,7 @@ class GraphitiEntityTester:
         
         try:
             # Get configuration from environment and secrets files
-            neo4j_uri = os.getenv("NEO4J_URI", "bolt://localhost:7687")
+            neo4j_uri = os.environ["NEO4J_URI"]
             neo4j_user = os.getenv("NEO4J_USER", "neo4j")
             
             # Read Neo4j password from secrets file (preferred) or environment
@@ -78,7 +78,7 @@ class GraphitiEntityTester:
                 logger.warning("Using environment OPENAI_API_KEY as fallback")
             
             # LM Studio URL from secrets file
-            openai_base_url = os.getenv("OPENAI_BASE_URL", "http://host.docker.internal:1234/v1")
+            openai_base_url = os.environ["OPENAI_BASE_URL"]
             logger.info("Using environment OPENAI_BASE_URL")
             
             # Model configuration

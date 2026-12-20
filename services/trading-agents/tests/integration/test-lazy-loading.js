@@ -1,3 +1,4 @@
+import { requiredEnv } from '../required-env.js';
 /**
  * Test script for lazy loading functionality and performance improvements
  */
@@ -16,7 +17,7 @@ async function testLazyLoading() {
         llmProvider: 'remote_lmstudio',
         deepThinkLlm: 'your-model',
         quickThinkLlm: 'your-model',
-        backendUrl: 'http://localhost:1234/v1',
+        backendUrl: requiredEnv('REMOTE_LM_STUDIO_BASE_URL'),
         maxDebateRounds: 3,
         maxRiskDiscussRounds: 3,
         maxRecurLimit: 10,

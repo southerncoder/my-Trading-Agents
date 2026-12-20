@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { requiredEnv } from '../required-env.js';
 
 /**
  * Minimal API Integration Test
@@ -79,7 +80,7 @@ async function runMinimalTest() {
     const modelConfig = {
       provider: 'remote_lmstudio',
       modelName: 'your-model',
-      baseURL: 'http://localhost:1234/v1',
+      baseURL: requiredEnv('REMOTE_LM_STUDIO_BASE_URL'),
       temperature: 0.7,
       maxTokens: 1024
     };

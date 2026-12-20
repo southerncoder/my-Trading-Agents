@@ -207,7 +207,7 @@
             "scene": "The owl professor points at a small flag planted on a bold line marking the floor, far from the fallen box.",
             "action": "point",
             "object": "flag",
-            "bubble": "We wait for the price to stop falling before we buy.",
+            "bubble": "First it must stop sliding. Then we shop.",
             "proof": "walk_away"
           }
         ],

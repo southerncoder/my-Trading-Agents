@@ -2,6 +2,7 @@
  * Sizes a BUY or SELL call for a paper portfolio: its own fixed amount per position, held back by its cash and
  * limits. It runs after the decision and never changes it. Whatever is missing gives "not sized" and the reason.
  */
+import { requiredEnv } from '../config/required-env';
 import axios from 'axios';
 import { fetchClosesUpTo, type DatedClose } from '../utils/recent-prices';
 import { capByVolatility, historyLoader, loadHistories, volatilityWith, type LoadHistory } from './measured-risk';
@@ -33,7 +34,7 @@ export interface CallSizerSources {
 }
 
 async function fetchSector(symbol: string): Promise<string | null> {
-  const baseUrl = process.env.YAHOO_FINANCE_URL || 'http://localhost:3002';
+  const baseUrl = requiredEnv('YAHOO_FINANCE_URL');
   const response = await axios.get(`${baseUrl}/api/quote-summary/${encodeURIComponent(symbol)}`, { params: { modules: 'assetProfile' }, timeout: 30000 });
   return response.data?.data?.assetProfile?.sector ?? null;
 }

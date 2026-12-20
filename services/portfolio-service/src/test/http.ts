@@ -1,3 +1,4 @@
+import { hostname } from 'node:os'
 import type { AddressInfo } from 'node:net'
 import type express from 'express'
 
@@ -6,7 +7,7 @@ export async function serve(app: express.Express) {
   const server = await new Promise<import('node:http').Server>((resolve) => {
     const s = app.listen(0, () => resolve(s))
   })
-  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/portfolio`
+  const base = `http://${hostname()}:${(server.address() as AddressInfo).port}/api/portfolio`
   async function call(method: string, path: string, body?: unknown) {
     const res = await fetch(base + path, {
       method,

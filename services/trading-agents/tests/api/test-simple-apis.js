@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { requiredEnv } from '../required-env.js';
 
 /**
  * Simple API Integration Test
@@ -50,7 +51,7 @@ async function runSimpleAPITests() {
       llmProvider: 'remote_lmstudio',
       deepThinkLlm: 'your-model',
       quickThinkLlm: 'your-model',
-      backendUrl: process.env.REMOTE_LM_STUDIO_BASE_URL || 'http://localhost:1234/v1',
+      backendUrl: requiredEnv('REMOTE_LM_STUDIO_BASE_URL'),
       onlineTools: false,
       maxRecurLimit: 3
     });

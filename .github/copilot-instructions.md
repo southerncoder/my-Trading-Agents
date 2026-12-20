@@ -45,16 +45,16 @@ Assistant: ✅ Acknowledges completion, offers to help with next steps
 
 ```python
 # ✅ CORRECT - Use environment variables
-REMOTE_LM_STUDIO_BASE_URL = os.getenv('REMOTE_LM_STUDIO_BASE_URL', 'http://localhost:1234')
-NEO4J_URI = os.getenv('NEO4J_URI', 'bolt://localhost:7687')
+REMOTE_LM_STUDIO_BASE_URL = os.environ['REMOTE_LM_STUDIO_BASE_URL']  # no default: a missing value must fail
+NEO4J_URI = os.environ['NEO4J_URI']
 REDDIT_CLIENT_ID = os.getenv('REDDIT_CLIENT_ID', 'your_client_id_here')
 
-# ✅ CORRECT - Use localhost in examples
-base_url = 'http://localhost:1234/v1'
-neo4j_uri = 'bolt://localhost:7687'
+# ✅ CORRECT - Use placeholders in examples
+base_url = 'http://<host>:<port>/v1'
+neo4j_uri = 'bolt://<host>:<port>'
 
 # ✅ CORRECT - Use generic examples in documentation
-# Example: Connect to your LM Studio server at http://your-server:1234
+# Example: Connect to your LM Studio server at http://your-server:<port>
 # Set REDDIT_CLIENT_ID=your_actual_client_id in .env.local
 ```
 
@@ -62,7 +62,7 @@ neo4j_uri = 'bolt://localhost:7687'
 
 ```python
 # ❌ NEVER DO THIS - exposes real sensitive information
-base_url = 'http://127.0.0.1:9876/v1'  # Real IP - SECURITY VIOLATION
+base_url = 'http://<host>:<port>/v1'  # Real IP - SECURITY VIOLATION
 reddit_client_id = 'abc123realid'      # Real client ID - SECURITY VIOLATION
 username = 'real_username'              # Real username - SECURITY VIOLATION
 ```
@@ -71,7 +71,7 @@ username = 'real_username'              # Real username - SECURITY VIOLATION
 
 1. **Docker Secrets (Production)**: Use Docker secrets for containerized deployments
 2. **Environment Variables (Development)**: Use .env.local for local testing (gitignored)
-3. **Localhost Examples**: Use localhost or 127.0.0.1 in code examples
+3. **Placeholders**: Use `<host>` and `<port>` in code examples
 4. **Generic Documentation**: Use placeholders like "your-server", "your_client_id" in docs
 5. **Secrets Migration**: Use `migrate-secrets.ps1` to sync root .env.local to Docker secrets
 6. **Documentation Sanitization**: Replace real values with placeholders in all docs
@@ -224,11 +224,11 @@ graphiti = Graphiti(
 
 ```typescript
 // ❌ NEVER DO THIS - bypasses client logic
-const response = await fetch("http://localhost:8000/messages", {
+const response = await fetch("http://<host>:<port>/messages", {
   method: 'POST',
   body: JSON.stringify({...})
 });
-const searchResponse = await fetch("http://localhost:8000/search", {
+const searchResponse = await fetch("http://<host>:<port>/search", {
   method: 'POST', 
   body: JSON.stringify({...})
 });

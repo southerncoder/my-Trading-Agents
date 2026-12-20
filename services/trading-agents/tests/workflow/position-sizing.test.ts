@@ -44,6 +44,7 @@ const refused = async (why: RegExp, ...args: Parameters<typeof ask>) => {
   assert.match(describeCallSize(size), /^Position size: not sized, /);
 };
 
+process.env.YAHOO_FINANCE_URL ??= 'http://prices.test'; // axios is replaced below; nothing is called
 const saved = { get: axios.get, url: process.env.PORTFOLIO_URL, choice: process.env.POSITION_SIZING_PORTFOLIO };
 try {
   // The portfolio's fixed amount, at the real price

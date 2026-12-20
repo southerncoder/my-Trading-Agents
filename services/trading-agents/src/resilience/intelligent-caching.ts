@@ -14,6 +14,7 @@
  * - Automatic cache warming and eviction
  */
 
+import { requiredPort } from '../config/required-env';
 import { LRUCache } from 'lru-cache';
 import { createClient, RedisClientType } from 'redis';
 import { createLogger } from '../utils/enhanced-logger.js';
@@ -85,8 +86,8 @@ export const DEFAULT_CACHE_CONFIG: CacheConfig = {
   },
   l2: {
     enabled: process.env.REDIS_HOST ? true : false, // Auto-enable if Redis is configured
-    host: process.env.REDIS_HOST || 'localhost',
-    port: parseInt(process.env.REDIS_PORT || '6379'),
+    host: process.env.REDIS_HOST ?? '',
+    port: process.env.REDIS_HOST ? requiredPort('REDIS_PORT') : 0,
     password: process.env.REDIS_PASSWORD || undefined,
     database: parseInt(process.env.REDIS_DB || '0'),
     keyPrefix: 'trading-agents:cache:',

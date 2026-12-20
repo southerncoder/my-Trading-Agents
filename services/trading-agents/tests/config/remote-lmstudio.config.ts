@@ -1,3 +1,4 @@
+import { requiredEnv } from '../../src/config/required-env';
 /**
  * Remote LM Studio Configuration
  *
@@ -5,7 +6,7 @@
  * Defines model assignments for different trading agents
  */
 
-export const REMOTE_LMSTUDIO_BASE_URL = process.env.REMOTE_LMSTUDIO_BASE_URL || 'http://localhost:1234/v1';
+export const REMOTE_LMSTUDIO_BASE_URL = requiredEnv('REMOTE_LMSTUDIO_BASE_URL');
 
 export interface AgentModelConfig {
   modelName: string;
@@ -135,7 +136,7 @@ export const MODEL_PERFORMANCE_PROFILES = {
  */
 export const REMOTE_LM_STUDIO_CONFIG = {
   baseUrl: REMOTE_LMSTUDIO_BASE_URL,
-  adminUrl: process.env.LM_STUDIO_ADMIN_URL || 'http://localhost:1234',
+  adminUrl: requiredEnv('LM_STUDIO_ADMIN_URL'),
   timeout: 30000,
   retryAttempts: 3,
   healthCheckInterval: 30000

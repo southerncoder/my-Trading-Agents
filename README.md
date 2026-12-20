@@ -45,7 +45,7 @@ Copy-Item tools\model-profiles.example.json docker\secrets\model-profiles.json
 .\tools\compose.ps1 up -d --build
 
 # 5. Open the app
-start http://localhost:38400
+start http://<host>:<port>
 
 # 6. Analyse a stock end to end (or ask for one from the Picks page)
 .\tools\analyze-ticker.ps1 -Ticker KO -OutFile $env:TEMP\ko.json
@@ -79,8 +79,8 @@ ANTHROPIC_API_KEY=your_anthropic_key
 GOOGLE_API_KEY=your_google_key
 
 # Local LLM (optional)
-LOCAL_LM_STUDIO_BASE_URL=http://localhost:1234/v1
-REMOTE_LM_STUDIO_BASE_URL=http://your-remote-server:1234/v1
+LOCAL_LM_STUDIO_BASE_URL=http://<host>:<port>/v1
+REMOTE_LM_STUDIO_BASE_URL=http://your-remote-server:<port>/v1
 
 # Market Data (optional - has free tiers)
 ALPHA_VANTAGE_API_KEY=your_alpha_vantage_key

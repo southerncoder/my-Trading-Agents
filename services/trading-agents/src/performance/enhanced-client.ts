@@ -1,3 +1,4 @@
+import { requiredPort } from '../config/required-env';
 import { performanceOptimizer } from './optimizer';
 import { HealthMonitor } from '../monitoring/health';
 
@@ -22,7 +23,7 @@ class PerformanceEnhancedLLMClient {
   private recoveryTimeout = 60000; // 1 minute
 
   constructor() {
-    this.healthMonitor = new HealthMonitor();
+    this.healthMonitor = new HealthMonitor(requiredPort('HEALTH_MONITOR_PORT'));
   }
 
   public registerProvider(provider: LLMProvider): void {

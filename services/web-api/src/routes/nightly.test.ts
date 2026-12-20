@@ -1,3 +1,4 @@
+import { hostname } from 'node:os'
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import express from 'express'
 import type { AddressInfo } from 'net'
@@ -18,9 +19,9 @@ beforeAll(async () => {
   const app = express()
   app.use('/api/nightly', nightlyRoutes)
   await new Promise<void>((r) => {
-    server = app.listen(0, '127.0.0.1', () => r())
+    server = app.listen(0, () => r())
   })
-  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/nightly`
+  base = `http://${hostname()}:${(server.address() as AddressInfo).port}/api/nightly`
 })
 
 afterAll(() => new Promise<void>((r) => server.close(() => r())))
@@ -185,9 +186,9 @@ describe('macro route', () => {
       res.json({ asOf: asked, sources: { bls: true, fred: false }, indicators: [], notes: [], digest: 'MACRO' })
     })
     await new Promise<void>((r) => {
-      fake = app.listen(0, '127.0.0.1', () => r())
+      fake = app.listen(0, () => r())
     })
-    process.env.GOVERNMENT_DATA_URL = `http://127.0.0.1:${(fake.address() as AddressInfo).port}`
+    process.env.GOVERNMENT_DATA_URL = `http://${hostname()}:${(fake.address() as AddressInfo).port}`
   })
   afterAll(() => new Promise<void>((r) => fake.close(() => r())))
 

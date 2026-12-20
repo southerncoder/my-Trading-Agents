@@ -17,7 +17,7 @@
 - Endpoints: `GET /api/nightly/dates`, `/api/nightly/latest`, `/api/nightly/:date` (register `dates` and `latest` before `:date`). Response envelope matches `health.ts`: `{ success: true, data }` or `{ success: false, error }`.
 - Row derived fields: `change_pct` vs the previous ledger date (null if none), `distance_to_trigger_pct = (trigger_price - price) / price * 100` (null without a trigger), `inside_half_day = round(abs(trigger_price - price) / atr, 1) < 0.5` (same rule as tools/nightly-run.ps1 trigger_days).
 - Old Dashboard moves to `/dashboard`; nothing deleted. Today is nav item one.
-- Port/host conventions unchanged (web-api 38401, frontend 38400). Paper trading only.
+- Port/host conventions unchanged (web-api `<port>`, frontend `<port>`). Paper trading only.
 - New `.ts`/`.tsx` files must pass `npm run lint` and `npm run type-check` in their service. Commit trailers per session attribution.
 
 ## Review Focus
@@ -113,7 +113,7 @@
 - Modify: `services/web-api/README.md` (one short section: the three endpoints, the env var, the read-only mount)
 
 - [ ] **Step 1: Run** lint, type-check, build and test in web-api and web-frontend; confirm `npm audit` still reports zero.
-- [ ] **Step 2: Run** `docker compose build web-api web-frontend` and `docker compose up -d web-api web-frontend`; `curl http://localhost:38401/api/nightly/latest` returns the newest night; open `http://localhost:38400/`.
+- [ ] **Step 2: Run** `docker compose build web-api web-frontend` and `docker compose up -d web-api web-frontend`; `curl http://<host>:<port>/api/nightly/latest` returns the newest night; open `http://<host>:<port>/`.
 - [ ] **Step 3: Commit** `docs: nightly API and Today page`.
 
 ---

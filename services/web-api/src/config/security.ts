@@ -1,3 +1,4 @@
+import { requiredEnv } from './required-env.js'
 export interface SecurityConfig {
   rateLimit: {
     windowMs: number
@@ -19,9 +20,9 @@ export interface SecurityConfig {
 const isDevelopment = process.env.NODE_ENV === 'development'
 const isProduction = process.env.NODE_ENV === 'production'
 const httpsEnabled = process.env.HTTPS_ENABLED === 'true'
-// Host-published ports (custom, non-default); override via FRONTEND_PORT / WEB_API_PORT
-const FRONTEND_PORT = process.env.FRONTEND_PORT || '38400'
-const PUBLIC_API_PORT = process.env.WEB_API_PORT || '38401'
+// host:port the browser reaches this API on, and where the app itself is opened from (set by Compose).
+const PUBLIC_API_HOST = requiredEnv('PUBLIC_API_HOST')
+const FRONTEND_URL = requiredEnv('FRONTEND_URL')
 
 export const securityConfig: SecurityConfig = {
   rateLimit: {
@@ -32,11 +33,7 @@ export const securityConfig: SecurityConfig = {
   
   cors: {
     allowedOrigins: [
-      `http://localhost:${FRONTEND_PORT}`,
-      `http://127.0.0.1:${FRONTEND_PORT}`,
-      'https://localhost:' + FRONTEND_PORT,
-      ...(httpsEnabled ? ['https://localhost:' + FRONTEND_PORT, 'https://127.0.0.1:' + FRONTEND_PORT] : []),
-      ...(process.env.FRONTEND_URL ? [process.env.FRONTEND_URL] : []),
+      FRONTEND_URL,
       ...(process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(',') : [])
     ].filter(Boolean)
   },
@@ -50,10 +47,10 @@ export const securityConfig: SecurityConfig = {
       imgSrc: ["'self'", "data:", "https:"],
       connectSrc: [
         "'self'", 
-        `ws://localhost:${PUBLIC_API_PORT}`, 
-        `wss://localhost:${PUBLIC_API_PORT}`,
-        ...(httpsEnabled ? [`wss://localhost:${PUBLIC_API_PORT}`, `https://localhost:${PUBLIC_API_PORT}`] : []),
-        ...(isDevelopment ? ["ws://localhost:*", "http://localhost:*", "https://localhost:*"] : [])
+        `ws://${PUBLIC_API_HOST}`,
+        `wss://${PUBLIC_API_HOST}`,
+        ...(httpsEnabled ? [`https://${PUBLIC_API_HOST}`] : []),
+        ...(isDevelopment ? ['ws', 'http', 'https'].map((scheme) => `${scheme}://${PUBLIC_API_HOST.split(':')[0]}:*`) : [])
       ],
       frameSrc: ["'none'"],
       frameAncestors: ["'none'"],
@@ -143,5 +140,5 @@ export const securityPatterns = {
 export const trustedDomains = {
   fonts: ['fonts.googleapis.com', 'fonts.gstatic.com'],
   apis: ['api.tradingagents.local'], // Add your trusted API domains here
-  websockets: [`ws://localhost:${PUBLIC_API_PORT}`, `wss://localhost:${PUBLIC_API_PORT}`]
+  websockets: [`ws://${PUBLIC_API_HOST}`, `wss://${PUBLIC_API_HOST}`]
 }

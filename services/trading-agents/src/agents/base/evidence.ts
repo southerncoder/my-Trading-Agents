@@ -7,6 +7,25 @@ const UNAVAILABLE_PATTERNS = [
   /\b(news|social|market|fundamentals?) data unavailable\b/i,
 ];
 
+/**
+ * POINT_IN_TIME=1 replays a past date with only what was known then. News, social posts and vendor fundamentals can only
+ * be fetched as they are today, so they are withheld; prices, SEC filings, regulator records and macro data are read as
+ * of the date. The model may still remember what followed, which no setting can prevent.
+ */
+export function pointInTime(): boolean {
+  return process.env.POINT_IN_TIME === '1';
+}
+
+const WITHHELD = / WITHHELD: replay of a past date\b/;
+
+/** Stands in for a report that a replay leaves out on purpose. Not a failed fetch, so it does not force HOLD. */
+export function withheldReport(kind: 'NEWS' | 'SOCIAL', tradeDate: string): string {
+  return (
+    `${kind} WITHHELD: replay of a past date. Only today's ${kind.toLowerCase()} data can be fetched, not what was known on ${tradeDate}. ` +
+    'Judge the stock on the other reports and do not use anything you remember from after that date.'
+  );
+}
+
 export function isUnavailable(report?: string): boolean {
   const text = (report ?? '').trim();
   if (text.length < 40) return true;
@@ -21,7 +40,7 @@ export interface DataQuality {
   news: boolean;
   fundamentals: boolean;
   social: boolean;
-  /** true when any of market/news/fundamentals is unavailable */
+  /** true when any of market/news/fundamentals could not be fetched (a report a replay withholds does not count) */
   criticalMissing: boolean;
   missing: string[];
   /** Yahoo's closes disagree with Marketstack's (the market report starts with the cross-check line). */
@@ -30,9 +49,10 @@ export interface DataQuality {
 
 export function assessDataQuality(state: Partial<AgentState>): DataQuality {
   const market = !isUnavailable(state.market_report);
-  const news = !isUnavailable(state.news_report);
+  const newsWithheld = WITHHELD.test(state.news_report ?? '');
+  const news = !newsWithheld && !isUnavailable(state.news_report);
   const fundamentals = !isUnavailable(state.fundamentals_report);
-  const social = !isUnavailable(state.sentiment_report);
+  const social = !WITHHELD.test(state.sentiment_report ?? '') && !isUnavailable(state.sentiment_report);
   const missing = [
     !market && 'market',
     !news && 'news',
@@ -40,7 +60,7 @@ export function assessDataQuality(state: Partial<AgentState>): DataQuality {
     !social && 'social',
   ].filter(Boolean) as string[];
   const priceMismatch = /PRICE CROSS-CHECK: MISMATCH/.test(state.market_report ?? '');
-  return { market, news, fundamentals, social, criticalMissing: !(market && news && fundamentals), missing, priceMismatch };
+  return { market, news, fundamentals, social, criticalMissing: !(market && (news || newsWithheld) && fundamentals), missing, priceMismatch };
 }
 
 /** Evidence appended to risk / PM / trader prompts. Kept short for the 16k context. */
@@ -95,15 +115,25 @@ export const ENTRY_STANCE_LINE =
  *   entrycheck - make the Market Analyst and Trader judge today's price and the cost of waiting
  *   flat       - tell the deciding stages that no position is held (until the portfolio supplies it)
  *   noise      - triggers at least half a typical day from the price, stops at least one day from entry
- *   all        - everything
+ *   all        - everything above
+ *   neutral    - still being measured, so 'all' leaves it out: buying, waiting and passing are put to the Market Analyst and
+ *                Trader as equals, judged over the 5 sessions the calls are scored on (replaces the entrycheck wording)
  */
-export function adjustmentOn(name: 'indicators' | 'entrycheck' | 'flat' | 'noise'): boolean {
+export function adjustmentOn(name: 'indicators' | 'entrycheck' | 'flat' | 'noise' | 'neutral'): boolean {
   const set = (process.env.ANALYSIS_ADJUSTMENTS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
-  return set.includes('all') || set.includes(name);
+  return set.includes(name) || (name !== 'neutral' && set.includes('all'));
 }
 
 /** Entry check: asks for a verdict on today's price instead of only "better" levels. */
 export function entryCheck(): string {
+  if (adjustmentOn('neutral')) {
+    return (
+      '\n\nENTRY CHECK: buying today, waiting for a stated price, and passing are equally good answers, and each needs a reason. ' +
+      'Buying at a bad time costs as much as missing a move. Before choosing, give the strongest reason for acting at ' +
+      "today's price and the strongest reason against it. The call is judged on the stock's return against SPY " +
+      '(the S&P 500 fund) over the next 5 trading sessions.'
+    );
+  }
   if (!adjustmentOn('entrycheck')) return '';
   return (
     "\n\nENTRY CHECK: say plainly whether today's price is an acceptable entry for a buyer with a multi-month horizon " +
@@ -111,6 +141,19 @@ export function entryCheck(): string {
     'while the price moves away. Recommend waiting only when the expected improvement in entry price clearly outweighs ' +
     'the risk of missing the move, and say why it does.'
   );
+}
+
+/** The verdict line for the stages that judge today's entry: the neutral wording asks for the horizon the calls are scored on. */
+export function entryVerdictLine(): string {
+  if (!adjustmentOn('neutral')) return VERDICT_LINE;
+  return VERDICT_LINE.replace('of the stock for a multi-month buyer', 'of the stock against SPY over the next 5 trading sessions');
+}
+
+/** The Trader's closing request: the neutral wording lets it answer that no trade is justified. */
+export function tradePlanRequest(): string {
+  return adjustmentOn('neutral')
+    ? 'If a trade is justified, give specific price levels, position size and risk parameters. If it is not, say so and stop there.'
+    : 'Create a detailed trading strategy that can be executed immediately with specific price levels, position sizes, and risk parameters.';
 }
 
 /** Position context: removes the "hold existing / wait on new buys" hedge. */

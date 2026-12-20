@@ -1,3 +1,4 @@
+import { requiredEnv } from '../../tests/required-env.js';
 /**
  * Minimal test for Advanced Memory System Phase 1
  * Tests basic functionality without complex imports
@@ -12,7 +13,7 @@ async function testBasicSetup() {
     const config = {
       zep_client_config: {
         api_key: 'test-key',
-        base_url: process.env.ZEP_SERVICE_URL || 'http://localhost:8000',
+        base_url: requiredEnv('ZEP_GRAPHITI_URL'),
         session_id: 'test-session',
         user_id: 'test-user'
       },

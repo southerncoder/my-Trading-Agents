@@ -1,3 +1,4 @@
+import { requiredEnv } from '../config/required-env';
 import { TradingAgentsConfig } from '@/types/config';
 import axios from 'axios';
 import { createLogger } from '../utils/enhanced-logger.js';
@@ -20,15 +21,12 @@ export class YahooFinanceAPI {
   private config: TradingAgentsConfig;
   private logger = createLogger('dataflow', 'yahoo-finance');
   private metrics = new DataflowMetricsCollector();
-  private serviceUrl: string;
+  private get serviceUrl(): string { return requiredEnv('YAHOO_FINANCE_URL'); }
 
   constructor(config: TradingAgentsConfig) {
     this.config = config;
-    this.serviceUrl = process.env.YAHOO_FINANCE_URL || 'http://localhost:3002';
 
-    this.logger.info('constructor', 'Initializing Yahoo Finance API', {
-      serviceUrl: this.serviceUrl
-    });
+    this.logger.info('constructor', 'Initializing Yahoo Finance API');
   }
 
   /**

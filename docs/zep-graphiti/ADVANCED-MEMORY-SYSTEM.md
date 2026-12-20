@@ -192,13 +192,13 @@ services:
     environment:
       NEO4J_AUTH: neo4j/password
     ports:
-      - "7474:7474"
-      - "7687:7687"
+      - "<port>:<port>"
+      - "<port>:<port>"
       
   zep-graphiti:
     image: zepai/graphiti:latest
     ports:
-      - "8000:8000"
+      - "<port>:<port>"
     depends_on:
       - neo4j
 ```
@@ -206,8 +206,8 @@ services:
 ### Environment Configuration
 ```env
 # Zep Graphiti Configuration
-ZEP_GRAPHITI_URL=http://localhost:8000
-NEO4J_URI=bolt://localhost:7687
+ZEP_GRAPHITI_URL=http://<host>:<port>
+NEO4J_URI=bolt://<host>:<port>
 NEO4J_USERNAME=neo4j
 NEO4J_PASSWORD=your-secure-password
 

@@ -47,7 +47,7 @@ try {
   }
   $env:REPLAY_OUT = if ($Resume) { (Resolve-Path $Resume).Path } else { Join-Path $root "logs/replay/$(Get-Date -Format yyyyMMdd-HHmmss)" }
   $env:REPLAY_RUNS = Join-Path $root 'data/ledger/runs'
-  $env:REPLAY_PRICES_URL = Get-ServiceUrl -Service yahoo-finance -ContainerPort 3002
+  $env:REPLAY_PRICES_URL = Get-ServiceUrl -Service yahoo-finance
   $env:REPLAY_MODELS = ConvertTo-Json -Compress -InputObject $models
   $env:REPLAY_CASES = $Cases; $env:REPLAY_PARALLEL = $Parallel
   $env:ANALYSIS_ADJUSTMENTS = $Adjustments; $env:LOG_LEVEL = 'error'

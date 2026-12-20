@@ -215,8 +215,8 @@ ANTHROPIC_DEFAULT_MODEL=<model>
 
 ### LM Studio Configuration
 ```bash
-LM_STUDIO_BASE_URL=http://localhost:1234/v1
-LM_STUDIO_ADMIN_URL=http://localhost:1234  # Optional
+LM_STUDIO_BASE_URL=http://<host>:<port>/v1
+LM_STUDIO_ADMIN_URL=http://<host>:<port>  # Optional
 LM_STUDIO_MODEL_CACHE_TTL_MS=30000         # Optional
 ```
 

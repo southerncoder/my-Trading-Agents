@@ -103,8 +103,8 @@ export function DecisionCard({ d, research, links }: { d: StageDecision; researc
         )}
         {actionText(d.action_now) && <span className="text-lg font-semibold">{actionText(d.action_now)}</span>}
         {conf !== null && (
-          <span className="ml-auto flex items-center gap-2 text-sm" style={muted} title="How sure the model is. Not yet calibrated against results.">
-            confidence
+          <span className="ml-auto flex items-center gap-2 text-sm" style={muted} title="The model's own rating of how complete its evidence is and how well it agrees. Not the odds of being right.">
+            evidence agreement
             <span className="inline-block h-2 w-28 overflow-hidden rounded-full" style={{ background: 'var(--color-border, #e2e8f0)' }}>
               <span className="block h-full rounded-full" style={{ width: `${conf}%`, background: color }} />
             </span>

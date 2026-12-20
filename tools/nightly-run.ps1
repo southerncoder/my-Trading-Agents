@@ -59,11 +59,13 @@ if ($LASTEXITCODE -ne 0) {
   do { Start-Sleep -Seconds 15; & docker info *> $null } while ($LASTEXITCODE -ne 0 -and (Get-Date) -lt $deadline)
   if ($LASTEXITCODE -ne 0) { $problems.Add('Docker Desktop did not start within 5 minutes') }
 }
-if (-not (Test-Url 'http://localhost:11434/api/tags')) {
+$ollamaTags = $null
+try { $ollamaTags = "$(Get-Endpoint 'OLLAMA_HOST_URL')/api/tags" } catch { $problems.Add($_.Exception.Message) }
+if ($ollamaTags -and -not (Test-Url $ollamaTags)) {
   Start-Process ollama -ArgumentList 'serve' -WindowStyle Hidden
   $deadline = (Get-Date).AddMinutes(2)
-  while (-not (Test-Url 'http://localhost:11434/api/tags') -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 5 }
-  if (-not (Test-Url 'http://localhost:11434/api/tags')) { $problems.Add('Ollama is not answering on port 11434') }
+  while (-not (Test-Url $ollamaTags) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 5 }
+  if (-not (Test-Url $ollamaTags)) { $problems.Add('Ollama is not answering at OLLAMA_HOST_URL') }
 }
 if ($problems.Count -gt 0) {
   $msg = "FAILED before the run: " + ($problems -join '; ')
@@ -78,7 +80,7 @@ if ($problems.Count -gt 0) {
 $resolvedYahoo = $null
 $deadline = (Get-Date).AddMinutes(3)
 while (-not $resolvedYahoo -and (Get-Date) -lt $deadline) {
-  try { $resolvedYahoo = Get-ServiceUrl -Service yahoo-finance -ContainerPort 3002 -Url $YahooUrl }
+  try { $resolvedYahoo = Get-ServiceUrl -Service yahoo-finance -Url $YahooUrl }
   catch {
     & (Join-Path $PSScriptRoot 'compose.ps1') up -d yahoo-finance *> $null
     Start-Sleep -Seconds 10
@@ -120,12 +122,12 @@ function Post-Portfolio([string]$path, $body, [int]$timeout = 600) {
 }
 # Its /health answers only once Postgres does. After a cold Docker start, Postgres must be started with it (so no
 # --no-deps) and can take a few minutes; a fixed wait asked for the picks while the service still had no database.
-try { $portfolioUrl = Get-ServiceUrl -Service portfolio-service -ContainerPort 3008 -Path '/api/portfolio' -Url $PortfolioUrl }
+try { $portfolioUrl = Get-ServiceUrl -Service portfolio-service -Path '/api/portfolio' -Url $PortfolioUrl }
 catch {
   & (Join-Path $PSScriptRoot 'compose.ps1') up -d portfolio-service *> $null
   $deadline = (Get-Date).AddMinutes(5)
   while (-not $portfolioUrl -and (Get-Date) -lt $deadline) {
-    try { $portfolioUrl = Get-ServiceUrl -Service portfolio-service -ContainerPort 3008 -Path '/api/portfolio' -Url $PortfolioUrl } catch { Start-Sleep -Seconds 10 }
+    try { $portfolioUrl = Get-ServiceUrl -Service portfolio-service -Path '/api/portfolio' -Url $PortfolioUrl } catch { Start-Sleep -Seconds 10 }
   }
   if (-not $portfolioUrl) { throw 'The portfolio service did not come up; see .\tools\compose.ps1 logs portfolio-service.' }
 }
@@ -178,7 +180,7 @@ try {
 # 3b2. Snapshot what the stock pages know tonight, so this night can be reopened as it was (non-fatal).
 try {
   Push-Location (Join-Path $root 'services\web-api')
-  $env:WEB_API_URL = Get-ServiceUrl -Service web-api -ContainerPort 3001
+  $env:WEB_API_URL = Get-ServiceUrl -Service web-api
   $env:PORTFOLIO_API_URL = $portfolioUrl
   & npm run snapshot -- $date *> (Join-Path $nightly 'snapshot.log')   # this run's date: without it a night with no ledger rows would overwrite the previous night's snapshots
   if ($LASTEXITCODE -ne 0) { Write-Warning "Snapshot step incomplete; see logs\nightly\snapshot.log" }
@@ -191,6 +193,13 @@ try {
     $pfLines += "Portfolios: $($s.fills) orders filled, $($s.alerts) new alerts, shadow opened $($s.shadowOpened) and closed $($s.shadowClosed)"
   } else { $pfLines += "Portfolio step failed: $(@($s.notes) -join '; ')" }
 } catch { $pfLines += "Portfolio step failed: $($_.Exception.Message)" }
+# 3d. Price history and the measured chance of each call (non-fatal).
+try {
+  $ch = Post-Portfolio '/jobs/chances' @{ date = $date } 900
+  $pfLines += "Measured chances: $($ch.saved) saved, price history updated for $($ch.prices.stocks) stocks"
+  if (@($ch.noHistory).Count) { $pfLines += "Too little price history for a chance: $(@($ch.noHistory) -join ', ')" }
+  foreach ($n in @($ch.prices.notes)) { if ($n) { $pfLines += "Price history: $n" } }
+} catch { $pfLines += "Measured chances failed: $($_.Exception.Message)" }
 try { & (Join-Path $PSScriptRoot 'portfolio-worker.ps1') -PortfolioUrl $portfolioUrl -YahooUrl $YahooUrl -MaxJobs 5 -FromNightly | Out-Host } catch { $pfLines += "Re-analysis step failed: $($_.Exception.Message)" }
 if ((Get-Date $date).DayOfWeek -eq 'Friday') {
   try { $rv = Post-Portfolio '/jobs/weekly-review' @{ weekEnding = $date } 900; $pfLines += "Weekly review written$(if (-not $rv.model) { ' (numbers only: the model could not be reached)' })" }

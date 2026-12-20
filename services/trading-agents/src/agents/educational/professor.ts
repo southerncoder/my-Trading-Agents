@@ -4,6 +4,7 @@ import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { StructuredTool } from '@langchain/core/tools';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { AbstractAgent } from '../base';
+import { pointInTime } from '../base/evidence';
 import { AgentState, AgentStateHelpers } from '../../types/agent-states';
 
 /**
@@ -95,6 +96,7 @@ export class Professor extends AbstractAgent {
   }
 
   async process(state: AgentState): Promise<Partial<AgentState>> {
+    if (pointInTime()) return { sender: this.name }; // a replay is for scoring the call, not for teaching it (no review, so no slides)
     this.logger.info('process', 'Starting educational review', {
       company: state.company_of_interest,
       tradeDate: state.trade_date,

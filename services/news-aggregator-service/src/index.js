@@ -60,7 +60,8 @@ const logger = winston.createLogger({
 const cache = new NodeCache({ stdTTL: 300 }); // 5 minutes default TTL
 
 const app = express();
-const PORT = process.env.PORT || 3004;
+const PORT = process.env.PORT;
+if (!PORT) throw new Error('PORT is not set. Compose sets it from docker/secrets/endpoints.env.');
 
 // Provider configurations (keeping for backward compatibility)
 const PROVIDERS = {

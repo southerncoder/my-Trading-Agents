@@ -1,3 +1,4 @@
+import { requiredEnv } from '../required-env.js';
 /**
  * Simple Environment Validation Test
  *
@@ -32,7 +33,7 @@ class SimpleEnvironmentValidator {
       'NEO4J_USER',
       'LM_STUDIO_BASE_URL',
       'OPENAI_BASE_URL',
-      'ZEP_SERVICE_URL'
+      'ZEP_GRAPHITI_URL'
     ];
 
     const optionalEnvVars = [
@@ -190,7 +191,7 @@ class SimpleEnvironmentValidator {
 
     // Test Zep Service connectivity
     try {
-      const zepUrl = process.env.ZEP_SERVICE_URL || 'http://localhost:8000';
+      const zepUrl = requiredEnv('ZEP_GRAPHITI_URL');
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 5000);
 

@@ -1,3 +1,4 @@
+import { requiredEnv } from '../required-env.js';
 /**
  * Fixed LM Studio Setup Verification
  * Checks if LM Studio is running and accessible before running agent tests
@@ -8,9 +9,9 @@ async function checkLMStudioServer() {
   console.log('-'.repeat(40));
   
   try {
-    console.log('📡 Testing connection to http://localhost:1234/v1/models');
+    console.log('📡 Testing connection to http://<host>:<port>/v1/models');
     
-    const response = await fetch('http://localhost:1234/v1/models', {
+    const response = await fetch(`${requiredEnv('REMOTE_LM_STUDIO_BASE_URL')}/models`, {
       method: 'GET',
       headers: { 'Content-Type': 'application/json' }
     });
@@ -53,7 +54,7 @@ async function testHealthEndpoint() {
   console.log('-'.repeat(40));
   
   try {
-    const response = await fetch('http://localhost:1234/health', {
+    const response = await fetch(`${requiredEnv('LM_STUDIO_ADMIN_URL')}/health`, {
       method: 'GET'
     });
     
@@ -77,7 +78,7 @@ async function testSimpleCompletion() {
   try {
     console.log('📤 Sending test completion request...');
     
-    const response = await fetch('http://localhost:1234/v1/chat/completions', {
+    const response = await fetch(`${requiredEnv('REMOTE_LM_STUDIO_BASE_URL')}/chat/completions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -124,8 +125,8 @@ async function generateSetupInstructions() {
   console.log('4. ⬇️  Download the your-model model');
   console.log('5. 🖥️  Go to "Local Server" tab in LM Studio');
   console.log('6. ✅ Select your-model as the loaded model');
-  console.log('7. ▶️  Click "Start Server" (should start on port 1234)');
-  console.log('8. 🌐 Verify server shows "Server running on http://localhost:1234"');
+  console.log('7. ▶️  Click "Start Server" (should start on your LM Studio port)');
+  console.log('8. 🌐 Verify server shows "Server running on http://<host>:<port>"');
   console.log('9. 🔁 Re-run this test');
   console.log('\n💡 Alternative models if your-model is not available:');
   console.log('   - your-small-model');

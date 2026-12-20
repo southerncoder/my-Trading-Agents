@@ -60,8 +60,9 @@ docker-compose -f docker-compose.web.yml ps
 
 Write-Host ""
 Write-Host "🌐 Web Services are now running:" -ForegroundColor Green
-Write-Host "   Frontend: http://localhost:3000" -ForegroundColor White
-Write-Host "   API:      http://localhost:3001" -ForegroundColor White
+. (Join-Path $PSScriptRoot '..\..\tools\service-url.ps1')
+Write-Host "   Frontend: $(Get-ServiceUrl -Service web-frontend)" -ForegroundColor White
+Write-Host "   API:      $(Get-ServiceUrl -Service web-api)" -ForegroundColor White
 Write-Host ""
 Write-Host "📝 To view logs: docker-compose -f docker-compose.web.yml logs -f" -ForegroundColor Gray
 Write-Host "🛑 To stop:      docker-compose -f docker-compose.web.yml down" -ForegroundColor Gray

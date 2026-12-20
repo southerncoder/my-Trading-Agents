@@ -1,3 +1,4 @@
+import { requiredEnv } from '../config/required-env';
 import { diag, DiagConsoleLogger, DiagLogLevel } from '@opentelemetry/api';
 import * as api from '@opentelemetry/api';
 
@@ -14,7 +15,7 @@ async function initOpenTelemetry() {
   diag.setLogger(new DiagConsoleLogger(), DiagLogLevel.INFO);
 
   const serviceName = process.env.OTEL_SERVICE_NAME || 'trading-agents-js';
-  const collectorUrl = process.env.OTEL_EXPORTER_OTLP_ENDPOINT || 'http://localhost:4318/v1';
+  const collectorUrl = requiredEnv('OTEL_EXPORTER_OTLP_ENDPOINT');
 
   try {
     const { NodeSDK } = await import('@opentelemetry/sdk-node');

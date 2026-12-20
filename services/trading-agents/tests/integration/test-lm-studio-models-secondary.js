@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { requiredEnv } from '../required-env.js';
 
 /**
  * Test script to check what models are available in LM Studio
@@ -9,7 +10,7 @@ console.log('🤖 Checking Available Models in LM Studio...\n');
 async function checkModels() {
     try {
         // Use default LM Studio URL
-        const lmStudioUrl = 'http://localhost:1234';
+        const lmStudioUrl = requiredEnv('LM_STUDIO_ADMIN_URL');
         
         console.log(`LM Studio URL: ${lmStudioUrl}`);
         

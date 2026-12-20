@@ -1,3 +1,4 @@
+import { requiredEnv } from '../../src/config/required-env';
 /**
  * Comprehensive Learning Agent Integration Test with Real LM Studio
  * Tests the complete learning system integration with actual LLM responses
@@ -20,7 +21,7 @@ describe('Learning Agent Integration Tests (Real LM Studio)', () => {
     const llmConfig: AgentLLMConfig = {
       provider: 'remote_lmstudio',
       model: 'your-model',
-      baseUrl: process.env.REMOTE_LM_STUDIO_BASE_URL || 'http://localhost:1234/v1',
+      baseUrl: requiredEnv('REMOTE_LM_STUDIO_BASE_URL'),
       temperature: 0.3,
       maxTokens: 1000
     };
@@ -117,7 +118,7 @@ describe('Learning Agent Integration Tests (Real LM Studio)', () => {
       const socialLLMConfig: AgentLLMConfig = {
         provider: 'remote_lmstudio',
         model: 'your-model',
-        baseUrl: process.env.REMOTE_LM_STUDIO_BASE_URL || 'http://localhost:1234/v1',
+        baseUrl: requiredEnv('REMOTE_LM_STUDIO_BASE_URL'),
         temperature: 0.4,
         maxTokens: 800
       };
@@ -282,7 +283,7 @@ describe('Learning Agent Integration Tests (Real LM Studio)', () => {
       const marketLLMConfig: AgentLLMConfig = {
         provider: 'remote_lmstudio',
         model: 'your-model',
-        baseUrl: process.env.REMOTE_LM_STUDIO_BASE_URL || 'http://localhost:1234/v1',
+        baseUrl: requiredEnv('REMOTE_LM_STUDIO_BASE_URL'),
         temperature: 0.3,
         maxTokens: 1000
       };
@@ -294,7 +295,7 @@ describe('Learning Agent Integration Tests (Real LM Studio)', () => {
       // const socialLLMConfig: AgentLLMConfig = {
       //   provider: 'remote_lmstudio',
       //   model: 'your-model',
-      //   baseUrl: process.env.REMOTE_LM_STUDIO_BASE_URL || 'http://localhost:1234/v1',
+      //   baseUrl: requiredEnv('REMOTE_LM_STUDIO_BASE_URL'),
       //   temperature: 0.4,
       //   maxTokens: 800
       // };

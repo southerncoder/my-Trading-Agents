@@ -592,8 +592,8 @@ All sensitive configuration is handled through environment variables:
 
 ```bash
 # PostgreSQL Configuration
-POSTGRES_HOST=localhost
-POSTGRES_PORT=5432
+POSTGRES_HOST=<host>
+POSTGRES_PORT=<port>
 POSTGRES_DB=trading_agents
 POSTGRES_USER=postgres
 POSTGRES_PASSWORD=your_password
@@ -606,7 +606,7 @@ PGVECTOR_EMBEDDING_DIMENSIONS=1536
 PGVECTOR_SIMILARITY_THRESHOLD=0.8
 
 # Government Data Configuration
-GOVERNMENT_DATA_URL=http://localhost:3005
+GOVERNMENT_DATA_URL=http://<host>:<port>
 FRED_API_KEY=your_fred_api_key
 BLS_API_KEY=your_bls_api_key
 
