@@ -1,7 +1,6 @@
 // Run: npx vite-node tests/workflow/point-in-time.test.ts
 import assert from 'node:assert/strict';
 import { assessDataQuality, buildEvidenceBlock, pointInTime, withheldReport } from '../../src/agents/base/evidence';
-import { fetchSocialDigest } from '../../src/dataflows/service-digests';
 import { NewsAnalyst } from '../../src/agents/analysts/news-analyst';
 import { Professor } from '../../src/agents/educational/professor';
 import { SocialAnalyst } from '../../src/agents/analysts/social-analyst';
@@ -25,24 +24,6 @@ try {
   assert.match(social, /^SOCIAL WITHHELD/);
 
   assert.deepEqual(Object.keys(await new Professor(llm, []).process(state)), ['sender']);
-
-  // Outside the nightly run and app requests, social data is not asked for at all.
-  const social_data = process.env.SOCIAL_DATA;
-  const base = process.env.REDDIT_SERVICE_URL;
-  process.env.REDDIT_SERVICE_URL = 'http://social.test';
-  let asked = 0;
-  globalThis.fetch = (async () => { asked++; return { ok: false, status: 503 }; }) as unknown as typeof fetch;
-  for (const setting of [undefined, '', 'off']) {
-    if (setting === undefined) delete process.env.SOCIAL_DATA;
-    else process.env.SOCIAL_DATA = setting;
-    assert.match(await fetchSocialDigest('KO'), /^SOCIAL DATA UNAVAILABLE: not requested/);
-  }
-  assert.equal(asked, 0);
-  process.env.SOCIAL_DATA = 'live';
-  assert.match(await fetchSocialDigest('KO'), /HTTP 503/);
-  assert.equal(asked, 1);
-  if (social_data === undefined) delete process.env.SOCIAL_DATA; else process.env.SOCIAL_DATA = social_data;
-  if (base === undefined) delete process.env.REDDIT_SERVICE_URL; else process.env.REDDIT_SERVICE_URL = base;
 
   // Left out on purpose is not a failed fetch: the call stands, but the later stages are told what is missing.
   const report = 'Price closed at 70.10, above its 50-day average of 69.20, with volume near normal.';
