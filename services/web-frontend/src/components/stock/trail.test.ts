@@ -10,7 +10,7 @@ describe('citations', () => {
 describe('marketFigures', () => {
   it('reads RSI, ATR and volume against the average', () => {
     const report =
-      'last close 50.25; ATR(14) 1.50 (3.0% of price) = one day.\n- **RSI(14):** 48.5 (Neutral)\n- **Volume and Momentum:** Trading volume on 2026-11-23 was **12,345,678**, well above the 3-month average of 9,876,543.'
+      'last close 50.25; ATR(14) 1.50 (3.0% of price) = one day.\n- **RSI(14):** 48.5 (Neutral)\n- **Volume and Momentum:** Volume was **12,345,678** shares (2026-11-23); 3-month average of 9,876,543.'
     expect(marketFigures(report)).toEqual({ rsi: 48.5, atr: 1.5, atrPct: 3, volume: 12345678, avgVolume: 9876543 })
     expect(marketFigures('Current volume (5.50M) is above the 3-month average (4.25M)')).toMatchObject({ volume: 5.5e6, avgVolume: 4.25e6 })
     expect(marketFigures('nothing here')).toEqual({})

@@ -12,7 +12,7 @@ TradingAgents: a multi-agent LLM trading-analysis framework (fork of Tauric Rese
 - `services/{yahoo-finance,news-aggregator,government-data,social-sentiment}-service/` — data microservices the core calls over HTTP (mostly plain JS/Express; `government-data` is TS).
 - `services/web-api` (Express/TS) + `services/web-frontend` (React/Vite/Tailwind) — optional web UI.
 - `tools/` — PowerShell/Python operational scripts (nightly brief, eval, ledger scoring, secrets, compose wrapper). `scripts/` is dependency-automation tooling. Several files exist in both; `tools/` is the live one for the nightly pipeline.
-- `docker-compose.yml` — all services bound to `127.0.0.1` on `384xx` ports (frontend 38400, web-api 38401, yahoo-finance 38402, news 38404, government-data 38405, social 38407, portfolio 38408, graphiti 38410, postgres/redis/neo4j 38420-38423).
+- `docker-compose.yml` — all services, published on this computer only. Hosts and ports come from `docker/secrets/endpoints.env` (template: `tools/endpoints.env.example`).
 
 There is no root `package.json`: each service has its own `package.json`, `node_modules` and `eslint.config.js`. Run npm commands from inside the service directory.
 
@@ -63,7 +63,7 @@ cd services/portfolio-service && npm test && npx tsc --noEmit -p .
 python -m unittest tools/test_archive_run.py        # run-archive step
 ```
 
-- Rebuild the served app after frontend changes: `.\tools\compose.ps1 up -d --build web-frontend` (http://localhost:38400).
+- Rebuild the served app after frontend changes: `.\tools\compose.ps1 up -d --build web-frontend` (it opens at `PUBLIC_HOST`:`FRONTEND_PORT`).
 - There is no component-test library: keep logic in pure modules (`headerFit.ts`, `modePages.ts`, `analysisStages.ts`) and test those.
 - The Learning/Detailed switch only shows on pages listed in `src/components/learn/modePages.ts`; a guard test fails if a page reacts to the switch without being listed.
 - Tables must not scroll sideways for a little missing room: hide low-priority columns with container queries (`@container`, `@4xl:table-cell`); note the app root font is 13px, so `rem`-based container breakpoints are smaller than the Tailwind defaults.
@@ -72,7 +72,9 @@ python -m unittest tools/test_archive_run.py        # run-archive step
 
 ## Public repository: no secrets
 
-This repo is public. Never write a real key, token, password, hostname, IP or personal path into code, docs, tests, commit messages, PR text or issues; use placeholders. Never commit `docker/secrets/*`, `.env*` (except `*.example`), `.mcp.json` or anything in `.claude/` except `.claude/skills/`. Do not ask the user to paste a secret.
+This repo is public. Never write a real key, token, password, hostname, IP, port or personal path into code, docs, tests, commit messages, PR text or issues; use placeholders. Never commit `docker/secrets/*`, `.env*` (except `*.example`), `.mcp.json` or anything in `.claude/` except `.claude/skills/`. Do not ask the user to paste a secret.
+
+Hosts, ports and URLs are treated like secrets, this computer's own name and loopback addresses included. They live only in the gitignored `docker/secrets/endpoints.env`, which `tools/compose.ps1` loads; code reads them with `requiredEnv()` (TypeScript), `Get-Endpoint` (PowerShell), `endpoint()` (Python) or `tools/endpoints.sh`. There are no fallbacks: a missing value stops with an error that names the setting. Add a new one to `tools/endpoints.env.example` with a placeholder. In docs write `<host>` and `<port>`; in tests use made-up `.test` hosts or the port the test server was given. The privacy check blocks the rest.
 
 The same goes for collected data: nothing the app fetches, computes or records (prices, news, odds, analyses, decisions, portfolios, run reports, screenshots of the running app) is committed. It lives in Postgres and in the gitignored `data/`, `logs/`, `results/` and `exports/`; a new writer must use one of those. Test fixtures are hand-written, never copied from a real run. Nor are the models an installation runs: keep their names out of committed files, docs, branch names, commit messages and PR text. The only data files in the repo are seed inputs: `tools/watchlist.example.json` (the live list is `data/watchlist/watchlist.json`, made from it on first use) and the two `universe.json` stock lists.
 

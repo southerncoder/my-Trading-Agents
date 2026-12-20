@@ -1,3 +1,4 @@
+import { hostname } from 'node:os'
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import express from 'express'
 import type { AddressInfo } from 'net'
@@ -21,9 +22,9 @@ beforeAll(async () => {
   app.use('/api/nightly', nightlyRoutes)
   app.use('/api/watchlist', watchlistRoutes)
   await new Promise<void>((r) => {
-    server = app.listen(0, '127.0.0.1', () => r())
+    server = app.listen(0, () => r())
   })
-  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`
+  base = `http://${hostname()}:${(server.address() as AddressInfo).port}/api`
 })
 
 afterAll(() => new Promise<void>((r) => server.close(() => r())))

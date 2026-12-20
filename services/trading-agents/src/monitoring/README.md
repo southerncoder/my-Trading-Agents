@@ -95,7 +95,7 @@ Manual configuration example:
 # Database (PostgreSQL for monitoring data)
 POSTGRES_PASSWORD=your_secure_password
 POSTGRES_HOST=postgresql
-POSTGRES_PORT=5432
+POSTGRES_PORT=<port>
 POSTGRES_DB=trading_agents
 POSTGRES_USER=postgres
 
@@ -170,8 +170,8 @@ if (result.success) {
 ```typescript
 const config = {
   postgresql: {
-    host: 'localhost',
-    port: 5432,
+    host: '<host>',
+    port: <port>,
     database: 'trading_agents',
     username: 'postgres',
     password: 'password',
@@ -400,7 +400,7 @@ console.log('Correlation Matrix:', comparison.correlationMatrix);
    docker compose logs postgresql
    
    # Test connection
-   psql -h localhost -U postgres -d trading_agents
+   psql -h <host> -U postgres -d trading_agents
    ```
 
 2. **High Memory Usage**
@@ -476,7 +476,7 @@ npm run test:monitoring:performance
 docker run -d --name postgres \
   -e POSTGRES_PASSWORD=password \
   -e POSTGRES_DB=trading_agents \
-  -p 5432:5432 \
+  -p <port>:<port> \
   pgvector/pgvector:pg16
 
 # Initialize monitoring

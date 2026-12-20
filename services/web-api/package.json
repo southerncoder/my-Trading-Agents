@@ -18,7 +18,7 @@
     "type-check": "node node_modules/native-typescript/bin/tsc --noEmit",
     "type-check:6": "node node_modules/typescript/bin/tsc --noEmit",
     "docker:build": "docker build -t trading-agents-web-api .",
-    "docker:run": "docker run -p 3001:3001 trading-agents-web-api",
+    "docker:run": "powershell -File ../../tools/compose.ps1 up -d web-api",
     "test": "vitest run",
     "lint:fix": "eslint . --fix"
   },

@@ -23,8 +23,8 @@ $root = Split-Path $PSScriptRoot -Parent
 . (Join-Path $PSScriptRoot 'service-url.ps1')
 # Docker or a service is not up: try again on the next schedule.
 try {
-  $PortfolioUrl = Get-ServiceUrl -Service portfolio-service -ContainerPort 3008 -Path '/api/portfolio' -Url $PortfolioUrl
-  $YahooUrl = Get-ServiceUrl -Service yahoo-finance -ContainerPort 3002 -Url $YahooUrl
+  $PortfolioUrl = Get-ServiceUrl -Service portfolio-service -Path '/api/portfolio' -Url $PortfolioUrl
+  $YahooUrl = Get-ServiceUrl -Service yahoo-finance -Url $YahooUrl
 } catch { exit 0 }
 $logDir = Join-Path $root 'logs\portfolio-worker'
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null

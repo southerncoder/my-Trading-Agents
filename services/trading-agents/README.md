@@ -42,13 +42,13 @@ Examples:
 
 ```powershell
 # Preload model
-node dist/cli/cli.js lmstudio:preload -m "your-model" -h "http://localhost:1234/v1"
+node dist/cli/cli.js lmstudio:preload -m "your-model" -h "http://<host>:<port>/v1"
 
 # Unload
-node dist/cli/cli.js lmstudio:unload -m "old-model" -a "http://localhost:1234/admin"
+node dist/cli/cli.js lmstudio:unload -m "old-model" -a "http://<host>:<port>/admin"
 
 # Switch
-node dist/cli/cli.js lmstudio:switch -t "your-model" -h "http://localhost:1234/v1" -f "old-model" -a "http://localhost:1234/admin"
+node dist/cli/cli.js lmstudio:switch -t "your-model" -h "http://<host>:<port>/v1" -f "old-model" -a "http://<host>:<port>/admin"
 
 # Metrics
 node dist/cli/cli.js lmstudio:metrics
@@ -105,20 +105,20 @@ If you are having trouble with LM Studio admin commands (load/unload/switch), th
 
 ```powershell
 # Check models list on the LM Studio base URL
-curl http://localhost:1234/v1/models
+curl http://<host>:<port>/v1/models
 
 # Check admin load/unload endpoints (POST a test payload)
-curl -X POST http://localhost:1234/admin/models/load -H "Content-Type: application/json" -d '{"model":"test-model"}'
+curl -X POST http://<host>:<port>/admin/models/load -H "Content-Type: application/json" -d '{"model":"test-model"}'
 
 # Check admin health (if provided)
-curl http://localhost:1234/admin/health
+curl http://<host>:<port>/admin/health
 ```
 
 - Use verbose networking to inspect failures (PowerShell example):
 
 ```powershell
 # Re-run CLI with verbose logging to see detailed network calls
-node dist/cli/cli.js --verbose lmstudio:preload -m "test-model" -h "http://localhost:1234/v1"
+node dist/cli/cli.js --verbose lmstudio:preload -m "test-model" -h "http://<host>:<port>/v1"
 ```
 
 - If using Docker, ensure ports are mapped and containers are healthy:

@@ -291,11 +291,11 @@ async def create_enhanced_graphiti(
 def load_enhanced_config_from_env() -> dict:
     """Load all configuration from environment variables"""
     return {
-        "neo4j_uri": os.getenv("NEO4J_URI", "bolt://localhost:7687"),
+        "neo4j_uri": os.environ["NEO4J_URI"],
         "neo4j_user": os.getenv("NEO4J_USER", "neo4j"),
         "neo4j_password": os.getenv("NEO4J_PASSWORD", ""),
         "openai_api_key": os.getenv("OPENAI_API_KEY", "dummy-key"),
-    "openai_base_url": os.getenv("OPENAI_BASE_URL", "http://host.docker.internal:1234/v1"),
+    "openai_base_url": os.environ["OPENAI_BASE_URL"],
         "embedding_model": os.environ["EMBEDDING_MODEL"],
         "embedding_dim": int(os.getenv("EMBEDDING_DIM", "2560"))
     }

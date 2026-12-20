@@ -1,5 +1,5 @@
 param(
-    [string]$IpOrHost = '127.0.0.1',
+    [Parameter(Mandatory)][string]$IpOrHost,
     [string]$OutDir = "$PSScriptRoot\..\docker\certs",
     [System.Security.SecureString]$Password = $null,
     [string]$OpenSslPath = $null

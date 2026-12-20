@@ -35,12 +35,9 @@ COPY --chown=social-sentiment:nodejs src/ ./src/
 # Switch to non-root user
 USER social-sentiment
 
-# Expose port
-EXPOSE 3007
-
 # Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
-  CMD node -e "fetch('http://localhost:3007/health').then(r => r.ok ? process.exit(0) : process.exit(1)).catch(() => process.exit(1))"
+  CMD node -e "fetch('http://'+require('os').hostname()+':'+process.env.PORT+'/health').then(r => r.ok ? process.exit(0) : process.exit(1)).catch(() => process.exit(1))"
 
 # Use dumb-init to handle signals properly
 ENTRYPOINT ["dumb-init", "--"]

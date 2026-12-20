@@ -1,3 +1,4 @@
+import { requiredEnv } from '../required-env.js';
 /**
  * Data Integration API Testing
  *
@@ -38,7 +39,7 @@ class DataIntegrationTester {
 
     try {
       // Test basic connectivity to Yahoo Finance service
-      const yahooUrl = 'http://localhost:3002';
+      const yahooUrl = requiredEnv('YAHOO_FINANCE_URL');
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 10000);
 
@@ -105,7 +106,7 @@ class DataIntegrationTester {
 
     try {
       // Test basic connectivity to Google News service
-      const newsUrl = 'http://localhost:3003';
+      const newsUrl = requiredEnv('GOOGLE_NEWS_URL');
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 10000);
 
@@ -210,10 +211,10 @@ class DataIntegrationTester {
     console.log('🐳 Testing Docker Services Status...');
 
     const services = [
-      { name: 'Neo4j', port: 7474, path: '' },
-      { name: 'Zep Graphiti', port: 8000, path: '/docs' },
-      { name: 'Yahoo Finance', port: 3002, path: '/health' },
-      { name: 'Google News', port: 3003, path: '/health' }
+      { name: 'Neo4j', setting: 'NEO4J_HTTP_URL', path: '' },
+      { name: 'Zep Graphiti', setting: 'ZEP_GRAPHITI_URL', path: '/docs' },
+      { name: 'Yahoo Finance', setting: 'YAHOO_FINANCE_URL', path: '/health' },
+      { name: 'Google News', setting: 'GOOGLE_NEWS_URL', path: '/health' }
     ];
 
     for (const service of services) {
@@ -221,7 +222,7 @@ class DataIntegrationTester {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 5000);
 
-        const url = `http://localhost:${service.port}${service.path}`;
+        const url = `${requiredEnv(service.setting)}${service.path}`;
         const response = await fetch(url, {
           signal: controller.signal
         });

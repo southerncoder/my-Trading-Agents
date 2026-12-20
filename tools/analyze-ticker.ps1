@@ -53,7 +53,7 @@ $review = Read-ProfessorReview $text
 $json = $pmd.Json
 
 $price = $null; $ma50 = $null; $ma200 = $null; $target = $null
-$YahooUrl = Get-ServiceUrl -Service yahoo-finance -ContainerPort 3002 -Url $YahooUrl
+$YahooUrl = Get-ServiceUrl -Service yahoo-finance -Url $YahooUrl
 try {
   $q = (Invoke-RestMethod "$YahooUrl/api/quote/$Ticker" -TimeoutSec 40).data
   $price = [math]::Round([double]$q.regularMarketPrice, 2)

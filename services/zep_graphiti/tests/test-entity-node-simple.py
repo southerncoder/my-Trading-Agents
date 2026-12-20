@@ -41,7 +41,7 @@ async def test_entity_operations():
     
     # Configure components
     neo4j_driver = Neo4jDriver(
-        uri="bolt://localhost:7687",
+        uri=os.environ["NEO4J_URI"],
         user="neo4j",
         password=neo4j_password
     )
@@ -50,14 +50,14 @@ async def test_entity_operations():
     llm_config = LLMConfig(
         api_key="sk-local",
         model=os.environ["OPENAI_MODEL"],
-        base_url="http://localhost:1234/v1",
+        base_url=os.environ["OPENAI_BASE_URL"],
     )
     llm_client = OpenAIClient(config=llm_config)
     
     # Simple embedder configuration
     embedder_config = OpenAIEmbedderConfig(
         api_key="sk-local",
-        base_url="http://localhost:1234/v1", 
+        base_url=os.environ["OPENAI_BASE_URL"], 
         embedding_model=os.environ["EMBEDDING_MODEL"],
         embedding_dim=1536
     )

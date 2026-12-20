@@ -1,3 +1,4 @@
+import { requiredEnv } from '../required-env.js';
 /**
  * Quick Agent Validation Test with LM Studio
  * Fast test to verify all agents can instantiate and basic LLM connectivity works
@@ -9,7 +10,7 @@ import { ModelProvider } from '../../src/models/provider.js';
 const LM_STUDIO_CONFIG = {
   provider: 'remote_lmstudio',
   modelName: 'your-model',
-  baseURL: process.env.REMOTE_LM_STUDIO_BASE_URL || 'http://localhost:1234/v1',
+  baseURL: requiredEnv('REMOTE_LM_STUDIO_BASE_URL'),
   temperature: 0.3,
   maxTokens: 512,
   timeout: 15000
@@ -18,7 +19,7 @@ const LM_STUDIO_CONFIG = {
 async function quickConnectionTest() {
   console.log('🔍 Quick LM Studio Connection Test');
   console.log('Model: your-model');
-  console.log(`URL: ${process.env.REMOTE_LM_STUDIO_BASE_URL || 'http://localhost:1234/v1'}`);
+  console.log(`URL: ${requiredEnv('REMOTE_LM_STUDIO_BASE_URL')}`);
   console.log('-'.repeat(40));
   
   try {
@@ -42,7 +43,7 @@ async function quickConnectionTest() {
     console.error('\n💡 Troubleshooting:');
     console.error('   1. Ensure LM Studio is running');
     console.error('   2. Check model is loaded: your-model');
-    console.error(`   3. Verify server is on ${process.env.REMOTE_LM_STUDIO_BASE_URL?.replace('/v1', '') || 'http://localhost:1234'}`);
+    console.error(`   3. Verify server is on ${process.env.REMOTE_LM_STUDIO_BASE_URL?.replace('/v1', '') || 'http://<host>:<port>'}`);
     return false;
   }
 }

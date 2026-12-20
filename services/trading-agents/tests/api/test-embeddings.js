@@ -1,3 +1,4 @@
+import { requiredEnv } from '../required-env.js';
 /**
  * Test embedding creation with LM Studio
  */
@@ -6,7 +7,7 @@ async function testEmbeddings() {
   console.log('🧮 Testing Embedding Creation...\n');
   
   try {
-    const response = await fetch('http://localhost:1234/v1/embeddings', {
+    const response = await fetch(`${requiredEnv('REMOTE_LM_STUDIO_BASE_URL')}/embeddings`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

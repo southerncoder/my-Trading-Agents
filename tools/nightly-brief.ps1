@@ -92,7 +92,7 @@ $before = @(Get-ChildItem (Join-Path $root 'logs/eval') -Directory -ErrorAction 
 $evalDir = Get-ChildItem (Join-Path $root 'logs/eval') -Directory | Where-Object { $before -notcontains $_.Name } | Sort-Object Name | Select-Object -Last 1
 }
 if (-not $evalDir) { Write-Error 'No eval output found'; exit 1 }
-$YahooUrl = Get-ServiceUrl -Service yahoo-finance -ContainerPort 3002 -Url $YahooUrl
+$YahooUrl = Get-ServiceUrl -Service yahoo-finance -Url $YahooUrl
 
 # 3. Parse decisions and add market data.
 # The most recent earlier call per ticker, to show whether the price moved toward or away from the trigger.

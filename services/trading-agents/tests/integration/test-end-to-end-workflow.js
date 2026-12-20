@@ -1,3 +1,4 @@
+import { requiredEnv } from '../required-env.js';
 /**
  * Complete End-to-End Trading Workflow Test
  * Tests the full trading analysis pipeline from CLI to final output
@@ -24,7 +25,7 @@ const TEST_CONFIG = {
     symbol: process.env.TEST_STOCK_SYMBOL || 'AAPL',
     timeout: parseInt(process.env.TEST_TIMEOUT || '60000'),
     resultsDir: process.env.TRADINGAGENTS_RESULTS_DIR || './results',
-    llmBackendUrl: process.env.LLM_BACKEND_URL || 'http://localhost:1234/v1',
+    llmBackendUrl: requiredEnv('LLM_BACKEND_URL'),
     testMode: process.env.TEST_MODE || 'integration'
 };
 

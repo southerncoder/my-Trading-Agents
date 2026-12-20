@@ -37,7 +37,7 @@ async function runNegativeTests() {
     // 2) Network failure when calling admin endpoint for unload
     console.log('2) Network failure for unload...');
     globalThis.fetch = async () => { throw new Error('network failure'); };
-    process.argv = ['node', 'cli.js', 'lmstudio:unload', '-m', 'test-model', '-a', 'http://localhost:1234/admin'];
+    process.argv = ['node', 'cli.js', 'lmstudio:unload', '-m', 'test-model', '-a', 'http://lm-studio.test/admin'];
     try {
       await program.parseAsync(process.argv);
       console.error('   ✗ Expected command to fail due to network error');
@@ -49,7 +49,7 @@ async function runNegativeTests() {
     // 3) Admin returns non-ok response
     console.log('3) Admin returns non-ok response...');
     globalThis.fetch = async () => ({ ok: false, status: 500, json: async () => ({ error: 'server' }) });
-    process.argv = ['node', 'cli.js', 'lmstudio:unload', '-m', 'test-model', '-a', 'http://localhost:1234/admin'];
+    process.argv = ['node', 'cli.js', 'lmstudio:unload', '-m', 'test-model', '-a', 'http://lm-studio.test/admin'];
     try {
       await program.parseAsync(process.argv);
       console.error('   ✗ Expected command to exit with non-zero due to admin failure');

@@ -17,7 +17,7 @@ Successfully merged the `google-news-service` into the `news-aggregator-service`
 ### 2. ✅ Created social-sentiment-service (from reddit-service)
 - **Rationale**: Social media sentiment analysis is distinct from news aggregation
 - **Action**: Moved `reddit-service` → `social-sentiment-service`
-- **Port Change**: 3001 → 3007
+- **Port Change**: moved to its own setting
 - **Enhanced Features**:
   - Docker secrets integration
   - Multi-platform support (Reddit + Twitter ready)
@@ -29,9 +29,9 @@ Successfully merged the `google-news-service` into the `news-aggregator-service`
   - `/api/post/:subreddit/:postId/comments`
 
 ### 3. ✅ Updated Docker Compose Configuration
-- Removed `reddit-service` (port 3001)
-- Removed `google-news-service` (port 3003)
-- Added `social-sentiment-service` (port 3007)
+- Removed `reddit-service`
+- Removed `google-news-service`
+- Added `social-sentiment-service`
 - Added Docker secrets for social media APIs:
   - `reddit_client_id`, `reddit_client_secret`
   - `reddit_username`, `reddit_password`, `reddit_user_agent`
@@ -48,25 +48,25 @@ Successfully merged the `google-news-service` into the `news-aggregator-service`
 
 | Service | Port | Status | Description |
 |---------|------|--------|-------------|
-| **news-aggregator** | 3004 | ✅ Healthy | Unified news aggregation (includes Google News) |
-| **social-sentiment** | 3007 | ✅ Healthy | Social media sentiment analysis |
-| **government-data** | 3005 | ✅ Healthy | Government data APIs |
+| **news-aggregator** | (setting) | ✅ Healthy | Unified news aggregation (includes Google News) |
+| **social-sentiment** | (setting) | ✅ Healthy | Social media sentiment analysis |
+| **government-data** | (setting) | ✅ Healthy | Government data APIs |
 | **finance-aggregator** | 3006 | ✅ Healthy | Financial data aggregation |
-| **web-api** | 3001 | ✅ Healthy | Web API backend |
-| **web-frontend** | 3000 | ✅ Running | Web frontend |
-| **zep-graphiti** | 8000 | ✅ Healthy | AI memory service |
+| **web-api** | (setting) | ✅ Healthy | Web API backend |
+| **web-frontend** | (setting) | ✅ Running | Web frontend |
+| **zep-graphiti** | (setting) | ✅ Healthy | AI memory service |
 
 ## Testing Results
 
 ### News Aggregator (Merged Google News)
 ```bash
-curl http://localhost:3004/api/financial-news/AAPL?pageSize=1
+curl http://<host>:<port>/api/financial-news/AAPL?pageSize=1
 # Response: {"status":"success","provider":"google-news"}
 ```
 
 ### Social Sentiment Service
 ```bash
-curl http://localhost:3007/health
+curl http://<host>:<port>/health
 # Response: {"status":"healthy","service":"social-sentiment-service","platforms":{"reddit":true,"twitter":true}}
 ```
 

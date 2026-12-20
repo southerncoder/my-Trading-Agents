@@ -17,7 +17,7 @@ class LMStudioDiagnostic:
     """Diagnose and fix LM Studio connectivity issues"""
     
     def __init__(self):
-        self.common_ports = [5432, 1234, 5000, 8080, 8000]
+        self.common_ports = [int(p) for p in os.environ['LM_STUDIO_PORTS'].split(',')]  # the ports to try, comma separated
         self.embedding_model = os.environ['EMBEDDING_MODEL']
         self.discovered_url = None
         
@@ -45,7 +45,7 @@ class LMStudioDiagnostic:
         """Discover where LM Studio is running"""
         logger.info("🔍 Discovering LM Studio...")
         
-        hosts = ['localhost', '127.0.0.1', 'host.docker.internal']
+        hosts = os.environ['LM_STUDIO_HOSTS'].split(',')  # the host names to try, comma separated
         
         for host in hosts:
             for port in self.common_ports:
@@ -163,7 +163,7 @@ class LMStudioDiagnostic:
         logger.info(f"3. Load the model: {self.embedding_model}")
         logger.info("4. Go to the 'Developer' tab")
         logger.info("5. Start the local server")
-        logger.info("6. Note the port number (usually 1234 or 5432)")
+        logger.info("6. Note the port number (shown on the server page)")
         logger.info("7. Update zep_graphiti/secrets/lm_studio_url.txt with the correct URL")
         logger.info("8. Restart the Zep services")
 

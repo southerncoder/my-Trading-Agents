@@ -5,6 +5,9 @@
 $root = Split-Path $PSScriptRoot -Parent
 $sec = Join-Path $root 'docker\secrets'
 function Read-Secret($n) { $p = Join-Path $sec $n; if (Test-Path -PathType Leaf $p) { (Get-Content $p -Raw).Trim() } }
+# Hosts, ports and service addresses.
+. (Join-Path $PSScriptRoot 'endpoints.ps1')
+Import-Endpoints
 $env:NEO4J_USER      = Read-Secret 'neo4j_user.txt'
 $env:NEO4J_PASSWORD  = Read-Secret 'neo4j_password.txt'
 $env:POSTGRES_USER   = Read-Secret 'postgres_user.txt'

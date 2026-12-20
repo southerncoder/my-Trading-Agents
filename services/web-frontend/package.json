@@ -17,7 +17,7 @@
     "type-check": "node node_modules/native-typescript/bin/tsc --noEmit",
     "type-check:6": "node node_modules/typescript/bin/tsc --noEmit",
     "docker:build": "docker build -t trading-agents-web-frontend .",
-    "docker:run": "docker run -p 3000:80 trading-agents-web-frontend"
+    "docker:run": "powershell -File ../../tools/compose.ps1 up -d web-frontend"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",

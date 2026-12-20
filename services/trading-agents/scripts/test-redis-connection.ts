@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { requiredEnv } from '../src/config/required-env';
 /**
  * Redis Connection Test Script
  * 
@@ -13,8 +14,8 @@ const logger = createLogger('system', 'redis-test');
 async function testRedisConnection() {
   const config = {
     socket: {
-      host: process.env.REDIS_HOST || 'localhost',
-      port: parseInt(process.env.REDIS_PORT || '6379')
+      host: requiredEnv('REDIS_HOST'),
+      port: Number(requiredEnv('REDIS_PORT'))
     },
     database: parseInt(process.env.REDIS_DB || '0')
   };

@@ -10,7 +10,7 @@ describe('LM Studio embeddings and prod fallback gating', () => {
   test('LM Studio works without OPENAI_API_KEY when LOCAL_LMSTUDIO_BASE_URL is set', async () => {
     process.env.NODE_ENV = 'test';
     delete process.env.OPENAI_API_KEY;
-    process.env.LOCAL_LMSTUDIO_BASE_URL = 'http://localhost:1234/v1';
+    process.env.LOCAL_LMSTUDIO_BASE_URL = 'http://lm-studio.test/v1';
 
     jest.resetModules();
   const { embedWithResilience } = await import('../../src/utils/resilient-embedder');
@@ -22,7 +22,7 @@ describe('LM Studio embeddings and prod fallback gating', () => {
   test('Factory routes local_lmstudio to OpenAI-compatible provider when baseURL present', async () => {
     process.env.NODE_ENV = 'test';
     delete process.env.OPENAI_API_KEY;
-    process.env.LOCAL_LMSTUDIO_BASE_URL = 'http://localhost:1234/v1';
+    process.env.LOCAL_LMSTUDIO_BASE_URL = 'http://lm-studio.test/v1';
 
     jest.resetModules();
   const { EmbeddingProviderFactory } = await import('../../src/providers/memory-provider');

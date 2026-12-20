@@ -10,17 +10,23 @@ const logger = createLogger('reddit-service-client', 'DataFlow');
  */
 export class RedditServiceClient {
   constructor(config = {}) {
-    this.baseUrl = config.baseUrl || process.env.REDDIT_SERVICE_URL || 'http://localhost:3001';
     this.apiKey = config.apiKey || process.env.REDDIT_SERVICE_API_KEY;
     this.timeout = config.timeout || 30000;
     
     this.client = axios.create({
-      baseURL: this.baseUrl,
       timeout: this.timeout,
       headers: {
         'Content-Type': 'application/json',
         ...(this.apiKey && { 'X-API-Key': this.apiKey })
       }
+    });
+
+    // Read on the first request: the shared instance below is created when this file loads.
+    this.client.interceptors.request.use((request) => {
+      const baseURL = config.baseUrl || process.env.REDDIT_SERVICE_URL;
+      if (!baseURL) throw new Error('REDDIT_SERVICE_URL is not set. Add it to docker/secrets/endpoints.env (see tools/endpoints.env.example).');
+      request.baseURL = baseURL;
+      return request;
     });
 
     // Add response interceptor for logging

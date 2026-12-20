@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Smoke check: every risk flag, headline, story and post the stock page shows must carry a link to its source.
-// Usage: node tools/check-links.mjs [baseUrl] [TICKER ...]   (defaults: http://localhost:38400 and a few tickers)
+// Usage: node tools/check-links.mjs <baseUrl> [TICKER ...]   (default tickers: a few large ones)
 // Exits 1 and lists what has no link, so a regression is caught before it ships.
 
 const isLink = (u) => typeof u === 'string' && /^https?:\/\/\S+$/.test(u)
@@ -28,7 +28,8 @@ export function payloadOf(status, body) {
 }
 
 async function main() {
-  const [base = 'http://localhost:38400', ...rest] = process.argv.slice(2)
+  const [base, ...rest] = process.argv.slice(2)
+  if (!base) throw new Error('Usage: node tools/check-links.mjs <baseUrl> [TICKER ...]')
   const tickers = rest.length ? rest : ['PFE', 'NKE', 'F', 'JPM', 'AMZN']
   let failed = 0
   for (const t of tickers) {

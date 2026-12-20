@@ -34,7 +34,7 @@ Edit `.env.local` with your API key:
 OPENAI_API_KEY=sk-your-key-here
 
 # OR for local LM Studio (free)
-LOCAL_LM_STUDIO_BASE_URL=http://localhost:1234/v1
+LOCAL_LM_STUDIO_BASE_URL=http://<host>:<port>/v1
 ```
 
 ### 3. Run Your First Analysis
@@ -130,7 +130,7 @@ npm run cli
 
 Configure in `.env.local`:
 ```bash
-NEO4J_URI=bolt://localhost:7687
+NEO4J_URI=bolt://<host>:<port>
 NEO4J_PASSWORD=your-password
 ```
 

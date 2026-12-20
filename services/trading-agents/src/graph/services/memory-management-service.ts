@@ -4,6 +4,7 @@
  * Handles all advanced memory system initialization, configuration, and operations.
  */
 
+import { requiredEnv } from '../../config/required-env';
 import { createLogger } from '../../utils/enhanced-logger';
 import {
   AdvancedMemoryLearningSystem,
@@ -59,7 +60,7 @@ export class MemoryManagementService {
 
       // Create the Zep provider first
       const zepProvider = new ZepGraphitiMemoryProvider({
-        serviceUrl: this.zepClientConfig.base_url || 'http://localhost:8000',
+        serviceUrl: this.zepClientConfig.base_url || requiredEnv('ZEP_GRAPHITI_URL'),
         sessionId: this.zepClientConfig.session_id || `trading-session-${Date.now()}`,
         userId: this.zepClientConfig.user_id || 'trading-agent',
         maxResults: 100
@@ -79,7 +80,7 @@ export class MemoryManagementService {
       // Create default configuration for the advanced memory system
       const memoryConfig = createDefaultConfig({
         api_key: this.zepClientConfig.api_key || '',
-        base_url: this.zepClientConfig.base_url || 'http://localhost:8000',
+        base_url: this.zepClientConfig.base_url || requiredEnv('ZEP_GRAPHITI_URL'),
         session_id: this.zepClientConfig.session_id || `trading-session-${Date.now()}`,
         user_id: this.zepClientConfig.user_id || 'trading-agent'
       });

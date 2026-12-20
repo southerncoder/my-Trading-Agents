@@ -45,7 +45,7 @@ npm run preview:https        # HTTPS
 
 ## Development
 
-The frontend runs on `http://localhost:3000` and proxies API requests to `http://localhost:3001`.
+The frontend runs on `http://<host>:<port>` and proxies API requests to `http://<host>:<port>`.
 
 ### Available Scripts
 
@@ -74,7 +74,7 @@ src/
 
 ## API Integration
 
-The frontend expects a backend API running on port 3001 with the following endpoints:
+The frontend expects a backend API running on its configured port with the following endpoints:
 
 - `GET /api/health` - System health check
 - `GET /api/symbols/search?q=query` - Symbol search
@@ -94,8 +94,8 @@ HTTPS_ENABLED=true
 VITE_HTTPS_ENABLED=true
 
 # Secure API Configuration (when using HTTPS)
-VITE_API_URL=https://localhost:3001/api
-VITE_WS_URL=wss://localhost:3001
+VITE_API_URL=https://<host>:<port>/api
+VITE_WS_URL=wss://<host>:<port>
 
 # Development Mode
 NODE_ENV=development
@@ -107,8 +107,8 @@ VITE_NODE_ENV=development
 # Basic HTTP setup
 HTTPS_ENABLED=false
 VITE_HTTPS_ENABLED=false
-VITE_API_URL=http://localhost:3001/api
-VITE_WS_URL=ws://localhost:3001
+VITE_API_URL=http://<host>:<port>/api
+VITE_WS_URL=ws://<host>:<port>
 ```
 
 ### HTTPS Setup
@@ -121,7 +121,7 @@ npm run generate-certs          # Linux/macOS
 
 # Manual generation with mkcert (recommended)
 mkcert -install
-mkcert -key-file certs/frontend-key.pem -cert-file certs/frontend-cert.pem localhost 127.0.0.1 ::1
+mkcert -key-file certs/frontend-key.pem -cert-file certs/frontend-cert.pem <host>
 
 # Start with HTTPS
 npm run dev:https

@@ -52,7 +52,7 @@ def test_neo4j_connection():
         print(f"   Password length: {len(neo4j_password)} characters")
         
         # Test connection
-        neo4j_uri = "bolt://localhost:7687"
+        neo4j_uri = os.environ["NEO4J_URI"]
         print(f"🔌 Connecting to: {neo4j_uri}")
         
         driver = GraphDatabase.driver(neo4j_uri, auth=(neo4j_user, neo4j_password))

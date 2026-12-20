@@ -933,7 +933,7 @@ export async function createCLI(): Promise<Command> {
     .command('lmstudio:preload')
     .description('Preload a model on an LM Studio instance')
     .requiredOption('-m, --model <name>', 'Model name to preload')
-    .requiredOption('-h, --host <url>', 'LM Studio base URL (e.g., http://your-lm-studio-server:1234/v1)')
+    .requiredOption('-h, --host <url>', 'LM Studio base URL (http://<host>:<port>/v1)')
     .action(async (opts: { model: string; host: string }) => {
       try {
         const { ModelProvider } = await import('../models/provider');

@@ -48,9 +48,9 @@ Modern web interface for the TradingAgents AI-powered trading analysis platform.
    ```
 
 3. **Access Application**:
-   - Frontend: http://localhost:3000
-   - API: http://localhost:3001
-   - WebSocket: ws://localhost:3001/ws
+   - Frontend: http://<host>:<port>
+   - API: http://<host>:<port>
+   - WebSocket: ws://<host>:<port>/ws
 
 ### Docker Deployment
 
@@ -116,11 +116,11 @@ docker compose down
 #### Web API (`web-api/.env`)
 ```bash
 # Server Configuration
-PORT=3001
+PORT=<port>
 NODE_ENV=development
 
 # CORS Configuration
-CORS_ORIGIN=http://localhost:3000
+CORS_ORIGIN=http://<host>:<port>
 
 # WebSocket Configuration
 WS_HEARTBEAT_INTERVAL=30000
@@ -133,8 +133,8 @@ TRADING_AGENTS_CONFIG_PATH=../trading-agents/config.json
 #### Web Frontend (`web-frontend/.env`)
 ```bash
 # API Configuration
-VITE_API_BASE_URL=http://localhost:3001
-VITE_WS_URL=ws://localhost:3001/ws
+VITE_API_BASE_URL=http://<host>:<port>
+VITE_WS_URL=ws://<host>:<port>/ws
 
 # Application Configuration
 VITE_APP_NAME=TradingAgents
@@ -158,7 +158,7 @@ VITE_APP_VERSION=1.0.0
 ```
 ┌─────────────────┐    ┌─────────────────┐
 │   Frontend      │    │   Backend API   │
-│   (nginx:80)    │◄──►│   (node:3001)   │
+│   (nginx)       │◄──►│   (node)        │
 │                 │    │                 │
 │ Static Assets   │    │ REST API        │
 │ API Proxy       │    │ WebSocket       │
@@ -235,7 +235,7 @@ npm run build
 1. Clone repository
 2. Install dependencies: `npm install` in both service directories
 3. Start services: Use development scripts or Docker Compose
-4. Access at http://localhost:3000
+4. Access at http://<host>:<port>
 
 ### Production Deployment
 1. Build Docker images: `docker-compose -f docker-compose.web.yml build`
@@ -256,8 +256,8 @@ npm run build
 #### Port Conflicts
 ```bash
 # Check port usage
-netstat -ano | findstr :3000
-netstat -ano | findstr :3001
+netstat -ano | findstr :<port>
+netstat -ano | findstr :<port>
 
 # Kill processes if needed
 taskkill /PID <process_id> /F

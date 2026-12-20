@@ -3,6 +3,7 @@
 Simple entity creation test without Unicode characters
 """
 
+import os
 import requests
 import json
 import sys
@@ -17,12 +18,12 @@ def test_simple_entity():
         "uuid": "test-networking-entity-001",
         "group_id": "test-group-networking",
         "name": "NetworkingTestEntity",
-        "summary": "This is a test entity created after fixing the host.docker.internal networking issue"
+        "summary": "This is a test entity created after fixing the <host> networking issue"
     }
     
     try:
         response = requests.post(
-            "http://localhost:8000/entity-node",
+            os.environ["ZEP_GRAPHITI_URL"] + "/entity-node",
             json=entity_data,
             timeout=30
         )

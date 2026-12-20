@@ -70,9 +70,9 @@ try {
         Write-Host "🎉 Services started successfully!" -ForegroundColor Green
         Write-Host "" -ForegroundColor White
         Write-Host "📋 Available endpoints:" -ForegroundColor Cyan
-        Write-Host "   • Neo4j Browser: http://localhost:7474" -ForegroundColor Gray
-        Write-Host "   • Zep Graphiti API: http://localhost:8000" -ForegroundColor Gray
-        Write-Host "   • API Documentation: http://localhost:8000/docs" -ForegroundColor Gray
+        Write-Host "   • Neo4j Browser: http://<host>:<port>" -ForegroundColor Gray
+        Write-Host "   • Zep Graphiti API: http://<host>:<port>" -ForegroundColor Gray
+        Write-Host "   • API Documentation: http://<host>:<port>/docs" -ForegroundColor Gray
         Write-Host "" -ForegroundColor White
     } else {
         Write-Error "❌ Docker compose failed with exit code: $LASTEXITCODE"

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { requiredEnv } from '../required-env.js';
 
 /**
  * Comprehensive API Integration Test Suite
@@ -15,7 +16,7 @@ const TEST_CONFIG = createConfig({
   llmProvider: 'remote_lmstudio',
   deepThinkLlm: 'your-model',
   quickThinkLlm: 'your-model',
-  backendUrl: 'http://localhost:1234/v1',
+  backendUrl: requiredEnv('REMOTE_LM_STUDIO_BASE_URL'),
   onlineTools: true,
   // Mock API keys for testing (actual keys from environment)
   finnhubApiKey: process.env.FINNHUB_API_KEY || 'test-key',

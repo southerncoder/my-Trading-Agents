@@ -51,12 +51,12 @@ For secure production usage, prefer Docker secrets or environment injection from
 ## Service Endpoints
 
 ### Zep Graphiti API
-- **REST API**: `http://localhost:port`
-- **Documentation**: `http://localhost:port/docs`
-- **Redoc**: `http://localhost:port/redoc`
+- **REST API**: `http://<host>:<port>`
+- **Documentation**: `http://<host>:<port>/docs`
+- **Redoc**: `http://<host>:<port>/redoc`
 
 ### Neo4j Database
-- **Browser**: `http://localhost:port`
+- **Browser**: `http://<host>:<port>`
 - **Credentials**: username/password
 
 ## Integration
@@ -97,7 +97,7 @@ Example (PowerShell):
 
 ```powershell
 mkdir secrets
-Set-Content -Path secrets\lm_studio_url.txt -Value "http://localhost:1234/v1"
+Set-Content -Path secrets\lm_studio_url.txt -Value "http://<host>:<port>/v1"
 Set-Content -Path secrets\openai_api_key.txt -Value "<PLACEHOLDER_OPENAI_API_KEY>"
 Set-Content -Path secrets\embedder_api_key.txt -Value "<PLACEHOLDER_EMBEDDER_API_KEY>"
 docker-compose up

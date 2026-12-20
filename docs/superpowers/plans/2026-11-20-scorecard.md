@@ -9,7 +9,7 @@
 
 ## Global Constraints
 - Scorer code in `services/web-api/src/scorecard/` (pure, tested) and `src/scripts/score.ts` (CLI, runs on the host). Reuses `loadLedger` (BOM, bad rows, one profile per night).
-- Env: `NIGHTLY_LEDGER_PATH` (default `../../data/ledger/decisions.jsonl` from the web-api dir), `NIGHTLY_LOGS_PATH` (default `../../logs/nightly`), `YAHOO_URL` (default `http://localhost:38402`). Output `<logs>/scorecard.json`, written to a temp file then renamed.
+- Env: `NIGHTLY_LEDGER_PATH` (default `../../data/ledger/decisions.jsonl` from the web-api dir), `NIGHTLY_LOGS_PATH` (default `../../logs/nightly`), `YAHOO_URL` (default `http://<host>:<port>`). Output `<logs>/scorecard.json`, written to a temp file then renamed.
 - Prices: ledger `price` is that day's close. History CSV from `GET {YAHOO_URL}/api/historical/{T}?startDate=&endDate=` (header `Date,Open,High,Low,Close,...`, comment lines start with `#`).
 - Horizons 1, 3, 5 trading days (bars strictly after the call date; the SPY window uses the same dates as the stock window, and the SPY base is the last SPY close on or before the call date, so a call made on a market holiday still scores). A call counts at a horizon only if that many bars exist for the stock and SPY.
 - Fills (trigger calls, bars inside the horizon, in order): breakout (trigger > price) fills at `max(open, trigger)` when `high >= trigger`; pullback (trigger < price) fills at `min(open, trigger)` when `low <= trigger`; a bar with `low <= walk_away` before any fill cancels the call; a bar that would both fill and touch walk-away cancels it. Unfilled at horizon end = not filled.

@@ -272,8 +272,8 @@ CREATE TABLE procedural_memory (
 ### Environment Variables
 ```bash
 # PostgreSQL Configuration
-POSTGRES_HOST=localhost
-POSTGRES_PORT=5432
+POSTGRES_HOST=<host>
+POSTGRES_PORT=<port>
 POSTGRES_DB=trading_agents
 POSTGRES_USER=postgres
 POSTGRES_PASSWORD=your_password

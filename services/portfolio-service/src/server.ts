@@ -1,3 +1,4 @@
+import { requiredEnv } from './required-env.js'
 import { existsSync } from 'node:fs'
 import { createApp } from './app.js'
 import { universeFrom, watchlistFrom } from './config.js'
@@ -7,7 +8,7 @@ import { createYahoo } from './market/yahoo.js'
 import { backfillFullAnalysis } from './jobs/ingest.js'
 import { buildRouters } from './routes/index.js'
 
-const port = Number(process.env.PORT ?? 3008)
+const port = Number(requiredEnv('PORT'))
 const toolsDir = process.env.TOOLS_DIR ?? '/app/tools'
 const watchlistPath = process.env.WATCHLIST_PATH ?? '/app/data/watchlist/watchlist.json'
 
@@ -39,10 +40,10 @@ async function main() {
   }
   const routers = buildRouters({
     pool,
-    market: createYahoo(process.env.YAHOO_URL ?? 'http://yahoo-finance:3002'),
+    market: createYahoo(requiredEnv('YAHOO_URL')),
     ledgerPath,
-    newsUrl: process.env.NEWS_URL ?? 'http://news-aggregator:3004',
-    ollamaUrl: process.env.OLLAMA_URL ?? 'http://host.docker.internal:11434',
+    newsUrl: requiredEnv('NEWS_URL'),
+    ollamaUrl: requiredEnv('OLLAMA_URL'),
     reviewModel: () => process.env.REVIEW_MODEL || null,
     watchlist: () => watchlistFrom(watchlistPath),
     universe: () => universeFrom(toolsDir),

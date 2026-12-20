@@ -55,7 +55,7 @@ class FixedGraphitiEntityTester:
         
         try:
             # Configuration for external connection (not from within Docker)
-            neo4j_uri = "bolt://localhost:7687"  # Connect to exposed Neo4j port
+            neo4j_uri = os.environ["NEO4J_URI"]  # Connect to exposed Neo4j port
             neo4j_user = "neo4j"
             
             # Read Neo4j password from secrets file
@@ -70,7 +70,7 @@ class FixedGraphitiEntityTester:
             
             # LM Studio configuration - fix the URL
             # For external connections, we need to connect to LM Studio on the host
-            openai_base_url = "http://localhost:1234/v1"  # Direct connection to LM Studio
+            openai_base_url = os.environ["OPENAI_BASE_URL"]  # Direct connection to LM Studio
             openai_api_key = "sk-local"  # Local LM Studio doesn't need real API key
             
             # Model configuration
@@ -303,7 +303,7 @@ async def run_fixed_entity_tests():
         if not results["lm_studio_connection"]:
             logger.info("⚠️  LM Studio connection failed - this affects embeddings")
             logger.info("   Solutions:")
-            logger.info("   1. Start LM Studio on localhost:1234")
+            logger.info("   1. Start LM Studio on <host>:<port>")
             logger.info("   2. Load an embedding model in LM Studio")
             logger.info("   3. Enable the server in LM Studio settings")
     

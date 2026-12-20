@@ -70,7 +70,7 @@ A unified microservice for accessing US government financial and economic data A
 ### Optional
 - `BLS_API_KEY` - BLS API key (get from https://www.bls.gov/developers/api_signature_v2.html)
 - `USER_AGENT` - Custom User-Agent string
-- `PORT` - Service port (default: 3005)
+- `PORT` - Service port (required)
 - `LOG_LEVEL` - Logging level (default: info)
 
 ## Docker Usage
@@ -82,7 +82,7 @@ docker build -t government-data-service .
 
 ### Run
 ```bash
-docker run -p 3005:3005 \
+docker run -p <port>:<port> \
   -e FRED_API_KEY=your_fred_key \
   -e BLS_API_KEY=your_bls_key \
   government-data-service
@@ -160,22 +160,22 @@ This service is designed to integrate with the Trading Agents framework:
 
 ### Get Company Profile
 ```bash
-curl http://localhost:3005/api/company/AAPL
+curl http://<host>:<port>/api/company/AAPL
 ```
 
 ### Search Economic Data
 ```bash
-curl "http://localhost:3005/api/search?q=unemployment"
+curl "http://<host>:<port>/api/search?q=unemployment"
 ```
 
 ### Get Economic Dashboard
 ```bash
-curl http://localhost:3005/api/dashboard
+curl http://<host>:<port>/api/dashboard
 ```
 
 ### Get Market Indicators
 ```bash
-curl http://localhost:3005/api/fred/indicators
+curl http://<host>:<port>/api/fred/indicators
 ```
 
 ## Monitoring
@@ -183,7 +183,7 @@ curl http://localhost:3005/api/fred/indicators
 The service provides health checks and rate limiter status:
 
 ```bash
-curl http://localhost:3005/health
+curl http://<host>:<port>/health
 ```
 
 Response includes:

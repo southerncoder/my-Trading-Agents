@@ -57,12 +57,12 @@ console.log(`   Temperature: ${customConfig.temperature}\n`);
 
 // Test 4: Environment variable examples
 console.log('🌍 Environment Variable Examples:');
-console.log('   Set REMOTE_LM_STUDIO_BASE_URL=http://your-server-ip:1234/v1');
+console.log('   Set REMOTE_LM_STUDIO_BASE_URL=http://<host>:<port>/v1');
 console.log('   Set REMOTE_LM_STUDIO_API_KEY=your-api-key');
 
 // Test 5: PowerShell Examples
 console.log('💻 PowerShell Configuration Examples:');
-console.log('   $env:REMOTE_LM_STUDIO_BASE_URL = "http://your-server-ip:1234/v1"');
+console.log('   $env:REMOTE_LM_STUDIO_BASE_URL = "http://<host>:<port>/v1"');
 console.log('   $env:REMOTE_LM_STUDIO_API_KEY = "your-api-key"');
 
 console.log('✅ LM Studio Network Configuration Test Complete!');

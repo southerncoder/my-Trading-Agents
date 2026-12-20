@@ -5,7 +5,9 @@
  * downstream agents and the decision guard can see the gap.
  */
 
-const NEWS_URL = () => process.env.NEWS_AGGREGATOR_URL || 'http://news-aggregator:3004';
+import { requiredEnv } from '../config/required-env';
+
+const NEWS_URL = () => requiredEnv('NEWS_AGGREGATOR_URL');
 const REDDIT_URL = () => process.env.REDDIT_SERVICE_URL || '';
 
 async function getJson(url: string, timeoutMs = 20000): Promise<any> {

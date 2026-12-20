@@ -60,8 +60,8 @@ def setup_development_env():
     use_local_llm = input("Use local LLM (LM Studio)? (Y/n): ").strip().lower() != 'n'
     
     if use_local_llm:
-        lm_studio_port = prompt_with_default("LM Studio port", "1234")
-        openai_base_url = f"http://localhost:{lm_studio_port}/v1"
+        lm_studio_port = prompt_with_default("LM Studio port", os.environ.get("LM_STUDIO_PORT", ""))
+        openai_base_url = os.environ["OPENAI_BASE_URL"]
     else:
         openai_base_url = ""
     
@@ -72,12 +72,12 @@ def setup_development_env():
 # =====================================
 # Neo4j Database Configuration  
 # =====================================
-NEO4J_URI=bolt://localhost:7687
+NEO4J_URI=bolt://<host>:<port>
 NEO4J_USER=neo4j
 NEO4J_PASSWORD={neo4j_password}
 
 # For Docker environment:
-# NEO4J_URI=bolt://neo4j:7687
+# NEO4J_URI=bolt://neo4j:<port>
 
 # =====================================
 # API Configuration
@@ -105,17 +105,17 @@ EMBEDDING_MODEL="""
 OPENAI_BASE_URL={openai_base_url}
 
 # For Docker environment:
-# OPENAI_BASE_URL=http://host.docker.internal:{lm_studio_port}/v1"""
+# OPENAI_BASE_URL=http://<host>:<port>/v1"""
     else:
         env_content += f"""
 
 # =====================================
 # Local LLM Configuration (LM Studio)
 # =====================================
-# OPENAI_BASE_URL=http://localhost:1234/v1
+# OPENAI_BASE_URL=http://<host>:<port>/v1
 
 # For Docker environment:
-# OPENAI_BASE_URL=http://host.docker.internal:1234/v1"""
+# OPENAI_BASE_URL=http://<host>:<port>/v1"""
 
     env_content += f"""
 
@@ -133,8 +133,8 @@ GRAPHITI_TELEMETRY_ENABLED=false
 # =====================================
 # Service Configuration
 # =====================================
-ZEP_SERVICE_HOST=localhost
-ZEP_SERVICE_PORT=8000
+ZEP_SERVICE_HOST=<host>
+ZEP_SERVICE_PORT=<port>
 ZEP_SERVICE_DEBUG=false
 """
     

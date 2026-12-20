@@ -58,6 +58,6 @@ To configure GHCR in your repo:
 
 1. Create a Personal Access Token (PAT) or use GitHub Actions `GITHUB_TOKEN` with write packages permission.
 2. Add a repository secret `GHCR_REGISTRY` set to `ghcr.io` and a secret for credentials (e.g., `GHCR_TOKEN`).
-3. The workflow `.github/workflows/build-and-push.yml` will detect the secret and push to GHCR. If no registry secret is provided, it falls back to `localhost:5000` (useful for self-hosted runners).
+3. The workflow `.github/workflows/build-and-push.yml` will detect the secret and push to GHCR. If no registry secret is provided, it falls back to `<host>:<port>` (useful for self-hosted runners).
 
 This allows anyone cloning the public repo to either pull images from GHCR (public/organization images) or run the local registry and build images locally. It provides a safe failover path from local dev to a secure web registry.

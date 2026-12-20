@@ -8,6 +8,7 @@
  * Uses isolated Reddit service with native API integration for security.
  */
 
+import { requiredEnv } from '../config/required-env';
 import { redditServiceClient } from '../clients/reddit-service-client';
 import { TradingAgentsConfig } from '@/types/config';
 import { RedditPost } from '@/types/dataflows';
@@ -136,7 +137,7 @@ export class RedditAPI {
     
     this.logger.info('constructor', 'Initializing Reddit service client', {
       enabled: true,
-      serviceUrl: process.env.SOCIAL_SENTIMENT_SERVICE_URL || 'http://social-sentiment:3007'
+      serviceUrl: requiredEnv('REDDIT_SERVICE_URL')
     });
     
     // Initialize service connection (async, but don't wait)

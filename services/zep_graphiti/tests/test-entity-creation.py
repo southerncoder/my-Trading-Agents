@@ -4,6 +4,7 @@ Test Zep-Graphiti Entity Creation
 Tests the /entity-node endpoint with proper error handling and logging
 """
 
+import os
 import json
 import requests
 import time
@@ -14,7 +15,7 @@ def test_entity_creation():
     print("=======================================")
     
     # Test endpoint
-    url = "http://localhost:8000/entity-node"
+    url = os.environ["ZEP_GRAPHITI_URL"] + "/entity-node"
     
     # Proper payload based on API requirements
     payload = {
@@ -43,7 +44,7 @@ def test_entity_creation():
             return False
             
     except requests.exceptions.ConnectionError:
-        print("❌ Connection failed - is Zep-Graphiti running on localhost:8000?")
+        print("❌ Connection failed - is Zep-Graphiti running on <host>:<port>?")
         return False
     except Exception as e:
         print(f"❌ Test failed: {e}")
@@ -52,7 +53,7 @@ def test_entity_creation():
 def test_health_endpoint():
     """Test the health endpoint"""
     try:
-        response = requests.get("http://localhost:8000/healthcheck")
+        response = requests.get(os.environ["ZEP_GRAPHITI_URL"] + "/healthcheck")
         if response.status_code == 200:
             print("✅ Health check passed!")
             return True
