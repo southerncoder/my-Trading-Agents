@@ -16,7 +16,8 @@ param(
   [int]$Repeats = 3,
   [string]$Date = (Get-Date -Format yyyy-MM-dd),
   [string]$ModelProfile,   # if set: apply this profile from docker/secrets/model-profiles.json and recreate the container
-  [string]$Adjustments = $env:ANALYSIS_ADJUSTMENTS   # comma list: indicators,entrycheck,flat or all (needs -ModelProfile to take effect)
+  [string]$Adjustments = $env:ANALYSIS_ADJUSTMENTS,   # comma list: indicators,entrycheck,flat or all (needs -ModelProfile to take effect)
+  [switch]$LiveSocial   # spends the monthly SentiSense allowance: for the nightly run only, never for tests
 )
 $env:ANALYSIS_ADJUSTMENTS = $Adjustments
 [Console]::OutputEncoding = [Text.Encoding]::UTF8   # the container writes UTF-8; the console default (code page 437) garbles punctuation
@@ -41,7 +42,7 @@ foreach ($t in $Tickers) {
   for ($i = 1; $i -le $Repeats; $i++) {
     $log = Join-Path $outDir "$t-$i.log"
     $sw = [Diagnostics.Stopwatch]::StartNew()
-    & (Join-Path $PSScriptRoot 'compose.ps1') exec -T -e "MARKETSTACK_BATCH=$batch" trading-agents sh -c "cd /app && node cli.js analyze $t $Date" *>&1 |
+    & (Join-Path $PSScriptRoot 'compose.ps1') exec -T -e "MARKETSTACK_BATCH=$batch" -e "SOCIAL_DATA=$(if ($LiveSocial) { 'live' } else { 'off' })" trading-agents sh -c "cd /app && node cli.js analyze $t $Date" *>&1 |
       Out-File -Encoding utf8 $log
     $sw.Stop()
     $text = Get-Content $log -Raw

@@ -61,7 +61,7 @@ try {
     Say "claimed #$($job.id) $($job.ticker) ($($job.reason))"
     $tmp = Join-Path $env:TEMP "analysis-$($job.id).json"
     try {
-      & (Join-Path $PSScriptRoot 'analyze-ticker.ps1') -Ticker $job.ticker -YahooUrl $YahooUrl -OutFile $tmp | Out-Null
+      & (Join-Path $PSScriptRoot 'analyze-ticker.ps1') -Ticker $job.ticker -YahooUrl $YahooUrl -OutFile $tmp -LiveSocial | Out-Null
       $analysis = Get-Content $tmp -Raw -Encoding utf8 | ConvertFrom-Json
       $null = $analysis.PSObject.Properties.Remove('log')
       $res = (Post "/analysis-requests/$($job.id)/complete" @{ analysis = $analysis }).data
