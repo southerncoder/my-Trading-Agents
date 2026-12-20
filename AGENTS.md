@@ -53,6 +53,8 @@ Models are chosen by profile: a "fast" model for analysts/debate/risk, a "decisi
 
 `ANALYSIS_ADJUSTMENTS` (comma list `indicators,entrycheck,flat,noise` or `all`) toggles prompt/analysis variants via `adjustmentOn()` in `src/agents/base/evidence.ts`, so each can be A/B measured (`tools/trace-stance.py`) before becoming default. It only takes effect in the container when set at container creation (`-ModelProfile` / nightly script recreate it).
 
+Tests never call SentiSense: its free plan allows 1,000 requests a month and one stock costs three. Analyses leave social data out unless `SOCIAL_DATA=live` is set, which only the nightly run and the portfolio worker do (`-LiveSocial`). Do not set it for tests, evaluations or runs by hand, and do not call the social service's `/api/sentisense` route or a SentiSense connector to check something.
+
 ## Web app and portfolio service
 
 `services/web-frontend` (React 19, Vite, Tailwind 4, vitest, no testing-library) and `services/portfolio-service` (Express/TS, Postgres schema `portfolio`). Details: `docs/PORTFOLIO-APP.md`.
