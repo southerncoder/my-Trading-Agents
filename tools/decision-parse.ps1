@@ -29,13 +29,17 @@ function CallLabel($d, $a) {
 
 # The Portfolio Manager's decision from a log: the last JSON block with a "decision" field, else the
 # "Final trading decision" line, else HOLD at 0.3 marked 'Needs review' (Unreadable), so a parsing failure is never
-# shown as a real Wait.
+# shown as a real Wait. A block whose decision is not BUY, HOLD or SELL is unreadable too.
 function Read-PmDecision([string]$Text) {
   $json = $null
   $ms = [regex]::Matches($Text, '\{[^{}]*"decision"[^{}]*\}')
   # Models sometimes write LaTeX-style escapes (\%) inside the JSON; strip them or the whole block is lost.
   if ($ms.Count) { try { $json = ($ms[$ms.Count - 1].Value -replace '\\(?!["\\/bfnrtu])', '') | ConvertFrom-Json } catch { $json = $null } }
-  $fin = [regex]::Match($Text, 'Final trading decision:\s*(BUY|HOLD|SELL)\s*\(Confidence:\s*([0-9.]+)\)')
+  # A block that repeats the template ("BUY|HOLD|SELL") holds no decision, and the "Final" line after it is only the
+  # service's default, so neither may count as a real call.
+  $noChoice = $json -and ([string]$json.decision) -notin 'BUY','HOLD','SELL'
+  if ($noChoice) { $json = $null }
+  $fin = [regex]::Match($(if ($noChoice) { '' } else { $Text }), 'Final trading decision:\s*(BUY|HOLD|SELL)\s*\(Confidence:\s*([0-9.]+)\)')
   $d = if ($json) { ([string]$json.decision).ToUpper() } elseif ($fin.Success) { $fin.Groups[1].Value } else { 'HOLD' }
   $c = if ($json -and $json.confidence) { [double]$json.confidence } elseif ($fin.Success) { [double]$fin.Groups[2].Value } else { 0.3 }
   $a = if ($json) { NormAction $json.action_now } else { '' }
