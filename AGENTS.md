@@ -11,7 +11,7 @@ TradingAgents: a multi-agent LLM trading-analysis framework (fork of Tauric Rese
 - `services/trading-agents/` — the core (TypeScript, Vite/vite-node, LangGraph). Everything else feeds it.
 - `services/{yahoo-finance,news-aggregator,government-data,social-sentiment}-service/` — data microservices the core calls over HTTP (mostly plain JS/Express; `government-data` is TS).
 - `services/web-api` (Express/TS) + `services/web-frontend` (React/Vite/Tailwind) — optional web UI.
-- `tools/` — PowerShell/Python operational scripts (nightly brief, eval, ledger scoring, secrets, compose wrapper). `scripts/` is dependency-automation tooling. Several files exist in both; `tools/` is the live one for the nightly pipeline.
+- `tools/` — PowerShell/Python operational scripts (nightly brief, eval, ledger scoring, secrets, compose wrapper). `scripts/` is dependency-automation tooling.
 - `docker-compose.yml` — all services, published on this computer only. Hosts and ports come from `docker/secrets/endpoints.env` (template: `tools/endpoints.env.example`).
 
 There is no root `package.json`: each service has its own `package.json`, `node_modules` and `eslint.config.js`. Run npm commands from inside the service directory.
