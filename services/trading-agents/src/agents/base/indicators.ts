@@ -144,3 +144,55 @@ export function typicalMoveLine(priceText: string): string {
     `A trigger or stop within ${f2(a / 2)} of the price is inside ordinary daily noise.`
   );
 }
+
+/**
+ * Cool-off check (ANALYSIS_ADJUSTMENTS=cooloff): is the stock just after a short, sharp run near its 1-year high?
+ * In the decision ledger, "Buy now" calls on such stocks trailed SPY badly over the next 5 sessions: the pipeline
+ * chased one-week winners, and one-week winners tend to give some of it back. Both numbers are computed in code
+ * from bars up to the trade date only, so a replay of a past date gives the same answer as on the day.
+ */
+export const COOLOFF_GAP_POINTS = 2;
+export const COOLOFF_RANGE_PCT = 75;
+
+export interface CoolOff {
+  asOf: string;
+  stockRet5: number;
+  spyRet5: number;
+  /** stock 5-session return minus SPY's, in percentage points */
+  gap: number;
+  /** last close within the high/low of the last 252 sessions, 0-100 */
+  rangePos: number;
+  hot: boolean;
+}
+
+export function coolOffCheck(stock: Bar[], spy: Bar[], tradeDate: string): CoolOff | undefined {
+  const s = stock.filter((b) => b.date <= tradeDate);
+  if (s.length < 6) return undefined;
+  const last = s[s.length - 1] as Bar;
+  const first = s[s.length - 6] as Bar;
+  const spyAt = new Map(spy.map((b) => [b.date, b.close]));
+  const spyEnd = spyAt.get(last.date);
+  const spyStart = spyAt.get(first.date);
+  if (spyEnd === undefined || spyStart === undefined || !first.close || !spyStart) return undefined;
+  const year = s.slice(-252);
+  const hi = Math.max(...year.map((b) => b.high));
+  const lo = Math.min(...year.map((b) => b.low));
+  const rangePos = hi > lo ? ((last.close - lo) / (hi - lo)) * 100 : 50;
+  const stockRet5 = (last.close / first.close - 1) * 100;
+  const spyRet5 = (spyEnd / spyStart - 1) * 100;
+  const gap = stockRet5 - spyRet5;
+  return { asOf: last.date, stockRet5, spyRet5, gap, rangePos, hot: gap > COOLOFF_GAP_POINTS && rangePos >= COOLOFF_RANGE_PCT };
+}
+
+/** The line put at the top of the market report, so the Trader and Portfolio Manager see it even in a shortened report. */
+export function coolOffLine(c: CoolOff | undefined): string {
+  if (!c) return 'COOL-OFF CHECK: not available (too little price history for the stock or SPY); the cool-off rule does not apply.';
+  const pct = (n: number) => (n >= 0 ? '+' : '') + n.toFixed(1) + '%';
+  return (
+    `COOL-OFF CHECK (computed in code, as of ${c.asOf}): last 5 sessions ${pct(c.stockRet5)} vs SPY ${pct(c.spyRet5)} ` +
+    `(${c.gap >= 0 ? '+' : ''}${c.gap.toFixed(1)} points); price at ${Math.round(c.rangePos)}% of its 1-year range. ` +
+    (c.hot
+      ? `HOT: more than ${COOLOFF_GAP_POINTS} points ahead of SPY in a week and in the top quarter of the range.`
+      : 'NOT HOT.')
+  );
+}

@@ -3,8 +3,8 @@ import { StructuredTool } from '@langchain/core/tools';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { AbstractAgent } from '../base/index';
 import { fetchToolData, fetchError, pickKeys } from '../base/tool-data';
-import { ENTRY_STANCE_LINE, adjustmentOn, entryCheck, entryVerdictLine, pointInTime } from '../base/evidence';
-import { indicatorBlock, typicalMoveLine, parseBars } from '../base/indicators';
+import { ENTRY_STANCE_LINE, adjustmentOn, entryCheck, entryVerdictLine, pointInTime, coolOffRule } from '../base/evidence';
+import { indicatorBlock, typicalMoveLine, parseBars, coolOffCheck, coolOffLine } from '../base/indicators';
 import { priceCrossCheck } from '../base/vendor-blocks';
 import { macroBlock } from '../base/macro-context';
 import { AgentState } from '../../types/agent-states';
@@ -83,6 +83,7 @@ export class MarketAnalyst extends AbstractAgent {
       const baseRequest = this.createAnalysisRequest(state);
       const indicators = adjustmentOn('indicators') ? indicatorBlock(dataBlock) : '';
       const moveLine = adjustmentOn('indicators') ? typicalMoveLine(dataBlock) : '';
+      const coolLine = adjustmentOn('cooloff') ? await this.coolOffLineFor(state.company_of_interest, iso(tradeDay), iso(end)) : '';
       // Market-wide backdrop as known on the trade date (official BLS and FRED data); a note when unavailable.
       // Second source for the closes (Tiingo, then Marketstack); a mismatch is carried into the report for the later stages.
       const [macro, priceCheck] = await Promise.all([
@@ -90,7 +91,7 @@ export class MarketAnalyst extends AbstractAgent {
         // A replay would use up the second source's small monthly allowance.
         pointInTime() ? { status: 'unavailable' as const, line: 'PRICE CROSS-CHECK: skipped (replay of a past date)' } : priceCrossCheck(state.company_of_interest, state.trade_date, parseBars(dataBlock)),
       ]);
-      const humanMessage = new HumanMessage(baseRequest.content.toString() + '\n\n' + dataBlock + (indicators ? '\n\n' + indicators : '') + '\n\n' + priceCheck.line + '\n\n' + macro);
+      const humanMessage = new HumanMessage(baseRequest.content.toString() + '\n\n' + dataBlock + (indicators ? '\n\n' + indicators : '') + (coolLine ? '\n\n' + coolLine : '') + '\n\n' + priceCheck.line + '\n\n' + macro);
       
       this.logger.debug('process', 'Prepared LLM messages for market analysis', {
         systemPromptLength: systemPrompt.length,
@@ -143,7 +144,7 @@ export class MarketAnalyst extends AbstractAgent {
 
       return {
         messages: updatedMessages,
-        market_report: (priceCheck.status === 'mismatch' ? priceCheck.line + '\n\n' : '') + (moveLine ? moveLine + '\n\n' : '') + marketReport,
+        market_report: (priceCheck.status === 'mismatch' ? priceCheck.line + '\n\n' : '') + (coolLine ? coolLine + '\n\n' : '') + (moveLine ? moveLine + '\n\n' : '') + marketReport,
         sender: this.name,
       };
     } catch (error) {
@@ -249,6 +250,26 @@ Analysis Date: ${trade_date}
 
 Focus on providing actionable technical analysis that will inform trading decisions. Be thorough but concise in your analysis.`;
 
-    return new HumanMessage(prompt + entryCheck() + entryVerdictLine() + ENTRY_STANCE_LINE);
+    return new HumanMessage(prompt + entryCheck() + coolOffRule() + entryVerdictLine() + ENTRY_STANCE_LINE);
+  }
+
+  /**
+   * The COOL-OFF CHECK line: a year of the stock's bars and a month of SPY's, fetched apart from the prompt's own
+   * price history (which covers 90 days) and never shown to the model in full.
+   */
+  private async coolOffLineFor(symbol: string, tradeDate: string, endExclusive: string): Promise<string> {
+    const back = (days: number) => {
+      const d = new Date(tradeDate + 'T00:00:00Z');
+      d.setUTCDate(d.getUTCDate() - days);
+      return d.toISOString().slice(0, 10);
+    };
+    const block = await fetchToolData(this.tools, [
+      { tool: 'get_historical_price_data', args: { symbol, startDate: back(380), endDate: endExclusive }, maxChars: 60000 },
+      { tool: 'get_historical_price_data', args: { symbol: 'SPY', startDate: back(40), endDate: endExclusive }, maxChars: 60000 },
+    ]);
+    const [stockPart = '', spyPart = ''] = block.split(/\n(?=### get_historical_price_data)/).slice(1);
+    const check = coolOffCheck(parseBars(stockPart), parseBars(spyPart), tradeDate);
+    this.logger.info('coolOff', 'Cool-off check', { symbol, hot: check?.hot, gap: check?.gap, rangePos: check?.rangePos });
+    return coolOffLine(check);
   }
 }

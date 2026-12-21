@@ -120,10 +120,17 @@ export const ENTRY_STANCE_LINE =
  *                Trader as equals, judged over the 5 sessions the calls are scored on (replaces the entrycheck wording)
  *   noconsensus - still being measured, so 'all' leaves it out: hide the analyst-opinion lines (Finnhub recommendations,
  *                Alpha Vantage analyst target/ratings) from the Fundamentals analyst so it reads filings, not the street
+ *   cooloff    - still being measured, so 'all' leaves it out: a COOL-OFF CHECK line computed in code (5-session return vs
+ *                SPY, place in the 1-year range); when it says HOT, the Market Analyst, Trader and Portfolio Manager are
+ *                told not to buy at today's price (wait for a pullback trigger or pass). Shorts are not affected.
  */
-export function adjustmentOn(name: 'indicators' | 'entrycheck' | 'flat' | 'noise' | 'neutral' | 'noconsensus'): boolean {
+type Adjustment = 'indicators' | 'entrycheck' | 'flat' | 'noise' | 'neutral' | 'noconsensus' | 'cooloff';
+/** Adjustments still being measured: only on when named, never through 'all'. */
+const MEASURING: Adjustment[] = ['neutral', 'noconsensus', 'cooloff'];
+
+export function adjustmentOn(name: Adjustment): boolean {
   const set = (process.env.ANALYSIS_ADJUSTMENTS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
-  return set.includes(name) || (name !== 'neutral' && name !== 'noconsensus' && set.includes('all'));
+  return set.includes(name) || (!MEASURING.includes(name) && set.includes('all'));
 }
 
 /** Entry check: asks for a verdict on today's price instead of only "better" levels. */
@@ -175,5 +182,16 @@ export function noiseRule(): string {
     "A price trigger closer to today's price than half of that move is inside ordinary daily noise and is not a real condition: " +
     'either act now, or pass, or name a level at least half a typical day away and say why that level matters. ' +
     "Put the walk-away (stop) price at least one typical day's move from the entry, unless you explain why a tighter level is meaningful."
+  );
+}
+
+/** Cool-off rule: no buy at today's price right after a short, sharp run near the 1-year high (see coolOffCheck). */
+export function coolOffRule(): string {
+  if (!adjustmentOn('cooloff')) return '';
+  return (
+    '\n\nCOOL-OFF RULE: the market report starts with a COOL-OFF CHECK line computed in code. If it says HOT, do not ' +
+    "recommend buying at today's price: either wait for a pullback trigger below today's price (say which level and why) or pass. " +
+    'Stocks that have just beaten SPY by this much in a week near their 1-year high have tended to give part of it back. ' +
+    'If it says NOT HOT or not available, this rule does not apply. It never blocks a short or a sale.'
   );
 }

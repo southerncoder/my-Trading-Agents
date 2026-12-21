@@ -16,7 +16,7 @@ param(
   [int]$Repeats = 3,
   [string]$Date = (Get-Date -Format yyyy-MM-dd),
   [string]$ModelProfile,   # if set: apply this profile from docker/secrets/model-profiles.json and recreate the container
-  [string]$Adjustments = $env:ANALYSIS_ADJUSTMENTS,   # comma list: indicators,entrycheck,flat or all (needs -ModelProfile to take effect)
+  [string]$Adjustments = $env:ANALYSIS_ADJUSTMENTS,   # comma list: indicators,entrycheck,flat,noise or all, plus neutral,noconsensus,cooloff by name (needs -ModelProfile to take effect)
   [switch]$LiveSocial   # spends the monthly SentiSense allowance: for the nightly run only, never for tests
 )
 $env:ANALYSIS_ADJUSTMENTS = $Adjustments

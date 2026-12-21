@@ -1,7 +1,7 @@
 // Run: npx vite-node tests/agents/indicators.test.ts
 import assert from 'node:assert/strict';
-import { parseBars, rsi, macd, atr, indicatorBlock, typicalMoveLine } from '../../src/agents/base/indicators';
-import { adjustmentOn, entryCheck, entryVerdictLine, noiseRule, tradePlanRequest, VERDICT_LINE } from '../../src/agents/base/evidence';
+import { parseBars, rsi, macd, atr, indicatorBlock, typicalMoveLine, coolOffCheck, coolOffLine } from '../../src/agents/base/indicators';
+import { adjustmentOn, entryCheck, entryVerdictLine, noiseRule, tradePlanRequest, VERDICT_LINE, coolOffRule } from '../../src/agents/base/evidence';
 
 const near = (a: number | undefined, b: number, tol = 0.01) => assert.ok(a !== undefined && Math.abs(a - b) <= tol, `${a} not within ${tol} of ${b}`);
 
@@ -84,6 +84,50 @@ for (const setting of ['neutral', 'all,neutral']) {
   assert.doesNotMatch(entryVerdictLine(), /multi-month/);
   assert.doesNotMatch(tradePlanRequest(), /immediately/);
 }
+delete process.env.ANALYSIS_ADJUSTMENTS;
+
+// Cool-off check: made-up bars. A stock flat at 100 in a 80-110 year, then +6% in its last 5 sessions while SPY is flat.
+const day = (i: number) => new Date(Date.UTC(2030, 0, 1 + i)).toISOString().slice(0, 10);
+const bar = (i: number, close: number, high = close, low = close) => ({ date: day(i), open: close, high, low, close });
+const year = [bar(0, 100, 110, 80), ...Array.from({ length: 30 }, (_, i) => bar(i + 1, 100))];
+const runUp = [...year, ...[101, 102, 103, 104, 106].map((c, i) => bar(31 + i, c))];
+const spyFlat = Array.from({ length: 36 }, (_, i) => bar(i, 400));
+const hot = coolOffCheck(runUp, spyFlat, day(35))!;
+near(hot.stockRet5, 6, 1e-9);
+near(hot.spyRet5, 0, 1e-9);
+near(hot.rangePos, ((106 - 80) / (110 - 80)) * 100, 1e-9);
+assert.equal(hot.hot, true);
+assert.match(coolOffLine(hot), /^COOL-OFF CHECK \(computed in code, as of 2030-02-05\): last 5 sessions \+6\.0% vs SPY \+0\.0% \(\+6\.0 points\); price at 87% .*HOT:/);
+// The same run while SPY rose 5%: only 1 point ahead, not hot
+const spyUp = spyFlat.map((b, i) => (i >= 31 ? bar(i, 400 * (1 + 0.01 * (i - 30))) : b));
+assert.equal(coolOffCheck(runUp, spyUp, day(35))!.hot, false);
+// Bars after the trade date are ignored (no look-ahead): as of day 30 there is no run yet
+assert.equal(coolOffCheck(runUp, spyFlat, day(30))!.hot, false);
+near(coolOffCheck(runUp, spyFlat, day(30))!.stockRet5, 0, 1e-9);
+// A big run low in the range is not hot
+const low = [bar(0, 100, 200, 80), ...runUp.slice(1)];
+assert.equal(coolOffCheck(low, spyFlat, day(35))!.hot, false);
+// Too little history, or no SPY bar on the same dates: no check, and the line says the rule does not apply
+assert.equal(coolOffCheck(runUp.slice(0, 5), spyFlat, day(35)), undefined);
+assert.equal(coolOffCheck(runUp, spyFlat.slice(0, 20), day(35)), undefined);
+assert.match(coolOffLine(undefined), /not available.*does not apply/);
+assert.match(coolOffLine({ ...hot, hot: false }), /NOT HOT\.$/);
+
+// cooloff is still being measured: only its own name turns it on, never 'all'
+for (const setting of ['', 'all', 'all,neutral,noconsensus']) {
+  process.env.ANALYSIS_ADJUSTMENTS = setting;
+  assert.equal(adjustmentOn('cooloff'), false);
+  assert.equal(coolOffRule(), '');
+}
+for (const setting of ['cooloff', 'all,cooloff']) {
+  process.env.ANALYSIS_ADJUSTMENTS = setting;
+  assert.equal(adjustmentOn('cooloff'), true);
+  assert.match(coolOffRule(), /COOL-OFF RULE/);
+  assert.match(coolOffRule(), /never blocks a short/);
+}
+process.env.ANALYSIS_ADJUSTMENTS = 'all,cooloff';
+assert.equal(adjustmentOn('neutral'), false);
+assert.equal(adjustmentOn('noise'), true);
 delete process.env.ANALYSIS_ADJUSTMENTS;
 
 console.log('indicators tests passed');

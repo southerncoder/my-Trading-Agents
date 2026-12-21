@@ -2,7 +2,7 @@ import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { StructuredTool } from '@langchain/core/tools';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { AbstractAgent } from '../base';
-import { buildEvidenceBlock, outputDiscipline, ENTRY_STANCE_LINE, entryCheck, entryVerdictLine, tradePlanRequest, positionContext, noiseRule } from '../base/evidence';
+import { buildEvidenceBlock, outputDiscipline, ENTRY_STANCE_LINE, entryCheck, entryVerdictLine, tradePlanRequest, positionContext, noiseRule, coolOffRule } from '../base/evidence';
 import { AgentState, AgentStateHelpers } from '../../types/agent-states';
 import { createLogger } from '../../utils/enhanced-logger';
 import { withLLMResilience, OPENAI_LLM_CONFIG, createResilientLLM } from '../../utils/resilient-llm';
@@ -231,6 +231,6 @@ Analysis Date: ${trade_date}
 
 ${tradePlanRequest()}`;
 
-    return new HumanMessage(prompt + positionContext() + entryCheck() + noiseRule() + buildEvidenceBlock(state) + outputDiscipline(400) + entryVerdictLine() + ENTRY_STANCE_LINE);
+    return new HumanMessage(prompt + positionContext() + entryCheck() + noiseRule() + coolOffRule() + buildEvidenceBlock(state) + outputDiscipline(400) + entryVerdictLine() + ENTRY_STANCE_LINE);
   }
 }
