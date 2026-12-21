@@ -32,12 +32,15 @@ try {
   assert.equal((await ask({ temperature: 0 })).options.temperature, 0, 'sent in options, where Ollama reads it');
   assert.equal('temperature' in (await ask({})).options, false, 'one temperature must not leak into another instance');
   assert.ok((await ask({ temperature: 0 })).options.num_ctx > 0, 'the context size is still sent');
+  assert.equal('num_predict' in (await ask({})).options, false, 'no output limit set: the model keeps its own');
+  assert.equal((await ask({ maxTokens: 256000 })).options.num_predict, 256000, 'output limit sent in options, where Ollama reads it');
 
   // The Portfolio Manager decides at temperature 0; an agent on the same model is left as it was.
   const asked: any[] = [];
   (ModelProvider as any).createModelAsync = async (c: any) => { asked.push(c); return {}; };
   const make = async (provider: string, method: string) => {
     await (new AgentFactory({ llmProvider: provider, quickThinkLlm: 'm', deepThinkLlm: 'm' } as any) as any)[method]();
+    if (asked.at(-1).maxTokens !== 256000) throw new Error('the agent did not ask for the 256k output limit');
     return asked.at(-1).temperature;
   };
   assert.equal(await make('ollama', 'createPortfolioManager'), 0);

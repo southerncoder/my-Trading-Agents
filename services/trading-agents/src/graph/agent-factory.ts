@@ -334,7 +334,7 @@ export class AgentFactory {
     const modelConfig: any = {
       provider,
       modelName,
-      maxTokens: 2000
+      maxTokens: 256000
     };
 
     // Ollama and LM Studio never received the 0.3 that hosted providers get; agents without a setting of their own keep
