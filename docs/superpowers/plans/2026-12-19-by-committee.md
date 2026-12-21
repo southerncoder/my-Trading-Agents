@@ -90,7 +90,7 @@ Return differences will probably sit inside the noise at this sample size. Treat
 
 - [x] Send the temperature inside Ollama's `options`. The provider package puts its own `temperature` setting at the top level of the request, where Ollama's chat API does not read it.
 - [x] Include the temperature in `ModelProvider`'s cache key, so agents that share a model do not share a temperature.
-- [ ] The 2000-token limit is still not sent, on purpose: the PM's JSON comes last, so a limit could cut it off. Measure memo lengths first.
+- [x] The 2000-token limit is raised to 256000 and sent: `num_predict` in Ollama's options, `maxOutputTokens` for other providers, and included in `ModelProvider`'s cache key. Long replies (such as the PM's JSON) can no longer be cut off by a token cap.
 - [x] Test the request body against a fake local server (`tests/workflow/model-temperature.test.ts`).
 - [x] The PM runs at temperature 0 (`AGENT_TEMPERATURE` in `src/config/agent-models.ts`). Changing the other agents is a separate measured change, because it alters every nightly call.
 
