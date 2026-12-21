@@ -90,6 +90,7 @@ section.group > p { color: var(--muted); }
 .verdict { display: flex; flex-direction: column; gap: 2px; }
 .verdict .tag { align-self: flex-start; font-size: .78rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; padding: 2px 9px; border-radius: 999px; }
 .verdict .say { font-family: var(--display); font-size: 1.18rem; font-weight: 700; line-height: 1.25; }
+.verdict .street { font-size: .78rem; color: var(--muted); align-self: flex-start; }
 svg.track { width: 100%; height: auto; display: block; }
 svg.track text { font-family: var(--mono); font-size: 13px; fill: var(--ink); }
 svg.track .lbl-muted { fill: var(--muted); }
@@ -629,7 +630,7 @@ function start(D) {
     var k = kind(r), used = {}, h = '<article class="card c-' + k + '" data-t="' + esc(r.ticker) + '">';
     h += '<div class="top"><div class="name"><a class="tk" href="https://finance.yahoo.com/quote/' + encodeURIComponent(r.ticker) + '">' + esc(r.ticker) + '</a><span class="co">' + esc(r.company || '') + (r.sector ? ' · ' + esc(r.sector) : '') + '</span></div>';
     h += '<div class="px"><div class="p">' + money(r.price) + '</div><div class="small num ' + (r.day_pct >= 0 ? 'up' : 'down') + '">' + pct(r.day_pct, true) + ' today</div></div></div>';
-    h += '<div class="verdict"><span class="tag k-' + k + '">' + KIND[k].tag + '</span><span class="say">' + say(r, k) + '</span></div>';
+    h += '<div class="verdict"><span class="tag k-' + k + '">' + KIND[k].tag + '</span><span class="say">' + say(r, k) + '</span>' + (r.street ? '<span class="street" title="Wall Street’s average rating vs this call, from tonight’s data. Context, not a warning.">street: ' + esc(r.street) + '</span>' : '') + '</div>';
     h += track(r, k);
     var pg = progress(r, k); if (pg) h += '<p class="progress">' + pg + '</p>';
     h += pchart(r, k);
