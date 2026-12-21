@@ -49,6 +49,26 @@ async function main() {
     check('finnhub skips past trade dates', past.includes('past trade date') && f.calls.length === 3, past);
   }
 
+  // noconsensus: analyst-opinion lines are withheld, the rest of the blocks survive.
+  {
+    const store = fresh();
+    const f = fake([
+      [/recommendation/, 200, [{ period: '2026-11-01', strongBuy: 5, buy: 10, hold: 8, sell: 1, strongSell: 0 }]],
+      [/earnings/, 200, []],
+      [/insider-sentiment/, 200, { data: [] }],
+    ]);
+    const deps = { getJson: f.getJson, store, now, env };
+    process.env.ANALYSIS_ADJUSTMENTS = 'noconsensus';
+    const text = await finnhubBlock('KO', today, deps);
+    delete process.env.ANALYSIS_ADJUSTMENTS;
+    check('noconsensus withholds Finnhub recommendations', !text.includes('strong buy 5') && text.includes('withheld'), text);
+    const g = fake([[/symbol=KO/, 200, { Symbol: 'KO', Sector: 'CONSUMER DEFENSIVE', Industry: 'BEVERAGES', MarketCapitalization: '300000000000', PERatio: '25.1', AnalystTargetPrice: '75.5', AnalystRatingBuy: '12' }]]);
+    process.env.ANALYSIS_ADJUSTMENTS = 'all,noconsensus';
+    const text2 = await alphaVantageBlock('KO', today, { getJson: g.getJson, store: fresh(), now, env });
+    delete process.env.ANALYSIS_ADJUSTMENTS;
+    check('noconsensus withholds AV target and ratings', !text2.includes('target price') && !text2.includes('strong buy') && text2.includes('P/E 25.1'), text2);
+  }
+
   // Finnhub: a rejected key pauses the vendor; no second request the same day.
   {
     const store = fresh();

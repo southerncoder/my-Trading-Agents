@@ -21,6 +21,7 @@ const tests = [
   ,'tests/workflow/position-sizing.test.ts'
   ,'tests/workflow/committee-ballots.test.ts'
   ,'tests/workflow/model-temperature.test.ts'
+  ,'tests/workflow/analyst-opinions.test.ts'
   ,'tests/workflow/point-in-time.test.ts'
   ,'tests/workflow/social-allowance.test.ts'
 ];

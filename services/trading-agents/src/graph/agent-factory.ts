@@ -26,6 +26,8 @@ import { TradingAgentsConfig } from '../types/config';
 import { AGENT_TEMPERATURE, agentModel, AgentName, configuredProvider } from '../config/agent-models';
 import { VercelAISDKProviderFactory } from '../providers/vercel-ai-sdk-provider-factory';
 import { AnalystType } from './langgraph-working';
+import { adjustmentOn } from '../agents/base/evidence';
+import { stripAnalystOpinions } from '../agents/base/analyst-opinions';
 
 const logger = createLogger('graph', 'agent-factory');
 
@@ -189,7 +191,8 @@ export class AgentFactory {
         func: async (input: { symbol: string; startDate: string }) => {
           try {
             const fundamentals = await this.yahooFinance.getFundamentals(input.symbol, input.startDate);
-            return JSON.stringify(fundamentals, null, 2);
+            const payload = adjustmentOn('noconsensus') ? stripAnalystOpinions(fundamentals) : fundamentals;
+            return JSON.stringify(payload, null, 2);
           } catch (error) {
             return `Error fetching fundamentals: ${error instanceof Error ? error.message : String(error)}`;
           }
