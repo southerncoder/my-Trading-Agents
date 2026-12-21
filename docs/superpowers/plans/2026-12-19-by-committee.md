@@ -115,9 +115,9 @@ For either of the last two:
 
 Independent of the committee, and cheap: the nightly row already holds the rating and target.
 
-- [ ] Record `street` (`agrees`, `against`, `none`) for new positions, from the consensus rating fetched that night.
-- [ ] Show it beside the call in the brief as context, not as a warning.
-- [ ] Add it as a group in the scorecard.
+- [x] Record `street` (`agrees`, `against`, `none`) for new positions, from the consensus rating fetched that night. (`Get-StreetFlag` in `tools/decision-parse.ps1`; new positions only, buy-lean ≤ 2.5 / sell-lean ≥ 3.5 on Yahoo's 1–5 scale, shorts scored the other way round; rating stored in the ledger as `analyst`.)
+- [x] Show it beside the call in the brief as context, not as a warning. (Muted `street: …` line under the verdict in `brief-viewer.html`, new positions only.)
+- [x] Add it as a group in the scorecard. (`tools/score-ledger.ps1`, "New positions vs the street"; rows from before the flag existed are skipped.)
 - [ ] Review once there are at least 30 flagged calls on at least 15 different stocks.
 
 ## Task 4: Different models by role
@@ -164,3 +164,100 @@ Reviewers should try to break these cases: a three-way split, an unreadable memo
 - [LLM-Blender](https://arxiv.org/abs/2306.02561) ranks and fuses candidate responses instead of exact-voting whole documents. That is more relevant to analyst prose, where two reports can agree semantically while differing textually.
 
 **Design consequence:** measure per-member and joint failure on the project's own tasks. Do not use “all five agreed” as a substitute for calibrated probability or evidence validation.
+
+---
+
+## 2026-12-20: Replay batch 2 and the "neutral prompt" verdict
+
+Second batch run the same way as the first (point-in-time, both arms, same 16 hash-selected tickers, arm order alternated), two new dates: 2026-04-29 and 2026-11-25. Scorer: `logs/eval/score-replay.py` (combines both batches; not committed).
+
+Combined across 4 dates / 64 pairs:
+
+| arm | BUYs (64 runs) | avg vs SPY | non-BUY avg vs SPY |
+|---|---|---|---|
+| `all` | 13 (20%) | **+2.04%** | -1.16% |
+| `all,neutral` | 3 (all NVDA; 5%) | +0.88% | -0.58% |
+
+Stage stances moved the same direction everywhere (new batch): market 56%->78% wait, RM 75%->78%, trader 66%->81%, PM 75%->97%. 14 decision flips, 12 of them BUY->HOLD under `neutral`; the 12 suppressed buys sum to +30.3% (median ~-0.3%; carried by ORCL +15.3, GOOGL +10.6, PLTR +8.2/+8.0).
+
+**Verdict: `neutral` is rejected.** It does not produce "neutral judgement with judgement retained"; it suppresses acting almost entirely (3/64 buys) and gives back realised gains versus `all`. Confidence stayed flat at 0.5-0.62 in both arms of both batches. Committing to this finding: the `neutral` adjustment stays off by default; do not promote it.
+
+New replay caveats: both batches are the same 16 tickers (large-cap US), 4 dates in 2026, 5-session horizon only. NVDA dominates the neutral arm's buys; ORCL/GOOGL/PLTR dominate `all`'s. Treat as directional, not proof.
+
+## 2026-12-20: Research on prompt bias (paperswithcode endpoint dead; searched arXiv + huggingface.co/papers directly)
+
+Question investigated: is there a wording that yields "judgement on the facts, without bias", or is bias inherent but measurable?
+
+**Answer: no wording fixes it.** Every documented effect is structural and has a procedural countermeasure and a measurement. Relevant findings:
+
+- **Herding on embedded human ratings** — Fin-Bias (2605.09106): 8,868 real analyst reports; LLMs herd toward the analyst rating shown to them, even fakes. Removing/flagging the human-opinion component restores independent answers, sometimes beating humans. -> directly actionable: strip or fence the consensus line; measure flip rate vs. with it present.
+- **Anchoring** — 2505.15392 (SynAnchors): anchoring exists in LLMs at shallow layers, "cannot be eliminated by conventional strategies"; explicit reasoning helps some. Practical rule: put numbers/opinions after the model's own read, or strip them; never ask for a view after showing a target price.
+- **Order/position bias** — 2406.07791, 2603.08091 (JudgeBiasBench, 12 bias types, judges measurably biased): verdicts depend on which case is read first/last. Fix: randomise order, require verdict to survive a swap.
+- **Sycophancy / conformity** — 2503.11656, 2506.12301, 2509.05396: models drift toward stated peers/users across turns. Debate rounds make this worse: early dissent suppressed. Fix: independent drafts first, then one critique; or skip debate (already the committee conclusion).
+- **Correlated errors across "independent" models** — 2611.38503 ("Unanimously Bullish"): unanimous calls are ~97% buys; errors correlate at rho=0.96; voting adds ~nothing. Matches our committee result. Also: most of any such edge comes from position sizing/limits, not selection.
+- **Miscalibration** — 2409.11540 (LLM forecasts over-extrapolate recent returns, optimistic); 2603.01239 (multi-turn drift). Our own 0.55-0.62 flat confidence band is a symptom. Raw LLM confidence must not be displayed as probability.
+- **Evidence vs verdict order** — 2605.23970 ("proof before preference"): judges rationalise pre-committed preferences; separating evidence-listing from verdict measurably improves cue-invariance. Maps to: analysts quote evidence before any stance line; PM must list facts, then counter-case, then decide.
+- **Lost in the middle** — 2307.03172: long contexts bury the middle. The PM's memo must be short, risks bulleted, evidence up top.
+- **Benchmarking honesty** — 2611.18934 (91-paper audit) and 2611.19530 ("LLM agents earn beta, not alpha"; sector-matched random does as well): any future claim about "judgement" must beat sector-matched random and survive costs, or it is beta.
+- **Analyst consensus visibility** — Alpha Vantage OVERVIEW and Finnhub recommendations are **live-only** (gated by `isLiveDate` in vendor-blocks.ts). Point-in-time replays never saw them. So the herding question can only be tested on live runs, not replays.
+
+### Role-by-role target state (not implemented unless marked)
+
+- Market / Social / News / Fundamentals analysts: output = facts for and against, no verdict (already close); Fundamentals: instructor the model to separate filing-derived facts from the "analyst consensus" line, or hide it (see experiment A).
+- Bull/Bear: each must steelman the other side first ("The strongest argument against my thesis is..."). Cheap, testable.
+- Research Manager: judge the cases, not the speakers; randomise case order per run; verdict must survive an order swap or be marked `contested`.
+- Trader: state own view before reading upstream stance lines (break anchoring); "pass" is a complete answer.
+- Risk team: keep, but all three cite the same fact sheet (disagreement = weighting, not different facts).
+- Portfolio Manager: evidence list -> counter-case -> verdict, in that order; explicit PASS option; confidence as low/medium/high + "what would change this" rather than a fake-precision decimal; strip/flag consensus input.
+- Professor: unchanged (explanation, not judgement).
+
+### Prompt rules that generalise (from the above)
+
+1. Facts first, verdict last; the verdict is a decision, never a summary.
+2. Never show a number you want ignored; anchors cannot be "handled", only removed or reordered.
+3. Name the trade-off the decision turns on, in one sentence, before the verdict.
+4. Pass/abstain is a first-class answer with no penalty wording.
+5. Order of presentation is a treatment variable: randomise or swap for anything pairwise.
+6. Report calibration, not confidence: bucket stated confidence vs realised outcome.
+7. Score against sector-matched random, not only SPY.
+
+## 2026-12-20: Two measuring experiments (agreed with user)
+
+- **Experiment A - consensus-strip A/B (live, ~24 runs).** New `noconsensus` adjustment (`ANALYSIS_ADJUSTMENTS=all,noconsensus`) strips only the human-opinion lines: Finnhub "Analyst recommendations" line and Alpha Vantage's "Analyst target price / ratings" tail. Everything else (earnings, insiders, valuation) untouched. Same 12 tickers and protocol as the `neutral` run; arms interleaved. **Pre-registered readout** (before any results): primary = decision flip rate and BUY count per arm; secondary = per-stage stance and any consensus reference in reason text. No new BUY criteria, no peeking and tuning. If flips are ~0, consensus is not load-bearing in this pipeline and the Fin-Bias mitigation can stop at "flag it"; if flips cluster on the fundamental-analysis stage, strip or fence it by default.
+- **Experiment B - confidence calibration (no new runs).** Add to `score-ledger.ps1`: BUY/enter_now calls bucketed by stated confidence, per bucket N / avg raw return / % positive, plus overall stance-vs-outcome table; reuse the existing per-ticker quote fetch. Goal: replace the meaningless 0.55-0.62 band with a measured table, and check whether top band beats coin-flip. SPY-relative variant optional later (per-day SPY fetch needed).
+
+### Standing list after this
+
+- Fix or accept as-is the RL-style flat confidence (anything the PM says lands at ~0.55-0.62) - measurable via Experiment B.
+- Order-swap the Research Manager debate once; count verdict flips. (Not started.)
+- Sector-matched random baseline for any "beats the market" claim. (Not started.)
+- Keep `street` flag (Task 3) recording; needs >=30 flagged new positions across >=15 tickers before review.
+
+### Experiment B result: confidence is not information (2026-12-20)
+
+Added to `score-ledger.ps1` ("Confidence calibration" table: actionable calls only, hit = price moved the way the call needed; raw returns, not SPY-adjusted):
+
+| Band | N | Hit rate | Avg raw return |
+|---|---|---|---|
+| <0.50 | 2 | 0% | +0.5% |
+| 0.50-0.55 | 1 | 100% | +2.72% |
+| 0.55-0.60 | 20 | 55% | +2.42% |
+| 0.60-0.70 | 115 | 45% | +0.06% |
+| >=0.70 | 6 | 50% | +4.87% |
+
+Overall: N=144 actionable calls, mean confidence 0.63, hit rate 47%. The bulk band (0.60-0.70, 115 of 144 calls) sits below coin-flip accuracy. Stated confidence carries no information in this ledger; displaying it as if it meant something is worse than not displaying it. Also visible: "Buy now" calls average -0.06% (120 calls, 50% up) vs "Buy if price reaches trigger" +1.34% (444 calls, 49% up) — waiting has not been the weak link.
+
+Action: treat any confidence-based sizing/weighting as unproven; if a display is wanted, show the measured table, not the raw number. A nicer version would use SPY-adjusted 5-session returns instead of raw since-call returns; needs per-call entry-date SPY prices (not yet wired).
+
+### Experiment A: consensus-strip A/B (implementation notes)
+
+`noconsensus` adjustment (alongside `neutral`, off by default; not in `all`). Strips analyst opinions at all three injection points:
+- Yahoo `financialData` via `get_fundamentals` tool: target price/mean/median/high/low, recommendationMean/Key, numberOfAnalystOpinions (deep key strip in `src/agents/base/analyst-opinions.ts`, applied in the tool used by the Fundamentals analyst).
+- Finnhub "Analyst recommendations" line replaced with a withheld note; earnings and insider data kept.
+- Alpha Vantage overview: "Analyst target price / ratings" bullet removed; valuation/profitability kept.
+
+Everything else untouched (SEC filings, insider trades, EPS vs estimate stay). Implemented in `vendor-blocks.ts`, `agent-factory.ts`, `analyst-opinions.ts`; unit test `tests/workflow/analyst-opinions.test.ts`; documented in AGENTS.md. Live A/B (12 tickers, both arms, same tickers and protocol as the neutral run) in `logs/eval/20261220-consensus/`; results pending at time of writing.
+
+**2026-12-20: first attempt invalid.** The model provider answered "Too Many Requests", analyses fell through to missing data and every finished run returned the forced HOLD 0.3. Nothing from `logs/eval/20261220-consensus/` can be compared. Rerun all 24 once the usage limit has reset, and check each log's "Data quality" line (market, news and fundamentals true) before counting it.
+
+**2026-12-21: rerun valid (24/24).** All 24 logs have market, news and fundamentals true. `all` made 5 BUYs, `noconsensus` 2; 5 of 12 tickers flipped (4 BUY->HOLD, 1 HOLD->BUY). Four of the five flips first differ at the Market Analyst stage, one at the Trader; the Market Analyst never sees the stripped lines (only the price cross-check), so those swings are run-to-run variance. Wait share by stage (market/rm/trader/pm): 25/83/50/58% (`all`) vs 50/75/67/83% (`noconsensus`). No PM reason text in either arm mentions consensus, ratings or the street. A single run per arm cannot separate the strip's effect from sampling noise; decide on flips only with repeats per arm.

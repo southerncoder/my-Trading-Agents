@@ -118,10 +118,12 @@ export const ENTRY_STANCE_LINE =
  *   all        - everything above
  *   neutral    - still being measured, so 'all' leaves it out: buying, waiting and passing are put to the Market Analyst and
  *                Trader as equals, judged over the 5 sessions the calls are scored on (replaces the entrycheck wording)
+ *   noconsensus - still being measured, so 'all' leaves it out: hide the analyst-opinion lines (Finnhub recommendations,
+ *                Alpha Vantage analyst target/ratings) from the Fundamentals analyst so it reads filings, not the street
  */
-export function adjustmentOn(name: 'indicators' | 'entrycheck' | 'flat' | 'noise' | 'neutral'): boolean {
+export function adjustmentOn(name: 'indicators' | 'entrycheck' | 'flat' | 'noise' | 'neutral' | 'noconsensus'): boolean {
   const set = (process.env.ANALYSIS_ADJUSTMENTS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
-  return set.includes(name) || (name !== 'neutral' && set.includes('all'));
+  return set.includes(name) || (name !== 'neutral' && name !== 'noconsensus' && set.includes('all'));
 }
 
 /** Entry check: asks for a verdict on today's price instead of only "better" levels. */
