@@ -134,3 +134,27 @@ Describe 'Read-PositionSize' {
     Read-PositionSize 'The plan says Position size: 3% of cash' | Should BeNullOrEmpty
   }
 }
+
+Describe 'Get-StreetFlag' {
+  It 'flags new long positions against the street' {
+    Get-StreetFlag '1.4 - Strong Buy' 'enter_now' 'Buy now' 'BUY' | Should Be 'agrees'
+    Get-StreetFlag '2.5 - Buy' 'enter_now' 'Buy now' 'BUY' | Should Be 'agrees'
+    Get-StreetFlag '2.9 - Hold' 'enter_now' 'Buy now' 'BUY' | Should Be 'none'
+    Get-StreetFlag '3.6 - Sell' 'enter_now' 'Buy now' 'BUY' | Should Be 'against'
+  }
+  It 'flags new short positions the other way round' {
+    Get-StreetFlag '4.2 - Sell' 'enter_now' 'Short (bet price falls)' 'SELL' | Should Be 'agrees'
+    Get-StreetFlag '3.6 - Sell' 'enter_now' 'Short (bet price falls)' 'SELL' | Should Be 'agrees'
+    Get-StreetFlag '3.0 - Hold' 'enter_now' 'Short (bet price falls)' 'SELL' | Should Be 'none'
+    Get-StreetFlag '1.4 - Strong Buy' 'enter_now' 'Short (bet price falls)' 'SELL' | Should Be 'against'
+  }
+  It 'says none when the rating is missing or unreadable' {
+    Get-StreetFlag $null 'enter_now' 'Buy now' 'BUY' | Should Be 'none'
+    Get-StreetFlag 'no rating tonight' 'enter_now' 'Buy now' 'BUY' | Should Be 'none'
+  }
+  It 'only flags new positions' {
+    Get-StreetFlag '1.4 - Strong Buy' 'wait_for_trigger' 'Buy if price reaches trigger' 'HOLD' | Should BeNullOrEmpty
+    Get-StreetFlag '1.4 - Strong Buy' 'exit' 'Exit' 'SELL' | Should BeNullOrEmpty
+    Get-StreetFlag '1.4 - Strong Buy' 'hold_existing' 'Keep' 'BUY' | Should BeNullOrEmpty
+  }
+}
