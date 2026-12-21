@@ -16,7 +16,9 @@ param(
   [int]$Repeats = 3,
   [string]$Date = (Get-Date -Format yyyy-MM-dd),
   [string]$ModelProfile,   # if set: apply this profile from docker/secrets/model-profiles.json and recreate the container
-  [string]$Adjustments = $env:ANALYSIS_ADJUSTMENTS,   # comma list: indicators,entrycheck,flat,noise or all, plus neutral,noconsensus,cooloff by name (needs -ModelProfile to take effect)
+  [string]$Adjustments = $env:ANALYSIS_ADJUSTMENTS,   # comma list: indicators,entrycheck,flat,noise or all, plus neutral,noconsensus,cooloff by name; when passed, it is set on each run (no container recreate needed)
+  [switch]$PointInTime,   # replay -Date with only what was known then (POINT_IN_TIME=1 on each run): keep results apart from the ledger
+  [string]$Label,         # appended to the log folder name, e.g. cooloff-2026-12-21
   [switch]$LiveSocial   # spends the monthly SentiSense allowance: for the nightly run only, never for tests
 )
 $env:ANALYSIS_ADJUSTMENTS = $Adjustments
@@ -32,17 +34,22 @@ if ($ModelProfile) {
 }
 $modelLabel = if ($env:PORTFOLIO_MANAGER_LLM_MODEL) { $env:PORTFOLIO_MANAGER_LLM_MODEL } else { $env:DEFAULT_LLM_MODEL }
 $stamp = Get-Date -Format yyyyMMdd-HHmmss
-$outDir = Join-Path $root "logs/eval/$stamp"
+$outDir = Join-Path $root ("logs/eval/$stamp" + $(if ($Label) { "-$Label" } else { '' }))
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 $rows = @()
 # Marketstack's free plan is 100 requests a month: the first analysis fetches closes for every ticker in one request.
 $batch = (@($Tickers) | Select-Object -Unique) -join ','
+# Per-run settings: an exec's own environment wins over the container's, so an A/B arm can run beside the nightly
+# settings without recreating the container under the nightly run or the portfolio worker.
+$runEnv = @()
+if ($PSBoundParameters.ContainsKey('Adjustments')) { $runEnv += '-e', "ANALYSIS_ADJUSTMENTS=$Adjustments" }
+if ($PointInTime) { $runEnv += '-e', 'POINT_IN_TIME=1' }
 
 foreach ($t in $Tickers) {
   for ($i = 1; $i -le $Repeats; $i++) {
     $log = Join-Path $outDir "$t-$i.log"
     $sw = [Diagnostics.Stopwatch]::StartNew()
-    & (Join-Path $PSScriptRoot 'compose.ps1') exec -T -e "MARKETSTACK_BATCH=$batch" -e "SOCIAL_DATA=$(if ($LiveSocial) { 'live' } else { 'off' })" trading-agents sh -c "cd /app && node cli.js analyze $t $Date" *>&1 |
+    & (Join-Path $PSScriptRoot 'compose.ps1') exec -T @runEnv -e "MARKETSTACK_BATCH=$batch" -e "SOCIAL_DATA=$(if ($LiveSocial) { 'live' } else { 'off' })" trading-agents sh -c "cd /app && node cli.js analyze $t $Date" *>&1 |
       Out-File -Encoding utf8 $log
     $sw.Stop()
     $text = Get-Content $log -Raw
@@ -51,7 +58,7 @@ foreach ($t in $Tickers) {
     $am = [regex]::Matches($text, '\"action_now\"\s*:\s*\"([a-z_]+)\"'); $action = if ($am.Count) { $am[$am.Count - 1].Groups[1].Value } else { '' }
     $note = if ($text -match 'CONSISTENCY CHECK') { 'consistency-downgrade' } elseif ($text -match 'DATA QUALITY GUARD') { 'guard-hold' } else { '' }
     $rows += [pscustomobject]@{
-      Ticker = $t; Run = $i; Profile = $ModelProfile; DecisionModel = $modelLabel; Adjustments = $Adjustments; Action = $action
+      Date = $Date; PointInTime = [bool]$PointInTime; Ticker = $t; Run = $i; Profile = $ModelProfile; DecisionModel = $modelLabel; Adjustments = $Adjustments; Action = $action
       Decision = if ($m.Success) { $m.Groups[1].Value } else { 'NONE' }
       Confidence = if ($m.Success) { [double]$m.Groups[2].Value } else { $null }
       Seconds = [int]$sw.Elapsed.TotalSeconds

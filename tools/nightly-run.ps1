@@ -201,6 +201,19 @@ try {
   foreach ($n in @($ch.prices.notes)) { if ($n) { $pfLines += "Price history: $n" } }
 } catch { $pfLines += "Measured chances failed: $($_.Exception.Message)" }
 try { & (Join-Path $PSScriptRoot 'portfolio-worker.ps1') -PortfolioUrl $portfolioUrl -YahooUrl $YahooUrl -MaxJobs 5 -FromNightly | Out-Host } catch { $pfLines += "Re-analysis step failed: $($_.Exception.Message)" }
+# 3e. A/B test under measurement: tonight's tickers again, once without and once with the cooloff adjustment (non-fatal,
+#     about 1 minute a ticker per arm). Both arms leave social data out, so tonight's own calls (live social) are not the
+#     control. Set on each run, so the container keeps tonight's settings; logs go to logs\eval\<stamp>-<arm>-<date>,
+#     never to the ledger. Score with: python tools\score-arms.py. Remove this step once cooloff is decided.
+if ($rows.Count -gt 0) {
+  $armTickers = @($rows | ForEach-Object { [string]$_.ticker } | Where-Object { $_ } | Select-Object -Unique)
+  foreach ($arm in @(@{ Name = 'control'; Adj = 'all' }, @{ Name = 'cooloff'; Adj = 'all,cooloff' })) {
+    try {
+      & (Join-Path $PSScriptRoot 'eval-decisions.ps1') -Tickers $armTickers -Repeats 1 -Date $date -Adjustments $arm.Adj -Label "$($arm.Name)-$date" *> (Join-Path $outDir "$($arm.Name)-arm.log")
+      $pfLines += "A/B arm $($arm.Name): $($armTickers.Count) tickers (logs\eval\*-$($arm.Name)-$date)"
+    } catch { $pfLines += "A/B arm $($arm.Name) failed: $($_.Exception.Message)" }
+  }
+}
 if ((Get-Date $date).DayOfWeek -eq 'Friday') {
   try { $rv = Post-Portfolio '/jobs/weekly-review' @{ weekEnding = $date } 900; $pfLines += "Weekly review written$(if (-not $rv.model) { ' (numbers only: the model could not be reached)' })" }
   catch { $pfLines += "Weekly review failed: $($_.Exception.Message)" }
