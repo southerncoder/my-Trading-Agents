@@ -9,7 +9,10 @@ Pre-registered for cooloff (see the research plan):
   fail  the buys it held back (long in control, not in treatment) beat SPY, or its buys still trail the stocks passed on
 Flip rate between arms is shown next to the 21% measured between identical runs (A/A, 2026-12-21).
 
-  python tools/score-arms.py --treatment cooloff [--control control] [--pit] [--sessions 5]
+  python tools/score-arms.py --treatment cooloff [--control control] [--pit] [--sessions 5] [--since YYYY-MM-DD]
+
+--since keeps only trade dates on or after a day: use it when an arm changed, so runs of the old version are left out
+(cooloff: --since 2026-12-22, when the rule began to reach only the prompts of stocks the check flags HOT).
 """
 import argparse
 import csv
@@ -33,13 +36,14 @@ def run_position(row):
     return {'BUY': 1, 'SELL': -1}.get(row.get('Decision'), 0)
 
 
-def arm_dirs(eval_root, arm, pit):
-    """{date: folder} for one arm. Names: <stamp>-<arm>-<date> (nightly) or <stamp>-pit-<arm>-<date> (replay)."""
+def arm_dirs(eval_root, arm, pit, since=None):
+    """{date: folder} for one arm, trade dates on or after since (ISO) when given.
+    Names: <stamp>-<arm>-<date> (nightly) or <stamp>-pit-<arm>-<date> (replay)."""
     pat = re.compile(r'^\d{8}-\d{6}-%s%s-(\d{4}-\d\d-\d\d)$' % ('pit-' if pit else '', re.escape(arm)))
     out = {}
     for d in sorted(Path(eval_root).iterdir()):
         m = pat.match(d.name)
-        if m and (d / 'runs.csv').is_file():
+        if m and (d / 'runs.csv').is_file() and (since is None or m.group(1) >= since):
             out[m.group(1)] = d   # the newest folder for a date wins
     return out
 
@@ -99,15 +103,17 @@ def main():
     ap.add_argument('--treatment', default='cooloff')
     ap.add_argument('--pit', action='store_true', help='score the point-in-time replays (pit-<arm>-<date>)')
     ap.add_argument('--sessions', type=int, default=5)
+    ap.add_argument('--since', type=date.fromisoformat, help='only trade dates on or after this day (YYYY-MM-DD)')
     ap.add_argument('--yahoo-url', help='normally built from docker/secrets/endpoints.env')
     a = ap.parse_args()
+    since = a.since.isoformat() if a.since else None
 
     root = ROOT / 'logs' / 'eval'
-    ctrl = {d: read_runs(f) for d, f in arm_dirs(root, a.control, a.pit).items()}
-    trt = {d: read_runs(f) for d, f in arm_dirs(root, a.treatment, a.pit).items()}
+    ctrl = {d: read_runs(f) for d, f in arm_dirs(root, a.control, a.pit, since).items()}
+    trt = {d: read_runs(f) for d, f in arm_dirs(root, a.treatment, a.pit, since).items()}
     pairs = pair(ctrl, trt)
     if not pairs:
-        print('No paired runs for %s vs %s%s.' % (a.control, a.treatment, ' (replays)' if a.pit else ''))
+        print('No paired runs for %s vs %s%s%s.' % (a.control, a.treatment, ' (replays)' if a.pit else '', ' since ' + since if since else ''))
         return
     base = sb.yahoo_url(a.yahoo_url)
     first = min(p[0] for p in pairs)
@@ -122,8 +128,9 @@ def main():
             excess[(d, tk)] = v
     r = summarize(pairs, excess)
     f = lambda v: 'n/a' if v is None else '%+.2f%%' % v
-    print('\n%s vs %s%s: %d paired runs over %d dates, %d scorable at %d sessions.'
-          % (a.treatment, a.control, ' (point-in-time replays)' if a.pit else '', r['pairs'], r['dates'], r['scored'], a.sessions))
+    print('\n%s vs %s%s%s: %d paired runs over %d dates, %d scorable at %d sessions.'
+          % (a.treatment, a.control, ' (point-in-time replays)' if a.pit else '', ' since ' + since if since else '',
+             r['pairs'], r['dates'], r['scored'], a.sessions))
     print('Flip rate between arms %.0f%% (identical runs flip %.0f%%).' % (100 * r['flip_rate'], 100 * AA_FLIP_RATE))
     for arm in ('control', 'treatment'):
         print('  %-9s BUY now %3d | per position %8s | buys %8s | passed on %8s'

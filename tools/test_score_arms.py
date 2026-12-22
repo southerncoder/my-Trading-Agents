@@ -31,6 +31,14 @@ class FolderTest(unittest.TestCase):
             self.assertEqual([p.name for p in sa.arm_dirs(tmp, 'cooloff', False).values()], ['20300101-200000-cooloff-2030-01-01'])
             self.assertEqual([p.name for p in sa.arm_dirs(tmp, 'cooloff', True).values()], ['20300103-090000-pit-cooloff-2030-01-01'])
 
+    def test_since_leaves_out_earlier_trade_dates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in ('20300101-200000-cooloff-2030-01-01', '20300102-200000-cooloff-2030-01-02', '20300103-200000-cooloff-2030-01-03'):
+                (Path(tmp) / name).mkdir()
+                (Path(tmp) / name / 'runs.csv').write_text('Ticker,Decision,Action\n', encoding='utf-8')
+            self.assertEqual(list(sa.arm_dirs(tmp, 'cooloff', False, '2030-01-02')), ['2030-01-02', '2030-01-03'])
+            self.assertEqual(len(sa.arm_dirs(tmp, 'cooloff', False)), 3)
+
 
 class SummaryTest(unittest.TestCase):
     CTRL = {'2030-01-01': {'A': run('BUY', 'enter_now'), 'B': run('BUY', 'enter_now'), 'C': run('HOLD', 'wait_for_trigger')}}
