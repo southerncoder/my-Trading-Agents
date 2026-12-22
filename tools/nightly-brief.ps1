@@ -22,8 +22,9 @@ param(
   # Second round: household brands under $50 a share, each picked because it teaches something. Pass @() to skip.
   [string[]]$BrandTickers = @('F','T','PFE','NKE','SNAP','CCL','AAL','SOFI','RIVN','KHC','GME','M'),
   [string]$Date = (Get-Date -Format yyyy-MM-dd),
-  [string]$YahooUrl = 'http://localhost:38402',
-  [string]$ModelProfile,   # name from tools/model-profiles.json (default there)
+  # Normally taken from Compose (the published port); pass -YahooUrl to point elsewhere.
+  [string]$YahooUrl,
+  [string]$ModelProfile,   # name from docker/secrets/model-profiles.json (default there)
   [string]$FastModel,      # optional one-off override
   [string]$DecisionModel,  # optional one-off override
   [string]$Adjustments = 'all',  # analysis adjustments: indicators,entrycheck,flat, all, or '' for none
@@ -32,6 +33,7 @@ param(
   [string]$ReuseEvalDir     # rebuild data and page from an earlier run's logs (e.g. logs\eval\20261116-164247) without re-running the models
 )
 . (Join-Path $PSScriptRoot 'watchlist.ps1')
+. (Join-Path $PSScriptRoot 'service-url.ps1')
 # The stock lists come from data\watchlist\watchlist.json unless -Tickers / -BrandTickers are passed.
 $wl = Get-Watchlist -Date $Date
 if ($wl) {
@@ -71,9 +73,10 @@ $outDir = Join-Path $root "logs/nightly/$Date"
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 
 
-# 1. Models come from tools/model-profiles.json (never hardcoded here).
+# 1. Models come from the model profiles (never hardcoded here).
 . (Join-Path $PSScriptRoot 'model-profile.ps1')
 $prof = Use-ModelProfile -Name $ModelProfile -Fast $FastModel -Decision $DecisionModel
+$agentModels = if ($ReuseEvalDir) { $null } else { $prof.Agents }   # reused logs may come from other models
 if ($ReuseEvalDir) {
   $evalDir = Get-Item (Resolve-Path $ReuseEvalDir)
   Write-Host "Reusing analysis logs from $($evalDir.FullName) (no model calls)"
@@ -89,6 +92,7 @@ $before = @(Get-ChildItem (Join-Path $root 'logs/eval') -Directory -ErrorAction 
 $evalDir = Get-ChildItem (Join-Path $root 'logs/eval') -Directory | Where-Object { $before -notcontains $_.Name } | Sort-Object Name | Select-Object -Last 1
 }
 if (-not $evalDir) { Write-Error 'No eval output found'; exit 1 }
+$YahooUrl = Get-ServiceUrl -Service yahoo-finance -ContainerPort 3002 -Url $YahooUrl
 
 # 3. Parse decisions and add market data.
 # The most recent earlier call per ticker, to show whether the price moved toward or away from the trigger.
@@ -115,6 +119,7 @@ foreach ($t in $Tickers) {
   $o['top_risk'] = Cut (@($json.key_risks)[0]) 90
   $o['change_my_mind'] = Cut $json.what_would_change_my_mind 120
   $o['pm_raw'] = if ($json) { ($json | ConvertTo-Json -Compress -Depth 4) } else { $null }
+  $o['position_size'] = Read-PositionSize $text
   $o['educational_review'] = $review
   $o['educational_infographics'] = Read-ProfessorInfographics $text
   $o['group'] = $groupOf[$t]; if ($lessons[$t] -and $groupOf[$t] -eq 'brands') { $o['lesson'] = $lessons[$t] }
@@ -195,11 +200,12 @@ $newKeys = @($rows | ForEach-Object { "$Date|$($_.ticker)|$($prof.Profile)" })
 $keep = @($keep | Where-Object { $e = $_ | ConvertFrom-Json; "$($e.date)|$($e.ticker)|$($e.profile)" -notin $newKeys })
 $lines = foreach ($r in $rows) {
   [ordered]@{
-    date = $Date; ticker = $r.ticker; group = $r.group; profile = $prof.Profile; adjustments = $Adjustments; fast_model = $prof.Fast; decision_model = $prof.Decision
+    date = $Date; ticker = $r.ticker; group = $r.group; profile = $prof.Profile; adjustments = $Adjustments; fast_model = $prof.Fast; decision_model = $prof.Decision; agent_models = $agentModels
     decision = $r.decision; confidence = $r.confidence; action_now = $r.action_now; label = $r.label
     price = $r.price; ma50 = $r.ma50; ma200 = $r.ma200; target = $r.target; range_pos = $r.range_pos
     pm = if ($r.pm_raw) { $r.pm_raw | ConvertFrom-Json } else { $null }
     stance = if ($trace[$r.ticker]) { [ordered]@{ market = $trace[$r.ticker].market; rm = $trace[$r.ticker].rm; trader = $trace[$r.ticker].trader; pm = $trace[$r.ticker].pm } } else { $null }
+    position_size = $r.position_size
     educational_review = $r.educational_review
     educational_infographics = $r.educational_infographics
     trigger_price = $r.trigger_price; trigger_type = $r.trigger_type; trigger_reason = $r.trigger_reason; walk_away = $r.walk_away; atr = $r.atr; seconds = $secondsOf[$r.ticker]
@@ -219,7 +225,7 @@ try {
   }
   $archRowsFile = Join-Path $outDir 'archive-rows.json'; $archMetaFile = Join-Path $outDir 'archive-meta.json'
   ConvertTo-Json -InputObject @($archRows) -Depth 12 | Set-Content -Path $archRowsFile -Encoding utf8
-  [ordered]@{ profile = $prof.Profile; adjustments = $Adjustments; fast_model = $prof.Fast; decision_model = $prof.Decision; requested = @($Tickers); reused_eval = [bool]$ReuseEvalDir } |
+  [ordered]@{ profile = $prof.Profile; adjustments = $Adjustments; fast_model = $prof.Fast; decision_model = $prof.Decision; agent_models = $agentModels; requested = @($Tickers); reused_eval = [bool]$ReuseEvalDir } |
     ConvertTo-Json | Set-Content -Path $archMetaFile -Encoding utf8
   & python (Join-Path $PSScriptRoot 'archive-run.py') run --eval-dir $evalDir.FullName --date $Date --kind nightly --rows $archRowsFile --meta $archMetaFile | Out-Host
   if ($LASTEXITCODE -ne 0) { Write-Warning "Run archive FAILED (archive-run.py exit $LASTEXITCODE): tonight's transcripts and verdicts were not stored." }

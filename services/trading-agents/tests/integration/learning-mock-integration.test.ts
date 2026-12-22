@@ -48,7 +48,7 @@ describe('Learning System Integration Tests (Real LM Studio Models)', () => {
     // Initialize real LM Studio LLM using the remote service
     const lmStudioConfig: AgentLLMConfig = {
       provider: 'remote_lmstudio',
-      model: 'mistralai/devstral-small-2507', // Use actual model from LM Studio
+      model: 'your-model', // Use actual model from LM Studio
       baseUrl: process.env.REMOTE_LMSTUDIO_BASE_URL,
       temperature: 0.7,
       maxTokens: 2048,

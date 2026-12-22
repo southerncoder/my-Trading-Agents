@@ -6,10 +6,10 @@ import { recordResult } from './test-helper';
 
 // Test with Docker service providers (OpenAI via Zep Graphiti)
 const testAgentConfigs = {
-  openai_agent: { provider: 'openai' as const, model: 'gpt-4o-mini', apiKey: process.env.OPENAI_API_KEY },
-  anthropic_agent: { provider: 'anthropic' as const, model: 'claude-3-5-sonnet-20241022', apiKey: process.env.ANTHROPIC_API_KEY },
+  openai_agent: { provider: 'openai' as const, model: 'test-model', apiKey: process.env.OPENAI_API_KEY },
+  anthropic_agent: { provider: 'anthropic' as const, model: 'test-model', apiKey: process.env.ANTHROPIC_API_KEY },
   // Skip if no API keys available
-  ...(process.env.OPENAI_API_KEY ? { openai_backup: { provider: 'openai' as const, model: 'gpt-4o', apiKey: process.env.OPENAI_API_KEY } } : {})
+  ...(process.env.OPENAI_API_KEY ? { openai_backup: { provider: 'openai' as const, model: 'test-model', apiKey: process.env.OPENAI_API_KEY } } : {})
 };
 
 async function run() {

@@ -8,7 +8,7 @@ import { ModelProvider } from '../../src/models/provider.js';
 // Test configuration for LM Studio
 const LM_STUDIO_CONFIG = {
   provider: 'remote_lmstudio',
-  modelName: 'microsoft/phi-4-mini-reasoning',
+  modelName: 'your-model',
   baseURL: process.env.REMOTE_LM_STUDIO_BASE_URL || 'http://localhost:1234/v1',
   temperature: 0.3,
   maxTokens: 512,
@@ -17,7 +17,7 @@ const LM_STUDIO_CONFIG = {
 
 async function quickConnectionTest() {
   console.log('🔍 Quick LM Studio Connection Test');
-  console.log('Model: microsoft/phi-4-mini-reasoning');
+  console.log('Model: your-model');
   console.log(`URL: ${process.env.REMOTE_LM_STUDIO_BASE_URL || 'http://localhost:1234/v1'}`);
   console.log('-'.repeat(40));
   
@@ -41,7 +41,7 @@ async function quickConnectionTest() {
     console.error('❌ Connection failed:', error.message);
     console.error('\n💡 Troubleshooting:');
     console.error('   1. Ensure LM Studio is running');
-    console.error('   2. Check model is loaded: microsoft/phi-4-mini-reasoning');
+    console.error('   2. Check model is loaded: your-model');
     console.error(`   3. Verify server is on ${process.env.REMOTE_LM_STUDIO_BASE_URL?.replace('/v1', '') || 'http://localhost:1234'}`);
     return false;
   }
@@ -160,7 +160,7 @@ async function runQuickValidation() {
   
   if (allPassed) {
     console.log('\n🎉 ALL VALIDATIONS PASSED!');
-    console.log('✨ LM Studio + microsoft/phi-4-mini-reasoning is working correctly');
+    console.log('✨ LM Studio + your-model is working correctly');
     console.log('🚀 Ready to run full integration tests');
   } else {
     console.log('\n⚠️  SOME VALIDATIONS FAILED');

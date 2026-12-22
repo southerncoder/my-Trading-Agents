@@ -1,0 +1,3 @@
+#!/usr/bin/env sh
+# Keeps secrets, private values and personal details out of commit messages.
+exec sh "$(dirname "$0")/privacy-check.sh" --message "$1"

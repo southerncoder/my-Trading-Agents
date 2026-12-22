@@ -22,7 +22,7 @@ async function testModernLangChainPatterns() {
         
         // Test with environment variable configuration
         const backendUrl = process.env.REMOTE_LM_STUDIO_BASE_URL;
-        const modelName = process.env.LLM_MODEL_NAME || 'gpt-4o';
+        const modelName = process.env.LLM_MODEL_NAME;
         
         console.log(`✅ Backend URL: ${backendUrl}`);
         console.log(`✅ Model Name: ${modelName}`);

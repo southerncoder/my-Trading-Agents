@@ -2,7 +2,7 @@
 
 > Executed inline with superpowers:executing-plans. Design and plan share one file (small change); approved in chat 2026-11-20 ("proceed" after the options message).
 
-**Goal:** A read-only Stocks page (the 24 watchlist stocks, cadence, latest call) and a Platform page (last nightly run, models, watchlist counts).
+**Goal:** A read-only Stocks page (the watchlist stocks, cadence, latest call) and a Platform page (last nightly run, models, watchlist counts).
 **Non-goals:** writing `watchlist.json` (own step, needs approval), per-service live health (needs the service network map; deferred), Scorecard.
 **Anti-goals:** the API stays read-only; no filesystem paths in errors; no secrets exposed (the mounted `tools/` dir is read-only and holds no secrets).
 

@@ -12,6 +12,7 @@ import { LanguageModel } from 'ai';
 import { LLMProvider } from '../types/config';
 import { resolveLLMProviderConfig } from '../utils/llm-provider-utils';
 import { createLogger } from '../utils/enhanced-logger';
+import { sharedModels } from '../config/agent-models';
 
 const logger = createLogger('system', 'VercelAISDKProviderFactory');
 
@@ -121,75 +122,15 @@ export class VercelAISDKProviderFactory {
   }
 
   /**
-   * Get available models for Vercel AI SDK supported providers
-   */
-  public static getAvailableModels(provider: LLMProvider): string[] {
-    switch (provider) {
-      case 'local_lmstudio':
-      case 'remote_lmstudio':
-        return [
-          'llama-3.2-3b-instruct',
-          'llama-3.2-1b-instruct',
-          'llama-3.1-8b-instruct',
-          'llama-3.1-70b-instruct',
-          'mistral-7b-instruct-v0.2',
-          'mixtral-8x7b-instruct-v0.1',
-          'codellama-7b-instruct',
-          'codellama-13b-instruct',
-          'codellama-34b-instruct',
-          'phi-3-mini-4k-instruct',
-          'phi-3-medium-4k-instruct',
-          'gemma-2b-it',
-          'gemma-7b-it',
-          'qwen2-0.5b-instruct',
-          'qwen2-1.5b-instruct',
-          'qwen2-7b-instruct',
-          'qwen2-72b-instruct'
-        ];
-      case 'ollama':
-        return [
-          'llama2',
-          'llama2:7b',
-          'llama2:13b',
-          'llama3',
-          'llama3:8b',
-          'llama3:70b',
-          'mistral',
-          'mixtral',
-          'codellama',
-          'phi3',
-          'gemma',
-          'gemma:2b',
-          'gemma:7b',
-          'qwen',
-          'qwen:0.5b',
-          'qwen:1.5b',
-          'qwen:7b',
-          'qwen:72b'
-        ];
-      default:
-        return [];
-    }
-  }
-
-  /**
-   * Validate model name for a Vercel AI SDK provider
-   */
-  public static isValidModel(provider: LLMProvider, model: string): boolean {
-    const availableModels = this.getAvailableModels(provider);
-    return availableModels.includes(model);
-  }
-
-  /**
-   * Get default model for a Vercel AI SDK provider
+   * The model to use when none is named: the configured fast model
    */
   public static getDefaultModel(provider: LLMProvider): string {
     switch (provider) {
       case 'local_lmstudio':
       case 'remote_lmstudio':
-        return 'llama-3.2-3b-instruct';
+        return sharedModels().quick;
       case 'ollama':
-        return 'llama3:8b';
+        return sharedModels().quick;
       default:
         throw new Error(`No default model defined for provider: ${provider}`);
     }

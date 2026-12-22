@@ -3,6 +3,7 @@ import { LLMProviderFactory } from '../providers/llm-factory.js';
 import { LearningMarketAnalyst } from '../agents/analysts/learning-market-analyst';
 import { AgentState } from '../types/agent-states';
 import { createLogger } from '../utils/enhanced-logger';
+import { configuredModel } from '../config/agent-models';
 
 /**
  * Comprehensive Integration Example: Learning-Enabled Market Analyst
@@ -29,7 +30,7 @@ export class LearningMarketAnalystIntegrationExample {
 
     return LLMProviderFactory.createLLM({
       provider: 'openai',
-      model: 'gpt-4o-mini',
+      model: configuredModel(),
       apiKey: apiKey,
       temperature: temperature
     });

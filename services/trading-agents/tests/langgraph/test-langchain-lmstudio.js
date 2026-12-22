@@ -13,7 +13,7 @@ async function testLangChainIntegration() {
     
     console.log('🔧 Creating ChatOpenAI instance for LM Studio...');
     const model = new ChatOpenAI({
-      modelName: 'microsoft/phi-4-mini-reasoning',
+      modelName: 'your-model',
       openAIApiKey: 'not-needed-for-local',
       configuration: {
         baseURL: 'http://localhost:1234/v1'
@@ -61,7 +61,7 @@ async function testModelProviderWrapper() {
     console.log('🔧 Creating model with extended timeout...');
     const config = {
       provider: 'remote_lmstudio',
-      modelName: 'microsoft/phi-4-mini-reasoning',
+      modelName: 'your-model',
       baseURL: 'http://localhost:1234/v1',
       temperature: 0.1,
       maxTokens: 100,
@@ -93,7 +93,7 @@ async function testModelProviderWrapper() {
 
 async function runLangChainTest() {
   console.log('🚀 LANGCHAIN + LM STUDIO INTEGRATION TEST');
-  console.log('Testing LangChain wrapper with microsoft/phi-4-mini-reasoning');
+  console.log('Testing LangChain wrapper with your-model');
   console.log('='.repeat(60));
   
   // Test 1: Direct LangChain integration

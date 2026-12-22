@@ -14,6 +14,7 @@
 
 import { jest, describe, test, expect, beforeEach, afterEach } from '@jest/globals';
 import { RiskManagementEngine } from '../../src/utils/risk-management-engine-simple.js';
+import { sampleCloses } from './sample-closes.js';
 import type {
   TechnicalIndicatorRisk,
   QuantitativeRisk,
@@ -33,12 +34,12 @@ describe('Comprehensive Risk Management Tests', () => {
     jest.clearAllMocks();
     
     mockConfig = {
-      llm: { provider: 'openai', model: 'gpt-4' },
+      llm: { provider: 'openai', model: 'test-model' },
       dataProviders: {},
       agents: {}
     };
     
-    engine = new RiskManagementEngine(mockConfig);
+    engine = new RiskManagementEngine({ ...mockConfig, loadCloses: sampleCloses });
 
     // Mock successful news API responses
     (global.fetch as jest.MockedFunction<typeof fetch>).mockResolvedValue({
@@ -240,7 +241,6 @@ describe('Comprehensive Risk Management Tests', () => {
       const result = await engine.getSectorSentiment('AAPL');
 
       expect(result).toHaveProperty('sentiment');
-      expect(result).toHaveProperty('sectorRotation');
       expect(result).toHaveProperty('correlationRisk');
       expect(result).toHaveProperty('newsImpact');
       expect(result).toHaveProperty('confidence');
@@ -250,7 +250,6 @@ describe('Comprehensive Risk Management Tests', () => {
       expect(result.sentiment).toBeLessThanOrEqual(1);
 
       // Validate other properties
-      expect(typeof result.sectorRotation).toBe('boolean');
       expect(result.correlationRisk).toBeGreaterThanOrEqual(0);
       expect(result.correlationRisk).toBeLessThanOrEqual(1);
       expect(result.newsImpact).toBeGreaterThanOrEqual(0);

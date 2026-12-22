@@ -4,6 +4,7 @@ Enhanced Entity Creation Test with Graphiti Client
 Replaces HTTP-based entity-node testing with proper Graphiti client usage
 """
 
+import os
 import asyncio
 import json
 import time
@@ -98,7 +99,7 @@ class GraphitiEntityTester:
             # LLM client configuration
             llm_config = LLMConfig(
                 api_key="sk-local",
-                model="gpt-3.5-turbo",
+                model=os.environ["OPENAI_MODEL"],
                 base_url="http://localhost:1234/v1",
             )
             llm_client = OpenAIClient(config=llm_config)
@@ -107,7 +108,7 @@ class GraphitiEntityTester:
             embedder_config = OpenAIEmbedderConfig(
                 api_key="sk-local",
                 base_url="http://localhost:1234/v1",
-                embedding_model="text-embedding-ada-002",
+                embedding_model=os.environ["EMBEDDING_MODEL"],
                 embedding_dim=1536
             )
             embedder = OpenAIEmbedder(config=embedder_config)

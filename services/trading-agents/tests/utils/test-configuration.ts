@@ -330,7 +330,7 @@ export class TestDataConfigManager {
       analysisDepth: 'comprehensive',
       riskTolerance: 'moderate',
       llmProvider: 'openai',
-      llmModel: 'gpt-4o-mini',
+      llmModel: 'test-model',
       temperature: 0.7,
       maxTokens: 4000,
       dataProviders: {

@@ -57,7 +57,7 @@ describe('Learning-Enabled Trading Agents Integration Tests', () => {
   beforeAll(async () => {
     // Initialize LLM (use mock or test configuration)
     llm = new ChatOpenAI({
-      modelName: 'gpt-3.5-turbo', // Use cheaper model for tests
+      modelName: 'test-model', // Use cheaper model for tests
       temperature: 0.1,
       openAIApiKey: process.env.OPENAI_API_KEY || 'test-key',
       timeout: 5000, // 5 second timeout for tests
@@ -384,7 +384,7 @@ describe('Learning-Enabled Trading Agents Integration Tests', () => {
     it('should handle LLM failures gracefully', async () => {
       // Create agent with failing LLM
       const failingLLM = new ChatOpenAI({
-        modelName: 'gpt-3.5-turbo',
+        modelName: 'test-model',
         temperature: 0.1,
         openAIApiKey: 'invalid-key' // This will cause failures
       });

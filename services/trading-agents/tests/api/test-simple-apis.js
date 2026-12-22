@@ -2,7 +2,7 @@
 
 /**
  * Simple API Integration Test
- * Tests core APIs with remote_lmstudio provider and microsoft/phi-4-mini-reasoning model
+ * Tests core APIs with remote_lmstudio provider and your-model model
  */
 
 console.log('🚀 Starting Simple API Integration Tests...\n');
@@ -26,7 +26,7 @@ async function runSimpleAPITests() {
     console.log('2️⃣  Testing Model Provider Configuration...');
     const { ModelProvider } = await import('../dist/models/provider.js');
     
-    const modelConfig = ModelProvider.getLMStudioConfig('microsoft/phi-4-mini-reasoning');
+    const modelConfig = ModelProvider.getLMStudioConfig('your-model');
     console.log('Model Configuration:', {
       provider: modelConfig.provider,
       modelName: modelConfig.modelName,
@@ -48,8 +48,8 @@ async function runSimpleAPITests() {
     
     const testConfig = createConfig({
       llmProvider: 'remote_lmstudio',
-      deepThinkLlm: 'microsoft/phi-4-mini-reasoning',
-      quickThinkLlm: 'microsoft/phi-4-mini-reasoning',
+      deepThinkLlm: 'your-model',
+      quickThinkLlm: 'your-model',
       backendUrl: process.env.REMOTE_LM_STUDIO_BASE_URL || 'http://localhost:1234/v1',
       onlineTools: false,
       maxRecurLimit: 3
@@ -129,7 +129,7 @@ runSimpleAPITests()
   .then(success => {
     console.log('\n📊 Test Summary:');
     console.log(`Status: ${success ? '✅ PASSED' : '❌ FAILED'}`);
-    console.log(`Model: microsoft/phi-4-mini-reasoning`);
+    console.log(`Model: your-model`);
     console.log(`Provider: remote_lmstudio`);
     console.log(`Timestamp: ${new Date().toISOString()}`);
     process.exit(success ? 0 : 1);

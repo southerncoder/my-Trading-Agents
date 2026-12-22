@@ -42,13 +42,13 @@ Examples:
 
 ```powershell
 # Preload model
-node dist/cli/cli.js lmstudio:preload -m "llama-3.2-3b-instruct" -h "http://localhost:1234/v1"
+node dist/cli/cli.js lmstudio:preload -m "your-model" -h "http://localhost:1234/v1"
 
 # Unload
 node dist/cli/cli.js lmstudio:unload -m "old-model" -a "http://localhost:1234/admin"
 
 # Switch
-node dist/cli/cli.js lmstudio:switch -t "llama-3.2-3b-instruct" -h "http://localhost:1234/v1" -f "old-model" -a "http://localhost:1234/admin"
+node dist/cli/cli.js lmstudio:switch -t "your-model" -h "http://localhost:1234/v1" -f "old-model" -a "http://localhost:1234/admin"
 
 # Metrics
 node dist/cli/cli.js lmstudio:metrics

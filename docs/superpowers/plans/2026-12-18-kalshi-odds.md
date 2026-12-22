@@ -38,15 +38,10 @@
   - There is no `liquidity` field.
 - Settled market: `status: finalized`, `result: "yes" | "no"` (a void market gets anything else), and `settlement_value_dollars`.
 - Page link: the documented form is the series ticker, lowercased: `https://kalshi.com/markets/kxfeddecision`. No event-level or market-level URL format is documented. The series link is used, and the `question` keeps each market's identity distinct.
-- Volume today:
-  - KXFEDDECISION: Jan '27 meeting $4.1M (82% "Hike 25bps").
-  - KXRECSSNBER: 2026 $4.9M, 2027 $1.3M (27%).
-  - KXCPI: Dec print $750K.
-  - KXINX: daily S&P range $43K.
-  - Company series are thin: KXNVDAREV $4K, KXEARNINGSMENTIONNVDA $11K.
-- Per-company families, counted from the series list:
-  - `KX<T>EPS` 91 series, `KX<T>REV` 91, `KX<T>GUIDREV` 8, `KX<T>EARN` (release date) 19, `KX<T>CEOCHANGE` 8.
-  - `KXEARNINGSMENTION<T>` 214 series.
+- Volume: the Fed and recession series trade the most, CPI less, and daily S&P ranges and company series are thin.
+- Per-company families in the series list:
+  - `KX<T>EPS`, `KX<T>REV`, `KX<T>GUIDREV`, `KX<T>EARN` (release date), `KX<T>CEOCHANGE`.
+  - `KXEARNINGSMENTION<T>` (words said on the earnings call).
   - `KX<T>` alone is the quarterly KPI series and `KX<T>A` the annual one.
 
 ## Gate before merge: terms
@@ -251,5 +246,5 @@ Not part of this branch.
 - **Terms:** unknown until the gate is done; this may limit the feature to the live view.
 - **Unpublished rate limit:** mitigated by the cache, the concurrency cap and backoff. The nightly run makes about 100–200 Kalshi calls.
 - **Series churn:** Kalshi renames series; the old `CPI` became `KXCPI`. A series with no open events just yields nothing. Task 1's check is worth re-running every few months.
-- **Thin company bets:** most per-company markets are under $10K and will show "Thin". They are still informative near earnings.
+- **Thin company bets:** many per-company markets fall below the $10K threshold and will show "Thin". They are still informative near earnings.
 - **Volume is not comparable across venues:** Kalshi counts contracts at $1 face, Polymarket counts dollars traded. The page shows the figures per card and never sums them across venues.

@@ -15,6 +15,10 @@ const tests = [
   ,'tests/workflow/langgraph-enforcement.test.ts'
   ,'tests/workflow/sec-fundamentals.test.ts'
   ,'tests/workflow/macro-context.test.ts'
+  ,'tests/workflow/agent-models.test.ts'
+  ,'tests/workflow/model-list.test.ts'
+  ,'tests/workflow/no-invented-data.test.ts'
+  ,'tests/workflow/position-sizing.test.ts'
   ,'tests/workflow/assetfeed-digest.test.ts'
 ];
 
@@ -181,11 +185,6 @@ async function run() {
     if (secretScanEnabled) {
       const strictMode = process.env.WORKFLOW_SECRET_STRICT === 'true';
       const defaultAllow = [
-        /mistral[a-z0-9_\-]*/i,
-        /qwen3[-\w]*/i,
-        /phi-4[-\w]*/i,
-        /gemma[-\w]*/i,
-        /openai\/gpt-oss-20b/i,
         /\b\d{4}-\d{2}-\d{2}\b/, // dates
         /\b\d{2}:\d{2}:\d{2}\.\d{3}\b/, // times
         /trace_[a-z0-9]{8,}/i

@@ -5,6 +5,7 @@ Simple Entity Node Test using Graphiti Client
 This demonstrates how to properly use the Graphiti client for entity operations.
 """
 
+import os
 import asyncio
 import sys
 import logging
@@ -48,7 +49,7 @@ async def test_entity_operations():
     # Simple LLM client configuration 
     llm_config = LLMConfig(
         api_key="sk-local",
-        model="gpt-3.5-turbo",
+        model=os.environ["OPENAI_MODEL"],
         base_url="http://localhost:1234/v1",
     )
     llm_client = OpenAIClient(config=llm_config)
@@ -57,7 +58,7 @@ async def test_entity_operations():
     embedder_config = OpenAIEmbedderConfig(
         api_key="sk-local",
         base_url="http://localhost:1234/v1", 
-        embedding_model="text-embedding-ada-002",
+        embedding_model=os.environ["EMBEDDING_MODEL"],
         embedding_dim=1536
     )
     embedder = OpenAIEmbedder(config=embedder_config)

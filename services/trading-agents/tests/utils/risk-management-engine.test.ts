@@ -12,6 +12,7 @@
 
 import { jest, describe, test, expect, beforeEach, afterEach } from '@jest/globals';
 import { RiskManagementEngine } from '../../src/utils/risk-management-engine-simple.js';
+import { sampleCloses } from './sample-closes.js';
 import type {
   TechnicalIndicatorRisk,
   QuantitativeRisk,
@@ -33,12 +34,12 @@ describe('RiskManagementEngine', () => {
     performanceMetrics = [];
     
     mockConfig = {
-      llm: { provider: 'openai', model: 'gpt-4' },
+      llm: { provider: 'openai', model: 'test-model' },
       dataProviders: {},
       agents: {}
     };
     
-    engine = new RiskManagementEngine(mockConfig);
+    engine = new RiskManagementEngine({ ...mockConfig, loadCloses: sampleCloses });
 
     // Mock fetch responses for news aggregator
     (global.fetch as jest.Mock).mockImplementation((url: string) => {
@@ -247,14 +248,12 @@ describe('RiskManagementEngine', () => {
       );
 
       expect(result).toHaveProperty('sentiment');
-      expect(result).toHaveProperty('sectorRotation');
       expect(result).toHaveProperty('correlationRisk');
       expect(result).toHaveProperty('newsImpact');
       expect(result).toHaveProperty('confidence');
 
       expect(result.sentiment).toBeGreaterThanOrEqual(-1);
       expect(result.sentiment).toBeLessThanOrEqual(1);
-      expect(typeof result.sectorRotation).toBe('boolean');
       expect(result.correlationRisk).toBeGreaterThanOrEqual(0);
       expect(result.correlationRisk).toBeLessThanOrEqual(1);
       expect(result.newsImpact).toBeGreaterThanOrEqual(0);
@@ -534,7 +533,7 @@ describe('RiskManagementEngine', () => {
 
     test('should handle cache expiration', async () => {
       // Create engine with very short TTL for testing
-      const shortTTLEngine = new RiskManagementEngine(mockConfig);
+      const shortTTLEngine = new RiskManagementEngine({ ...mockConfig, loadCloses: sampleCloses });
       // Override TTL to 1ms for testing
       (shortTTLEngine as any).CACHE_TTL = 1;
 
@@ -558,12 +557,7 @@ describe('RiskManagementEngine', () => {
       // Mock all network calls to fail
       (global.fetch as jest.Mock).mockRejectedValue(new Error('Network error'));
 
-      const result = await engine.getSectorSentiment('NETWORK_ERROR');
-
-      expect(result.sentiment).toBeDefined();
-      expect(result.confidence).toBeDefined();
-      expect(result.confidence).toBeGreaterThanOrEqual(0);
-      expect(result.confidence).toBeLessThanOrEqual(1);
+      await expect(engine.getSectorSentiment('NETWORK_ERROR')).rejects.toThrow(/No news available/);
     });
 
     test('should handle invalid configuration', () => {

@@ -17,6 +17,7 @@ import {
   MarketContextQuery
 } from '../../memory/advanced/context-retrieval-system';
 import { PatternRecognitionEngine } from '../../memory/pattern-recognition';
+import { configuredModel } from '../../config/agent-models';
 
 /**
  * Enhanced Market Analyst with Advanced Memory & Context Integration
@@ -55,7 +56,7 @@ export class LearningMarketAnalyst extends LearningAgentBase {
       'Learning Market Analyst',
       'Analyzes market data with integrated advanced memory system for superior pattern recognition and prediction accuracy',
       llm,
-      { provider: 'openai', model: 'gpt-4o-mini' }, // Default config, will be overridden
+      { provider: 'openai', model: configuredModel() }, // Default config, will be overridden
       defaultLearningConfig,
       tools
     );

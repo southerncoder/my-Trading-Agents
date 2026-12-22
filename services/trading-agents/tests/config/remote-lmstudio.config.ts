@@ -20,77 +20,77 @@ export interface AgentModelConfig {
  */
 export const TRADING_AGENT_MODEL_ASSIGNMENTS = {
   marketAnalyst: {
-    modelName: 'llama-3.2-3b-instruct',
+    modelName: 'your-model',
     description: 'Market analysis and trend identification',
     capabilities: ['market_analysis', 'trend_identification', 'technical_analysis'],
     useCase: 'Analyzing market data, identifying trends, and providing market insights'
   } as AgentModelConfig,
 
   newsAnalyst: {
-    modelName: 'llama-3.2-3b-instruct',
+    modelName: 'your-model',
     description: 'News sentiment analysis and impact assessment',
     capabilities: ['sentiment_analysis', 'news_processing', 'impact_assessment'],
     useCase: 'Processing news articles, analyzing sentiment, and assessing market impact'
   } as AgentModelConfig,
 
   socialAnalyst: {
-    modelName: 'dolphin-2.9.4-llama3.1-8b', // Creative/uncensored model
+    modelName: 'your-creative-model', // Creative/uncensored model
     description: 'Social media sentiment and behavioral analysis',
     capabilities: ['social_sentiment', 'behavioral_analysis', 'creative_reasoning'],
     useCase: 'Analyzing social media trends, sentiment, and behavioral patterns'
   } as AgentModelConfig,
 
   fundamentalsAnalyst: {
-    modelName: 'phi-4', // Strong reasoning model
+    modelName: 'your-model', // Strong reasoning model
     description: 'Fundamental analysis and financial modeling',
     capabilities: ['financial_analysis', 'valuation_modeling', 'quantitative_analysis'],
     useCase: 'Analyzing company fundamentals, financial statements, and valuation metrics'
   } as AgentModelConfig,
 
   riskManager: {
-    modelName: 'llama-3.2-3b-instruct',
+    modelName: 'your-model',
     description: 'Risk assessment and portfolio management',
     capabilities: ['risk_assessment', 'portfolio_optimization', 'stress_testing'],
     useCase: 'Assessing trading risks, managing portfolios, and stress testing scenarios'
   } as AgentModelConfig,
 
   portfolioManager: {
-    modelName: 'llama-3.2-3b-instruct',
+    modelName: 'your-model',
     description: 'Portfolio optimization and strategy execution',
     capabilities: ['portfolio_optimization', 'strategy_execution', 'performance_monitoring'],
     useCase: 'Optimizing portfolio allocation, executing trading strategies, and monitoring performance'
   } as AgentModelConfig,
 
   researchManager: {
-    modelName: 'phi-4', // Strong reasoning for research coordination
+    modelName: 'your-model', // Strong reasoning for research coordination
     description: 'Research coordination and synthesis',
     capabilities: ['research_synthesis', 'coordination', 'strategic_planning'],
     useCase: 'Coordinating research efforts, synthesizing findings, and strategic planning'
   } as AgentModelConfig,
 
   bullResearcher: {
-    modelName: 'llama-3.2-3b-instruct',
+    modelName: 'your-model',
     description: 'Bullish market research and opportunity identification',
     capabilities: ['bullish_analysis', 'opportunity_identification', 'growth_modeling'],
     useCase: 'Researching bullish market opportunities and growth scenarios'
   } as AgentModelConfig,
 
   bearResearcher: {
-    modelName: 'llama-3.2-3b-instruct',
+    modelName: 'your-model',
     description: 'Bearish market research and risk identification',
     capabilities: ['bearish_analysis', 'risk_identification', 'defensive_strategies'],
     useCase: 'Researching bearish market scenarios and defensive strategies'
   } as AgentModelConfig,
 
   neutralResearcher: {
-    modelName: 'llama-3.2-3b-instruct',
+    modelName: 'your-model',
     description: 'Balanced market research and scenario analysis',
     capabilities: ['balanced_analysis', 'scenario_planning', 'risk_reward_analysis'],
     useCase: 'Providing balanced market analysis and risk-reward assessments'
   } as AgentModelConfig,
 
   trader: {
-    modelName: 'llama-3.2-3b-instruct',
+    modelName: 'your-model',
     description: 'Trade execution and market timing',
     capabilities: ['trade_execution', 'market_timing', 'order_management'],
     useCase: 'Executing trades, timing market entries/exits, and managing orders'

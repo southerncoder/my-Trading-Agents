@@ -14,14 +14,16 @@
 param(
   [Parameter(Mandatory)][string]$Ticker,
   [string]$Date = (Get-Date -Format yyyy-MM-dd),
-  [string]$YahooUrl = 'http://localhost:38402',
+  # Normally taken from Compose (the published port); pass -YahooUrl to point elsewhere.
+  [string]$YahooUrl,
   [string]$OutFile,
-  [string]$ModelProfile   # if set: apply this profile from tools/model-profiles.json and recreate the container
+  [string]$ModelProfile   # if set: apply this profile from docker/secrets/model-profiles.json and recreate the container
 )
 # Continue, not Stop: Windows PowerShell turns every stderr line of a native command (dotenv's banner, warnings)
 # into an error record, and Stop would abort on the first one. Real failures are thrown explicitly below.
 $ErrorActionPreference = 'Continue'
 . (Join-Path $PSScriptRoot 'decision-parse.ps1')
+. (Join-Path $PSScriptRoot 'service-url.ps1')
 [Console]::OutputEncoding = [Text.Encoding]::UTF8   # the container writes UTF-8; the console default (code page 437) garbles punctuation
 
 # Apply a model profile and recreate the container so this run definitely uses the requested models.
@@ -51,6 +53,7 @@ $review = Read-ProfessorReview $text
 $json = $pmd.Json
 
 $price = $null; $ma50 = $null; $ma200 = $null; $target = $null
+$YahooUrl = Get-ServiceUrl -Service yahoo-finance -ContainerPort 3002 -Url $YahooUrl
 try {
   $q = (Invoke-RestMethod "$YahooUrl/api/quote/$Ticker" -TimeoutSec 40).data
   $price = [math]::Round([double]$q.regularMarketPrice, 2)
@@ -83,8 +86,11 @@ $out = [ordered]@{
 }
 # Which models the container actually ran with (env of this shell may not be set).
 try {
-  $out.fast_model = (& docker exec trading-agents-main printenv MARKET_ANALYST_LLM_MODEL 2>$null)
-  $out.decision_model = (& docker exec trading-agents-main printenv PORTFOLIO_MANAGER_LLM_MODEL 2>$null)
+  $ran = @{}; foreach ($l in (& docker exec trading-agents-main printenv 2>$null)) { $k, $v = $l -split '=', 2; $ran[$k] = $v }
+  $out.fast_model = if ($ran['QUICK_THINK_LLM']) { $ran['QUICK_THINK_LLM'] } else { $ran['DEFAULT_LLM_MODEL'] }
+  $out.decision_model = if ($ran['DEEP_THINK_LLM']) { $ran['DEEP_THINK_LLM'] } else { $ran['DEFAULT_LLM_MODEL'] }
+  $out.agent_models = [ordered]@{}
+  foreach ($k in ($ran.Keys | Where-Object { $_ -like '*_LLM_MODEL' -and $_ -ne 'DEFAULT_LLM_MODEL' -and $ran[$_] } | Sort-Object)) { $out.agent_models[($k -replace '_LLM_MODEL$', '').ToLower()] = $ran[$k] }
 } catch { }
 # Keep everything, every run (append-only archive; see tools/archive-run.py). Best effort: never block the answer.
 try {

@@ -3,7 +3,7 @@
 Status: approved in chat 2026-11-20 ("do it"). Size: small change (one endpoint, one page, one markdown renderer).
 
 ## Intent
-Today lists 24 calls; the reader needs to see WHY one call was made and how it changed night to night. This is the educational half of the UI: the opinion trail (analysts -> bull/bear -> research manager -> trader -> risk views -> PM) for one stock.
+Today lists every call; the reader needs to see WHY one call was made and how it changed night to night. This is the educational half of the UI: the opinion trail (analysts -> bull/bear -> research manager -> trader -> risk views -> PM) for one stock.
 
 ## Goals
 - `GET /api/nightly/stock/:ticker?date=YYYY-MM-DD` returns the ticker's history across ledger nights and that night's 12 stage write-ups.
@@ -25,4 +25,4 @@ Only source for stage text is `logs/nightly/<date>/pipeline.json` (keyed by tick
 - Frontend renders stage text with a small parser (headings, bold, bullets, paragraphs) into React elements; unknown syntax stays plain text.
 
 ## Testing
-Unit tests for history building, stage loading (BOM, missing file, missing ticker, bad types), route validation, and the markdown parser. Browser check against live Nov 20 data.
+Unit tests for history building, stage loading (BOM, missing file, missing ticker, bad types), route validation, and the markdown parser. Browser check against a local night.

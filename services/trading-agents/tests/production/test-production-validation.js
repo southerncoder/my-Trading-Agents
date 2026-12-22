@@ -28,7 +28,7 @@ async function testTraditionalTradingGraph() {
     console.log('🏗️ Creating traditional trading graph...');
     const config = {
       provider: 'remote_lmstudio',
-      modelName: 'microsoft/phi-4-mini-reasoning',
+      modelName: 'your-model',
       baseURL: process.env.REMOTE_LM_STUDIO_BASE_URL,
       temperature: 0.1,
       maxTokens: 200,
@@ -96,7 +96,7 @@ async function testLangChainComponents() {
     // Test LangChain functionality
     console.log('\n💬 Testing LangChain ChatOpenAI with LM Studio...');
     const model = new ChatOpenAI({
-      modelName: 'microsoft/phi-4-mini-reasoning',
+      modelName: 'your-model',
       openAIApiKey: 'not-needed-for-local',
       configuration: {
         baseURL: process.env.REMOTE_LM_STUDIO_BASE_URL,

@@ -14,7 +14,7 @@ describe('LM Studio embeddings and prod fallback gating', () => {
 
     jest.resetModules();
   const { embedWithResilience } = await import('../../src/utils/resilient-embedder');
-    const res = await embedWithResilience({ text: 'hello world', model: 'text-embedding-3-small' });
+    const res = await embedWithResilience({ text: 'hello world', model: 'text-embedding-your-model' });
     expect(Array.isArray(res.embedding)).toBe(true);
     expect(res.embedding.length).toBeGreaterThan(0);
   });
@@ -28,7 +28,7 @@ describe('LM Studio embeddings and prod fallback gating', () => {
   const { EmbeddingProviderFactory } = await import('../../src/providers/memory-provider');
     const cfg: any = {
       provider: 'local_lmstudio',
-      model: 'text-embedding-3-small',
+      model: 'text-embedding-your-model',
       baseUrl: process.env.LOCAL_LMSTUDIO_BASE_URL
     };
 

@@ -18,7 +18,7 @@ class LMStudioDiagnostic:
     
     def __init__(self):
         self.common_ports = [5432, 1234, 5000, 8080, 8000]
-        self.embedding_model = 'text-embedding-qwen3-embedding-4b'
+        self.embedding_model = os.environ['EMBEDDING_MODEL']
         self.discovered_url = None
         
     def test_port(self, host, port):

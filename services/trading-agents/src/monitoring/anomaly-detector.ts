@@ -827,30 +827,11 @@ export class AnomalyDetector {
       };
 
     } catch (error) {
-      logger.warn('anomaly-detector', 'Failed to get market benchmark data, using synthetic', {
+      logger.warn('anomaly-detector', 'No market benchmark data, correlation break not checked', {
         strategyId,
         error: (error as Error).message
       });
-
-      // Fallback to synthetic market data
-      const marketReturns = this.generateSyntheticMarketReturns(returns.length);
-      const midPoint = Math.floor(returns.length / 2);
-      const firstHalf = returns.slice(0, midPoint);
-      const secondHalf = returns.slice(midPoint);
-
-      const firstCorr = this.calculateCorrelation(firstHalf, marketReturns.slice(0, midPoint));
-      const secondCorr = this.calculateCorrelation(secondHalf, marketReturns.slice(midPoint));
-
-      const correlationChange = Math.abs(secondCorr - firstCorr);
-      const detected = correlationChange > this.config.correlationBreakThreshold;
-
-      return {
-        detected,
-        change: secondCorr - firstCorr,
-        correlations: [firstCorr, secondCorr],
-        duration: secondHalf.length * 24,
-        confidence: detected ? 0.6 : 0.3 // Lower confidence with synthetic data
-      };
+      return { detected: false, change: 0, correlations: [], duration: 0, confidence: 0 };
     }
   }
 
@@ -858,34 +839,18 @@ export class AnomalyDetector {
    * Get market benchmark returns (e.g., S&P 500) for correlation analysis
    */
   private async getMarketBenchmarkReturns(length: number): Promise<number[]> {
-    try {
-      // Try to get benchmark data from database or external source
-      // This is a simplified implementation - in practice, you'd integrate with
-      // your existing data providers (Yahoo Finance, Alpha Vantage, etc.)
-      
-      const query = `
-        SELECT daily_return 
-        FROM market_benchmark 
-        WHERE symbol = 'SPY' 
-        ORDER BY date DESC 
-        LIMIT $1
-      `;
-      
-      const result = await this.dbManager.executeQuery<{ daily_return: number }>(query, [length]);
-      
-      if (result.length >= length * 0.8) { // At least 80% of requested data
-        return result.map(row => row.daily_return).reverse(); // Reverse to get chronological order
-      } else {
-        throw new Error('Insufficient benchmark data available');
-      }
-
-    } catch (error) {
-      // Fallback to synthetic data if real data unavailable
-      logger.debug('anomaly-detector', 'Using synthetic market data for correlation analysis', {
-        error: (error as Error).message
-      });
-      return this.generateSyntheticMarketReturns(length);
+    const query = `
+      SELECT daily_return 
+      FROM market_benchmark 
+      WHERE symbol = 'SPY' 
+      ORDER BY date DESC 
+      LIMIT $1
+    `;
+    const result = await this.dbManager.executeQuery<{ daily_return: number }>(query, [length]);
+    if (result.length < length * 0.8) {
+      throw new Error('Insufficient benchmark data available');
     }
+    return result.map(row => row.daily_return).reverse(); // Oldest first
   }
 
   /**
@@ -979,22 +944,6 @@ export class AnomalyDetector {
 
     const denominator = Math.sqrt(sumXSquared * sumYSquared);
     return denominator === 0 ? 0 : numerator / denominator;
-  }
-
-  /**
-   * Generate synthetic market returns for correlation analysis
-   */
-  private generateSyntheticMarketReturns(length: number): number[] {
-    const returns: number[] = [];
-    let price = 100;
-
-    for (let i = 0; i < length; i++) {
-      const randomReturn = (Math.random() - 0.5) * 0.04; // ±2% daily return
-      price *= (1 + randomReturn);
-      returns.push(randomReturn);
-    }
-
-    return returns;
   }
 
   /**

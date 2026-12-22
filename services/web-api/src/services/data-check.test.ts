@@ -3,23 +3,23 @@ import { compareCloses, nasdaqCloses, providerStatus, vendorItems } from './data
 
 describe('nasdaqCloses', () => {
   it('reads US dates and dollar strings', () => {
-    const m = nasdaqCloses({ data: { tradesTable: { rows: [{ date: '11/24/2026', close: '$155.38' }, { date: '11/23/2026', close: '1,165.05' }, { date: 'bad', close: '1' }] } } })
-    expect([...m]).toEqual([['2026-11-24', 155.38], ['2026-11-23', 1165.05]])
+    const m = nasdaqCloses({ data: { tradesTable: { rows: [{ date: '11/24/2026', close: '$80.2' }, { date: '11/23/2026', close: '1,080.50' }, { date: 'bad', close: '1' }] } } })
+    expect([...m]).toEqual([['2026-11-24', 80.2], ['2026-11-23', 1080.5]])
     expect(nasdaqCloses(null).size).toBe(0)
   })
 })
 
 describe('compareCloses', () => {
-  const y = new Map([['2026-11-20', 125.53], ['2026-11-23', 165.05], ['2026-11-24', 155.38]])
+  const y = new Map([['2026-11-20', 81], ['2026-11-23', 84], ['2026-11-24', 80.2]])
   it('matches when every shared day agrees within half a percent', () => {
-    const r = compareCloses('NVDA', y, new Map([['2026-11-20', 125.53], ['2026-11-23', 165.05], ['2026-11-24', 155.4]]))
+    const r = compareCloses('NVDA', y, new Map([['2026-11-20', 81], ['2026-11-23', 84], ['2026-11-24', 80.22]]))
     expect(r).toMatchObject({ status: 'match', compared: 3 })
     expect(r.maxDiffPct).toBeLessThan(0.05)
   })
   it('flags a day that disagrees, and says which', () => {
-    const r = compareCloses('NVDA', y, new Map([['2026-11-20', 125.53], ['2026-11-23', 150], ['2026-11-24', 155.38]]))
+    const r = compareCloses('NVDA', y, new Map([['2026-11-20', 81], ['2026-11-23', 90], ['2026-11-24', 80.2]]))
     expect(r.status).toBe('mismatch')
-    expect(r.worst).toEqual({ date: '2026-11-23', yahoo: 165.05, nasdaq: 150 })
+    expect(r.worst).toEqual({ date: '2026-11-23', yahoo: 84, nasdaq: 90 })
   })
   it('says so when either side has nothing', () => {
     expect(compareCloses('X', new Map(), y).status).toBe('no_prices')
@@ -34,7 +34,7 @@ describe('providerStatus', () => {
       'g/api/macro': { sources: { bls: true, fred: false }, notes: ['FRED series unavailable: DGS10.'] },
       'g/api/company/KO/fundamentals': { name: 'COCA COLA CO', recentFilings: [1, 2] },
       's/api/sentisense/SPY': { data: { score: { recent: [] }, documents: [1] } },
-      'y/api/quote/SPY': { data: { regularMarketPrice: 718.78 } },
+      'y/api/quote/SPY': { data: { regularMarketPrice: 500.25 } },
     }
     const items = await providerStatus({
       newsUrl: 'n', governmentDataUrl: 'g', socialUrl: 's', yahooUrl: 'y',
@@ -49,7 +49,7 @@ describe('providerStatus', () => {
     expect(by['SEC (filings, fundamentals)'].detail).toBe('COCA COLA CO: 2 recent filings')
     expect(by.Census.off).toBe(true)
     expect(by.Reddit).toBeUndefined()
-    expect(by['Yahoo Finance']).toMatchObject({ ok: true, detail: 'SPY 718.78' })
+    expect(by['Yahoo Finance']).toMatchObject({ ok: true, detail: 'SPY 500.25' })
   })
 })
 

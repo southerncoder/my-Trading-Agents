@@ -6,6 +6,7 @@
  */
 
 import { createLogger } from '../utils/enhanced-logger';
+import { configuredModel } from '../config/agent-models';
 
 const logger = createLogger('system', 'RiskManagementUtils');
 
@@ -298,13 +299,12 @@ export async function assessRealtimeVolatilityRisk(symbol: string): Promise<{ sc
     const factors: string[] = [];
     let riskScore = 0.3; // Base volatility risk
 
-    // In a real implementation, this would fetch live market data
-    // For now, simulate real-time volatility assessment
-
-    // Check for recent volatility spikes (simulated)
+    // Check for recent volatility spikes
     const recentVolatility = await getRecentVolatility(symbol);
 
-    if (recentVolatility > 0.3) {
+    if (recentVolatility === null) {
+      factors.push('Recent volatility unavailable');
+    } else if (recentVolatility > 0.3) {
       riskScore += 0.3;
       factors.push('High recent volatility detected');
     } else if (recentVolatility > 0.2) {
@@ -749,7 +749,7 @@ async function assessTechnicalIndicatorRisk(symbol: string): Promise<{ score: nu
     
     // Create a basic config for the engine
     const config = {
-      llm: { provider: 'openai', model: 'gpt-4' },
+      llm: { provider: 'openai', model: configuredModel('deep') },
       dataProviders: {},
       agents: {}
     };
@@ -784,7 +784,7 @@ async function getSectorSentiment(symbol: string): Promise<number> {
     
     // Create a basic config for the engine
     const config = {
-      llm: { provider: 'openai', model: 'gpt-4' },
+      llm: { provider: 'openai', model: configuredModel('deep') },
       dataProviders: {},
       agents: {}
     };
@@ -831,7 +831,7 @@ async function applyQuantitativeFundamentalRiskModels(symbol: string): Promise<{
     
     // Create a basic config for the engine
     const config = {
-      llm: { provider: 'openai', model: 'gpt-4' },
+      llm: { provider: 'openai', model: configuredModel('deep') },
       dataProviders: {},
       agents: {}
     };
@@ -882,14 +882,14 @@ async function applyQuantitativeFundamentalRiskModels(symbol: string): Promise<{
 /**
  * Get recent volatility using the RiskManagementEngine
  */
-async function getRecentVolatility(symbol: string): Promise<number> {
+async function getRecentVolatility(symbol: string): Promise<number | null> {
   try {
     // Import and use the simplified RiskManagementEngine
     const { RiskManagementEngine } = await import('./risk-management-engine-simple');
     
     // Create a basic config for the engine
     const config = {
-      llm: { provider: 'openai', model: 'gpt-4' },
+      llm: { provider: 'openai', model: configuredModel('deep') },
       dataProviders: {},
       agents: {}
     };
@@ -901,8 +901,7 @@ async function getRecentVolatility(symbol: string): Promise<number> {
       error: error instanceof Error ? error.message : String(error)
     });
     
-    // Return moderate volatility estimate on error
-    return 0.2;
+    return null;
   }
 }
 
@@ -916,7 +915,7 @@ async function detectVolatilityClustering(symbol: string): Promise<boolean> {
     
     // Create a basic config for the engine
     const config = {
-      llm: { provider: 'openai', model: 'gpt-4' },
+      llm: { provider: 'openai', model: configuredModel('deep') },
       dataProviders: {},
       agents: {}
     };

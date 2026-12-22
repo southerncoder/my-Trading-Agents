@@ -216,7 +216,7 @@ describe('Concurrent Strategy Execution Performance Tests', () => {
     analysisDepth: 'quick',
     riskTolerance: 'moderate',
     llmProvider: 'openai',
-    llmModel: 'gpt-4o-mini',
+    llmModel: 'test-model',
     temperature: 0.7,
     maxTokens: 2000,
     dataProviders: {

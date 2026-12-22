@@ -55,9 +55,9 @@ trading-agents/
 - **Centralized Secrets**: All services use main `.env.local`
 
 ### Configuration Hierarchy
-1. **Individual Agent Settings**: `MARKET_ANALYST_LLM_MODEL=gpt-4o`
+1. **Individual Agent Settings**: `MARKET_ANALYST_LLM_MODEL=<model>`
 2. **Group Settings**: `ANALYSTS_LLM_PROVIDER=openai`
-3. **Global Defaults**: `DEFAULT_LLM_MODEL=gpt-4o-mini`
+3. **Global Defaults**: `DEFAULT_LLM_MODEL=<model>`
 4. **Hardcoded Fallbacks**: Built-in defaults (provider-agnostic)
 
 ### Provider Abstraction Requirements

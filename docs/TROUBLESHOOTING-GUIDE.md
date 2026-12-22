@@ -567,10 +567,10 @@ docker-compose exec trading-agents npm run config:check-api-keys
     "models": {
       "quickThinking": {
         "provider": "openai",
-        "model": "gpt-4o-mini",
+        "model": "<model>",
         "fallback": {
           "provider": "anthropic",
-          "model": "claude-3-haiku-20240307"
+          "model": "<model>"
         }
       }
     }

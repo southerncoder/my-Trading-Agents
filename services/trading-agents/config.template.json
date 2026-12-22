@@ -10,11 +10,11 @@
     "models": {
       "quickThinking": {
         "provider": "openai",
-        "model": "gpt-4o-mini"
+        "model": ""
       },
       "deepThinking": {
         "provider": "openai",
-        "model": "gpt-4o"
+        "model": ""
       },
       "agentOverrides": {}
     }

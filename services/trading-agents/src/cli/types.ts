@@ -22,11 +22,6 @@ export interface DepthOption {
   value: number;
 }
 
-export interface LLMOption {
-  display: string;
-  value: string;
-}
-
 export interface ProviderOption {
   display: string;
   url: string;

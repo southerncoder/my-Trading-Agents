@@ -3,8 +3,8 @@
  * 
  * This module creates a basic LangGraph StateGraph workflow for trading agents.
  * U        llmProvider: 'remote_lmstudio',
-        deepThinkLlm: 'llama-3.2-3b-instruct',
-        quickThinkLlm: 'llama-3.2-3b-instruct',
+        deepThinkLlm: configuredModel('deep'),
+        quickThinkLlm: configuredModel(),
         maxDebateRounds: 3,he correct LangGraph.js API based on available exports.
  */
 
@@ -27,6 +27,7 @@ import {
   ResearchManager,
   Trader
 } from '../agents';
+import { configuredModel } from '../config/agent-models';
 
 export type AnalystType = 'market' | 'social' | 'news' | 'fundamentals';
 
@@ -66,7 +67,7 @@ export class SimplifiedLangGraphSetup {
     async function callModel(state: SimpleState) {
       const model = new (require('@langchain/openai').ChatOpenAI)({
         temperature: 0,
-        modelName: 'gpt-3.5-turbo'
+        modelName: configuredModel()
       });
       
       const response = await model.invoke(state.messages);
@@ -154,8 +155,8 @@ export class SimplifiedLangGraphSetup {
         exportsDir: process.env.TRADINGAGENTS_EXPORTS_DIR || './exports',
         logsDir: process.env.TRADINGAGENTS_LOGS_DIR || './logs',
         llmProvider: 'remote_lmstudio',
-        deepThinkLlm: 'llama-3.2-3b-instruct',
-        quickThinkLlm: 'llama-3.2-3b-instruct',
+        deepThinkLlm: configuredModel('deep'),
+        quickThinkLlm: configuredModel(),
         maxDebateRounds: 3,
         maxRiskDiscussRounds: 3,
         maxRecurLimit: 5,

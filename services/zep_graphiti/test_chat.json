@@ -1,5 +1,5 @@
 {
-  "model": "microsoft/phi-4-mini-reasoning",
+  "model": "your-model",
   "messages": [
     {
       "role": "user",

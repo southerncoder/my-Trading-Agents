@@ -26,6 +26,8 @@ import {
 import { createLogger } from '../../utils/enhanced-logger';
 import { withLLMResilience, OPENAI_LLM_CONFIG, createResilientLLM } from '../../utils/resilient-llm';
 
+const shown = (value: number | null, format: (v: number) => string) => (value === null ? 'not measured' : format(value));
+
 /**
  * Enhanced Portfolio Manager with Position Sizing and Risk Management
  */
@@ -292,8 +294,8 @@ Remember: Your role is to ensure optimal portfolio construction while maintainin
     // Risk-based evaluation criteria
     const riskFactors = {
       highConcentration: recommendation.positionSize.portfolioPercentage > 0.15, // > 15%
-      highPortfolioRisk: recommendation.riskAssessment.portfolioRisk > 0.2, // > 20%
-      highCorrelation: recommendation.riskAssessment.correlationRisk > 0.7, // > 70%
+      highPortfolioRisk: (recommendation.riskAssessment.portfolioRisk ?? Infinity) > 0.2, // > 20%, or not measured
+      highCorrelation: (recommendation.riskAssessment.correlationRisk ?? 1) > 0.7, // > 70%, or not measured
       lowConfidence: recommendation.positionSize.confidence < 0.6, // < 60%
       requiresApproval: recommendation.approvalRequired
     };
@@ -331,7 +333,7 @@ Remember: Your role is to ensure optimal portfolio construction while maintainin
   ): Promise<PositionSizingRecommendation> {
     
     // Reduce position size by 30-50% depending on risk factors
-    const reductionFactor = original.riskAssessment.portfolioRisk > 0.15 ? 0.5 : 0.7;
+    const reductionFactor = (original.riskAssessment.portfolioRisk ?? Infinity) > 0.15 ? 0.5 : 0.7;
     
     const modifiedPositionSize = {
       ...original.positionSize,
@@ -496,8 +498,8 @@ Remember: Your role is to ensure optimal portfolio construction while maintainin
     const riskAssessment = positionSizingData.riskAssessment;
     if (riskAssessment) {
       sections.push(`- **Risk Compliance**: ${riskAssessment.compliant ? 'Compliant' : 'Non-Compliant'}`);
-      sections.push(`- **Portfolio Risk Level**: ${(positionSizingData.portfolioContext.portfolio.riskMetrics.totalRisk * 100).toFixed(2)}%`);
-      sections.push(`- **Diversification Ratio**: ${positionSizingData.portfolioContext.portfolio.riskMetrics.diversificationRatio.toFixed(2)}`);
+      sections.push(`- **Portfolio Risk Level**: ${shown(positionSizingData.portfolioContext.portfolio.riskMetrics.totalRisk, (v) => `${(v * 100).toFixed(2)}%`)}`);
+      sections.push(`- **Diversification Ratio**: ${shown(positionSizingData.portfolioContext.portfolio.riskMetrics.diversificationRatio, (v) => v.toFixed(2))}`);
       
       if (riskAssessment.recommendations && riskAssessment.recommendations.length > 0) {
         sections.push('- **Risk Recommendations**:');

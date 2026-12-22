@@ -2,11 +2,11 @@
 
 /**
  * Minimal API Integration Test
- * Quick verification of core components with remote_lmstudio and microsoft/phi-4-mini-reasoning
+ * Quick verification of core components with remote_lmstudio and your-model
  */
 
 console.log('🔧 Minimal API Integration Test');
-console.log('Model: microsoft/phi-4-mini-reasoning');
+console.log('Model: your-model');
 console.log('Provider: remote_lmstudio');
 console.log('================================\n');
 
@@ -61,7 +61,7 @@ async function runMinimalTest() {
     // Test config creation
     const testConfig = createConfig({
       llmProvider: 'remote_lmstudio',
-      quickThinkLlm: 'microsoft/phi-4-mini-reasoning',
+      quickThinkLlm: 'your-model',
       onlineTools: false
     });
     console.log('   📊 Config created with provider:', testConfig.llmProvider);
@@ -78,7 +78,7 @@ async function runMinimalTest() {
     
     const modelConfig = {
       provider: 'remote_lmstudio',
-      modelName: 'microsoft/phi-4-mini-reasoning',
+      modelName: 'your-model',
       baseURL: 'http://localhost:1234/v1',
       temperature: 0.7,
       maxTokens: 1024

@@ -66,9 +66,39 @@ hide their least important columns instead of scrolling sideways.
 
 ## Models
 
-Models are chosen by profile in `tools/model-profiles.json` (`hybrid`, `local`, `cloud`): a "fast" model for analysts,
-debate and risk, and a "decision" model for the Research Manager, Trader and Portfolio Manager. Change model names there,
-never in scripts or code. Local models need a server (Ollama or LM Studio); raise `LLM_TIMEOUT_MS` for slow ones.
+Models are chosen by profile: a "fast" model for analysts, debate, risk and slide scenes, and a "decision" model for the
+Research Manager, Trader, Portfolio Manager and Professor. Any agent can have a model of its own.
+
+No model is built in. Copy `tools/model-profiles.example.json` to `docker/secrets/model-profiles.json` (gitignored) and fill
+in the models you want to run, never in scripts, code or docs. The stack does not start while one is missing or still says
+`<model>`. A short version:
+
+```json
+{
+  "default": "mine",
+  "profiles": {
+    "mine": {
+      "fast": "<model>",
+      "decision": "<model>",
+      "agents": { "news_analyst": "<model>", "trader": "<model>" },
+      "memory": "<model>",
+      "embedding": "<model>"
+    }
+  }
+}
+```
+
+`agents` is optional; agents you leave out use `fast` or `decision`. The names are `market_analyst`, `social_analyst`,
+`news_analyst`, `fundamentals_analyst`, `bull_researcher`, `bear_researcher`, `research_manager`, `trader`, `risky_analyst`,
+`safe_analyst`, `neutral_analyst`, `portfolio_manager`, `professor` and `professor_illustrator`.
+
+`memory` and `embedding` are the memory graph's own models, and required like `fast` and `decision`. After changing either,
+run `tools/setup-ollama-models.ps1`. A new embedding model cannot read vectors stored with the old one.
+
+`tools/compose.ps1` turns the file into the `<AGENT>_LLM_MODEL` settings the services read, so there is nothing to set twice.
+The nightly run applies a change by itself; otherwise run `.\tools\compose.ps1 up -d`. The ledger records each agent's model.
+
+Local models need a server (Ollama or LM Studio); raise `LLM_TIMEOUT_MS` for slow ones.
 
 ## Data and backups
 
@@ -105,8 +135,8 @@ Compose, so nothing sensitive goes in a `.env` file or on a command line. See `t
 
 This is a public repository:
 - Create the files in an editor. Never paste a key into an issue, PR, chat or commit message.
-- Never commit anything from `docker/secrets/`, `.env*` (except the `*.example` templates), `.mcp.json` or `.claude/`.
-- The pre-commit hook scans for keys; install it (`.\scripts\setup-hooks.ps1`, see [Git hooks](GIT-HOOKS.md)) and do not bypass it.
+- Never commit anything from `docker/secrets/`, `.env*` (except the `*.example` templates), `.mcp.json` or anything in `.claude/` except `.claude/skills/`.
+- The git hooks check every commit and push for keys, private values and collected data; install them (`.\scripts\setup-hooks.ps1`, see [Git hooks](GIT-HOOKS.md)) and do not bypass them.
 - portfolio-service has no authentication because it listens on localhost only. Add auth before exposing it anywhere else.
 
 ## Development
@@ -136,6 +166,14 @@ without a browser. The Python archive step has its own tests: `python -m unittes
 | Random picks (control) | A random draw from the universe plus the watchlist, as many as the system picked that night (at least 5) | A fixed 10-trading-day hold, no stops |
 
 The universe is `tools/universe.json`: the S&P 500 plus the S&P MidCap 400, about 900 stocks. The screen and the random control both use it, so they choose from one pool. News matching still uses the hand-tuned list in `services/portfolio-service/src/sources/universe.json` (company names in headlines need care), so news picks are always large companies. To change the pool, edit the watchlist (`data/watchlist/watchlist.json`), rebuild the universe with `.\tools\refresh-universe.ps1`, or change the screen rules in `sources/screen.ts`. Changing the pool changes what the control is compared against, so the comparison is only meaningful from the date of the change.
+
+## How a call is sized
+
+After a BUY or SELL is decided, the run log, the CLI's report and the nightly brief give its size for one paper portfolio. `POSITION_SIZING_PORTFOLIO` picks it: a kind (`shadow`, the default; `owner`, `baseline`, `random`) or a portfolio number. The size never changes the decision and places no order.
+
+- **BUY:** the portfolio's fixed dollars per position at the latest close, held back by its cash, its limits per stock and sector, its number of positions, and a 15% yearly volatility limit. Volatility is measured from a year of daily closes of everything it holds. The shadow portfolio never adds to a stock it already holds; a BUY on an open short covers it.
+- **SELL:** what `action_now` says. `exit` (or no action) sells the shares held, `reduce` trims (the baseline's follow size, or the whole position elsewhere), and `enter_now` opens a short, sized like a BUY measured as a negative weight. The shadow and owner portfolios close a held long instead of flipping to a short.
+- **Not sized:** when the portfolio service or a price is missing, or the call is more than five days old (the portfolio is today's, so a long weekend is the limit). The log gives the reason.
 
 ## Things to notice (regulatory flags and badges)
 

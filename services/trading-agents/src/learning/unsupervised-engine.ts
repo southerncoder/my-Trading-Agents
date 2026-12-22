@@ -1,6 +1,7 @@
 import { LearningExample } from './learning-types';
 import { LLMProviderFactory } from '../providers/llm-factory';
 import { AgentLLMConfig } from '../types/agent-config';
+import { sharedModels } from '../config/agent-models';
 
 /**
  * Unsupervised Learning Engine
@@ -175,7 +176,7 @@ export class UnsupervisedLearningEngine {
 
       const modelConfig: AgentLLMConfig = {
         provider: 'remote_lmstudio',
-        model: 'mistralai/devstral-small-2507', // Use actual model from LM Studio
+        model: sharedModels().quick,
         baseUrl,
         temperature: 0.2, // Low temperature for consistent clustering
         maxTokens: 1500
@@ -275,7 +276,7 @@ Provide your analysis as JSON:
 
       const modelConfig: AgentLLMConfig = {
         provider: 'remote_lmstudio',
-        model: 'mistralai/devstral-small-2507', // Use actual model from LM Studio
+        model: sharedModels().quick,
         baseUrl,
         temperature: 0.1, // Low temperature for consistent anomaly detection
         maxTokens: 1000

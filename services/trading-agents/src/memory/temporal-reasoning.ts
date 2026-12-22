@@ -22,6 +22,7 @@
  */
 
 import { z } from 'zod';
+import { correlation } from '../utils/recent-prices';
 
 // Temporal reasoning schemas
 export const TimeSeriesDataPointSchema = z.object({
@@ -292,13 +293,17 @@ export class TemporalReasoningEngine {
     const correlations: { lag: number; correlation: number; significance: number }[] = [];
     
     for (let lag = -maxLag; lag <= maxLag; lag++) {
-      const correlation = this.calculateLaggedCorrelation(primarySeries, comparisonSeries, lag);
-      if (correlation !== null) {
-        const significance = this.calculateCorrelationSignificance(correlation, primarySeries.length);
-        correlations.push({ lag, correlation, significance });
+      const lagged = this.calculateLaggedCorrelation(primarySeries, comparisonSeries, lag);
+      if (lagged !== null) {
+        const significance = this.calculateCorrelationSignificance(lagged, primarySeries.length - Math.abs(lag));
+        correlations.push({ lag, correlation: lagged, significance });
       }
     }
     
+    if (correlations.length === 0) {
+      return { correlations, bestLag: 0, maxCorrelation: 0, insights: ['Not enough overlapping data to measure a correlation'] };
+    }
+
     // Find best correlation
     const bestCorrelation = correlations.reduce((best, current) => 
       Math.abs(current.correlation) > Math.abs(best.correlation) ? current : best
@@ -479,18 +484,32 @@ export class TemporalReasoningEngine {
     };
   }
 
+  /** Correlation of the first series with the second one `lag` points later; null when too few points overlap. */
   private calculateLaggedCorrelation(
-    _series1: TimeSeriesDataPoint[],
-    _series2: TimeSeriesDataPoint[],
-    _lag: number
+    series1: TimeSeriesDataPoint[],
+    series2: TimeSeriesDataPoint[],
+    lag: number
   ): number | null {
-    // Implementation would calculate lagged correlation
-    return Math.random() * 2 - 1; // Simplified for now
+    const x: number[] = [];
+    const y: number[] = [];
+    series1.forEach((point, i) => {
+      const other = series2[i + lag];
+      if (other) {
+        x.push(point.value);
+        y.push(other.value);
+      }
+    });
+    return correlation(x, y);
   }
 
-  private calculateCorrelationSignificance(_correlation: number, _sampleSize: number): number {
-    // Implementation would calculate statistical significance
-    return 0.95; // Simplified for now
+  /** Confidence (0-1) that the correlation is not zero, from Fisher's z. */
+  private calculateCorrelationSignificance(r: number, sampleSize: number): number {
+    if (sampleSize < 4) return 0;
+    if (Math.abs(r) >= 1) return 1;
+    const z = Math.abs(Math.atanh(r)) * Math.sqrt(sampleSize - 3);
+    return 1 - Math.min(1, 2 * 0.3989423 * Math.exp(-z * z / 2) *
+      [0.31938153, -0.356563782, 1.781477937, -1.821255978, 1.330274429]
+        .reduce((sum, c, i) => sum + c * (1 / (1 + 0.2316419 * z)) ** (i + 1), 0));
   }
 
   private generateCorrelationInsights(
@@ -577,6 +596,7 @@ export class TemporalReasoningEngine {
     ];
     
     // Find pivot points (local extrema)
+    const range = Math.max(...values) - Math.min(...values) || 1;
     const pivot_points: Array<{ price: number; timestamp: string; significance: number }> = [];
     for (let i = 1; i < dataPoints.length - 1; i++) {
       const current = dataPoints[i]?.value ?? 0;
@@ -587,7 +607,7 @@ export class TemporalReasoningEngine {
         pivot_points.push({
           price: current,
           timestamp: dataPoints[i]?.timestamp || new Date().toISOString(),
-          significance: Math.random() * 0.5 + 0.5 // Simplified significance
+          significance: Math.min(1, Math.max(Math.abs(current - prev), Math.abs(current - next)) / range)
         });
       }
     }

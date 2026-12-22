@@ -42,7 +42,7 @@ async function testLangGraphWorkflow() {
     
     // Create LM Studio model
     const model = new ChatOpenAI({
-      modelName: 'microsoft/phi-4-mini-reasoning',
+      modelName: 'your-model',
       openAIApiKey: 'not-needed-for-local',
       configuration: {
         baseURL: 'http://localhost:1234/v1'

@@ -30,6 +30,9 @@ import {
   EnhancedLLMProviderWrapper,
   createGracefulHandler
 } from './enhanced-error-integration';
+import { configuredModel } from '../config/agent-models';
+import { DEFAULT_CONFIG } from '../config/default';
+import { FundamentalAnalysisUtils } from './fundamental-analysis-utils';
 
 /**
  * Enhanced Trading Graph with comprehensive error handling integration
@@ -255,8 +258,8 @@ export class EnhancedTradingGraph extends TradingAgentsGraph {
               exportsDir: './exports',
               logsDir: './logs',
               llmProvider: 'openai',
-              deepThinkLlm: 'gpt-4',
-              quickThinkLlm: 'gpt-3.5-turbo',
+              deepThinkLlm: configuredModel('deep'),
+              quickThinkLlm: configuredModel(),
               backendUrl: 'http://localhost:8000',
               maxDebateRounds: 3,
               maxRiskDiscussRounds: 2,
@@ -276,11 +279,17 @@ export class EnhancedTradingGraph extends TradingAgentsGraph {
             const latestLine = lines[lines.length - 1];
             
             if (latestLine) {
-              const [date, open, high, low, close, volume] = latestLine.split(',');
+              // Date,Open,High,Low,Close,Adj Close,Volume
+              const fields = latestLine.split(',');
+              const price = parseFloat(fields[4] ?? '');
+              const volume = parseInt(fields[6] ?? '', 10);
+              if (!Number.isFinite(price)) {
+                throw new Error(`No closing price for ${ticker}`);
+              }
               return {
                 ticker,
-                price: close ? parseFloat(close) : 100,
-                volume: volume ? parseInt(volume) : 1000000,
+                price,
+                volume: Number.isFinite(volume) ? volume : null,
                 data: historicalData,
                 source: 'yahoo-finance-real',
                 timestamp: new Date().toISOString()
@@ -311,8 +320,8 @@ export class EnhancedTradingGraph extends TradingAgentsGraph {
               exportsDir: './exports',
               logsDir: './logs',
               llmProvider: 'openai',
-              deepThinkLlm: 'gpt-4',
-              quickThinkLlm: 'gpt-3.5-turbo',
+              deepThinkLlm: configuredModel('deep'),
+              quickThinkLlm: configuredModel(),
               backendUrl: 'http://localhost:8000',
               maxDebateRounds: 3,
               maxRiskDiscussRounds: 2,
@@ -333,16 +342,13 @@ export class EnhancedTradingGraph extends TradingAgentsGraph {
               const parts = line.split(' - ');
               return {
                 title: parts[0] || `News about ${ticker}`,
-                source: parts[1] || 'News API',
-                timestamp: new Date().toISOString()
+                source: parts[1] || 'News API'
               };
             });
             
             return { 
               ticker, 
-              news: articles.length > 0 ? articles : [
-                { title: `Market Analysis: ${ticker} Performance`, source: 'Financial Data Provider' }
-              ], 
+              news: articles,
               source: 'newsapi-real',
               raw_data: newsData
             };
@@ -368,8 +374,8 @@ export class EnhancedTradingGraph extends TradingAgentsGraph {
               exportsDir: './exports',
               logsDir: './logs',
               llmProvider: 'openai',
-              deepThinkLlm: 'gpt-4',
-              quickThinkLlm: 'gpt-3.5-turbo',
+              deepThinkLlm: configuredModel('deep'),
+              quickThinkLlm: configuredModel(),
               backendUrl: 'http://localhost:8000',
               maxDebateRounds: 3,
               maxRiskDiscussRounds: 2,
@@ -478,8 +484,8 @@ export class EnhancedTradingGraph extends TradingAgentsGraph {
               exportsDir: './exports',
               logsDir: './logs',
               llmProvider: 'openai',
-              deepThinkLlm: 'gpt-4',
-              quickThinkLlm: 'gpt-3.5-turbo',
+              deepThinkLlm: configuredModel('deep'),
+              quickThinkLlm: configuredModel(),
               backendUrl: 'http://localhost:8000',
               maxDebateRounds: 3,
               maxRiskDiscussRounds: 2,
@@ -755,50 +761,10 @@ export class EnhancedTradingGraph extends TradingAgentsGraph {
     const ratios: Record<string, number> = {};
 
     try {
-      // Get current price data for P/E and P/B calculations
-      let currentPrice = 0;
-      let sharesOutstanding = 0;
-
-      try {
-        // Try to fetch current market data
-        const marketData = await this.getEnhancedDataFlow().fetchMarketData(ticker);
-        currentPrice = marketData.price || 0;
-
-        // Estimate shares outstanding from market cap (rough approximation)
-        // In a real implementation, this would come from financial data providers
-        if (currentPrice > 0 && balanceSheet.shareholder_equity) {
-          // Rough estimate: market cap ≈ 1.5-2x book value for most companies
-          const estimatedMarketCap = balanceSheet.shareholder_equity * 1.75;
-          sharesOutstanding = estimatedMarketCap / currentPrice;
-        }
-      } catch (error) {
-        globalErrorManager.getLogger().log(
-          'warn',
-          'EnhancedTradingGraph',
-          'calculateKeyRatios',
-          `Could not fetch market data for ${ticker}, using fallback values`,
-          { ticker, error: error instanceof Error ? error.message : String(error) }
-        );
-        // Use fallback values if market data is unavailable
-        currentPrice = 100; // Fallback price
-        sharesOutstanding = 1000000; // Fallback shares
-      }
-
-      // Price-to-Earnings ratio
-      if (incomeStatement.net_income && incomeStatement.net_income > 0 && sharesOutstanding > 0) {
-        const eps = incomeStatement.net_income / sharesOutstanding;
-        ratios.pe_ratio = currentPrice / eps;
-      } else {
-        ratios.pe_ratio = 0; // Cannot calculate without positive earnings
-      }
-
-      // Price-to-Book ratio
-      if (balanceSheet.shareholder_equity && balanceSheet.shareholder_equity > 0 && sharesOutstanding > 0) {
-        const bookValuePerShare = balanceSheet.shareholder_equity / sharesOutstanding;
-        ratios.pb_ratio = currentPrice / bookValuePerShare;
-      } else {
-        ratios.pb_ratio = 0; // Cannot calculate without positive equity
-      }
+      // P/E and P/B need the share count, which the statements do not give, so use the reported ratios.
+      const reported = await new FundamentalAnalysisUtils(DEFAULT_CONFIG).getFundamentalMetrics(ticker);
+      if (reported.peRatio !== null) ratios.pe_ratio = reported.peRatio;
+      if (reported.priceToBook !== null) ratios.pb_ratio = reported.priceToBook;
 
       // Debt-to-Equity ratio
       if (balanceSheet.total_liabilities && balanceSheet.shareholder_equity) {
@@ -833,8 +799,6 @@ export class EnhancedTradingGraph extends TradingAgentsGraph {
         `Calculated key ratios for ${ticker}`,
         {
           ticker,
-          currentPrice,
-          sharesOutstanding,
           pe_ratio: ratios.pe_ratio,
           pb_ratio: ratios.pb_ratio,
           debt_to_equity: ratios.debt_to_equity,

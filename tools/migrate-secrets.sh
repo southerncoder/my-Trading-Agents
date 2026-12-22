@@ -226,7 +226,7 @@ clean_secrets() {
     echo
     if [[ $REPLY =~ ^[Yy]$ ]]; then
         if [ -d "$SECRETS_DIR" ]; then
-            rm -rf "$SECRETS_DIR"/*
+            rm -f "$SECRETS_DIR"/*.txt   # keeps your model choices (*.json)
             print_success "All secrets files removed"
         else
             print_warning "Secrets directory does not exist"

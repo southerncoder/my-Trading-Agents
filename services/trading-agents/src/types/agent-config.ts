@@ -130,59 +130,13 @@ export const AGENT_TYPE_TO_CONFIG_KEY: Record<string, AgentConfigType> = {
 };
 
 /**
- * Provider-specific model options
- */
-export const PROVIDER_MODEL_OPTIONS: Record<LLMProvider, string[]> = {
-  openai: [
-    'gpt-4o',
-    'gpt-4o-mini', 
-    'gpt-4-turbo',
-    'gpt-4',
-    'gpt-3.5-turbo',
-    'o1-preview',
-    'o1-mini'
-  ],
-  anthropic: [
-    'claude-3-5-sonnet-20241022',
-    'claude-3-5-haiku-20241022',
-    'claude-3-opus-20240229',
-    'claude-3-sonnet-20240229',
-    'claude-3-haiku-20240307'
-  ],
-  google: [
-    'gemini-2.0-flash-exp',
-    'gemini-1.5-pro',
-    'gemini-1.5-flash',
-    'gemini-1.0-pro'
-  ],
-  local_lmstudio: [
-    'local-model'
-  ],
-  remote_lmstudio: [
-    'local-model'
-  ],
-  ollama: [
-    'llama3.1',
-    'qwen2.5',
-    'mistral',
-    'codellama'
-  ],
-  openrouter: [
-    'anthropic/claude-3.5-sonnet',
-    'openai/gpt-4o',
-    'meta-llama/llama-3.1-8b-instruct',
-    'mistralai/mistral-7b-instruct'
-  ]
-};
-
-/**
  * Default configurations for different agent roles
- * Uses environment variables with sensible fallbacks
+ * The models come from environment variables only; blank when none is set
  */
 export const DEFAULT_AGENT_CONFIGS: AgentTypeConfigs = {
   default: {
     provider: 'remote_lmstudio', // Default provider - should be specified in config.json
-    model: process.env.DEFAULT_LLM_MODEL || 'gpt-4o-mini',
+    model: process.env.DEFAULT_LLM_MODEL || '',
     temperature: 0.7, // Set via config.json or override in runtime config
     maxTokens: 2000,
     timeout: 30000
@@ -192,7 +146,7 @@ export const DEFAULT_AGENT_CONFIGS: AgentTypeConfigs = {
   // Each can be overridden by specific environment variables
   marketAnalyst: {
     provider: 'remote_lmstudio',
-    model: process.env.MARKET_ANALYST_LLM_MODEL || process.env.ANALYSTS_LLM_MODEL || process.env.DEFAULT_LLM_MODEL || 'gpt-4o-mini',
+    model: process.env.MARKET_ANALYST_LLM_MODEL || process.env.ANALYSTS_LLM_MODEL || process.env.DEFAULT_LLM_MODEL || '',
     temperature: 0.3,
     maxTokens: 1500,
     allowEmbeddingModel: false,
@@ -200,7 +154,7 @@ export const DEFAULT_AGENT_CONFIGS: AgentTypeConfigs = {
   },
   socialAnalyst: {
     provider: 'remote_lmstudio',
-    model: process.env.SOCIAL_ANALYST_LLM_MODEL || process.env.ANALYSTS_LLM_MODEL || process.env.DEFAULT_LLM_MODEL || 'gpt-4o-mini',
+    model: process.env.SOCIAL_ANALYST_LLM_MODEL || process.env.ANALYSTS_LLM_MODEL || process.env.DEFAULT_LLM_MODEL || '',
     temperature: 0.4,
     maxTokens: 1500,
     allowEmbeddingModel: false,
@@ -209,7 +163,7 @@ export const DEFAULT_AGENT_CONFIGS: AgentTypeConfigs = {
   
   newsAnalyst: {
     provider: 'remote_lmstudio',
-    model: process.env.NEWS_ANALYST_LLM_MODEL || process.env.ANALYSTS_LLM_MODEL || process.env.DEFAULT_LLM_MODEL || 'gpt-4o-mini',
+    model: process.env.NEWS_ANALYST_LLM_MODEL || process.env.ANALYSTS_LLM_MODEL || process.env.DEFAULT_LLM_MODEL || '',
     temperature: 0.3,
     maxTokens: 1500,
     allowEmbeddingModel: false,
@@ -218,7 +172,7 @@ export const DEFAULT_AGENT_CONFIGS: AgentTypeConfigs = {
   
   fundamentalsAnalyst: {
     provider: 'remote_lmstudio',
-    model: process.env.FUNDAMENTALS_ANALYST_LLM_MODEL || process.env.ANALYSTS_LLM_MODEL || process.env.DEFAULT_LLM_MODEL || 'gpt-4o',
+    model: process.env.FUNDAMENTALS_ANALYST_LLM_MODEL || process.env.ANALYSTS_LLM_MODEL || process.env.DEFAULT_LLM_MODEL || '',
     temperature: 0.2,
     maxTokens: 2000,
     allowEmbeddingModel: false,
@@ -228,21 +182,21 @@ export const DEFAULT_AGENT_CONFIGS: AgentTypeConfigs = {
   // Researchers - more powerful models for complex reasoning
   bullResearcher: {
     provider: 'remote_lmstudio',
-    model: process.env.BULL_RESEARCHER_LLM_MODEL || process.env.RESEARCHERS_LLM_MODEL || process.env.DEFAULT_LLM_MODEL || 'claude-3-5-sonnet-20241022',
+    model: process.env.BULL_RESEARCHER_LLM_MODEL || process.env.RESEARCHERS_LLM_MODEL || process.env.DEFAULT_LLM_MODEL || '',
     temperature: 0.7,
     maxTokens: 3000
   },
   
   bearResearcher: {
     provider: 'remote_lmstudio',
-    model: process.env.BEAR_RESEARCHER_LLM_MODEL || process.env.RESEARCHERS_LLM_MODEL || process.env.DEFAULT_LLM_MODEL || 'claude-3-5-sonnet-20241022',
+    model: process.env.BEAR_RESEARCHER_LLM_MODEL || process.env.RESEARCHERS_LLM_MODEL || process.env.DEFAULT_LLM_MODEL || '',
     temperature: 0.7,
     maxTokens: 3000
   },
   
   researchManager: {
     provider: 'remote_lmstudio',
-    model: process.env.RESEARCH_MANAGER_LLM_MODEL || process.env.MANAGERS_LLM_MODEL || process.env.DEFAULT_LLM_MODEL || 'gpt-4o',
+    model: process.env.RESEARCH_MANAGER_LLM_MODEL || process.env.MANAGERS_LLM_MODEL || process.env.DEEP_THINK_LLM || process.env.DEFAULT_LLM_MODEL || '',
     temperature: 0.5,
     maxTokens: 3000
   },
@@ -250,7 +204,7 @@ export const DEFAULT_AGENT_CONFIGS: AgentTypeConfigs = {
   // Risk Management - balanced models
   riskyAnalyst: {
     provider: 'remote_lmstudio',
-    model: process.env.RISKY_ANALYST_LLM_MODEL || process.env.RISK_ANALYSTS_LLM_MODEL || process.env.DEFAULT_LLM_MODEL || 'gpt-4o',
+    model: process.env.RISKY_ANALYST_LLM_MODEL || process.env.RISK_ANALYSTS_LLM_MODEL || process.env.DEFAULT_LLM_MODEL || '',
     temperature: 0.8,
     maxTokens: 2000,
     allowEmbeddingModel: false,
@@ -259,7 +213,7 @@ export const DEFAULT_AGENT_CONFIGS: AgentTypeConfigs = {
   
   safeAnalyst: {
     provider: 'remote_lmstudio',
-    model: process.env.SAFE_ANALYST_LLM_MODEL || process.env.RISK_ANALYSTS_LLM_MODEL || process.env.DEFAULT_LLM_MODEL || 'claude-3-5-sonnet-20241022',
+    model: process.env.SAFE_ANALYST_LLM_MODEL || process.env.RISK_ANALYSTS_LLM_MODEL || process.env.DEFAULT_LLM_MODEL || '',
     temperature: 0.3,
     maxTokens: 2000,
     allowEmbeddingModel: false,
@@ -268,7 +222,7 @@ export const DEFAULT_AGENT_CONFIGS: AgentTypeConfigs = {
   
   neutralAnalyst: {
     provider: 'remote_lmstudio',
-    model: process.env.NEUTRAL_ANALYST_LLM_MODEL || process.env.RISK_ANALYSTS_LLM_MODEL || process.env.DEFAULT_LLM_MODEL || 'gemini-1.5-pro',
+    model: process.env.NEUTRAL_ANALYST_LLM_MODEL || process.env.RISK_ANALYSTS_LLM_MODEL || process.env.DEFAULT_LLM_MODEL || '',
     temperature: 0.5,
     maxTokens: 2000,
     allowEmbeddingModel: false,
@@ -277,7 +231,7 @@ export const DEFAULT_AGENT_CONFIGS: AgentTypeConfigs = {
   
   portfolioManager: {
     provider: 'remote_lmstudio',
-    model: process.env.PORTFOLIO_MANAGER_LLM_MODEL || process.env.MANAGERS_LLM_MODEL || process.env.DEFAULT_LLM_MODEL || 'o1-mini',
+    model: process.env.PORTFOLIO_MANAGER_LLM_MODEL || process.env.MANAGERS_LLM_MODEL || process.env.DEEP_THINK_LLM || process.env.DEFAULT_LLM_MODEL || '',
     temperature: 0.4,
     maxTokens: 2500
   },
@@ -285,7 +239,7 @@ export const DEFAULT_AGENT_CONFIGS: AgentTypeConfigs = {
   // Trader - precise model for trading decisions
   trader: {
     provider: 'remote_lmstudio',
-    model: process.env.TRADER_LLM_MODEL || process.env.DEFAULT_LLM_MODEL || 'gpt-4o',
+    model: process.env.TRADER_LLM_MODEL || process.env.DEEP_THINK_LLM || process.env.DEFAULT_LLM_MODEL || '',
     temperature: 0.3,
     maxTokens: 2000
   }

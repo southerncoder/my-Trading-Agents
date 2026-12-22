@@ -184,8 +184,8 @@ class EnvironmentValidator {
         dataCacheDir: process.env.TRADINGAGENTS_CACHE_DIR || './cache',
         exportsDir: process.env.TRADINGAGENTS_EXPORTS_DIR || './exports',
         logsDir: process.env.TRADINGAGENTS_LOGS_DIR || './logs',
-        deepThinkLlm: process.env.DEEP_THINK_LLM || 'o1-mini',
-        quickThinkLlm: process.env.QUICK_THINK_LLM || 'gpt-4o-mini',
+        deepThinkLlm: process.env.DEEP_THINK_LLM || '',
+        quickThinkLlm: process.env.QUICK_THINK_LLM || '',
         maxDebateRounds: parseInt(process.env.MAX_DEBATE_ROUNDS || '1'),
         maxRiskDiscussRounds: parseInt(process.env.MAX_RISK_DISCUSS_ROUNDS || '1'),
         maxRecurLimit: parseInt(process.env.MAX_RECUR_LIMIT || '100'),
@@ -302,7 +302,7 @@ class EnvironmentValidator {
         userId: 'test-user'
       }, {
         provider: 'openai',
-        model: 'gpt-4o-mini',
+        model: 'test-model',
         temperature: 0.3,
         maxTokens: 1000
       });
@@ -354,8 +354,8 @@ class EnvironmentValidator {
       dataCacheDir: process.env.TRADINGAGENTS_CACHE_DIR || './cache',
       exportsDir: process.env.TRADINGAGENTS_EXPORTS_DIR || './exports',
       logsDir: process.env.TRADINGAGENTS_LOGS_DIR || './logs',
-      deepThinkLlm: process.env.DEEP_THINK_LLM || 'o1-mini',
-      quickThinkLlm: process.env.QUICK_THINK_LLM || 'gpt-4o-mini',
+      deepThinkLlm: process.env.DEEP_THINK_LLM || '',
+      quickThinkLlm: process.env.QUICK_THINK_LLM || '',
       maxDebateRounds: parseInt(process.env.MAX_DEBATE_ROUNDS || '1'),
       maxRiskDiscussRounds: parseInt(process.env.MAX_RISK_DISCUSS_ROUNDS || '1'),
       maxRecurLimit: parseInt(process.env.MAX_RECUR_LIMIT || '100'),

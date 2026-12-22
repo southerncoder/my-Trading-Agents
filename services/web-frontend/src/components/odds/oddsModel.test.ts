@@ -223,8 +223,8 @@ describe('which bets are looked up on the US site', () => {
     expect(r).toEqual([{ url: 'https://polymarket.com/event/a', title: 'Will it', ends: '2027-03-17' }])
   })
   it('sends only the words of a title: the server compares titles without punctuation', () => {
-    const r = usLinkRequests([m({ eventTitle: 'Crude Oil all time high by...?' }), m({ url: 'https://polymarket.com/event/c', eventTitle: 'NVIDIA below low ($125.53) by...?' })])
-    expect(r.map((x) => x.title)).toEqual(['Crude Oil all time high by', 'NVIDIA below low 125 53 by'])
+    const r = usLinkRequests([m({ eventTitle: 'Example price all time high by...?' }), m({ url: 'https://polymarket.com/event/c', eventTitle: 'Example Corp below low ($50.25) by...?' })])
+    expect(r.map((x) => x.title)).toEqual(['Example price all time high by', 'Example Corp below low 50 25 by'])
     expect(JSON.stringify(r)).not.toContain('..')
   })
 })

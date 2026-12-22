@@ -634,6 +634,7 @@ function start(D) {
     var pg = progress(r, k); if (pg) h += '<p class="progress">' + pg + '</p>';
     h += pchart(r, k);
     h += '<div class="why">';
+    if (r.position_size) h += '<p><span class="k">Size (paper portfolio): </span>' + esc(r.position_size) + '</p>';
     if ((k === 'proof' || k === 'deal') && r.trigger_reason) h += '<p><span class="k">Why that price: </span>' + withTerms(r.trigger_reason, r, used) + '</p>';
     if (r.why_full || r.why) h += '<p><span class="k">The model’s reasoning: </span>' + withTerms(r.why_full || r.why, r, used) + '</p>';
     if (r.lesson) h += '<p class="lesson"><span class="k">What this one teaches: </span>' + esc(r.lesson) + '</p>';

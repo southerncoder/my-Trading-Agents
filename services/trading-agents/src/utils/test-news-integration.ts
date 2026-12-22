@@ -9,7 +9,7 @@ async function testNewsIntegration() {
   
   // Create a basic config for the engine
   const config = {
-    llm: { provider: 'openai', model: 'gpt-4' },
+    llm: { provider: 'openai', model: 'test-model' },
     dataProviders: {},
     agents: {}
   };
@@ -22,7 +22,6 @@ async function testNewsIntegration() {
     const appleSentiment = await engine.getSectorSentiment('AAPL');
     console.log('AAPL Sector Sentiment Result:', {
       sentiment: appleSentiment.sentiment.toFixed(3),
-      sectorRotation: appleSentiment.sectorRotation,
       correlationRisk: appleSentiment.correlationRisk.toFixed(3),
       newsImpact: appleSentiment.newsImpact.toFixed(3),
       confidence: appleSentiment.confidence.toFixed(3)
@@ -33,7 +32,6 @@ async function testNewsIntegration() {
     const xomSentiment = await engine.getSectorSentiment('XOM');
     console.log('XOM Sector Sentiment Result:', {
       sentiment: xomSentiment.sentiment.toFixed(3),
-      sectorRotation: xomSentiment.sectorRotation,
       correlationRisk: xomSentiment.correlationRisk.toFixed(3),
       newsImpact: xomSentiment.newsImpact.toFixed(3),
       confidence: xomSentiment.confidence.toFixed(3)
@@ -44,7 +42,6 @@ async function testNewsIntegration() {
     const jpmSentiment = await engine.getSectorSentiment('JPM');
     console.log('JPM Sector Sentiment Result:', {
       sentiment: jpmSentiment.sentiment.toFixed(3),
-      sectorRotation: jpmSentiment.sectorRotation,
       correlationRisk: jpmSentiment.correlationRisk.toFixed(3),
       newsImpact: jpmSentiment.newsImpact.toFixed(3),
       confidence: jpmSentiment.confidence.toFixed(3)
@@ -52,12 +49,11 @@ async function testNewsIntegration() {
     
     console.log('\n✅ News integration test completed successfully!');
     console.log('\nNote: If NEWS_AGGREGATOR_URL is not set or the service is not running,');
-    console.log('the system will fall back to sector-based sentiment estimation.');
+    console.log('the test stops with an error: there is no estimated sentiment.');
     
   } catch (error) {
     console.error('\n❌ News integration test failed:', error);
     console.log('\nThis might be expected if the news aggregator service is not running.');
-    console.log('The risk management system will use fallback sentiment analysis.');
   }
 }
 

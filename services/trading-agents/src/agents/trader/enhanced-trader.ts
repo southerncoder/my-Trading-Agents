@@ -303,8 +303,8 @@ Remember: Position sizing is as important as signal generation for successful tr
       enhancedSections.push(`- **Total Portfolio Value**: $${portfolioContext.portfolio.totalValue.toFixed(2)}`);
       enhancedSections.push(`- **Available Cash**: $${portfolioContext.availableCash.toFixed(2)}`);
       enhancedSections.push(`- **Risk Tolerance**: ${portfolioContext.riskTolerance}`);
-      enhancedSections.push(`- **Investment Horizon**: ${portfolioContext.investmentHorizon}`);
-      enhancedSections.push(`- **Market Conditions**: ${portfolioContext.marketConditions}`);
+      if (portfolioContext.investmentHorizon) enhancedSections.push(`- **Investment Horizon**: ${portfolioContext.investmentHorizon}`);
+      if (portfolioContext.marketConditions) enhancedSections.push(`- **Market Conditions**: ${portfolioContext.marketConditions}`);
       enhancedSections.push('');
 
       // Add risk assessment

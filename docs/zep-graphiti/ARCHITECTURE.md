@@ -47,29 +47,29 @@ Individual Agent > Group Level > Global Default > Hardcoded Fallback
 ```bash
 # Individual agent overrides
 MARKET_ANALYST_LLM_PROVIDER=openai
-MARKET_ANALYST_LLM_MODEL=gpt-4o-mini
+MARKET_ANALYST_LLM_MODEL=<model>
 NEWS_ANALYST_LLM_PROVIDER=anthropic
-NEWS_ANALYST_LLM_MODEL=claude-3-5-sonnet-20241022
+NEWS_ANALYST_LLM_MODEL=<model>
 ```
 
 ### Group Level
 ```bash
 # Group-based configuration
 ANALYSTS_LLM_PROVIDER=openai
-ANALYSTS_LLM_MODEL=gpt-4o-mini
+ANALYSTS_LLM_MODEL=<model>
 RESEARCHERS_LLM_PROVIDER=anthropic
-RESEARCHERS_LLM_MODEL=claude-3-5-sonnet-20241022
+RESEARCHERS_LLM_MODEL=<model>
 MANAGERS_LLM_PROVIDER=openai
-MANAGERS_LLM_MODEL=gpt-4o
+MANAGERS_LLM_MODEL=<model>
 RISK_ANALYSTS_LLM_PROVIDER=openai
-RISK_ANALYSTS_LLM_MODEL=gpt-4o
+RISK_ANALYSTS_LLM_MODEL=<model>
 ```
 
 ### Global Default
 ```bash
 # System-wide defaults
 DEFAULT_LLM_PROVIDER=openai
-DEFAULT_LLM_MODEL=local-model
+DEFAULT_LLM_MODEL=<model>
 DEFAULT_LLM_TEMPERATURE=0.7
 DEFAULT_LLM_MAX_TOKENS=3000
 ```
@@ -82,26 +82,26 @@ DEFAULT_LLM_MAX_TOKENS=3000
 ## 🧠 Agent Categories & Defaults
 
 ### Analysts Group
-- **market_analyst**: OpenAI GPT-4o-mini (precise market analysis)
-- **social_analyst**: OpenAI GPT-4o-mini (social sentiment)
-- **news_analyst**: OpenAI GPT-4o-mini (news interpretation)
-- **fundamentals_analyst**: OpenAI GPT-4o (deep fundamental analysis)
+- **market_analyst**: fast model (precise market analysis)
+- **social_analyst**: fast model (social sentiment)
+- **news_analyst**: fast model (news interpretation)
+- **fundamentals_analyst**: fast model (deep fundamental analysis)
 
 ### Researchers Group
-- **bull_researcher**: Anthropic Claude-3.5-Sonnet (optimistic research)
-- **bear_researcher**: Anthropic Claude-3.5-Sonnet (pessimistic research)
+- **bull_researcher**: fast model (optimistic research)
+- **bear_researcher**: fast model (pessimistic research)
 
 ### Managers Group
-- **research_manager**: OpenAI GPT-4o (coordination and synthesis)
-- **portfolio_manager**: OpenAI O1-mini (strategic decisions)
+- **research_manager**: decision model (coordination and synthesis)
+- **portfolio_manager**: decision model (strategic decisions)
 
 ### Risk Analysts Group
-- **risky_analyst**: OpenAI GPT-4o (aggressive strategies)
-- **safe_analyst**: Anthropic Claude-3.5-Sonnet (conservative strategies)
-- **neutral_analyst**: Google Gemini-1.5-Pro (balanced perspective)
+- **risky_analyst**: fast model (aggressive strategies)
+- **safe_analyst**: fast model (conservative strategies)
+- **neutral_analyst**: fast model (balanced perspective)
 
 ### Trading Group
-- **trader**: OpenAI GPT-4o (execution decisions)
+- **trader**: decision model (execution decisions)
 
 ## 📁 Key Architecture Files
 

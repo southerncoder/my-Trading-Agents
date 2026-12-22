@@ -35,7 +35,7 @@ async function testOpenAIProvider() {
   // Test 2: Factory Helper Method
   console.log('Test 2: Factory Helper Method');
   try {
-    const config = ModelProvider.getOpenAIConfig('gpt-4o-mini');
+    const config = ModelProvider.getOpenAIConfig('test-model');
     console.log('✅ Factory helper created config');
     console.log('   Provider:', config.provider);
     console.log('   Model:', config.modelName);
@@ -56,18 +56,10 @@ async function testOpenAIProvider() {
 
   console.log('');
 
-  // Test 4: Available Models
-  console.log('Test 4: Available Models');
-  const models = LLMProviderFactory.getAvailableModels('openai');
-  console.log('✅ Available models:', models.length);
-  models.forEach((model: string) => console.log('   -', model));
-
-  console.log('');
-
   // Test 5: Model Creation (without API call)
   console.log('Test 5: Model Instance Creation');
   try {
-    const config = ModelProvider.getOpenAIConfig('gpt-4o-mini');
+    const config = ModelProvider.getOpenAIConfig('test-model');
     console.log('✅ Model configuration created successfully');
     console.log('   Ready for createModelAsync()');
   } catch (error) {
@@ -76,18 +68,9 @@ async function testOpenAIProvider() {
 
   console.log('');
 
-  // Test 6: Cost Estimation
-  console.log('Test 6: Cost Estimation');
-  const cost = LLMProviderFactory.getTokenCost('openai', 'gpt-4o-mini');
-  console.log('✅ Cost information retrieved');
-  console.log('   Input cost per 1K tokens: $' + cost.input);
-  console.log('   Output cost per 1K tokens: $' + cost.output);
-
-  console.log('');
-
   // Test 7: Validation
   console.log('Test 7: Configuration Validation');
-  const config = ModelProvider.getOpenAIConfig('gpt-4o-mini');
+  const config = ModelProvider.getOpenAIConfig('test-model');
   const validation = ModelProvider.validateConfig(config);
   if (validation.isValid) {
     console.log('✅ Configuration is valid');
@@ -104,7 +87,7 @@ async function testOpenAIProvider() {
   
   // Uncomment to test actual connection (makes API call):
   // try {
-  //   const testConfig = ModelProvider.getOpenAIConfig('gpt-4o-mini');
+  //   const testConfig = ModelProvider.getOpenAIConfig('test-model');
   //   const result = await ModelProvider.testConnection(testConfig);
   //   if (result.success) {
   //     console.log('✅ Connection test successful');

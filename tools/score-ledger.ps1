@@ -10,8 +10,14 @@
 .EXAMPLE
   .\tools\score-ledger.ps1 -MinDays 5
 #>
-param([int]$MinDays = 5, [string]$YahooUrl = 'http://localhost:38402')
+param(
+  [int]$MinDays = 5,
+  # Normally taken from Compose (the published port); pass -YahooUrl to point elsewhere.
+  [string]$YahooUrl
+)
 $root = Split-Path $PSScriptRoot -Parent
+. (Join-Path $PSScriptRoot 'service-url.ps1')
+$YahooUrl = Get-ServiceUrl -Service yahoo-finance -ContainerPort 3002 -Url $YahooUrl
 $file = Join-Path $root 'data/ledger/decisions.jsonl'
 if (-not (Test-Path $file)) { Write-Host 'No ledger yet.'; exit 0 }
 $entries = Get-Content $file | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json }

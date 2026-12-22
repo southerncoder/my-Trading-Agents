@@ -29,8 +29,8 @@ export class WalkForwardAnalyzer {
   private readonly logger = createLogger('system', 'walk-forward-analyzer');
   private readonly backtestEngine: BacktestEngine;
 
-  constructor() {
-    this.backtestEngine = new BacktestEngine();
+  constructor(dataProvider?: ConstructorParameters<typeof BacktestEngine>[0]) {
+    this.backtestEngine = new BacktestEngine(dataProvider);
   }
 
   /**

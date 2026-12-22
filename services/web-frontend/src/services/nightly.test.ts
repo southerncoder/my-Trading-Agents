@@ -69,7 +69,7 @@ describe('stock client', () => {
   const stock = {
     ticker: 'NVDA',
     date: '2026-11-20',
-    history: [{ date: '2026-11-19', profile: 'p', price: 145.98, label: 'Wait', decision: 'HOLD', confidence: 0.5 }],
+    history: [{ date: '2026-11-19', profile: 'p', price: 100.5, label: 'Wait', decision: 'HOLD', confidence: 0.5 }],
     stages: null,
   }
 

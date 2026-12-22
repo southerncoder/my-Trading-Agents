@@ -82,7 +82,7 @@ class GraphitiEntityTester:
             logger.info("Using environment OPENAI_BASE_URL")
             
             # Model configuration
-            model_name = os.getenv("OPENAI_MODEL", "text-embedding-qwen3-embedding-4b")
+            model_name = os.environ["OPENAI_MODEL"]
             
             logger.info(f"Connecting to Neo4j at: {neo4j_uri}")
             logger.info(f"Using LM Studio at: {openai_base_url}")
@@ -108,7 +108,7 @@ class GraphitiEntityTester:
                 api_key=openai_api_key,
                 base_url=openai_base_url,
                 embedding_model=model_name,
-                embedding_dim=2560  # Dimension for text-embedding-qwen3-embedding-4b
+                embedding_dim=2560  # Must match the embedding model
             )
             embedder = OpenAIEmbedder(config=embedder_config)
             

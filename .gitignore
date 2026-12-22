@@ -170,9 +170,9 @@ docker/registry_data/
 # Playwright MCP screenshots and logs
 .playwright-mcp/
 
-# Per-machine Claude Code settings
-.claude/settings.json
-.claude/settings.local.json
+# Claude Code: share the skills, keep settings, worktrees and everything else on this computer
+.claude/*
+!.claude/skills/
 
-# Local image-backend names
+# Old place of docker/secrets/art-profiles.json: no longer read, still never committed
 tools/art-profiles.local.json

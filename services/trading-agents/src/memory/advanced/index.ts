@@ -47,6 +47,7 @@ import {
 import { PatternRecognitionEngine } from '../pattern-recognition';
 import { CrossSessionMemorySystem } from '../cross-session-memory';
 import { TemporalReasoningEngine } from '../temporal-reasoning';
+import { configuredModel } from '../../config/agent-models';
 
 // Integration configuration schema
 export const AdvancedMemoryConfigSchema = z.object({
@@ -415,7 +416,7 @@ export class AdvancedMemoryLearningSystem {
         maxResults: 100
       }, {
         provider: 'openai', // Default provider for memory operations
-        model: 'gpt-4o-mini', // Efficient model for memory tasks
+        model: configuredModel(),
         temperature: 0.3,
         maxTokens: 1000
       });

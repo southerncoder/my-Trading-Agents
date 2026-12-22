@@ -1,12 +1,13 @@
 /**
- * Simplified Risk Management Engine
- * 
- * Comprehensive risk assessment system that replaces placeholder functions
- * with real implementations for technical indicators, quantitative models,
- * sector sentiment, and volatility analysis.
+ * Risk assessment from real closing prices and real news. Without them it throws, so callers
+ * report the factor as unavailable.
  */
 
 import { createLogger } from './enhanced-logger';
+
+import {
+  annualVolatility, archTest, bollingerSqueeze, fetchRecentCloses, macdDivergence, returnRisk, rsi, weightedVolatility
+} from './recent-prices';
 
 const logger = createLogger('system', 'RiskManagementEngine');
 
@@ -40,7 +41,6 @@ export interface QuantitativeRisk {
  */
 export interface SectorSentiment {
   sentiment: number; // -1 to 1 scale
-  sectorRotation: boolean;
   correlationRisk: number;
   newsImpact: number;
   confidence: number;
@@ -51,6 +51,7 @@ export interface SectorSentiment {
  */
 export interface VolatilityAnalysis {
   historicalVolatility: number;
+  /** Recent days weighted more (decay 0.94), a simple stand-in for a fitted GARCH model. */
   garchVolatility: number;
   volatilityClustering: boolean;
   archTestResult: ArchTestResult;
@@ -93,6 +94,15 @@ export class RiskManagementEngine {
     this.cache = new Map();
   }
 
+  /** About six months of closes. `config.loadCloses` replaces the price service, for tests. */
+  private async getCloses(symbol: string): Promise<number[]> {
+    const cached = this.getCachedData(`closes_${symbol}`);
+    if (cached) return cached;
+    const closes: number[] = await (this.config?.loadCloses ?? fetchRecentCloses)(symbol, 180);
+    if (closes.length > 0) this.setCachedData(`closes_${symbol}`, closes);
+    return closes;
+  }
+
   /**
    * Assess technical indicator risk with RSI extreme zones, MACD divergence, and Bollinger Band analysis
    */
@@ -104,12 +114,12 @@ export class RiskManagementEngine {
     try {
       logger.info('assessTechnicalIndicatorRisk', `Analyzing technical indicators for ${symbol}`);
 
-      // Simulate technical indicator analysis
-      const rsiValue = 50 + (Math.random() - 0.5) * 60; // 20-80 range
+      const closes = await this.getCloses(symbol);
+      const rsiValue = rsi(closes);
+      if (rsiValue === null) throw new Error(`Not enough price history for ${symbol}`);
       const rsiExtremeZones = rsiValue > 70 || rsiValue < 30;
-
-      const macdDivergence = Math.random() < 0.3; // 30% chance of divergence
-      const bollingerSqueeze = Math.random() < 0.2; // 20% chance of squeeze
+      const divergence = macdDivergence(closes) ?? false;
+      const squeeze = bollingerSqueeze(closes) ?? false;
 
       const riskFactors: string[] = [];
       let riskScore = 0.3; // Base risk
@@ -119,12 +129,12 @@ export class RiskManagementEngine {
         riskFactors.push(`RSI in extreme zone: ${rsiValue.toFixed(2)}`);
       }
 
-      if (macdDivergence) {
+      if (divergence) {
         riskScore += 0.25;
         riskFactors.push('MACD divergence detected');
       }
 
-      if (bollingerSqueeze) {
+      if (squeeze) {
         riskScore += 0.15;
         riskFactors.push('Bollinger Band squeeze - potential breakout');
       }
@@ -135,8 +145,8 @@ export class RiskManagementEngine {
 
       const result: TechnicalIndicatorRisk = {
         rsiExtremeZones,
-        macdDivergence,
-        bollingerSqueeze,
+        macdDivergence: divergence,
+        bollingerSqueeze: squeeze,
         overallRiskScore: Math.min(1.0, riskScore),
         riskFactors,
         confidence: 0.8
@@ -155,15 +165,7 @@ export class RiskManagementEngine {
       logger.error('assessTechnicalIndicatorRisk', `Failed to assess technical risk for ${symbol}`, {
         error: error instanceof Error ? error.message : String(error)
       });
-
-      return {
-        rsiExtremeZones: false,
-        macdDivergence: false,
-        bollingerSqueeze: false,
-        overallRiskScore: 0.8,
-        riskFactors: ['Technical analysis failed - assuming high risk'],
-        confidence: 0.1
-      };
+      throw error;
     }
   }
 
@@ -178,24 +180,10 @@ export class RiskManagementEngine {
     try {
       logger.info('applyQuantitativeFundamentalRiskModels', `Calculating quantitative risk models for ${symbol}`);
 
-      // Simulate quantitative risk calculations
-      const baseVolatility = 0.15 + Math.random() * 0.2; // 15-35% annual volatility
-      
-      // Value at Risk (95% confidence)
-      const var95 = baseVolatility * 1.645 / Math.sqrt(252); // Daily VaR
-      
-      // Conditional Value at Risk (expected shortfall)
-      const cvar95 = var95 * 1.3; // CVaR typically 30% higher than VaR
-      
-      // Sharpe Ratio simulation
-      const sharpeRatio = 0.5 + (Math.random() - 0.5) * 1.5; // -0.25 to 1.25 range
-      
-      // Sortino Ratio (typically higher than Sharpe)
-      const sortinoRatio = sharpeRatio * 1.2;
-      
-      // Maximum Drawdown
-      const maxDrawdown = 0.1 + Math.random() * 0.3; // 10-40% range
-      
+      const risk = returnRisk(await this.getCloses(symbol));
+      if (!risk) throw new Error(`Not enough price history for ${symbol}`);
+      const { valueAtRisk: var95, conditionalVaR: cvar95, sharpeRatio, sortinoRatio, maxDrawdown } = risk;
+
       // Calculate overall risk score
       let riskScore = 0.3;
       if (var95 > 0.03) riskScore += 0.2;
@@ -228,16 +216,7 @@ export class RiskManagementEngine {
       logger.error('applyQuantitativeFundamentalRiskModels', `Failed to calculate quantitative risk for ${symbol}`, {
         error: error instanceof Error ? error.message : String(error)
       });
-
-      return {
-        valueAtRisk: 0.05,
-        conditionalVaR: 0.08,
-        sharpeRatio: 0,
-        sortinoRatio: 0,
-        maxDrawdown: 0.3,
-        riskScore: 0.8,
-        confidence: 0.1
-      };
+      throw error;
     }
   }
 
@@ -257,14 +236,12 @@ export class RiskManagementEngine {
       // Analyze real news sentiment using the news aggregator service
       const newsAnalysis = await this.analyzeSectorNewsSentiment(sector, symbol);
       
-      const sectorRotation = Math.random() < 0.3; // 30% chance of rotation
       const correlationRisk = this.getSectorCorrelationRisk(sector);
       const sentiment = newsAnalysis.sentiment;
       const newsImpact = newsAnalysis.impact;
 
       const result: SectorSentiment = {
         sentiment,
-        sectorRotation,
         correlationRisk,
         newsImpact,
         confidence: 0.7
@@ -284,14 +261,7 @@ export class RiskManagementEngine {
       logger.error('getSectorSentiment', `Failed to analyze sector sentiment for ${symbol}`, {
         error: error instanceof Error ? error.message : String(error)
       });
-
-      return {
-        sentiment: 0,
-        sectorRotation: false,
-        correlationRisk: 0.5,
-        newsImpact: 0,
-        confidence: 0.1
-      };
+      throw error;
     }
   }
 
@@ -306,25 +276,8 @@ export class RiskManagementEngine {
     try {
       logger.info('getRecentVolatility', `Calculating recent volatility for ${symbol}`);
 
-      // Simulate volatility calculation based on sector
-      const sector = this.determineSector(symbol);
-      const sectorVolatilityMap: Record<string, number> = {
-        'technology': 0.25,
-        'financials': 0.20,
-        'healthcare': 0.15,
-        'energy': 0.35,
-        'consumer_discretionary': 0.22,
-        'consumer_staples': 0.12,
-        'industrials': 0.18,
-        'utilities': 0.10,
-        'real_estate': 0.15,
-        'materials': 0.25,
-        'communication': 0.20
-      };
-
-      const baseVolatility = sectorVolatilityMap[sector] || 0.20;
-      const randomFactor = 0.8 + Math.random() * 0.4; // 80-120% of base
-      const volatility = baseVolatility * randomFactor;
+      const volatility = annualVolatility((await this.getCloses(symbol)).slice(-period - 1));
+      if (volatility === null) throw new Error(`Not enough price history for ${symbol}`);
 
       this.setCachedData(cacheKey, volatility);
       
@@ -339,8 +292,7 @@ export class RiskManagementEngine {
       logger.error('getRecentVolatility', `Failed to calculate recent volatility for ${symbol}`, {
         error: error instanceof Error ? error.message : String(error)
       });
-
-      return 0.2;
+      throw error;
     }
   }
 
@@ -355,17 +307,14 @@ export class RiskManagementEngine {
     try {
       logger.info('detectVolatilityClustering', `Detecting volatility clustering for ${symbol}`);
 
-      // Simulate volatility clustering detection
-      // Higher volatility assets more likely to have clustering
-      const volatility = await this.getRecentVolatility(symbol);
-      const clusteringProbability = Math.min(0.8, volatility * 2); // Higher vol = more clustering
-      const hasClustering = Math.random() < clusteringProbability;
+      const test = archTest(await this.getCloses(symbol));
+      if (!test) throw new Error(`Not enough price history for ${symbol}`);
+      const hasClustering = test.isSignificant;
 
       this.setCachedData(cacheKey, hasClustering);
       
       logger.info('detectVolatilityClustering', `Volatility clustering analysis completed for ${symbol}`, {
-        hasClustering,
-        volatility: volatility.toFixed(4)
+        hasClustering
       });
 
       return hasClustering;
@@ -374,8 +323,7 @@ export class RiskManagementEngine {
       logger.error('detectVolatilityClustering', `Failed to detect volatility clustering for ${symbol}`, {
         error: error instanceof Error ? error.message : String(error)
       });
-
-      return false;
+      throw error;
     }
   }
 
@@ -391,16 +339,11 @@ export class RiskManagementEngine {
       logger.info('analyzeVolatility', `Performing comprehensive volatility analysis for ${symbol}`);
 
       const historicalVolatility = await this.getRecentVolatility(symbol);
-      const garchVolatility = historicalVolatility * (0.9 + Math.random() * 0.2); // GARCH typically close to historical
+      const closes = await this.getCloses(symbol);
+      const garchVolatility = weightedVolatility(closes);
+      const archTestResult = archTest(closes);
+      if (garchVolatility === null || !archTestResult) throw new Error(`Not enough price history for ${symbol}`);
       const volatilityClustering = await this.detectVolatilityClustering(symbol);
-      
-      // Simulate ARCH test
-      const archTestResult: ArchTestResult = {
-        testStatistic: Math.random() * 20,
-        pValue: Math.random(),
-        isSignificant: volatilityClustering,
-        lagOrder: 5
-      };
 
       // Classify volatility regime
       let volatilityRegime: 'low' | 'medium' | 'high' = 'medium';
@@ -431,20 +374,7 @@ export class RiskManagementEngine {
       logger.error('analyzeVolatility', `Failed to analyze volatility for ${symbol}`, {
         error: error instanceof Error ? error.message : String(error)
       });
-
-      return {
-        historicalVolatility: 0.25,
-        garchVolatility: 0.25,
-        volatilityClustering: true,
-        archTestResult: {
-          testStatistic: 0,
-          pValue: 1,
-          isSignificant: false,
-          lagOrder: 1
-        },
-        volatilityRegime: 'high',
-        confidence: 0.1
-      };
+      throw error;
     }
   }
 
@@ -544,8 +474,7 @@ export class RiskManagementEngine {
       }
 
       if (validResults === 0) {
-        // Fallback to sector-based estimation if no news available
-        return this.getFallbackSectorSentiment(sector);
+        throw new Error(`No news available for ${symbol}`);
       }
 
       // Average the results
@@ -564,8 +493,7 @@ export class RiskManagementEngine {
         sector
       });
       
-      // Fallback to sector-based estimation
-      return this.getFallbackSectorSentiment(sector);
+      throw error;
     }
   }
 
@@ -864,41 +792,6 @@ export class RiskManagementEngine {
     }
 
     return Math.max(0, Math.min(1, impact));
-  }
-
-  /**
-   * Fallback sector sentiment when news is unavailable
-   */
-  private getFallbackSectorSentiment(sector: string): { sentiment: number; impact: number } {
-    const sectorSentimentPatterns = {
-      'technology': { baseSentiment: 0.1, volatility: 0.3 },
-      'financials': { baseSentiment: 0.0, volatility: 0.2 },
-      'healthcare': { baseSentiment: 0.05, volatility: 0.15 },
-      'energy': { baseSentiment: -0.1, volatility: 0.4 },
-      'consumer_discretionary': { baseSentiment: 0.0, volatility: 0.25 },
-      'consumer_staples': { baseSentiment: 0.05, volatility: 0.1 },
-      'industrials': { baseSentiment: 0.0, volatility: 0.2 },
-      'utilities': { baseSentiment: 0.02, volatility: 0.08 },
-      'real_estate': { baseSentiment: -0.05, volatility: 0.15 },
-      'materials': { baseSentiment: -0.02, volatility: 0.25 },
-      'communication': { baseSentiment: 0.0, volatility: 0.2 },
-      'general': { baseSentiment: 0.0, volatility: 0.2 }
-    };
-
-    const pattern = sectorSentimentPatterns[sector as keyof typeof sectorSentimentPatterns] || 
-                   sectorSentimentPatterns.general;
-
-    // Add some randomness to simulate market conditions
-    const randomFactor = (Math.random() - 0.5) * 2; // -1 to 1
-    const sentiment = pattern.baseSentiment + (randomFactor * pattern.volatility);
-    
-    // Calculate impact based on volatility
-    const impact = Math.abs(sentiment) * (0.5 + Math.random() * 0.5);
-
-    return {
-      sentiment: Math.max(-1, Math.min(1, sentiment)),
-      impact: Math.max(0, Math.min(1, impact))
-    };
   }
 
   /**

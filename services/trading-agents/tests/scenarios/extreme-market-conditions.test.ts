@@ -22,6 +22,7 @@ import {
   performComprehensiveRiskAssessment
 } from '../../src/utils/risk-management-utils.js';
 import { RiskManagementEngine } from '../../src/utils/risk-management-engine-simple.js';
+import { sampleCloses } from '../utils/sample-closes.js';
 
 // Historical extreme market scenarios for validation
 const HISTORICAL_SCENARIOS = {
@@ -88,12 +89,12 @@ describe('Extreme Market Conditions Tests', () => {
     jest.clearAllMocks();
     
     const mockConfig = {
-      llm: { provider: 'openai', model: 'gpt-4' },
+      llm: { provider: 'openai', model: 'test-model' },
       dataProviders: {},
       agents: {}
     };
     
-    engine = new RiskManagementEngine(mockConfig);
+    engine = new RiskManagementEngine({ ...mockConfig, loadCloses: sampleCloses });
 
     // Mock fetch for news API
     global.fetch = jest.fn().mockResolvedValue({
@@ -165,7 +166,7 @@ describe('Extreme Market Conditions Tests', () => {
   describe('Extreme Volatility Scenarios', () => {
     test('should handle unprecedented volatility spikes', async () => {
       // Mock extreme volatility
-      const mockEngine = new RiskManagementEngine({});
+      const mockEngine = new RiskManagementEngine({ loadCloses: sampleCloses });
       mockEngine.getRecentVolatility = jest.fn().mockResolvedValue(1.2); // 120% volatility
       mockEngine.detectVolatilityClustering = jest.fn().mockResolvedValue(true);
 

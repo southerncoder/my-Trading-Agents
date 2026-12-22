@@ -13,7 +13,7 @@ This directory contains utility functions and modules used throughout the Tradin
 ### Data Analysis
 - `technical-analysis-utils.ts` - Technical indicator calculations
 - `fundamental-analysis-utils.ts` - Fundamental analysis utilities
-- `price-data-utils.ts` - Price data processing utilities
+- `recent-prices.ts` - Closing prices and measures built on them (empty or null when there is no data)
 
 ### Resilience & Error Handling
 - `circuit-breaker.ts` - Circuit breaker pattern implementation
