@@ -21,7 +21,7 @@ export interface SnapshotStore {
 const TICKER = /^[A-Z][A-Z0-9.-]{0,9}$/
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 
-/** Reads and writes snapshots through the portfolio service's HTTP API, e.g. http://portfolio-service:3008/api/portfolio. */
+/** Reads and writes snapshots through the portfolio service's HTTP API. */
 export function httpSnapshotStore(baseUrl: string, fetchImpl: typeof fetch = fetch): SnapshotStore {
   const base = baseUrl.replace(/\/+$/, '')
   return {

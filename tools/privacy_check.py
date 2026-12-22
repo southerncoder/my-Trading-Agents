@@ -27,6 +27,8 @@ from collections import namedtuple
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GITLEAKS_IMAGE = 'zricethezav/gitleaks:latest'
 OK_MARK = 'privacy-ok'
+# The names and addresses of this computer, written in pieces so this file passes its own check.
+LOCAL_HOST = r'\blocal' r'host\b|(?<![\d.])127\.0\.' r'0\.\d+|(?<![\d.])0\.0\.' r'0\.0(?![\d.])|\bhost\.docker\.' r'internal\b'
 Line = namedtuple('Line', 'where text')
 
 
@@ -74,7 +76,7 @@ def private_values(root=ROOT):
 
     def add(name, value, shortest=8):
         value = value.strip().strip('"\'')
-        if len(value) >= shortest and not re.search(r'^<|\blocalhost\b|127\.0\.0\.1|host\.docker\.internal', value):
+        if len(value) >= shortest and not re.search(r'^<|' + LOCAL_HOST, value):
             found.setdefault(value, name)
 
     def add_model(name, value):
@@ -99,7 +101,7 @@ def private_values(root=ROOT):
             walk(json.loads(read(path)), os.path.basename(path))
         except ValueError:
             print('[privacy] NOTE: could not read %s, its values are not checked' % os.path.basename(path))
-    for path in glob.glob(os.path.join(root, '.env*')) + glob.glob(os.path.join(root, 'services', '*', '.env*')):
+    for path in glob.glob(os.path.join(root, 'docker', 'secrets', '*.env')) + glob.glob(os.path.join(root, '.env*')) + glob.glob(os.path.join(root, 'services', '*', '.env*')):
         if path.endswith('.example') or not os.path.isfile(path):
             continue
         for line in read(path).splitlines():
@@ -108,7 +110,7 @@ def private_values(root=ROOT):
                 (add_model if re.search('MODEL$|_LLM$', match[1]) else add)('%s in %s' % (match[1], os.path.basename(path)), match[2])
 
     public = ''
-    for pattern in ('.env*.example', 'docker-compose*.yml', 'services/*/.env*.example', 'tools/*.example.json'):
+    for pattern in ('.env*.example', 'docker-compose*.yml', 'services/*/.env*.example', 'tools/*.example.json', 'tools/*.env.example'):
         public += '\n'.join(read(p) for p in glob.glob(os.path.join(root, pattern)))
     return {value: name for value, name in found.items() if value not in public}
 
@@ -153,6 +155,13 @@ PATTERNS = [
         r'/home/(?!(?:you|user|username|node|app|runner)\b|your|[<$%{*.\[(])[a-z0-9._-]{2,}/', re.I), None),
     ('a private network address', re.compile(
         r'(?<![\d.])(?:192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(?![\d.])'), None),
+    ('a host of this computer (hosts belong in docker/secrets/endpoints.env)', re.compile(LOCAL_HOST, re.I), None),
+    ('a port (ports belong in docker/secrets/endpoints.env)', re.compile(
+        r'(?:https?|wss?|bolt|redis|postgres(?:ql)?)://[^\s/\'"`]*[\w}]:\d{2,5}\b|'          # scheme://name:<digits>
+        r'\b(?:[A-Z0-9]+_)*PORT[\'"\]]*\s*(?:\|\||\?\?|:-|-|=|:|,)\s*[\'"]?\d{2,5}\b|'     # a port setting with a number
+        r'\b(?:[a-z]+P|p)ort\s*[:=]\s*[\'"]?\d{2,5}\b|\.listen\(\s*\d{2,5}|^\s*EXPOSE\s+\d|'
+        r'@[\w.-]+:\d{2,5}\b|\s-p\s+(?:[\d.]+:)?\d{2,5}:\d|\b(?:on|start on) port \d{4,5}\b|'  # user@name:<digits>, docker run -p
+        r'^\s*-\s*[\'"]?(?:[\d.]+:)?\d{2,5}:\d{2,5}[\'"]?\s*$'), None),                     # a Compose port mapping
     ('a model name', re.compile(r'[\'"`]' + MODEL_FAMILY + r'[\w.:/-]*[\'"`]', re.I), CODE),
     ('a built-in default for a required setting', re.compile(
         r'(?:env\.|env\[[\'"]|env(?:iron)?\.get\([\'"]|getenv\([\'"])\w*(?:MODEL|_LLM|API_KEY|PASSWORD|SECRET|TOKEN)'

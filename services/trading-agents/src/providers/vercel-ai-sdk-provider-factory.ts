@@ -84,7 +84,7 @@ export class VercelAISDKProviderFactory {
       baseURL
     });
 
-    // The default `ollama` instance ignores baseURL (always localhost:11434), so build one explicitly.
+    // The default `ollama` instance ignores baseURL (always its own address), so build one explicitly.
     // Ollama's native API lives under /api.
     const apiBase = baseURL ? baseURL.replace(/\/+$/, '').replace(/\/v1$/, '') + '/api' : undefined;
     return createOllama(apiBase ? { baseURL: apiBase } : {})(config.model);

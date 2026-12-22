@@ -3,6 +3,7 @@
  * report the factor as unavailable.
  */
 
+import { requiredEnv } from '../config/required-env';
 import { createLogger } from './enhanced-logger';
 
 import {
@@ -529,7 +530,7 @@ export class RiskManagementEngine {
   private async fetchNewsFromAggregator(query: string, limit: number = 5): Promise<any> {
     try {
       // Determine the news aggregator URL based on environment
-      const newsAggregatorUrl = process.env.NEWS_AGGREGATOR_URL || 'http://localhost:3004';
+      const newsAggregatorUrl = requiredEnv('NEWS_AGGREGATOR_URL');
       
       const url = `${newsAggregatorUrl}/api/news/aggregate?q=${encodeURIComponent(query)}&count=${limit}`;
       

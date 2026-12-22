@@ -16,6 +16,9 @@ import {
 
 // When every source fails, the code must say so. It may never hand back made-up text or numbers.
 
+process.env.YAHOO_FINANCE_URL ??= 'http://prices.test'; // every request below is replaced
+process.env.NEWS_AGGREGATOR_URL ??= 'http://news.test';
+process.env.GOOGLE_NEWS_URL ??= 'http://google-news.test';
 const saved = { get: axios.get, post: axios.post, fetch: globalThis.fetch };
 const down = async () => { throw new Error('source down'); };
 const config: any = { dataDir: 'no-such-folder', onlineTools: true };

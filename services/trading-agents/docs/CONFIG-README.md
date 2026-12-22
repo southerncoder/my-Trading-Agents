@@ -80,11 +80,11 @@ REDDIT_PASSWORD=your_reddit_password
 
 # LLM Endpoints
 OPENAI_BASE_URL=https://api.openai.com/v1
-LOCAL_LM_STUDIO_BASE_URL=http://localhost:1234/v1
-REMOTE_LM_STUDIO_BASE_URL=http://your-remote-server:1234/v1
+LOCAL_LM_STUDIO_BASE_URL=http://<host>:<port>/v1
+REMOTE_LM_STUDIO_BASE_URL=http://your-remote-server:<port>/v1
 
 # Database
-NEO4J_URI=bolt://localhost:7687
+NEO4J_URI=bolt://<host>:<port>
 NEO4J_USER=neo4j
 NEO4J_PASSWORD=your_neo4j_password
 ```

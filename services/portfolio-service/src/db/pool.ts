@@ -21,9 +21,17 @@ function readSecret(dirs: string[], name: string): string | undefined {
   return undefined
 }
 
+/** One value of endpoints.env, for tools and tests on the host; the container gets PGHOST and PGPORT from Compose. */
+function endpoint(dirs: string[], name: string): string {
+  const value = new RegExp(`^${name}=(.+)$`, 'm').exec(readSecret(dirs, 'endpoints.env') ?? '')?.[1]?.trim()
+  if (!value) throw new Error(`No database address: set PGHOST and PGPORT, or ${name} in docker/secrets/endpoints.env`)
+  return value
+}
+
 export interface DbConfig {
   host: string
-  port: number
+  /** Left out when PGHOST is given without PGPORT: the driver then uses Postgres's own default. */
+  port?: number
   user: string
   password: string
   database: string
@@ -32,7 +40,8 @@ export interface DbConfig {
 
 /**
  * Connection settings. In the container they come from Docker secrets; on the host (tests, tools) from
- * the repo's docker/secrets files, connecting to the published port. Values are never logged.
+ * the repo's docker/secrets files, connecting to the published port (BIND_HOST and POSTGRES_PORT in endpoints.env).
+ * Values are never logged.
  */
 export function dbConfig(env: NodeJS.ProcessEnv = process.env, secretDirs?: string[]): DbConfig {
   const dirs = secretDirs ?? ['/run/secrets', fileURLToPath(new URL('../../../../docker/secrets', import.meta.url))]
@@ -41,8 +50,8 @@ export function dbConfig(env: NodeJS.ProcessEnv = process.env, secretDirs?: stri
   const database = env.PGDATABASE ?? readSecret(dirs, 'postgres_db') ?? readSecret(dirs, 'postgres_db.txt')
   if (!user || !password || !database) throw new Error('Postgres credentials not found (Docker secrets postgres_user, postgres_password, postgres_db)')
   return {
-    host: env.PGHOST ?? (existsSync('/run/secrets/postgres_password') ? 'postgresql' : '127.0.0.1'),
-    port: Number(env.PGPORT ?? (existsSync('/run/secrets/postgres_password') ? 5432 : 38420)),
+    host: env.PGHOST ?? endpoint(dirs, 'BIND_HOST'),
+    port: env.PGPORT ? Number(env.PGPORT) : env.PGHOST ? undefined : Number(endpoint(dirs, 'POSTGRES_PORT')),
     user,
     password,
     database,

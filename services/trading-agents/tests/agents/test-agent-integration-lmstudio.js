@@ -1,3 +1,4 @@
+import { requiredEnv } from '../required-env.js';
 /**
  * Comprehensive Agent Integration Tests with LM Studio
  * Tests all 12 agents against remote_lmstudio provider with your-model
@@ -32,7 +33,7 @@ import { PortfolioManager } from '../dist/agents/risk-mgmt/portfolio-manager.js'
 const TEST_CONFIG = {
   provider: 'remote_lmstudio',
   modelName: 'your-model',
-  baseURL: 'http://localhost:1234/v1',
+  baseURL: requiredEnv('REMOTE_LM_STUDIO_BASE_URL'),
   temperature: 0.3, // Lower temperature for more consistent test results
   maxTokens: 1024, // Smaller tokens for faster tests
   timeout: 30000 // 30 second timeout
@@ -210,7 +211,7 @@ async function testLMStudioConnection() {
     return true;
   } catch (error) {
     console.error('❌ LM Studio connection failed:', error.message);
-    console.error('   Make sure LM Studio is running on http://localhost:1234');
+    console.error('   Make sure LM Studio is running on http://<host>:<port>');
     console.error('   with your-model model loaded');
     return false;
   }

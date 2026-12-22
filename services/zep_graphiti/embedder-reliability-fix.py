@@ -20,7 +20,7 @@ class EmbedderReliabilityFix:
     """Enhanced embedder reliability with model management and improved retry logic"""
     
     def __init__(self):
-    self.lm_studio_url = os.getenv('OPENAI_BASE_URL', 'http://host.docker.internal:1234')
+    self.lm_studio_url = os.environ['OPENAI_BASE_URL']
         self.embedding_model = os.environ['EMBEDDING_MODEL']
         self.max_retries = 5
         self.base_delay = 1.0
@@ -160,7 +160,7 @@ logger = logging.getLogger('ZepEnhancedStartup')
 
 def ensure_embedding_model_ready():
     """Ensure the embedding model is loaded before starting Zep"""
-    lm_studio_url = os.getenv('OPENAI_BASE_URL', 'http://host.docker.internal:1234')
+    lm_studio_url = os.environ['OPENAI_BASE_URL']
     embedding_model = os.environ['EMBEDDING_MODEL']
     
     logger.info(f"Ensuring embedding model '{embedding_model}' is ready...")
@@ -239,7 +239,7 @@ def main():
     # Run the original Zep startup
     try:
         subprocess.run([sys.executable, "-m", "uvicorn", "graph_service.main:app", 
-                       "--host", "0.0.0.0", "--port", "8000"], check=True)
+                       "--host", os.environ["ZEP_SERVICE_HOST"], "--port", os.environ["ZEP_SERVICE_PORT"]], check=True)
     except subprocess.CalledProcessError as e:
         logger.error(f"Zep startup failed: {e}")
         sys.exit(1)

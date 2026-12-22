@@ -1,3 +1,4 @@
+import { requiredEnv } from '../../src/config/required-env';
 /**
  * LM Studio Architecture Demonstration
  *
@@ -17,7 +18,7 @@ const logger = createLogger('test', 'LMStudioArchitectureDemo');
 const LOCAL_LM_STUDIO_CONFIG: ModelConfig = {
   provider: 'remote_lmstudio',
   modelName: 'your-model',
-  baseURL: 'http://localhost:1234/v1',
+  baseURL: requiredEnv('REMOTE_LM_STUDIO_BASE_URL'),
   temperature: 0.7,
   maxTokens: 1000,
   streaming: false,
@@ -30,7 +31,7 @@ const LOCAL_LM_STUDIO_CONFIG: ModelConfig = {
 const OLLAMA_CONFIG: ModelConfig = {
   provider: 'ollama',
   modelName: 'your-model',
-  baseURL: 'http://localhost:11434/v1',
+  baseURL: `${requiredEnv('OLLAMA_BASE_URL')}/v1`,
   temperature: 0.7,
   maxTokens: 1000,
   streaming: false,
@@ -43,7 +44,7 @@ const OLLAMA_CONFIG: ModelConfig = {
 const REMOTE_LM_STUDIO_CONFIG: ModelConfig = {
   provider: 'remote_lmstudio',
   modelName: 'your-model',
-  baseURL: process.env.REMOTE_LM_STUDIO_BASE_URL || 'http://localhost:1234/v1',
+  baseURL: requiredEnv('REMOTE_LM_STUDIO_BASE_URL'),
   temperature: 0.7,
   maxTokens: 1000,
   streaming: false,

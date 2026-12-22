@@ -1,6 +1,7 @@
 import axios from 'axios';
 
-const BASE_URL = 'http://localhost:3004';
+const BASE_URL = process.env.NEWS_AGGREGATOR_URL;
+if (!BASE_URL) throw new Error('NEWS_AGGREGATOR_URL is not set (the address of a running news service).');
 
 describe('News Aggregator Service', () => {
   test('Health check endpoint', async () => {

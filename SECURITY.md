@@ -18,7 +18,7 @@ time, so there is no guaranteed response time, but reports are read and taken se
 ## Things to know
 
 - **Paper trading only.** Nothing here places real orders, and nothing is investment advice.
-- **Local by design.** Every service binds to `127.0.0.1`. The portfolio service has no authentication because of
-  that; do not publish its port beyond localhost without adding authentication first.
+- **Local by design.** Every service binds to this computer only (`BIND_HOST`). The portfolio service has no authentication because of
+  that; do not publish its port beyond this computer without adding authentication first.
 - **Secrets** live in `docker/secrets/` (gitignored). If you ever find a real credential in this repository, report it
   privately so it can be rotated.

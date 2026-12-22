@@ -11,6 +11,7 @@
  * TODO: Add comprehensive monitoring and alerting system
  */
 
+import { requiredEnv } from '../config/required-env';
 import { TradingAgentsGraph } from '../graph/trading-graph';
 import { YahooFinanceAPI } from '../dataflows/yahoo-finance';
 import { GoogleNewsAPI } from '../dataflows/google-news';
@@ -260,7 +261,7 @@ export class EnhancedTradingGraph extends TradingAgentsGraph {
               llmProvider: 'openai',
               deepThinkLlm: configuredModel('deep'),
               quickThinkLlm: configuredModel(),
-              backendUrl: 'http://localhost:8000',
+              backendUrl: requiredEnv('LLM_BACKEND_URL'),
               maxDebateRounds: 3,
               maxRiskDiscussRounds: 2,
               maxRecurLimit: 5,
@@ -322,7 +323,7 @@ export class EnhancedTradingGraph extends TradingAgentsGraph {
               llmProvider: 'openai',
               deepThinkLlm: configuredModel('deep'),
               quickThinkLlm: configuredModel(),
-              backendUrl: 'http://localhost:8000',
+              backendUrl: requiredEnv('LLM_BACKEND_URL'),
               maxDebateRounds: 3,
               maxRiskDiscussRounds: 2,
               maxRecurLimit: 5,
@@ -376,7 +377,7 @@ export class EnhancedTradingGraph extends TradingAgentsGraph {
               llmProvider: 'openai',
               deepThinkLlm: configuredModel('deep'),
               quickThinkLlm: configuredModel(),
-              backendUrl: 'http://localhost:8000',
+              backendUrl: requiredEnv('LLM_BACKEND_URL'),
               maxDebateRounds: 3,
               maxRiskDiscussRounds: 2,
               maxRecurLimit: 5,
@@ -486,7 +487,7 @@ export class EnhancedTradingGraph extends TradingAgentsGraph {
               llmProvider: 'openai',
               deepThinkLlm: configuredModel('deep'),
               quickThinkLlm: configuredModel(),
-              backendUrl: 'http://localhost:8000',
+              backendUrl: requiredEnv('LLM_BACKEND_URL'),
               maxDebateRounds: 3,
               maxRiskDiscussRounds: 2,
               maxRecurLimit: 5,

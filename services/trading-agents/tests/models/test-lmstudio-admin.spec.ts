@@ -3,8 +3,8 @@ import { describe, beforeEach, test, expect, jest } from '@jest/globals';
 import LMStudioManager from '../../src/models/lmstudio-manager';
 
 describe('LMStudioManager admin API helpers', () => {
-  const adminUrl = 'http://localhost:1234/admin';
-  const baseUrl = 'http://localhost:1234/v1';
+  const adminUrl = 'http://lm-studio.test/admin';
+  const baseUrl = 'http://lm-studio.test/v1';
 
   beforeEach(() => {
     // reset metrics and mocks

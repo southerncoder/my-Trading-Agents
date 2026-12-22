@@ -3,6 +3,7 @@
 Comprehensive Integration Tests for Zep-Graphiti
 Tests data writing and retrieval to ensure end-to-end functionality
 """
+import os
 import asyncio
 import json
 import time
@@ -11,7 +12,7 @@ import uuid
 from datetime import datetime, timezone
 
 # Configuration
-ZEP_SERVICE_URL = "http://localhost:8000"
+ZEP_SERVICE_URL = os.environ["ZEP_GRAPHITI_URL"]
 TEST_GROUP_ID = f"integration-test-{int(time.time())}"
 
 def log_test(message, status="INFO"):

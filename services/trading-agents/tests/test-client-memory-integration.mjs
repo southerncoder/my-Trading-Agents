@@ -1,3 +1,4 @@
+import { requiredEnv } from './required-env.js';
 /**
  * Integration test for client-based memory provider with main trading system
  * Tests compatibility with FinancialSituationMemory interface
@@ -22,7 +23,7 @@ async function testClientMemoryIntegration() {
     const agentConfig = {
       llmProvider: 'remote_lmstudio',
       openaiApiKey: 'test-key',
-      backendUrl: 'http://localhost:1234/v1',
+      backendUrl: requiredEnv('REMOTE_LM_STUDIO_BASE_URL'),
       quickThinkLlm: 'your-creative-model'
     };
 

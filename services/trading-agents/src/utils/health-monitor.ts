@@ -570,39 +570,49 @@ export class HealthMonitor {
    * Get default service endpoints
    */
   private getDefaultServices(): ServiceEndpoint[] {
-    return [
+    const services: (Omit<ServiceEndpoint, 'url'> & { setting: string; path?: string })[] = [
       {
         name: 'Neo4j Database',
-        url: process.env.NEO4J_URI || 'bolt://localhost:7687',
+        setting: 'NEO4J_URI',
         type: 'http',
         critical: true,
         expectedStatus: 200
       },
       {
         name: 'Zep Graphiti',
-        url: `${process.env.ZEP_SERVICE_URL || 'http://localhost:8000'}/health`,
+        setting: 'ZEP_GRAPHITI_URL',
+        path: '/health',
         type: 'http',
         critical: true
       },
       {
         name: 'Yahoo Finance',
-        url: 'http://localhost:3002/health',
+        setting: 'YAHOO_FINANCE_URL',
+        path: '/health',
         type: 'http',
         critical: false
       },
       {
         name: 'Google News',
-        url: 'http://localhost:3003/health',
+        setting: 'GOOGLE_NEWS_URL',
+        path: '/health',
         type: 'http',
         critical: false
       },
       {
         name: 'Reddit Service',
-        url: 'http://localhost:3001/health',
+        setting: 'REDDIT_SERVICE_URL',
+        path: '/health',
         type: 'http',
         critical: false
       }
     ];
+    return services.flatMap(({ setting, path = '', ...service }) => {
+      const base = process.env[setting];
+      if (base) return [{ ...service, url: `${base}${path}` }];
+      logger.warn('health-monitor', `Not watching ${service.name}: ${setting} is not set`);
+      return [];
+    });
   }
 }
 

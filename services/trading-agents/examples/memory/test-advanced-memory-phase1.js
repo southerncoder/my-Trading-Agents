@@ -1,3 +1,4 @@
+import { requiredEnv } from '../../tests/required-env.js';
 /**
  * Test Advanced Memory System - Phase 1: Core Infrastructure
  * 
@@ -21,7 +22,7 @@ async function testPhase1CoreInfrastructure() {
     console.log('\n📋 Test 1: Configuration Creation');
     const config = createDefaultConfig({
       api_key: 'test-key',
-      base_url: process.env.ZEP_SERVICE_URL || 'http://localhost:8000',
+      base_url: requiredEnv('ZEP_GRAPHITI_URL'),
       session_id: 'test-session',
       user_id: 'test-user'
     });

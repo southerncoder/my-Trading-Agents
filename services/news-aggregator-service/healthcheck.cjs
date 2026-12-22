@@ -8,8 +8,8 @@ const http = require('http');
  * Returns exit code 0 if healthy, 1 if unhealthy
  */
 
-const HOST = process.env.HEALTH_CHECK_HOST || 'localhost';
-const PORT = parseInt(process.env.HEALTH_CHECK_PORT || process.env.PORT || '3004');
+const HOST = process.env.HEALTH_CHECK_HOST || require('os').hostname();
+const PORT = Number(process.env.HEALTH_CHECK_PORT || process.env.PORT);
 const TIMEOUT = parseInt(process.env.HEALTH_CHECK_TIMEOUT || '5000');
 
 function checkHealth() {

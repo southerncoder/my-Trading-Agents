@@ -5,7 +5,7 @@
 The TradingAgents web interface currently operates without authentication for local development and single-user scenarios. This approach prioritizes rapid development and ease of use for individual traders.
 
 ### Current Security Model
-- **Local Access Only**: Designed for `localhost` deployment
+- **Local Access Only**: Designed to run on one computer
 - **CORS Protection**: Restricts origins to prevent unauthorized access
 - **Rate Limiting**: Prevents API abuse from allowed origins
 - **Input Validation**: Protects against injection attacks
@@ -246,8 +246,8 @@ const createTokens = (userId: string) => {
 ## Security Threat Model
 
 ### Current Threats (No Auth)
-- **Physical access**: Anyone with localhost access can use the system
-- **Network exposure**: Risk if accidentally exposed beyond localhost
+- **Physical access**: Anyone with access to this computer can use the system
+- **Network exposure**: Risk if accidentally exposed beyond this computer
 - **Data persistence**: All data stored locally without user isolation
 
 ### Phase 1 Threats (File-based Auth)
@@ -298,7 +298,7 @@ HTTPS_ENABLED=true
 
 # Security settings
 SESSION_SECRET=your-development-secret-here
-CORS_ORIGIN=https://localhost:3000
+CORS_ORIGIN=https://<host>:<port>
 ```
 
 ### Production with Simple Auth
@@ -319,7 +319,7 @@ CORS_ORIGIN=https://your-domain.com
 # Database authentication
 AUTH_ENABLED=true
 AUTH_TYPE=database
-DATABASE_URL=postgresql://user:pass@localhost/tradingagents
+DATABASE_URL=postgresql://user:pass@<host>/tradingagents
 
 # JWT settings
 JWT_SECRET=your-jwt-secret-here

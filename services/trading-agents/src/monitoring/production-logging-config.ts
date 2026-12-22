@@ -8,6 +8,7 @@
  * - Integration with monitoring and alerting systems
  */
 
+import { requiredEnv, requiredPort } from '../config/required-env';
 import winston from 'winston';
 import { createLogger } from '../utils/enhanced-logger.js';
 
@@ -103,8 +104,8 @@ export const DEFAULT_PRODUCTION_LOGGING_CONFIG: ProductionLoggingConfig = {
   },
   
   syslogConfig: {
-    host: process.env.SYSLOG_HOST || 'localhost',
-    port: parseInt(process.env.SYSLOG_PORT || '514'),
+    get host() { return requiredEnv('SYSLOG_HOST'); },
+    get port() { return requiredPort('SYSLOG_PORT'); },
     protocol: 'udp',
     facility: 'local0',
     app_name: 'trading-agents'

@@ -15,7 +15,7 @@ class TestTradingAgentsCLI extends TradingAgentsCLI {
       analysts: ['market', 'social'],
       researchDepth: 1,
       llmProvider: 'remote_lmstudio',
-      backendUrl: 'http://localhost:1234/v1',
+      backendUrl: 'http://lm-studio.test/v1',
       shallowThinker: 'local-model',
       deepThinker: 'local-model'
     };

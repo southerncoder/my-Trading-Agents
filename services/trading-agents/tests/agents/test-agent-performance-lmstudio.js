@@ -1,3 +1,4 @@
+import { requiredEnv } from '../required-env.js';
 /**
  * Agent Performance and Stress Test with LM Studio
  * Tests performance characteristics, concurrent processing, and stress scenarios
@@ -10,7 +11,7 @@ import { performance } from 'perf_hooks';
 const PERF_CONFIG = {
   provider: 'remote_lmstudio',
   modelName: 'your-model',
-  baseURL: 'http://localhost:1234/v1',
+  baseURL: requiredEnv('REMOTE_LM_STUDIO_BASE_URL'),
   temperature: 0.1, // Lower for consistent performance measurement
   maxTokens: 1024,
   timeout: 30000

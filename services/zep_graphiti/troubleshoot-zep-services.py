@@ -85,7 +85,7 @@ def test_neo4j_connection():
         password = password_file.read_text().strip()
         
         # Test connection
-        uri = "bolt://localhost:7687"
+        uri = os.environ["NEO4J_URI"]
         print(f"🔌 Testing connection to {uri}")
         
         driver = GraphDatabase.driver(uri, auth=(user, password))
@@ -110,7 +110,7 @@ def test_zep_service():
     print("\n🚀 Zep-Graphiti Service Test")
     print("=" * 40)
     
-    base_url = "http://localhost:8000"
+    base_url = os.environ["ZEP_GRAPHITI_URL"]
     
     # Test health endpoint
     try:

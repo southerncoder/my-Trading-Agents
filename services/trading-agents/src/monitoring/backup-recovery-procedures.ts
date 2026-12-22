@@ -9,6 +9,7 @@
  * - Automated backup scheduling
  */
 
+import { requiredEnv } from '../config/required-env';
 import { createLogger } from '../utils/enhanced-logger.js';
 import { DatabaseManager } from '../database/database-manager.js';
 import { promises as fs } from 'fs';
@@ -350,8 +351,8 @@ export class BackupRecoveryManager {
     
     return new Promise((resolve, reject) => {
       const pgDump = spawn('pg_dump', [
-        '--host', process.env.POSTGRES_HOST || 'localhost',
-        '--port', process.env.POSTGRES_PORT || '5432',
+        '--host', requiredEnv('POSTGRES_HOST'),
+        '--port', requiredEnv('POSTGRES_PORT'),
         '--username', process.env.POSTGRES_USER || 'postgres',
         '--dbname', process.env.POSTGRES_DB || 'trading_agents',
         '--file', backupPath,

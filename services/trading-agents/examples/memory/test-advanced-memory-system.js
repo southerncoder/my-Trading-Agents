@@ -1,3 +1,4 @@
+import { requiredEnv } from '../../tests/required-env.js';
 /**
  * Test for Advanced Memory & Learning System
  * 
@@ -27,7 +28,7 @@ async function testAdvancedMemorySystem() {
     
     const config = createDefaultConfig({
       api_key: 'test-key',
-      base_url: 'http://localhost:8000',
+      base_url: requiredEnv('ZEP_GRAPHITI_URL'),
       session_id: 'test-session',
       user_id: 'test-user'
     });
@@ -85,7 +86,7 @@ async function testAdvancedMemorySystem() {
     // Create a proper config for the trading graph
     const tradingConfig = createConfig({
       llmProvider: 'remote_lmstudio',
-      backendUrl: 'http://localhost:1234/v1'
+      backendUrl: requiredEnv('REMOTE_LM_STUDIO_BASE_URL')
     });
     
     const graphConfig = {

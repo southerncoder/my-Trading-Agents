@@ -1,3 +1,4 @@
+import { requiredEnv } from '../config/required-env.js'
 import { Router, type Response } from 'express'
 import { readFile } from 'fs/promises'
 import { join, resolve, sep } from 'path'
@@ -126,8 +127,8 @@ router.get('/platform', async (_req, res) => {
   }
 })
 
-const newsUrl = () => (process.env.NEWS_URL || 'http://news-aggregator:3004').replace(/\/$/, '')
-const socialUrl = () => (process.env.SOCIAL_URL || 'http://social-sentiment:3007').replace(/\/$/, '')
+const newsUrl = () => requiredEnv('NEWS_URL').replace(/\/$/, '')
+const socialUrl = () => requiredEnv('SOCIAL_URL').replace(/\/$/, '')
 let providerCache: { at: number; items: ProviderItem[] } | null = null
 
 /** Whether each data provider behind the services actually returns data. Cached ten minutes (news quotas). */
@@ -189,7 +190,7 @@ router.get('/scorecard', async (_req, res) => {
   }
 })
 
-const governmentDataUrl = () => process.env.GOVERNMENT_DATA_URL || 'http://government-data:3005'
+const governmentDataUrl = () => requiredEnv('GOVERNMENT_DATA_URL')
 
 /** Macro backdrop (BLS jobs and inflation, FRED rates and markets) as known on a night, for the Today page. */
 router.get('/macro', async (req, res) => {
@@ -208,7 +209,7 @@ router.get('/macro', async (req, res) => {
 
 /** The decision journal in portfolio-service: every analysis ever saved, whichever way it was asked for. */
 const journalGet: JournalGet = async (path) => {
-  const base = (process.env.PORTFOLIO_URL || 'http://portfolio-service:3008/api/portfolio').replace(/\/$/, '')
+  const base = requiredEnv('PORTFOLIO_URL').replace(/\/$/, '')
   const r = await fetch(`${base}${path}`, { signal: AbortSignal.timeout(10_000) })
   if (!r.ok) throw new Error(`journal answered ${r.status}`)
   return ((await r.json()) as { data?: unknown }).data
@@ -259,9 +260,9 @@ router.get('/stock/:ticker', async (req, res) => {
   }
 })
 
-const portfolioUrl = () => (process.env.PORTFOLIO_URL || 'http://portfolio-service:3008/api/portfolio').replace(/\/$/, '')
+const portfolioUrl = () => requiredEnv('PORTFOLIO_URL').replace(/\/$/, '')
 const snapshotStore = () => httpSnapshotStore(portfolioUrl())
-const yahooUrl = () => (process.env.YAHOO_URL || 'http://yahoo-finance:3002').replace(/\/$/, '')
+const yahooUrl = () => requiredEnv('YAHOO_URL').replace(/\/$/, '')
 
 async function fetchText(url: string): Promise<string> {
   const r = await fetch(url, { signal: AbortSignal.timeout(30_000) })
@@ -349,9 +350,10 @@ router.get('/stock/:ticker/media', async (req, res) => {
   try {
     const data = await partFor('media', snapshotStore(), wanted, ticker, () => loadStockMedia(
       {
-        newsUrl: (process.env.NEWS_URL || 'http://news-aggregator:3004').replace(/\/$/, ''),
-        socialUrl: (process.env.SOCIAL_URL || 'http://social-sentiment:3007').replace(/\/$/, ''),
-        finraUrl: (process.env.FINRA_URL || 'https://cdn.finra.org').replace(/\/$/, ''),
+        newsUrl: requiredEnv('NEWS_URL').replace(/\/$/, ''),
+        socialUrl: requiredEnv('SOCIAL_URL').replace(/\/$/, ''),
+        finraUrl: requiredEnv('FINRA_URL').replace(/\/$/, ''),
+        stocktwitsUrl: requiredEnv('STOCKTWITS_URL').replace(/\/$/, ''),
         // News providers are queried in parallel and can take a while on a cold cache.
         fetchText: async (url) => {
           const r = await fetch(url, { signal: AbortSignal.timeout(60_000) })

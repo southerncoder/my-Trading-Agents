@@ -56,9 +56,6 @@ RUN ln -sf /app/exports /exports
 # Switch to non-root user
 USER trading
 
-# Expose port (if needed for web interface in future)
-EXPOSE 3000
-
 # Use secrets init script with dumb-init for proper signal handling and environment setup
 ENTRYPOINT ["dumb-init", "--", "node", "/app/secrets/init.cjs"]
 

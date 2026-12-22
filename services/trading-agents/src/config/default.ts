@@ -1,3 +1,4 @@
+import { requiredEnv, requiredPort } from './required-env';
 import { TradingAgentsConfig } from '@/types/config';
 import { configuredModel } from './agent-models';
 
@@ -27,7 +28,8 @@ export const DEFAULT_CONFIG: TradingAgentsConfig = {
 
   // Government data configuration
   governmentData: {
-    baseUrl: process.env.GOVERNMENT_DATA_URL || 'http://localhost:3005',
+    // Read when used, not when this file loads: a command that needs neither the service nor the database still runs.
+    get baseUrl() { return requiredEnv('GOVERNMENT_DATA_URL'); },
     timeout: parseInt(process.env.GOVERNMENT_DATA_TIMEOUT || '30000'),
     enabled: process.env.GOVERNMENT_DATA_ENABLED?.toLowerCase() !== 'false',
     fredApiKey: process.env.FRED_API_KEY,
@@ -37,8 +39,8 @@ export const DEFAULT_CONFIG: TradingAgentsConfig = {
   // Database configuration
   database: {
     postgresql: {
-      host: process.env.POSTGRES_HOST || 'localhost',
-      port: parseInt(process.env.POSTGRES_PORT || '5432'),
+      get host() { return requiredEnv('POSTGRES_HOST'); },
+      get port() { return requiredPort('POSTGRES_PORT'); },
       database: process.env.POSTGRES_DB || 'trading_agents',
       username: process.env.POSTGRES_USER || 'postgres',
       password: process.env.POSTGRES_PASSWORD || '',

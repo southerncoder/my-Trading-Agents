@@ -33,13 +33,17 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Check the registry is set
+        run: |
+          if [ -z "${{ secrets.GHCR_REGISTRY }}" ]; then echo "The GHCR_REGISTRY secret is not set"; exit 1; fi
+
       - name: Build and push news image
         uses: docker/build-push-action@v7
         with:
           context: ./services/news-aggregator-service
           push: true
-          tags: ${{ secrets.GHCR_REGISTRY || 'localhost:5000' }}/${{ github.repository_owner }}/news-aggregator:${{ github.sha }}
-          cache-from: type=registry,ref=${{ secrets.GHCR_REGISTRY || 'localhost:5000' }}/${{ github.repository_owner }}/news-aggregator:cache
+          tags: ${{ secrets.GHCR_REGISTRY }}/${{ github.repository_owner }}/news-aggregator:${{ github.sha }}
+          cache-from: type=registry,ref=${{ secrets.GHCR_REGISTRY }}/${{ github.repository_owner }}/news-aggregator:cache
           cache-to: type=inline
         env:
           DOCKER_BUILDKIT: 1
@@ -47,4 +51,4 @@ jobs:
       - name: Output images
         run: |
           echo "Built images:"
-          echo "${{ secrets.GHCR_REGISTRY || 'localhost:5000' }}/${{ github.repository_owner }}/news-aggregator:${{ github.sha }}"
+          echo "${{ secrets.GHCR_REGISTRY }}/${{ github.repository_owner }}/news-aggregator:${{ github.sha }}"

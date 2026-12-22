@@ -1,3 +1,4 @@
+import { requiredEnv } from '../../config/required-env';
 import { AgentLLMConfig } from '../../types/agent-config';
 import { MemoryMatch } from '../../agents/utils/memory';
 import { createLogger } from '../../utils/enhanced-logger';
@@ -60,8 +61,8 @@ export class ZepGraphitiMemoryProvider {
   constructor(config: ZepGraphitiConfig, agentConfig: AgentLLMConfig) {
     this.config = {
       maxResults: 10,
-      serviceUrl: process.env.ZEP_SERVICE_URL || 'http://localhost:8000',
-      ...config
+      ...config,
+      serviceUrl: config.serviceUrl ?? requiredEnv('ZEP_GRAPHITI_URL')
     };
     this.agentConfig = agentConfig;
     

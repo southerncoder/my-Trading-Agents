@@ -2,12 +2,13 @@
 // Free tier: 30 req/min, 1000/month -> every symbol result is cached in memory.
 // One symbol costs 3 requests (score, documents, stories). The score is end-of-day data, so 12 hours keeps a
 // ticker to at most 2 fetches (6 requests) a day; at 30 minutes a single busy ticker could use the whole month.
-const BASE = process.env.SENTISENSE_BASE_URL || 'https://app.sentisense.ai';
 const TTL_MS = 12 * 60 * 60 * 1000;
 const cache = new Map();
 
 async function get(path, key) {
-  const res = await fetch(BASE + path, {
+  const base = process.env.SENTISENSE_BASE_URL;
+  if (!base) throw new Error('SENTISENSE_BASE_URL is not set. Compose sets it from docker/secrets/endpoints.env.');
+  const res = await fetch(base + path, {
     headers: { 'X-SentiSense-API-Key': key, Accept: 'application/json' },
     signal: AbortSignal.timeout(20000)
   });

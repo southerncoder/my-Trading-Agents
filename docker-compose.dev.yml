@@ -20,9 +20,9 @@ services:
     environment:
       - NODE_ENV=development
       - LOG_LEVEL=debug
-      - PORT=3001
-      - CORS_ORIGIN=http://localhost:${FRONTEND_DEV_PORT:-38440}
-      - FRONTEND_URL=http://localhost:${FRONTEND_DEV_PORT:-38440}
+      - PORT=${WEB_API_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
+      - CORS_ORIGIN=http://${PUBLIC_HOST:?set it in docker/secrets/endpoints.env}:${FRONTEND_DEV_PORT:?set it in docker/secrets/endpoints.env}
+      - FRONTEND_URL=http://${PUBLIC_HOST:?set it in docker/secrets/endpoints.env}:${FRONTEND_DEV_PORT:?set it in docker/secrets/endpoints.env}
       - TRADING_AGENTS_SERVICE_PATH=/app/trading-agents
       - ANALYSIS_TIMEOUT=300000
       - MAX_CONCURRENT_ANALYSES=3
@@ -44,11 +44,11 @@ services:
       - ./services/web-frontend/tailwind.config.js:/app/tailwind.config.js:ro
     environment:
       - NODE_ENV=development
-      - WEB_API_PORT=${WEB_API_PORT:-38401}
-      - FRONTEND_DEV_PORT=${FRONTEND_DEV_PORT:-38440}
-      - PORTFOLIO_URL=http://portfolio-service:3008
+      - WEB_API_URL=http://web-api:${WEB_API_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
+      - FRONTEND_DEV_PORT=${FRONTEND_DEV_PORT:?set it in docker/secrets/endpoints.env}
+      - PORTFOLIO_URL=http://portfolio-service:${PORTFOLIO_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
     ports:
-      - "127.0.0.1:${FRONTEND_DEV_PORT:-38440}:${FRONTEND_DEV_PORT:-38440}"  # Vite dev server port
+      - "${BIND_HOST:?set it in docker/secrets/endpoints.env}:${FRONTEND_DEV_PORT:?set it in docker/secrets/endpoints.env}:${FRONTEND_DEV_PORT:?set it in docker/secrets/endpoints.env}"  # Vite dev server port
     command: npm run dev
 
   trading-agents:
@@ -63,9 +63,9 @@ services:
       - NODE_ENV=development
       - LOG_LEVEL=debug
       - TRADING_AGENTS_WEB_MODE=true
-      - DATABASE_URL=postgresql://${POSTGRES_USER:-trading_agent}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgresql:5432/${POSTGRES_DB:-trading_agents}
-      - NEO4J_URI=bolt://neo4j:7687
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-trading_agent}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgresql:${POSTGRES_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}/${POSTGRES_DB:-trading_agents}
+      - NEO4J_URI=bolt://neo4j:${NEO4J_BOLT_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
       - NEO4J_USER=neo4j
       - NEO4J_PASSWORD=${NEO4J_PASSWORD:?set NEO4J_PASSWORD}
-      - ZEP_GRAPHITI_URL=http://zep-graphiti:8000
-      - REDIS_URL=redis://redis:6379
+      - ZEP_GRAPHITI_URL=http://zep-graphiti:${GRAPHITI_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
+      - REDIS_URL=redis://redis:${REDIS_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}

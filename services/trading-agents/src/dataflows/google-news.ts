@@ -1,3 +1,4 @@
+import { requiredEnv } from '../config/required-env';
 import { TradingAgentsConfig } from '@/types/config';
 import axios from 'axios';
 import { createLogger } from '../utils/enhanced-logger.js';
@@ -21,15 +22,12 @@ export class GoogleNewsAPI {
   private config: TradingAgentsConfig;
   private logger = createLogger('dataflow', 'google-news');
   private metrics = new DataflowMetricsCollector();
-  private serviceUrl: string;
+  private get serviceUrl(): string { return requiredEnv('GOOGLE_NEWS_URL'); }
 
   constructor(config: TradingAgentsConfig) {
     this.config = config;
-    this.serviceUrl = process.env.GOOGLE_NEWS_URL || 'http://localhost:3003';
 
-    this.logger.info('constructor', 'Initializing Google News API', {
-      serviceUrl: this.serviceUrl
-    });
+    this.logger.info('constructor', 'Initializing Google News API');
   }
 
   /**

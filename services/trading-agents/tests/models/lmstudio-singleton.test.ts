@@ -27,14 +27,14 @@ async function testLMStudioSingleton() {
     const config1: ModelConfig = {
       provider: 'remote_lmstudio',
       modelName: 'your-model',
-      baseURL: 'http://localhost:1234/v1',
+      baseURL: 'http://lm-studio.test/v1',
       temperature: 0.7
     };
     
     const config2: ModelConfig = {
       provider: 'remote_lmstudio',
       modelName: 'your-small-model',
-      baseURL: 'http://localhost:1234/v1',
+      baseURL: 'http://lm-studio.test/v1',
       temperature: 0.5
     };
     
@@ -73,7 +73,7 @@ async function testLMStudioSingleton() {
     const config3: ModelConfig = {
       provider: 'remote_lmstudio',
       modelName: 'your-tiny-model',
-      baseURL: 'http://localhost:1235/v1',
+      baseURL: 'http://other-lm-studio.test/v1',
       temperature: 0.3
     };
     
@@ -105,7 +105,7 @@ async function testAsyncModelProvider() {
       {
         provider: 'remote_lmstudio',
         modelName: 'test-model',
-        baseURL: 'http://localhost:1234/v1'
+        baseURL: 'http://lm-studio.test/v1'
       },
       {
         provider: 'openai',
@@ -115,7 +115,7 @@ async function testAsyncModelProvider() {
       {
         provider: 'ollama',
         modelName: 'your-model',
-        baseURL: 'http://localhost:11434/v1'
+        baseURL: 'http://ollama.test/v1'
       }
     ];
     
@@ -167,7 +167,7 @@ async function testTradingGraphIntegration() {
       exportsDir: './exports',
       logsDir: './logs',
       llmProvider: 'remote_lmstudio',
-      backendUrl: 'http://localhost:1234/v1',
+      backendUrl: 'http://lm-studio.test/v1',
       deepThinkLlm: 'test-deep-model',
       quickThinkLlm: 'test-quick-model',
       maxDebateRounds: 3,
@@ -183,12 +183,12 @@ async function testTradingGraphIntegration() {
         quickThinking: {
           provider: 'remote_lmstudio',
           modelName: 'test-quick-model',
-          baseURL: 'http://localhost:1234/v1'
+          baseURL: 'http://lm-studio.test/v1'
         },
         deepThinking: {
           provider: 'remote_lmstudio',
           modelName: 'test-deep-model',
-          baseURL: 'http://localhost:1234/v1'
+          baseURL: 'http://lm-studio.test/v1'
         }
       },
       config: testConfig

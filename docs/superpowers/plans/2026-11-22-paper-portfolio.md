@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Paper trading only; no broker integration. Real market data from the local yahoo-finance service.
-- Host ports bound to 127.0.0.1 in 384xx: portfolio-service host port **38408** (container 3008). Ollama stays on 11434.
+- Host ports bound to <host> in the configured ports: portfolio-service host port `<port>` . Ollama stays on 11434.
 - Secrets: never printed, never in env files in the repo; the service reads Postgres credentials from Docker secrets `/run/secrets/postgres_{user,password,db}`.
 - Model names come only from `tools/model-profiles.json`.
 - Fixed position sizes (confidence is uncalibrated); size never scales with confidence.
@@ -62,7 +62,7 @@ Fill rules (EOD bars): trigger `above` fills when high >= trigger at max(open, t
 
 - [ ] Test: `migrate` creates every table above in a fresh schema and is idempotent (second run applies nothing).
 - [ ] Test: `GET /api/portfolio/health` returns `{success:true}`.
-- [ ] Implement; compose service `portfolio-service` on 127.0.0.1:38408, secrets postgres_*, mounts `./data:/app/data:ro`, `./tools/model-profiles.json:/app/config/model-profiles.json:ro`, env `YAHOO_URL=http://yahoo-finance:3002`, `NEWS_URL=http://news-aggregator:3004`, `OLLAMA_URL=http://host.docker.internal:11434`.
+- [ ] Implement; compose service `portfolio-service` on <host>:<port>, secrets postgres_*, mounts `./data:/app/data:ro`, `./tools/model-profiles.json:/app/config/model-profiles.json:ro`, env `YAHOO_URL=http://yahoo-finance:<port>`, `NEWS_URL=http://news-aggregator:<port>`, `OLLAMA_URL=http://<host>:<port>`.
 - [ ] Commit.
 
 ### Task 2: Domain rules (pure)

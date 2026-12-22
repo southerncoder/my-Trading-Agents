@@ -1,3 +1,4 @@
+import { requiredEnv } from '../required-env.js';
 /**
  * Comprehensive Agent Testing Suite for LM Studio
  * Complete testing workflow for all 12 agents with your-model
@@ -14,7 +15,7 @@ const TEST_SUITE_CONFIG = {
   date: '2025-01-15',
   model: 'your-model',
   provider: 'remote_lmstudio',
-  baseURL: 'http://localhost:1234/v1'
+  baseURL: requiredEnv('REMOTE_LM_STUDIO_BASE_URL')
 };
 
 class TestRunner {
@@ -171,7 +172,7 @@ class TestRunner {
       console.log('   tsx src/index.ts    # Direct API usage');
     } else {
       console.log('🔧 Fix critical issues first:');
-      console.log('   1. Verify LM Studio is running on port 1234');
+      console.log('   1. Verify LM Studio is running on its configured port');
       console.log('   2. Ensure your-model is loaded');
       console.log('   3. Re-run: npm run test-lmstudio-setup');
     }
