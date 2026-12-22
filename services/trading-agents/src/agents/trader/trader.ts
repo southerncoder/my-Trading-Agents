@@ -4,6 +4,7 @@ import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { AbstractAgent } from '../base';
 import { buildEvidenceBlock, outputDiscipline, ENTRY_STANCE_LINE, entryCheck, entryVerdictLine, tradePlanRequest, positionContext, noiseRule, coolOffRule } from '../base/evidence';
 import { AgentState, AgentStateHelpers } from '../../types/agent-states';
+import { entryLevelsBlock } from '../base/entry-levels';
 import { createLogger } from '../../utils/enhanced-logger';
 import { withLLMResilience, OPENAI_LLM_CONFIG, createResilientLLM } from '../../utils/resilient-llm';
 
@@ -46,7 +47,7 @@ export class Trader extends AbstractAgent {
       const systemPrompt = this.getSystemPrompt();
       
       // Create human message with context from research decision
-      const humanMessage = this.createTradingRequest(state);
+      const humanMessage = this.createTradingRequest(state, await entryLevelsBlock(state.company_of_interest, state.trade_date));
       
       this.logger.debug('process', 'Prepared LLM messages for trading strategy planning', {
         systemPromptLength: systemPrompt.length,
@@ -200,7 +201,7 @@ Be specific and actionable. Provide exact price levels, percentages, and timing 
     return canProcess;
   }
 
-  private createTradingRequest(state: AgentState): HumanMessage {
+  private createTradingRequest(state: AgentState, levels: string): HumanMessage {
     const { 
       company_of_interest, 
       trade_date, 
@@ -231,6 +232,6 @@ Analysis Date: ${trade_date}
 
 ${tradePlanRequest()}`;
 
-    return new HumanMessage(prompt + positionContext() + entryCheck() + noiseRule() + coolOffRule(state.market_report) + buildEvidenceBlock(state) + outputDiscipline(400) + entryVerdictLine() + ENTRY_STANCE_LINE);
+    return new HumanMessage(prompt + positionContext() + entryCheck() + noiseRule() + coolOffRule(state.market_report) + levels + buildEvidenceBlock(state) + outputDiscipline(400) + entryVerdictLine() + ENTRY_STANCE_LINE);
   }
 }

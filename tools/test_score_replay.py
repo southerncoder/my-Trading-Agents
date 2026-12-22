@@ -40,6 +40,14 @@ class ScoreReplayTest(unittest.TestCase):
         self.assertLess(abs(r['excess']), 2 * r['se'])
         self.assertLess(abs(r['excess']), 0.05)
 
+    def test_pooled_over_many_arms(self):
+        same = {c: [run(c, 1, 'BUY'), run(c, 2, 'BUY')] for c in 'xy'}
+        other = {c: [run(c, 1, 'HOLD'), run(c, 2, 'HOLD')] for c in 'xy'}
+        r = sr.pooled({'o0': same, 'o1': same, 'o2': other}, 100)
+        # three arm pairs, two of which always disagree; no noise within arms
+        self.assertAlmostEqual(r['excess'], 2 / 3)
+        self.assertEqual(r['cases'], 2)
+
     def test_load_skips_failures_and_keeps_the_last_retry(self):
         with tempfile.TemporaryDirectory() as tmp:
             lines = [run('a', 1, 'BUY'), {'case': 'a', 'repeat': 2, 'error': 'timeout'}, run('a', 2, 'HOLD'), run('a', 1, 'SELL')]

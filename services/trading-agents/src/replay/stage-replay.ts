@@ -145,10 +145,31 @@ export function entryStance(text: string): 'NOW' | 'WAIT' | 'NONE' | null {
   return last ? (last[1]!.toUpperCase() as 'NOW' | 'WAIT' | 'NONE') : null;
 }
 
+/** trigger_price and walk_away_price from the PM's last JSON object that has a decision; null when absent. */
+export function pmLevels(text: string): { trigger_price: number | null; walk_away_price: number | null } {
+  const objects = [...text.matchAll(/\{[^{}]*"decision"[^{}]*\}/g)];
+  const last = objects[objects.length - 1];
+  const num = (v: unknown) =>
+    typeof v === 'number' && Number.isFinite(v)
+      ? v
+      : typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v))
+        ? Number(v)
+        : null;
+  if (!last) return { trigger_price: null, walk_away_price: null };
+  try {
+    const o = JSON.parse(last[0].replace(/\\(?!["\\/bfnrtu])/g, '')) as Record<string, unknown>;
+    return { trigger_price: num(o.trigger_price), walk_away_price: num(o.walk_away_price) };
+  } catch {
+    return { trigger_price: null, walk_away_price: null };
+  }
+}
+
 export interface ReplayOutcome {
   decision: string;
   action_now: string | null;
   confidence: number;
+  trigger_price: number | null;
+  walk_away_price: number | null;
   /** The data-quality guard forced HOLD, as analyzeAndDecide does. */
   guard: boolean;
   stances: Partial<Record<Stage, 'NOW' | 'WAIT' | 'NONE' | null>>;
@@ -174,6 +195,7 @@ export function replayOutcome(state: Partial<AgentState>, from: Stage): ReplayOu
     decision: guard ? 'HOLD' : parsed.decision,
     action_now: parsed.actionNow ?? null,
     confidence: guard ? Math.min(parsed.confidence, 0.3) : parsed.confidence,
+    ...pmLevels(texts.portfolio_manager),
     guard,
     stances
   };

@@ -1,7 +1,7 @@
 // Run: npx vite-node tests/agents/indicators.test.ts
 import assert from 'node:assert/strict';
-import { parseBars, rsi, macd, atr, indicatorBlock, typicalMoveLine, coolOffCheck, coolOffLine } from '../../src/agents/base/indicators';
-import { adjustmentOn, entryCheck, entryVerdictLine, noiseRule, tradePlanRequest, VERDICT_LINE, coolOffRule } from '../../src/agents/base/evidence';
+import { parseBars, rsi, macd, atr, indicatorBlock, typicalMoveLine, coolOffCheck, coolOffLine, entryLevels, entryLevelsLine } from '../../src/agents/base/indicators';
+import { adjustmentOn, entryCheck, entryVerdictLine, noiseRule, tradePlanRequest, VERDICT_LINE, coolOffRule, orderNumber, reordered, buildEvidenceBlock } from '../../src/agents/base/evidence';
 
 const near = (a: number | undefined, b: number, tol = 0.01) => assert.ok(a !== undefined && Math.abs(a - b) <= tol, `${a} not within ${tol} of ${b}`);
 
@@ -134,6 +134,55 @@ for (const setting of ['cooloff', 'all,cooloff']) {
 process.env.ANALYSIS_ADJUSTMENTS = 'all,cooloff';
 assert.equal(adjustmentOn('neutral'), false);
 assert.equal(adjustmentOn('noise'), true);
+delete process.env.ANALYSIS_ADJUSTMENTS;
+
+// order:N (order-sensitivity test) picks the Nth reordering; without it the usual order is kept
+assert.equal(orderNumber(), 0);
+assert.deepEqual(reordered(['a', 'b', 'c']), ['a', 'b', 'c']);
+process.env.ANALYSIS_ADJUSTMENTS = 'all,order:1';
+assert.equal(orderNumber(), 1);
+assert.equal(adjustmentOn('noise'), true, 'the order token leaves the other settings alone');
+const seen = new Set([0, 1, 2, 3, 4, 5].map((n) => reordered(['a', 'b', 'c'], n).join('')));
+assert.equal(seen.size, 6, 'six numbers give the six orders of three items');
+assert.deepEqual(reordered(['a', 'b', 'c'], 6), ['a', 'b', 'c'], 'numbers wrap around');
+process.env.ANALYSIS_ADJUSTMENTS = 'all,order:6';
+const orderBlock = buildEvidenceBlock({ market_report: 'M'.repeat(120), news_report: 'N'.repeat(120), fundamentals_report: 'F'.repeat(120), sentiment_report: 'S'.repeat(120) });
+assert.ok(orderBlock.indexOf('### Market report') > orderBlock.indexOf('### News report'), 'order 6 puts the news report first');
+assert.ok(orderBlock.indexOf('DATA QUALITY') > orderBlock.indexOf('### Social sentiment report') && orderBlock.indexOf('DATA QUALITY') > orderBlock.indexOf('### Market report'));
+process.env.ANALYSIS_ADJUSTMENTS = 'all,order:x';
+assert.throws(() => orderNumber(), /order:/);
+delete process.env.ANALYSIS_ADJUSTMENTS;
+
+// Entry levels: computed from bars up to the trade date; walk-aways 2 typical days from the entry
+{
+  // 60 sessions: a slow climb from 90 to 101.8 (each bar 1 high to 1 low), then a dip to 100 on the last day
+  const climb = Array.from({ length: 60 }, (_, i) => bar(i, 90 + i * 0.2, 90 + i * 0.2 + 1, 90 + i * 0.2 - 1));
+  const series = [...climb, bar(60, 100, 101, 99), bar(61, 130, 131, 129)];
+  const l = entryLevels(series, day(60))!;
+  assert.equal(l.asOf, day(60), 'a later bar is never used');
+  assert.equal(l.price, 100);
+  near(l.breakout!, 90 + 59 * 0.2 + 1, 1e-9);
+  assert.equal(l.pullbackIs, '50-day average');
+  assert.ok(l.pullback! < 100 && l.pullback! > 95);
+  near(l.breakdown!, Math.min(...climb.slice(-20).map((b) => b.low)), 1e-9);
+  const line = entryLevelsLine(l);
+  assert.match(line, /^ENTRY LEVELS \(computed in code, as of 2030-03-02; one typical day = \$\d+\.\d\d\): buy now at \$100\.00: walk-away \$\d+/);
+  assert.match(line, /breakout trigger \$102\.80 \(the 20-session high; \+2\.8%/);
+  assert.match(line, /short on a breakdown below/);
+  const walk = Number(/buy now at \$100\.00: walk-away \$([0-9.]+)/.exec(line)![1]);
+  near(walk, 100 - 2 * l.atr, 0.011);
+  // At a new high there is no breakout level; too little history gives no levels
+  const top = entryLevels([...climb, bar(60, 120, 121, 119)], day(60))!;
+  assert.equal(top.breakout, null);
+  assert.match(entryLevelsLine(top), /no breakout level/);
+  assert.equal(entryLevels(climb.slice(0, 30), day(60)), undefined);
+  assert.match(entryLevelsLine(undefined), /not available/);
+}
+// levels is still being measured: never through 'all'
+process.env.ANALYSIS_ADJUSTMENTS = 'all';
+assert.equal(adjustmentOn('levels'), false);
+process.env.ANALYSIS_ADJUSTMENTS = 'all,levels';
+assert.equal(adjustmentOn('levels'), true);
 delete process.env.ANALYSIS_ADJUSTMENTS;
 
 console.log('indicators tests passed');

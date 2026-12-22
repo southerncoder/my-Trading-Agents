@@ -103,6 +103,20 @@ def compare(a_cases, b_cases, draws):
             'excess': mean(excess), 'se': boot_se(excess, draws)}
 
 
+def pooled(arms, draws):
+    """Over every pair of arms at once: mean cross-pair disagreement minus the mean noise within arms, per case.
+    For tests with many arms that change one thing (such as the order of the reports)."""
+    names = list(arms)
+    cases = sorted(set.intersection(*(set(arms[n]) for n in names)))
+    excess = []
+    for c in cases:
+        noise = mean([within(arms[n][c]) for n in names])
+        cross = mean([between(arms[a][c], arms[b][c]) for a, b in itertools.combinations(names, 2)])
+        if noise is not None and cross is not None:
+            excess.append(cross - noise)
+    return {'cases': len(excess), 'excess': mean(excess), 'se': boot_se(excess, draws)}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('folder')
@@ -127,6 +141,11 @@ def main():
             'a real difference (more than 2 SE)' if abs(c['excess']) > 2 * c['se'] else 'within noise (2 SE or less)')
         print(f"  {nb} vs {na}: cross pairs disagree {pct(c['between'])}, {pp(c['excess'])} over the arms' own noise "
               f"(SE {pp(c['se']).replace('+', '')}, {c['cases']} cases): {verdict}")
+    if len(arms) > 2:
+        p = pooled(arms, a.draws)
+        verdict = 'no result' if p['excess'] is None or not p['se'] else (
+            'a real difference (more than 2 SE)' if abs(p['excess']) > 2 * p['se'] else 'within noise (2 SE or less)')
+        print(f"  all {len(arms)} arms pooled: {pp(p['excess'])} over the arms' own noise (SE {pp(p['se']).replace('+', '')}, {p['cases']} cases): {verdict}")
     print('Full runs disagreed 21% between identical repeats (A/A, 2026-12-21); a frozen rate near that means the noise is downstream.')
 
 

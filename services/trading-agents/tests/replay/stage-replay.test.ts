@@ -87,7 +87,8 @@ assert.equal(entryStance('no line here'), null);
 
 // replayFrom runs exactly the stages from `from` on, in order, each seeing the one before it
 const ran: Stage[] = [];
-const pm = '{"decision":"BUY","action_now":"enter_now","confidence":0.7}\nFINAL DECISION: BUY\nCONFIDENCE: 0.7';
+const pm =
+  '{"decision":"BUY","action_now":"enter_now","confidence":0.7,"trigger_price":null,"walk_away_price":"95.5"}\nFINAL DECISION: BUY\nCONFIDENCE: 0.7';
 const fake = (stage: Stage) => ({
   async process(state: AgentState): Promise<Partial<AgentState>> {
     ran.push(stage);
@@ -112,6 +113,8 @@ const out = replayOutcome(done, 'trader');
 assert.equal(out.decision, 'BUY');
 assert.equal(out.action_now, 'enter_now');
 assert.equal(out.guard, false);
+assert.equal(out.trigger_price, null);
+assert.equal(out.walk_away_price, 95.5);
 assert.equal(out.stances.trader, 'NOW');
 assert.equal(out.stances.portfolio_manager, 'NOW', 'from the PM action_now');
 assert.equal('research_manager' in out.stances, false);

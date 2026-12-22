@@ -46,9 +46,10 @@ function ConvertTo-ContainerPath([string]$hostPath) {
 }
 
 $armList = @($Arms.Split(';') | Where-Object { $_.Trim() } | ForEach-Object {
-    $name, $adj = $_.Split('=', 2)
-    if (-not $name -or $null -eq $adj -or $name -notmatch '^[a-z0-9_-]+$') { throw "Arm '$_' is not name=adjustments (name: lower-case letters, digits, - or _)" }
-    [pscustomobject]@{ Name = $name.Trim(); Adjustments = $adj.Trim() }
+    # not $name: PowerShell names ignore case, so it would overwrite -Name
+    $armName, $adj = $_.Split('=', 2)
+    if (-not $armName -or $null -eq $adj -or $armName -notmatch '^[a-z0-9_-]+$') { throw "Arm '$_' is not name=adjustments (name: lower-case letters, digits, - or _)" }
+    [pscustomobject]@{ Name = $armName.Trim(); Adjustments = $adj.Trim() }
   })
 if (@($armList.Name | Select-Object -Unique).Count -ne $armList.Count) { throw 'Two arms share a name.' }
 
@@ -62,9 +63,13 @@ $outIn = ConvertTo-ContainerPath $outDir
 foreach ($arm in $armList) {
   Write-Host "== arm $($arm.Name) (ANALYSIS_ADJUSTMENTS=$($arm.Adjustments)) from $From, $Repeats repeats"
   $log = Join-Path $outDir "$($arm.Name).log"
+  # docker writes notes to stderr; under 'Stop' the first one would end the run
+  $ErrorActionPreference = 'Continue'
   & (Join-Path $PSScriptRoot 'compose.ps1') exec -T -e "ANALYSIS_ADJUSTMENTS=$($arm.Adjustments)" -e 'SOCIAL_DATA=off' -e 'LOG_LEVEL=error' trading-agents sh -c "cd /app && node cli.js replay-stage --from $From --repeats $Repeats --parallel $Parallel --arm $($arm.Name) --out $outIn/$($arm.Name).jsonl $statesIn" *>&1 |
     Out-File -Encoding utf8 $log
-  if ($LASTEXITCODE -ne 0) { Write-Host "  arm $($arm.Name) stopped with exit code $LASTEXITCODE; see $log (run again with -Resume $outDir)" }
+  $exit = $LASTEXITCODE
+  $ErrorActionPreference = 'Stop'
+  if ($exit -ne 0) { Write-Host "  arm $($arm.Name) stopped with exit code $exit; see $log (run again with -Resume $outDir)" }
   $failed = @(Select-String -Path $log -Pattern ': FAILED ').Count
   Write-Host ("  {0} runs done, {1} failed" -f @(Select-String -Path $log -Pattern ': done in ').Count, $failed)
 }

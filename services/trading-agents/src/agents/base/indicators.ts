@@ -196,3 +196,65 @@ export function coolOffLine(c: CoolOff | undefined): string {
       : 'NOT HOT.')
   );
 }
+
+/**
+ * Entry levels computed in code (research plan, step 3): the Trader and Portfolio Manager pick among these instead of
+ * working out their own numbers, so a repeat cannot drift to another level by arithmetic alone. From bars up to the
+ * trade date only. Walk-away prices sit WALK_AWAY_ATR typical daily moves (ATR 14) from the entry.
+ */
+export const WALK_AWAY_ATR = 2;
+
+export interface EntryLevels {
+  asOf: string;
+  price: number;
+  atr: number;
+  /** the 20-session high, when above today's close */
+  breakout: number | null;
+  /** the 50-day average when below today's close, otherwise the 10-session low (when below the close) */
+  pullback: number | null;
+  pullbackIs: '50-day average' | '10-session low' | null;
+  /** the 20-session low, when below today's close (for a short) */
+  breakdown: number | null;
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+export function entryLevels(bars: Bar[], tradeDate: string): EntryLevels | undefined {
+  const b = bars.filter((x) => x.date <= tradeDate);
+  const a = atr(b);
+  if (b.length < 50 || a === undefined) return undefined;
+  const last = b[b.length - 1] as Bar;
+  const price = last.close;
+  const prior20 = b.slice(-21, -1);
+  const high20 = Math.max(...prior20.map((x) => x.high));
+  const low20 = Math.min(...prior20.map((x) => x.low));
+  const low10 = Math.min(...b.slice(-11, -1).map((x) => x.low));
+  const ma50 = b.slice(-50).reduce((s, x) => s + x.close, 0) / 50;
+  const pullback = ma50 < price ? ma50 : low10 < price ? low10 : null;
+  return {
+    asOf: last.date,
+    price: round2(price),
+    atr: round2(a),
+    breakout: high20 > price ? round2(high20) : null,
+    pullback: pullback === null ? null : round2(pullback),
+    pullbackIs: pullback === null ? null : ma50 < price ? '50-day average' : '10-session low',
+    breakdown: low20 < price ? round2(low20) : null,
+  };
+}
+
+/** The ENTRY LEVELS line for the Trader and Portfolio Manager prompts. */
+export function entryLevelsLine(l: EntryLevels | undefined): string {
+  if (!l) return 'ENTRY LEVELS: not available (too little price history); work out levels yourself and say how.';
+  const gap = (x: number) => `${x > l.price ? '+' : ''}${(((x - l.price) / l.price) * 100).toFixed(1)}%, ${(Math.abs(x - l.price) / l.atr).toFixed(1)} typical days`;
+  const walk = (entry: number, side: 1 | -1) => f2(round2(entry - side * WALK_AWAY_ATR * l.atr));
+  const parts = [
+    `buy now at $${f2(l.price)}: walk-away $${walk(l.price, 1)}`,
+    l.breakout === null ? 'no breakout level (the price is at its 20-session high)'
+      : `breakout trigger $${f2(l.breakout)} (the 20-session high; ${gap(l.breakout)}): walk-away $${walk(l.breakout, 1)}`,
+    l.pullback === null ? 'no pullback level below the price'
+      : `pullback trigger $${f2(l.pullback)} (the ${l.pullbackIs}; ${gap(l.pullback)}): walk-away $${walk(l.pullback, 1)}`,
+    l.breakdown === null ? 'no breakdown level for a short'
+      : `short on a breakdown below $${f2(l.breakdown)} (the 20-session low; ${gap(l.breakdown)}): walk-away $${walk(l.breakdown, -1)}`,
+  ];
+  return `ENTRY LEVELS (computed in code, as of ${l.asOf}; one typical day = $${f2(l.atr)}): ` + parts.join('; ') + '.';
+}

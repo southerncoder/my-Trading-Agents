@@ -68,12 +68,15 @@ export function buildEvidenceBlock(state: Partial<AgentState>, maxPerReport = 18
   const q = assessDataQuality(state);
   const section = (title: string, text?: string) =>
     `### ${title}\n${(text ?? 'not available').slice(0, maxPerReport)}`;
+  const sections = reordered([
+    section('Market report', state.market_report),
+    section('News report', state.news_report),
+    section('Fundamentals report', state.fundamentals_report),
+    section('Social sentiment report', state.sentiment_report),
+  ]);
   return (
     '\n\n---\nANALYST EVIDENCE (use only this; do not invent figures):\n' +
-    section('Market report', state.market_report) + '\n' +
-    section('News report', state.news_report) + '\n' +
-    section('Fundamentals report', state.fundamentals_report) + '\n' +
-    section('Social sentiment report', state.sentiment_report) + '\n' +
+    sections.join('\n') + '\n' +
     `DATA QUALITY: ${q.missing.length ? 'UNAVAILABLE -> ' + q.missing.join(', ') + '. Do not claim conclusions that depend on missing data; lower confidence accordingly.' : 'all reports available'}\n` +
     (q.priceMismatch ? 'PRICE WARNING: two price sources disagree on recent closes (see the market report). Treat every price level as uncertain and lower confidence.\n' : '')
   );
@@ -123,14 +126,45 @@ export const ENTRY_STANCE_LINE =
  *   cooloff    - still being measured, so 'all' leaves it out: a COOL-OFF CHECK line computed in code (5-session return vs
  *                SPY, place in the 1-year range); when it says HOT, the Market Analyst, Trader and Portfolio Manager are
  *                told not to buy at today's price (wait for a pullback trigger or pass). Shorts are not affected.
+ *   levels     - still being measured, so 'all' leaves it out: ENTRY LEVELS computed in code (breakout, pullback,
+ *                breakdown, walk-away at 2 typical days) for the Trader and Portfolio Manager, who must use them
  */
-type Adjustment = 'indicators' | 'entrycheck' | 'flat' | 'noise' | 'neutral' | 'noconsensus' | 'cooloff';
+type Adjustment = 'indicators' | 'entrycheck' | 'flat' | 'noise' | 'neutral' | 'noconsensus' | 'cooloff' | 'levels';
 /** Adjustments still being measured: only on when named, never through 'all'. */
-const MEASURING: Adjustment[] = ['neutral', 'noconsensus', 'cooloff'];
+const MEASURING: Adjustment[] = ['neutral', 'noconsensus', 'cooloff', 'levels'];
 
 export function adjustmentOn(name: Adjustment): boolean {
   const set = (process.env.ANALYSIS_ADJUSTMENTS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
   return set.includes(name) || (!MEASURING.includes(name) && set.includes('all'));
+}
+
+/**
+ * Order-sensitivity test (research plan, step 4): 'order:N' in ANALYSIS_ADJUSTMENTS, N a whole number, makes the
+ * analyst reports and the three risk views appear in their Nth reordering (N wraps around; 0 or no token: the usual
+ * order). Only for measuring whether the order alone changes calls.
+ */
+export function orderNumber(): number {
+  const token = (process.env.ANALYSIS_ADJUSTMENTS || '').split(',').map((s) => s.trim().toLowerCase()).find((s) => s.startsWith('order:'));
+  if (!token) return 0;
+  const n = Number(token.slice('order:'.length));
+  if (!Number.isInteger(n) || n < 0) throw new Error(`ANALYSIS_ADJUSTMENTS has "${token}": write order:N with N a whole number`);
+  return n;
+}
+
+/** The items in their nth order (factorial number system), n wrapping around; n = 0 keeps them as they are. */
+export function reordered<T>(items: readonly T[], n = orderNumber()): T[] {
+  const pool = [...items];
+  let fact = 1;
+  for (let i = 2; i <= pool.length; i++) fact *= i;
+  let k = n % fact;
+  const out: T[] = [];
+  for (let size = pool.length; size > 0; size--) {
+    fact /= size;
+    const i = Math.floor(k / fact);
+    k %= fact;
+    out.push(pool.splice(i, 1)[0]!);
+  }
+  return out;
 }
 
 /** Entry check: asks for a verdict on today's price instead of only "better" levels. */
