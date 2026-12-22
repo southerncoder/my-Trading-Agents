@@ -231,6 +231,6 @@ Analysis Date: ${trade_date}
 
 ${tradePlanRequest()}`;
 
-    return new HumanMessage(prompt + positionContext() + entryCheck() + noiseRule() + coolOffRule() + buildEvidenceBlock(state) + outputDiscipline(400) + entryVerdictLine() + ENTRY_STANCE_LINE);
+    return new HumanMessage(prompt + positionContext() + entryCheck() + noiseRule() + coolOffRule(state.market_report) + buildEvidenceBlock(state) + outputDiscipline(400) + entryVerdictLine() + ENTRY_STANCE_LINE);
   }
 }

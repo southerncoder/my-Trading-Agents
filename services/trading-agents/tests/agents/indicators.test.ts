@@ -114,16 +114,22 @@ assert.match(coolOffLine(undefined), /not available.*does not apply/);
 assert.match(coolOffLine({ ...hot, hot: false }), /NOT HOT\.$/);
 
 // cooloff is still being measured: only its own name turns it on, never 'all'
+const hotReport = coolOffLine(hot) + '\n\nThe chart shows...';
 for (const setting of ['', 'all', 'all,neutral,noconsensus']) {
   process.env.ANALYSIS_ADJUSTMENTS = setting;
   assert.equal(adjustmentOn('cooloff'), false);
-  assert.equal(coolOffRule(), '');
+  assert.equal(coolOffRule(hotReport), '');
 }
 for (const setting of ['cooloff', 'all,cooloff']) {
   process.env.ANALYSIS_ADJUSTMENTS = setting;
   assert.equal(adjustmentOn('cooloff'), true);
-  assert.match(coolOffRule(), /COOL-OFF RULE/);
-  assert.match(coolOffRule(), /never blocks a short/);
+  assert.match(coolOffRule(hotReport), /COOL-OFF RULE/);
+  assert.match(coolOffRule(hotReport), /never blocks a short/);
+  // The rule is shown only for a HOT stock: for any other stock the prompt is the same as without the adjustment.
+  assert.equal(coolOffRule(coolOffLine({ ...hot, hot: false })), '');
+  assert.equal(coolOffRule(coolOffLine(undefined)), '');
+  assert.equal(coolOffRule('The chart shows...'), '');
+  assert.equal(coolOffRule(undefined), '');
 }
 process.env.ANALYSIS_ADJUSTMENTS = 'all,cooloff';
 assert.equal(adjustmentOn('neutral'), false);

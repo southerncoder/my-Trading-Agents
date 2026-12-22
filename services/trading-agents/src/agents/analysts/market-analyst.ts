@@ -91,7 +91,7 @@ export class MarketAnalyst extends AbstractAgent {
         // A replay would use up the second source's small monthly allowance.
         pointInTime() ? { status: 'unavailable' as const, line: 'PRICE CROSS-CHECK: skipped (replay of a past date)' } : priceCrossCheck(state.company_of_interest, state.trade_date, parseBars(dataBlock)),
       ]);
-      const humanMessage = new HumanMessage(baseRequest.content.toString() + '\n\n' + dataBlock + (indicators ? '\n\n' + indicators : '') + (coolLine ? '\n\n' + coolLine : '') + '\n\n' + priceCheck.line + '\n\n' + macro);
+      const humanMessage = new HumanMessage(baseRequest.content.toString() + '\n\n' + dataBlock + (indicators ? '\n\n' + indicators : '') + (coolLine ? '\n\n' + coolLine + coolOffRule(coolLine) : '') + '\n\n' + priceCheck.line + '\n\n' + macro);
       
       this.logger.debug('process', 'Prepared LLM messages for market analysis', {
         systemPromptLength: systemPrompt.length,
@@ -250,11 +250,11 @@ Analysis Date: ${trade_date}
 
 Focus on providing actionable technical analysis that will inform trading decisions. Be thorough but concise in your analysis.`;
 
-    return new HumanMessage(prompt + entryCheck() + coolOffRule() + entryVerdictLine() + ENTRY_STANCE_LINE);
+    return new HumanMessage(prompt + entryCheck() + entryVerdictLine() + ENTRY_STANCE_LINE);
   }
 
   /**
-   * The COOL-OFF CHECK line: a year of the stock's bars and a month of SPY's, fetched apart from the prompt's own
+   * The COOL-OFF CHECK line, only for a HOT stock (otherwise empty, so the prompt is the same as without the adjustment): a year of the stock's bars and a month of SPY's, fetched apart from the prompt's own
    * price history (which covers 90 days) and never shown to the model in full.
    */
   private async coolOffLineFor(symbol: string, tradeDate: string, endExclusive: string): Promise<string> {
@@ -270,6 +270,6 @@ Focus on providing actionable technical analysis that will inform trading decisi
     const [stockPart = '', spyPart = ''] = block.split(/\n(?=### get_historical_price_data)/).slice(1);
     const check = coolOffCheck(parseBars(stockPart), parseBars(spyPart), tradeDate);
     this.logger.info('coolOff', 'Cool-off check', { symbol, hot: check?.hot, gap: check?.gap, rangePos: check?.rangePos });
-    return coolOffLine(check);
+    return check?.hot ? coolOffLine(check) : '';
   }
 }

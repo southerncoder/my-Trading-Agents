@@ -185,13 +185,20 @@ export function noiseRule(): string {
   );
 }
 
-/** Cool-off rule: no buy at today's price right after a short, sharp run near the 1-year high (see coolOffCheck). */
-export function coolOffRule(): string {
-  if (!adjustmentOn('cooloff')) return '';
+/** A COOL-OFF CHECK line (see coolOffLine) that says HOT. */
+const COOL_OFF_HOT = /^COOL-OFF CHECK \(computed in code[^\n]*\bHOT: /m;
+
+/**
+ * Cool-off rule: no buy at today's price right after a short, sharp run near the 1-year high (see coolOffCheck).
+ * Shown only when the report given carries a HOT check line, so for every other stock the prompt is the same as
+ * without the adjustment (the rule's text alone, shown for every stock, made the models hold back unflagged buys).
+ */
+export function coolOffRule(report: string | undefined): string {
+  if (!adjustmentOn('cooloff') || !report || !COOL_OFF_HOT.test(report)) return '';
   return (
-    '\n\nCOOL-OFF RULE: the market report starts with a COOL-OFF CHECK line computed in code. If it says HOT, do not ' +
+    '\n\nCOOL-OFF RULE: the COOL-OFF CHECK line, computed in code, says this stock is HOT. Do not ' +
     "recommend buying at today's price: either wait for a pullback trigger below today's price (say which level and why) or pass. " +
     'Stocks that have just beaten SPY by this much in a week near their 1-year high have tended to give part of it back. ' +
-    'If it says NOT HOT or not available, this rule does not apply. It never blocks a short or a sale.'
+    'It never blocks a short or a sale.'
   );
 }
