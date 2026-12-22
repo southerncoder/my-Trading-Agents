@@ -48,8 +48,10 @@ if ($PointInTime) { $runEnv += '-e', 'POINT_IN_TIME=1' }
 foreach ($t in $Tickers) {
   for ($i = 1; $i -le $Repeats; $i++) {
     $log = Join-Path $outDir "$t-$i.log"
+    # Every stage's exact output, so tools/replay-stages.ps1 can run the pipeline again from any stage on (/app/logs is ./logs)
+    $stateFile = '/app/logs/eval/' + (Split-Path $outDir -Leaf) + "/$t-$i.state.json"
     $sw = [Diagnostics.Stopwatch]::StartNew()
-    & (Join-Path $PSScriptRoot 'compose.ps1') exec -T @runEnv -e "MARKETSTACK_BATCH=$batch" -e "SOCIAL_DATA=$(if ($LiveSocial) { 'live' } else { 'off' })" trading-agents sh -c "cd /app && node cli.js analyze $t $Date" *>&1 |
+    & (Join-Path $PSScriptRoot 'compose.ps1') exec -T @runEnv -e "SAVE_STATE_FILE=$stateFile" -e "MARKETSTACK_BATCH=$batch" -e "SOCIAL_DATA=$(if ($LiveSocial) { 'live' } else { 'off' })" trading-agents sh -c "cd /app && node cli.js analyze $t $Date" *>&1 |
       Out-File -Encoding utf8 $log
     $sw.Stop()
     $text = Get-Content $log -Raw
