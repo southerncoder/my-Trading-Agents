@@ -91,6 +91,32 @@ def rating(row):
     return float(m.group(0)) if m else None
 
 
+def archived_ratings(runs_dir):
+    """{(date, ticker): analyst rating text} from the run archive's rows. The ledger records the rating only since
+    2026-12-21; the archive has it for every night since 2026-11-27. Read here, never written back: the ledger is
+    append-only."""
+    out = {}
+    runs = Path(runs_dir)
+    if not runs.is_dir():
+        return out
+    for f in sorted(runs.glob('*/*/*.json')):
+        if f.name == 'manifest.json':
+            continue
+        try:
+            row = json.loads(f.read_text(encoding='utf-8-sig')).get('row') or {}
+        except (ValueError, OSError):
+            continue
+        if row.get('analyst') and row.get('ticker'):
+            out[(f.parent.parent.name, row['ticker'])] = row['analyst']
+    return out
+
+
+def with_ratings(rows, ratings):
+    """The rows, each missing rating filled from the archive for the same date and ticker (copies; rows unchanged)."""
+    return [r if r.get('analyst') or (r['date'], r['ticker']) not in ratings else {**r, 'analyst': ratings[(r['date'], r['ticker'])]}
+            for r in rows]
+
+
 def mix(rows):
     """(longs, shorts) the pipeline took among these rows."""
     p = [position(r) for r in rows]
@@ -189,9 +215,10 @@ def main():
     ap.add_argument('--ledger', default=str(ROOT / 'data' / 'ledger' / 'decisions.jsonl'))
     ap.add_argument('--yahoo-url', help='normally built from docker/secrets/endpoints.env')
     ap.add_argument('--seed', type=int, default=7)
+    ap.add_argument('--runs', default=str(ROOT / 'data' / 'ledger' / 'runs'), help='run archive, for street ratings the ledger lacks')
     a = ap.parse_args()
 
-    rows = load_ledger(a.ledger)
+    rows = with_ratings(load_ledger(a.ledger), archived_ratings(a.runs))
     if not rows:
         print('No ledger rows.')
         return

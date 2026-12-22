@@ -1,5 +1,6 @@
 """Tests for tools/score-baselines.py: hand-written prices, no service calls.  python -m unittest tools/test_score_baselines.py"""
 import importlib.util
+import json
 import unittest
 from pathlib import Path
 
@@ -77,6 +78,23 @@ class ScoreTest(unittest.TestCase):
 
     def test_percentile(self):
         self.assertEqual(sb.percentile_of(2, [1, 2, 3, 4]), 0.25)
+
+
+class ArchivedRatingTest(unittest.TestCase):
+    def test_missing_ratings_come_from_the_archive_only(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp) / '2030-01-02' / '20300102-170000-nightly'
+            d.mkdir(parents=True)
+            (d / 'manifest.json').write_text('{}', encoding='utf-8')
+            (d / 'AAA.json').write_text(json.dumps({'row': {'ticker': 'AAA', 'analyst': '2.1 - Buy'}}), encoding='utf-8')
+            ratings = sb.archived_ratings(tmp)
+        self.assertEqual(ratings, {('2030-01-02', 'AAA'): '2.1 - Buy'})
+        rows = [{'date': '2030-01-02', 'ticker': 'AAA'}, {'date': '2030-01-02', 'ticker': 'AAA', 'analyst': '1.5 - Strong Buy'},
+                {'date': '2030-01-03', 'ticker': 'AAA'}]
+        out = sb.with_ratings(rows, ratings)
+        self.assertEqual([sb.rating(r) for r in out], [2.1, 1.5, None])
+        self.assertNotIn('analyst', rows[0], 'the ledger rows themselves are not changed')
 
 
 if __name__ == '__main__':
