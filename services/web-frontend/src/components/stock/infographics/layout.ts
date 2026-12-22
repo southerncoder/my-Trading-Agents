@@ -40,6 +40,12 @@ export function resolveFact(key: FactKey, history: HistoryPoint[], date: string)
   }
 }
 
+/** One night of the Today list as a history point, so the slide text shown there is filled from that night's numbers. */
+export function nightPoint(row: Pick<HistoryPoint, 'date' | 'profile' | 'price' | 'label' | 'decision' | 'confidence'> & Partial<Pick<HistoryPoint, 'trigger_price' | 'trigger_type' | 'walk_away' | 'ma50' | 'ma200' | 'atr'>>): HistoryPoint {
+  const { date, profile, price, label, decision, confidence, trigger_price, trigger_type, walk_away, ma50, ma200, atr } = row
+  return { date, profile, price, label, decision, confidence, trigger_price, trigger_type, walk_away, ma50, ma200, atr }
+}
+
 export function formatFact(key: FactKey, v: number): string {
   if (key === 'confidence') return `${Math.round(v * 100)}%`
   if (key === 'nights_tracked') return `${v} night${v === 1 ? '' : 's'}`
@@ -112,5 +118,6 @@ export function splitProse(text: string): ProsePart[] {
     last = m.index! + m[0].length
   }
   if (last < text.length) out.push({ kind: 'text', text: text.slice(last) })
-  return out
+  // The saved text has a space on each side of a slot ("is {price} ."): none belongs before punctuation.
+  return out.map((p, i) => (p.kind === 'text' && out[i - 1]?.kind === 'slot' ? { ...p, text: p.text.replace(/^\s+(?=[.,;:!?)])/, '') } : p)).filter((p) => p.kind === 'slot' || p.text)
 }
