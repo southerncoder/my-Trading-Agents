@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Tests whether a Portfolio Manager committee would help, by replaying archived nights. Changes nothing live.
+  Tests whether a vote of several models would help the Portfolio Manager, by replaying archived nights. Changes nothing live.
 
 .DESCRIPTION
   Asks the Portfolio Manager again about past cases, using the analyst reports, plan and risk views saved that night, and

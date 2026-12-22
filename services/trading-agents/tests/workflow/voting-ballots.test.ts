@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { confirmEntry, disagreement, majority, toIntent, type Intent } from '../../src/committee/ballots';
+import { confirmEntry, disagreement, majority, toIntent, type Intent } from '../../src/voting/ballots';
 
 const memo = (decision: string, action: string) => '```json\n' + JSON.stringify({ decision, confidence: 0.6, action_now: action }) + '\n```';
 

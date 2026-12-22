@@ -1,6 +1,6 @@
 /* eslint-disable no-console -- a command-line tool: the console is its output */
 /**
- * Replays the Portfolio Manager on archived nights, to see whether a committee would help before building one.
+ * Replays the Portfolio Manager on archived nights, to see whether a vote of several models would help before building one.
  * Run it through tools/replay-pm.ps1, which supplies the models, the provider settings and the price service.
  *
  * Every setup is worked out from the same saved ballots, so comparing them costs no extra model calls:
@@ -16,7 +16,7 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PortfolioManager } from '../src/agents/risk-mgmt/portfolio-manager';
-import { confirmEntry, disagreement, majority, toIntent, type Intent } from '../src/committee/ballots';
+import { confirmEntry, disagreement, majority, toIntent, type Intent } from '../src/voting/ballots';
 import { configuredProvider } from '../src/config/agent-models';
 import { ModelProvider, type ModelConfig } from '../src/models/provider';
 import { AgentStateHelpers, type AgentState } from '../src/types/agent-states';

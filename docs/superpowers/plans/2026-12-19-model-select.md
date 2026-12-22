@@ -1,8 +1,8 @@
-# Model Committee Plan: Stopped After Measuring
+# Model Vote Plan: Stopped After Measuring
 
 **Date:** 2026-12-19 (revised the same day after a review against the archived runs)
-**Branch:** `feature/by-committee`
-**Status: committee stopped.** A 30-case replay did not pass the gate: bringing in other models, by vote or by confirmation, made the PM's answers less steady, and temperature 0 was about as steady as three votes at a third of the calls. Task 1 is done for the PM. Task 2 will not be built.
+**Branch:** `feature/model-select`
+**Status: vote stopped.** A 30-case replay did not pass the gate: bringing in other models, by vote or by confirmation, made the PM's answers less steady, and temperature 0 was about as steady as three votes at a third of the calls. Task 1 is done for the PM. Task 2 will not be built.
 
 **What matters more:** scored over every mature nightly call, the PM's "buy now" calls trailed the stocks it chose not to buy, and trailed both controls. Nearly all of those calls came from an earlier PM model, so the current one is still unproven. Work on which stocks it buys comes before any more work on steadiness.
 
@@ -12,7 +12,7 @@
 
 The first version built configuration, a runner, an aggregator and an audit trail, and only then measured. This one replays archived nights first. Reasons:
 
-1. **The PM is only part of the instability.** Repeated runs also differ in the market, Research Manager and Trader stages. A PM committee inherits those differences.
+1. **The PM is only part of the instability.** Repeated runs also differ in the market, Research Manager and Trader stages. A PM vote inherits those differences.
 2. **The old gate could be passed by trading less.** Most calls are already HOLD and a split vote also becomes HOLD, so flip rate falls for any voting rule, useful or not. Flip rate now counts only next to the buy rate and the return of the buys.
 3. **BUY/HOLD/SELL is the wrong thing to vote on.** Most calls are "buy if the price reaches X", recorded as HOLD. Votes are on intent: `long_now`, `long_wait`, `none`, `reduce`, `short_now`, `short_wait`.
 4. **The temperature setting never reaches the model** (see Task 1). Some of the instability may be an ordinary bug.
@@ -60,11 +60,11 @@ Question: the feeds carry verdicts on specific stocks, so could they be an extra
 | `confirm` | 1, plus 1 for new positions | Is checking only the risky calls enough? |
 | `street`, `buy all` | 0 | Controls |
 
-Voting rules (`src/committee/ballots.ts`): more than half of all configured members must share an intent, otherwise no trade. An unreadable memo abstains and does not lower the bar. `confirm` can only turn a new position into no trade; exits never need confirmation.
+Voting rules (`src/voting/ballots.ts`): more than half of all configured members must share an intent, otherwise no trade. An unreadable memo abstains and does not lower the bar. `confirm` can only turn a new position into no trade; exits never need confirmation.
 
 ## Task 0: Replay (built, full run pending)
 
-- [x] Voting rules as pure functions, with tests in `tests/workflow/committee-ballots.test.ts`.
+- [x] Voting rules as pure functions, with tests in `tests/workflow/voting-ballots.test.ts`.
 - [x] `tools/replay-pm.ps1` and `services/trading-agents/scripts/replay-pm.ts`: rebuild the PM's inputs from the run archive, collect 12 answers per case, and score every setup from the same answers.
 - [x] Run on 30 cases, the first stage. The rest was skipped: no cross-model setup was close to passing. To repeat: `.\tools\replay-pm.ps1 -Profiles <a>,<b>,<c> -Cases 100`. Interrupted runs continue with `-Resume <folder>`.
 - [x] Decided with the gate below: stop.
@@ -113,7 +113,7 @@ For either of the last two:
 
 ## Task 3: Outside-opinion flag
 
-Independent of the committee, and cheap: the nightly row already holds the rating and target.
+Independent of the vote, and cheap: the nightly row already holds the rating and target.
 
 - [x] Record `street` (`agrees`, `against`, `none`) for new positions, from the consensus rating fetched that night. (`Get-StreetFlag` in `tools/decision-parse.ps1`; new positions only, buy-lean ≤ 2.5 / sell-lean ≥ 3.5 on Yahoo's 1–5 scale, shorts scored the other way round; rating stored in the ledger as `analyst`.)
 - [x] Show it beside the call in the brief as context, not as a warning. (Muted `street: …` line under the verdict in `brief-viewer.html`, new positions only.)
@@ -122,19 +122,19 @@ Independent of the committee, and cheap: the nightly row already holds the ratin
 
 ## Task 4: Different models by role
 
-Needs no code. The `agents` block can already give the bull and bear researchers different models, or the PM a different one from the Trader. This reaches the upstream differences a PM committee cannot.
+Needs no code. The `agents` block can already give the bull and bear researchers different models, or the PM a different one from the Trader. This reaches the upstream differences a PM vote cannot.
 
 - [ ] Compare with `tools/eval-decisions.ps1` on full runs, one change at a time.
 
 ## Dropped
 
-Probability fields, entropy, five-member committees, debate, an LLM judge, learned weights, committees for other agents, and a ballot-viewing page. Reconsider only if a PM setup passes the gate and later holds up on live calls.
+Probability fields, entropy, five-model votes, debate, an LLM judge, learned weights, votes for other agents, and a ballot-viewing page. Reconsider only if a PM setup passes the gate and later holds up on live calls.
 
 ## Verification
 
 ```powershell
 cd services/trading-agents
-npx vite-node tests/workflow/committee-ballots.test.ts
+npx vite-node tests/workflow/voting-ballots.test.ts
 npm run type-check; npm run lint; npm test; npm run build
 ```
 
@@ -193,8 +193,8 @@ Question investigated: is there a wording that yields "judgement on the facts, w
 - **Herding on embedded human ratings** — Fin-Bias (2605.09106): 8,868 real analyst reports; LLMs herd toward the analyst rating shown to them, even fakes. Removing/flagging the human-opinion component restores independent answers, sometimes beating humans. -> directly actionable: strip or fence the consensus line; measure flip rate vs. with it present.
 - **Anchoring** — 2505.15392 (SynAnchors): anchoring exists in LLMs at shallow layers, "cannot be eliminated by conventional strategies"; explicit reasoning helps some. Practical rule: put numbers/opinions after the model's own read, or strip them; never ask for a view after showing a target price.
 - **Order/position bias** — 2406.07791, 2603.08091 (JudgeBiasBench, 12 bias types, judges measurably biased): verdicts depend on which case is read first/last. Fix: randomise order, require verdict to survive a swap.
-- **Sycophancy / conformity** — 2503.11656, 2506.12301, 2509.05396: models drift toward stated peers/users across turns. Debate rounds make this worse: early dissent suppressed. Fix: independent drafts first, then one critique; or skip debate (already the committee conclusion).
-- **Correlated errors across "independent" models** — 2611.38503 ("Unanimously Bullish"): unanimous calls are ~97% buys; errors correlate at rho=0.96; voting adds ~nothing. Matches our committee result. Also: most of any such edge comes from position sizing/limits, not selection.
+- **Sycophancy / conformity** — 2503.11656, 2506.12301, 2509.05396: models drift toward stated peers/users across turns. Debate rounds make this worse: early dissent suppressed. Fix: independent drafts first, then one critique; or skip debate (already the vote conclusion).
+- **Correlated errors across "independent" models** — 2611.38503 ("Unanimously Bullish"): unanimous calls are ~97% buys; errors correlate at rho=0.96; voting adds ~nothing. Matches our vote result. Also: most of any such edge comes from position sizing/limits, not selection.
 - **Miscalibration** — 2409.11540 (LLM forecasts over-extrapolate recent returns, optimistic); 2603.01239 (multi-turn drift). Our own 0.55-0.62 flat confidence band is a symptom. Raw LLM confidence must not be displayed as probability.
 - **Evidence vs verdict order** — 2605.23970 ("proof before preference"): judges rationalise pre-committed preferences; separating evidence-listing from verdict measurably improves cue-invariance. Maps to: analysts quote evidence before any stance line; PM must list facts, then counter-case, then decide.
 - **Lost in the middle** — 2307.03172: long contexts bury the middle. The PM's memo must be short, risks bulleted, evidence up top.
