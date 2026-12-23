@@ -55,7 +55,7 @@
 - Never commit fetched odds; test fixtures are small hand-written objects, not recorded responses.
 - A Kalshi failure must never cost the night its Polymarket odds, and the reverse also holds.
 - The decision ledger and run archive stay untouched. This feature only adds rows to the odds tables.
-- Compose goes through `tools/compose.ps1`. After the change, rebuild `web-api`, `portfolio-service` and `web-frontend`, then check the result on port 38400.
+- Compose goes through `tools/compose.ps1`. After the change, rebuild `web-api`, `portfolio-service` and `web-frontend`, then check the result on port `<port>`.
 - The pre-commit hook's lint ratchet applies: no new warnings in touched files.
 
 ---
@@ -230,7 +230,7 @@ Files: `pages/Odds.tsx`, `components/stock/CompanyOdds.tsx`.
   - `/api/nightly/stock/NVDA/odds` includes `KXNVDAREV` / `KXEARNINGSMENTIONNVDA` bets.
   - `/api/nightly/odds/prices?token=kalshi:…` returns about 30 points.
 - [ ] Run `npm run snapshot <latest night>` (web-api). The odds rows should carry `venue='kalshi'`, `odds_prices` should hold the `kalshi:` tokens, and there should be no new warnings.
-- [ ] Open the Odds page and a stock page on port 38400 and check the badges, the filter, the links (kalshi.com series pages) and "Show depth" on a Kalshi card.
+- [ ] Open the Odds page and a stock page on port `<port>` and check the badges, the filter, the links (kalshi.com series pages) and "Show depth" on a Kalshi card.
 - [ ] Watch the next nightly `status.txt` for odds warnings.
 
 ## Phase 6 (later, separate plan): odds as analyst evidence

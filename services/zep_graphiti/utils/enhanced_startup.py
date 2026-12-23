@@ -141,7 +141,7 @@ class EnhancedStartupManager:
         
         try:
             # Use the existing Neo4j credentials
-            neo4j_uri = os.getenv('NEO4J_URI', 'bolt://trading-agents-neo4j:7687')
+            neo4j_uri = os.environ['NEO4J_URI']
             neo4j_user = os.getenv('NEO4J_USER', 'neo4j')
             neo4j_password = os.getenv('NEO4J_PASSWORD')
             
@@ -177,7 +177,7 @@ class EnhancedStartupManager:
                 # Fall back to HTTP health check if neo4j driver not available
                 import aiohttp
                 async with aiohttp.ClientSession() as session:
-                    async with session.get('http://localhost:7474') as resp:
+                    async with session.get(os.environ["NEO4J_HTTP_URL"]) as resp:
                         if resp.status == 200:
                             response_time = time.time() - start_time
                             self.circuit_breakers["neo4j"].on_success()
@@ -206,7 +206,7 @@ class EnhancedStartupManager:
         """Check LM Studio health and model availability (now uses OPENAI_BASE_URL only)"""
         start_time = time.time()
         try:
-            base_url = os.getenv('OPENAI_BASE_URL', 'http://localhost:1234/v1')
+            base_url = os.environ['OPENAI_BASE_URL']
             import aiohttp
             async with aiohttp.ClientSession() as session:
                 # Try /models endpoint (modern LM Studio)

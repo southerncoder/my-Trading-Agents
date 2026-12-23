@@ -1,6 +1,7 @@
 /**
  * Simple test to verify the TradingAgentsGraph works end-to-end
  */
+import { requiredEnv } from './config/required-env';
 import { createTradingAgentsGraph } from './graph/trading-graph';
 import { createConfig } from './config/index';
 
@@ -12,7 +13,7 @@ async function testGraph() {
     const config = createConfig({
       llmProvider: 'openai',
       openaiApiKey: process.env.OPENAI_API_KEY || 'test-key',
-      backendUrl: process.env.LLM_BACKEND_URL || 'https://api.openai.com/v1',
+      backendUrl: requiredEnv('LLM_BACKEND_URL'),
       deepThinkLlm: 'test-model',
       quickThinkLlm: 'test-model',
       onlineTools: false // Disable online tools for testing

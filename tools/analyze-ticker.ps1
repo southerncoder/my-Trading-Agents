@@ -12,6 +12,7 @@
   .\tools\analyze-ticker.ps1 -Ticker NVDA -OutFile $env:TEMP\nvda.json
 #>
 param(
+  [switch]$LiveSocial,   # spends the monthly SentiSense allowance: for requests from the app, never for tests
   [Parameter(Mandatory)][string]$Ticker,
   [string]$Date = (Get-Date -Format yyyy-MM-dd),
   # Normally taken from Compose (the published port); pass -YahooUrl to point elsewhere.
@@ -44,7 +45,7 @@ New-Item -ItemType Directory -Force -Path $dir | Out-Null
 $log = Join-Path $dir "$Ticker-1.log"
 
 $sw = [Diagnostics.Stopwatch]::StartNew()
-& (Join-Path $PSScriptRoot 'compose.ps1') exec -T trading-agents sh -c "cd /app && node cli.js analyze $Ticker $Date" *>&1 | Out-File -Encoding utf8 $log
+& (Join-Path $PSScriptRoot 'compose.ps1') exec -T -e "SOCIAL_DATA=$(if ($LiveSocial) { 'live' } else { 'off' })" trading-agents sh -c "cd /app && node cli.js analyze $Ticker $Date" *>&1 | Out-File -Encoding utf8 $log
 $sw.Stop()
 $text = Get-Content $log -Raw
 if (-not $text -or $text -notmatch 'Final trading decision|"decision"') { throw "The analysis produced no decision (see $log)" }
@@ -53,7 +54,7 @@ $review = Read-ProfessorReview $text
 $json = $pmd.Json
 
 $price = $null; $ma50 = $null; $ma200 = $null; $target = $null
-$YahooUrl = Get-ServiceUrl -Service yahoo-finance -ContainerPort 3002 -Url $YahooUrl
+$YahooUrl = Get-ServiceUrl -Service yahoo-finance -Url $YahooUrl
 try {
   $q = (Invoke-RestMethod "$YahooUrl/api/quote/$Ticker" -TimeoutSec 40).data
   $price = [math]::Round([double]$q.regularMarketPrice, 2)

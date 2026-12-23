@@ -1,5 +1,4 @@
 ﻿# Pulls the local models this stack uses and creates the alias graphiti needs.
-# Ollama stays on its default port (11434).
 # The models come from the memory graph's part of the model profile (tools/model-profile.ps1).
 param(
     [string]$ChatModel,

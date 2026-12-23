@@ -13,18 +13,18 @@ async function leanEnvironmentValidation() {
 	}
 
 	// Basic env presence (non-fatal if missing)
-	const required = ['NEO4J_URI', 'OPENAI_BASE_URL', 'ZEP_SERVICE_URL'];
+	const required = ['NEO4J_URI', 'OPENAI_BASE_URL', 'ZEP_GRAPHITI_URL'];
 	for (const v of required) {
 		addCheck(`env:${v}`, !!process.env[v], process.env[v] ? 'set' : 'missing');
 	}
 
 	// Docker service URLs
-	const zepUrl = process.env.ZEP_GRAPHITI_URL || 'http://localhost:8000';
-	const neo4jUrl = process.env.NEO4J_URL || 'bolt://localhost:7687';
-	const newsUrl = process.env.NEWS_AGGREGATOR_URL || 'http://localhost:3004';
-	addCheck('docker.zep_graphiti', !!zepUrl, zepUrl);
-	addCheck('docker.neo4j', !!neo4jUrl, neo4jUrl);
-	addCheck('docker.news_aggregator', !!newsUrl, newsUrl);
+	const zepUrl = process.env.ZEP_GRAPHITI_URL ?? '';
+	const neo4jUrl = process.env.NEO4J_URI ?? '';
+	const newsUrl = process.env.NEWS_AGGREGATOR_URL ?? '';
+	addCheck('docker.zep_graphiti', !!zepUrl, zepUrl ? 'set' : 'missing');
+	addCheck('docker.neo4j', !!neo4jUrl, neo4jUrl ? 'set' : 'missing');
+	addCheck('docker.news_aggregator', !!newsUrl, newsUrl ? 'set' : 'missing');
 
 	// Summarize
 	const passed = checks.filter(c => c.ok).length;

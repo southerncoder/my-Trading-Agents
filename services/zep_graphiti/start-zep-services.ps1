@@ -38,7 +38,8 @@ try {
     Write-Host "docker-compose up -d completed. Waiting 30 seconds for services to initialize..."
     Start-Sleep -Seconds 30
     try {
-        $resp = Invoke-RestMethod -Uri 'http://localhost:8000/docs' -Method GET -TimeoutSec 10 -ErrorAction Stop
+        if (-not $env:ZEP_GRAPHITI_URL) { throw 'ZEP_GRAPHITI_URL is not set (the address of the memory service).' }
+        $resp = Invoke-RestMethod -Uri "$env:ZEP_GRAPHITI_URL/docs" -Method GET -TimeoutSec 10 -ErrorAction Stop
         Write-Host "Zep Graphiti is responding at /docs"
     } catch {
         Write-Host "Warning: Zep Graphiti /docs not reachable yet: $($_.Exception.Message)"

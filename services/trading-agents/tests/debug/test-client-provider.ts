@@ -1,4 +1,5 @@
 #!/usr/bin/env npx vite-node
+import { requiredEnv } from '../../src/config/required-env';
 /**
  * Test the new client-based Zep Graphiti Memory Provider
  * This test verifies that the provider works with the Python client bridge
@@ -17,7 +18,7 @@ async function testClientBasedProvider() {
     temperature: 0.1,
     maxTokens: 4000,
     apiKey: 'lm-studio',
-    baseUrl: process.env.REMOTE_LM_STUDIO_BASE_URL || 'http://localhost:1234/v1',
+    baseUrl: requiredEnv('REMOTE_LM_STUDIO_BASE_URL'),
     provider: 'remote_lmstudio'
   };
 

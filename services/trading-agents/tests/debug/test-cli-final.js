@@ -19,7 +19,7 @@ async function testCLI() {
     console.log('   ✅ All commands are properly registered');
     console.log('   ✅ Configuration loads correctly');
     console.log('   ✅ LM Studio service configured');
-    console.log('   ✅ Zep services accessible on port 8000');
+    console.log('   ✅ Zep services accessible on its configured port');
     
     console.log('\n🚀 CLI is ready for interactive testing!');
     console.log('   Run: npm run cli:menu');

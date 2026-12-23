@@ -125,7 +125,7 @@ BLS_RATE_LIMIT_WARNING=400  # 400/500 requests per minute
 ```bash
 # Email notifications
 SMTP_HOST=smtp.company.com
-SMTP_PORT=587
+SMTP_PORT=<port>
 SMTP_USER=alerts@company.com
 SMTP_PASSWORD=your_smtp_password
 ALERT_EMAIL_TO=admin@company.com,oncall@company.com

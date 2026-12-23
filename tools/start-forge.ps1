@@ -31,7 +31,10 @@ try {
   }
 } catch { Say "Forge: could not read art profile ($($_.Exception.Message)); skipping."; exit 0 }
 
-$url = if ($forge.url) { [string]$forge.url } else { 'http://127.0.0.1:7860' }
+# The address is a setting (FORGE_URL in docker/secrets/endpoints.env); the profile only names it.
+. (Join-Path $PSScriptRoot 'endpoints.ps1')
+try { $url = [regex]::Replace([string]$forge.url, '\$\{(\w+)\}', { param($m) Get-Endpoint $m.Groups[1].Value }) } catch { Say "Forge: $($_.Exception.Message) Skipping."; exit 0 }
+if (-not $url) { Say 'Forge: no address in the art profile; skipping.'; exit 0 }
 $probe = "$url/sdapi/v1/options"
 function Test-Forge { try { Invoke-WebRequest -Uri $probe -UseBasicParsing -TimeoutSec 5 | Out-Null; $true } catch { $false } }
 

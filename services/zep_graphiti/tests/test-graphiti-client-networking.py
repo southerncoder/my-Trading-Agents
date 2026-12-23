@@ -45,7 +45,7 @@ class GraphitiClientTest:
         
         try:
             # Get configuration from environment and secrets files
-            neo4j_uri = os.getenv("NEO4J_URI", "bolt://localhost:7687")
+            neo4j_uri = os.environ["NEO4J_URI"]
             neo4j_user = os.getenv("NEO4J_USER", "neo4j")
             
             # Read Neo4j password from secrets file
@@ -58,7 +58,7 @@ class GraphitiClientTest:
                 logger.warning("Using environment NEO4J_PASSWORD as fallback")
             
             openai_api_key = os.getenv("OPENAI_API_KEY", "dummy-key")
-            openai_base_url = os.getenv("OPENAI_BASE_URL", "http://host.docker.internal:1234/v1")
+            openai_base_url = os.environ["OPENAI_BASE_URL"]
             model_name = os.environ["OPENAI_MODEL"]
             
             logger.info(f"Connecting to Neo4j at: {neo4j_uri}")
@@ -105,7 +105,7 @@ class GraphitiClientTest:
         try:
             # Create episode using proper client method
             episode_name = "NetworkingTest"
-            episode_body = "This is a test episode to verify that LM Studio connectivity is working properly after fixing the host.docker.internal networking issue"
+            episode_body = "This is a test episode to verify that LM Studio connectivity is working properly after fixing the <host> networking issue"
             
             await self.client.add_episode(
                 name=episode_name,

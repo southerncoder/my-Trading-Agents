@@ -325,7 +325,7 @@ SERP_API_KEY=your_serp_api_key
 BRAVE_NEWS_API_KEY=your_brave_key
 
 # Service Configuration
-PORT=3004
+PORT=<port>
 LOG_LEVEL=info
 NODE_ENV=production
 
@@ -343,7 +343,7 @@ RETRY_BASE_DELAY=1000
 const axios = require('axios');
 
 // Bulk request
-const response = await axios.get('http://localhost:3004/api/news/aggregate', {
+const response = await axios.get('http://<host>:<port>/api/news/aggregate', {
   params: { q: 'Tesla stock', count: 20 }
 });
 
@@ -352,7 +352,7 @@ console.log(`Successful providers: ${response.data.summary.successful}`);
 
 // Streaming request
 const EventSource = require('eventsource');
-const es = new EventSource('http://localhost:3004/api/news/aggregate/stream?q=Tesla');
+const es = new EventSource('http://<host>:<port>/api/news/aggregate/stream?q=Tesla');
 
 es.onmessage = (event) => {
   const data = JSON.parse(event.data);
@@ -366,16 +366,16 @@ es.onmessage = (event) => {
 ### Curl Examples
 ```bash
 # Bulk aggregation
-curl "http://localhost:3004/api/news/aggregate?q=Tesla&count=10"
+curl "http://<host>:<port>/api/news/aggregate?q=Tesla&count=10"
 
 # Streaming aggregation
-curl -N "http://localhost:3004/api/news/aggregate/stream?q=Tesla&count=10"
+curl -N "http://<host>:<port>/api/news/aggregate/stream?q=Tesla&count=10"
 
 # Health check
-curl "http://localhost:3004/api/news/health"
+curl "http://<host>:<port>/api/news/health"
 
 # Statistics
-curl "http://localhost:3004/api/news/statistics"
+curl "http://<host>:<port>/api/news/statistics"
 ```
 
 ## Performance Characteristics
@@ -430,9 +430,9 @@ services:
       - BRAVE_NEWS_API_KEY=${BRAVE_NEWS_API_KEY}
       - LOG_LEVEL=info
     ports:
-      - "3004:3004"
+      - "<port>:<port>"
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3004/health"]
+      test: ["CMD", "curl", "-f", "http://<host>:<port>/health"]
       interval: 30s
       timeout: 10s
       retries: 3

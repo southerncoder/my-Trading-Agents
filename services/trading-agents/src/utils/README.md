@@ -43,7 +43,7 @@ This directory contains utility functions and modules used throughout the Tradin
 The risk management system integrates with the **news-aggregator-service** for real-time news sentiment analysis, replacing simulation-based approaches with actual news data.
 
 #### Integration Features
-- **Service Connection**: Connects to `http://news-aggregator:3004` (Docker) or `http://localhost:3004` (local)
+- **Service Connection**: Connects to `http://news-aggregator:<port>` (Docker) or `http://<host>:<port>` (local)
 - **Multi-Provider News**: Accesses Tavily API, Brave News, Google News, NewsAPI, and Yahoo Finance
 - **Intelligent Fallback**: Graceful degradation to sector-based estimation if service unavailable
 - **Caching Strategy**: 5-minute TTL with automatic cache invalidation
@@ -62,7 +62,7 @@ The risk management system integrates with the **news-aggregator-service** for r
 #### Configuration
 ```bash
 # Environment variable for service URL
-NEWS_AGGREGATOR_URL=http://news-aggregator:3004
+NEWS_AGGREGATOR_URL=http://news-aggregator:<port>
 ```
 
 #### Testing

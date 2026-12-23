@@ -36,7 +36,7 @@ government-data:
   build:
     context: ./services/government-data-service
   ports:
-    - "3005:3005"
+    - "<port>:<port>"
   environment:
     - NODE_ENV=production
     - LOG_LEVEL=info
@@ -53,7 +53,7 @@ FRED_API_KEY=your_fred_api_key
 BLS_API_KEY=your_bls_api_key
 
 # Optional Configuration
-GOVERNMENT_DATA_PORT=3005
+GOVERNMENT_DATA_PORT=<port>
 GOVERNMENT_DATA_TIMEOUT=30000
 GOVERNMENT_DATA_CACHE_TTL=3600
 ```
@@ -713,9 +713,9 @@ DEBUG=government-data:*
 LOG_LEVEL=debug
 
 # Test individual services
-curl http://localhost:3005/api/test/sec
-curl http://localhost:3005/api/test/fred
-curl http://localhost:3005/api/test/bls
+curl http://<host>:<port>/api/test/sec
+curl http://<host>:<port>/api/test/fred
+curl http://<host>:<port>/api/test/bls
 ```
 
 ---

@@ -8,7 +8,9 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 from webdriver_manager.microsoft import EdgeChromiumDriverManager
 
-URL = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:38400/dashboard"
+if len(sys.argv) < 2:
+    raise SystemExit("Usage: python tools/_screenshot_dashboard.py <page address> [output file]")
+URL = sys.argv[1]
 OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "_dashboard.png")
 
 options = EdgeOptions()

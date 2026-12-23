@@ -10,8 +10,7 @@ RUN mkdir -p dist/db/migrations dist/sources && cp src/db/migrations/*.sql dist/
     (cp src/sources/*.json dist/sources/ 2>/dev/null || true)
 RUN addgroup -g 1001 -S nodejs && adduser -S nodejs -u 1001 && chown -R nodejs:nodejs /app
 USER nodejs
-EXPOSE 3008
 HEALTHCHECK --interval=30s --timeout=10s --start-period=20s --retries=3 \
-  CMD node -e "fetch('http://localhost:3008/api/portfolio/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+  CMD node -e "fetch('http://'+require('os').hostname()+':'+process.env.PORT+'/api/portfolio/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 ENTRYPOINT ["dumb-init", "--"]
 CMD ["node", "dist/server.js"]

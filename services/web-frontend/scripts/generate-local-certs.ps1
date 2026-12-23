@@ -2,7 +2,7 @@
 # This script creates self-signed certificates for local HTTPS development
 
 param(
-    [string]$FrontendHost = "localhost"
+    [Parameter(Mandatory)][string]$FrontendHost
 )
 
 $ErrorActionPreference = "Stop"
@@ -34,7 +34,7 @@ if ($mkcertPath) {
     # Generate certificates for frontend
     Push-Location $CertsDir
     try {
-        & mkcert -key-file frontend-key.pem -cert-file frontend-cert.pem $FrontendHost "*.$FrontendHost" 127.0.0.1 ::1
+        & mkcert -key-file frontend-key.pem -cert-file frontend-cert.pem $FrontendHost "*.$FrontendHost"
         Write-Host "Generated locally trusted certificates using mkcert"
     } finally {
         Pop-Location
@@ -76,14 +76,14 @@ Write-Host ""
 Write-Host "To use HTTPS in development:"
 Write-Host "1. Set HTTPS_ENABLED=true in .env.local"
 Write-Host "2. Restart the web frontend"
-Write-Host "3. Access Frontend at: https://$FrontendHost:3000"
+Write-Host "3. Access Frontend at: https://${FrontendHost}:<port>"
 Write-Host ""
 
 if ($certType -eq "mkcert") {
     Write-Host "Certificates are locally trusted (no browser warnings)"
 } else {
     Write-Host "Self-signed certificates will show browser warnings"
-    Write-Host "Click 'Advanced' -> 'Proceed to localhost' to continue"
+    Write-Host "Click 'Advanced' -> 'Proceed' to continue"
 }
 
 Write-Host ""

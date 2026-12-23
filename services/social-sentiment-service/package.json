@@ -11,7 +11,7 @@
     "test": "node --test",
     "lint": "eslint .",
     "docker:build": "docker build -t social-sentiment-service .",
-    "docker:run": "docker run -p 3007:3007 --env-file .env social-sentiment-service",
+    "docker:run": "powershell -File ../../tools/compose.ps1 up -d social-sentiment",
     "lint:fix": "eslint . --fix"
   },
   "dependencies": {
@@ -22,11 +22,11 @@
     "express": "^5.1.0",
     "helmet": "^9.0.0",
     "node-fetch": "^3.3.2",
-    "rate-limiter-flexible": "^11.7.1",
+    "rate-limiter-flexible": "^11.8.0",
     "winston": "^3.18.3"
   },
   "devDependencies": {
-    "eslint": "^10.16.0",
+    "eslint": "^10.17.0",
     "nodemon": "^3.1.10"
   },
   "engines": {

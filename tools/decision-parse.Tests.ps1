@@ -29,6 +29,21 @@ Final trading decision: HOLD (Confidence: 0.62)
     $d.Label | Should Be 'Needs review'
     $d.Unreadable | Should Be $true
   }
+  It 'marks a repeated template for review: the model chose nothing, whatever the rest of the block says' {
+    $log = @'
+{"decision": "BUY|HOLD|SELL", "confidence": 0.6, "action_now": "wait_for_trigger", "trigger_price": 12.5, "trigger_type": "breakout"}
+Final trading decision: HOLD (Confidence: 0.30)
+'@
+    $d = Read-PmDecision $log
+    $d.Decision | Should Be 'HOLD'
+    $d.Confidence | Should Be 0.3
+    $d.Action | Should Be ''
+    $d.Label | Should Be 'Needs review'
+    $d.Unreadable | Should Be $true
+    $d.Json | Should BeNullOrEmpty
+    (Read-PmDecision '{"decision": "", "confidence": 0.6}').Unreadable | Should Be $true
+    (Read-PmDecision '{"decision": "buy", "confidence": 0.6}').Decision | Should Be 'BUY'
+  }
   It 'is not marked for review when the decision was read' {
     (Read-PmDecision 'Final trading decision: HOLD (Confidence: 0.5)').Unreadable | Should Be $false
     (Read-PmDecision 'Final trading decision: HOLD (Confidence: 0.5)').Label | Should Be 'Wait'

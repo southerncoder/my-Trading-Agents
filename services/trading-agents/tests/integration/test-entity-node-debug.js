@@ -1,3 +1,4 @@
+import { requiredEnv } from '../required-env.js';
 /**
  * Debug test for entity node creation
  */
@@ -5,7 +6,7 @@
 async function testEntityNodeCreation() {
   console.log('🔍 Debugging Entity Node Creation...\n');
   
-  const serviceUrl = process.env.ZEP_SERVICE_URL || 'http://localhost:8000';
+  const serviceUrl = requiredEnv('ZEP_GRAPHITI_URL');
   const groupId = 'test-trading-session';
   
   try {

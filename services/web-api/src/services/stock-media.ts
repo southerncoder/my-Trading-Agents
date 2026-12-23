@@ -79,7 +79,7 @@ export interface MediaDeps {
   newsUrl: string
   socialUrl: string
   /** StockTwits' public stream; no key needed. */
-  stocktwitsUrl?: string
+  stocktwitsUrl: string
   /** FINRA's file host. Short volume is skipped when this is not given. */
   finraUrl?: string
   fetchText: (url: string) => Promise<string>
@@ -263,7 +263,7 @@ export async function loadStockMedia(d: MediaDeps, ticker: string, now = Date.no
     d.fetchText(`${d.newsUrl}/api/financial-news/${encodeURIComponent(ticker)}?lookBackDays=14&pageSize=30`).then((t) => pickArticles(JSON.parse(t))),
     d.fetchText(`${d.socialUrl}/api/sentisense/${encodeURIComponent(ticker)}`).then((t) => pickSocial(JSON.parse(t))),
     d
-      .fetchText(`${(d.stocktwitsUrl ?? 'https://api.stocktwits.com').replace(/\/$/, '')}/api/2/streams/symbol/${encodeURIComponent(ticker)}.json`)
+      .fetchText(`${d.stocktwitsUrl}/api/2/streams/symbol/${encodeURIComponent(ticker)}.json`)
       .then((t) => pickTraders(JSON.parse(t))),
     d.finraUrl ? loadShortVolume(d.fetchText, d.finraUrl, ticker, 20, now) : Promise.resolve(null),
   ])

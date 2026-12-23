@@ -4,6 +4,7 @@ Enhanced Entity Creation Test with Comprehensive Logging
 Tests the /entity-node endpoint with proper error handling, retry logic, and detailed logging
 """
 
+import os
 import json
 import requests
 import time
@@ -65,7 +66,7 @@ def test_health_endpoint():
     """Test the health endpoint with detailed logging"""
     logger.info("Testing health endpoint...")
     try:
-        response = requests.get("http://localhost:8000/healthcheck", timeout=10)
+        response = requests.get(os.environ["ZEP_GRAPHITI_URL"] + "/healthcheck", timeout=10)
         logger.info(f"Health check status: {response.status_code}")
         logger.debug(f"Health check response: {response.text}")
         
@@ -85,7 +86,7 @@ def test_entity_creation():
     logger.info("=" * 70)
     
     # Test endpoint
-    url = "http://localhost:8000/entity-node"
+    url = os.environ["ZEP_GRAPHITI_URL"] + "/entity-node"
     
     # Proper payload with required fields based on API error feedback
     test_uuid = str(uuid.uuid4())
@@ -149,7 +150,7 @@ def test_entity_creation():
             
     except requests.exceptions.ConnectionError as e:
         logger.error(f"❌ Connection failed: {e}")
-        logger.error("Is Zep-Graphiti running on localhost:8000?")
+        logger.error("Is Zep-Graphiti running on <host>:<port>?")
         return False
     except requests.exceptions.Timeout as e:
         logger.error(f"❌ Request timeout: {e}")
@@ -163,7 +164,7 @@ def test_models_endpoint():
     """Test the models endpoint to verify embedder connectivity"""
     logger.info("🤖 Testing Models Endpoint...")
     try:
-        response = requests.get("http://localhost:8000/models", timeout=10)
+        response = requests.get(os.environ["ZEP_GRAPHITI_URL"] + "/models", timeout=10)
         logger.info(f"Models endpoint status: {response.status_code}")
         
         if response.status_code == 200:

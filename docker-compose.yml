@@ -14,7 +14,7 @@ services:
     image: pgvector/pgvector:pg16
     container_name: trading-agents-postgresql
     ports:
-      - "127.0.0.1:${POSTGRES_PORT:-38420}:5432"
+      - "${BIND_HOST:?set it in docker/secrets/endpoints.env}:${POSTGRES_PORT:?set it in docker/secrets/endpoints.env}:${POSTGRES_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}"
     environment:
       - POSTGRES_DB_FILE=/run/secrets/postgres_db
       - POSTGRES_USER_FILE=/run/secrets/postgres_user
@@ -40,7 +40,7 @@ services:
     image: redis:8.10-alpine
     container_name: trading-agents-redis
     ports:
-      - "127.0.0.1:${REDIS_PORT:-38421}:6379"
+      - "${BIND_HOST:?set it in docker/secrets/endpoints.env}:${REDIS_PORT:?set it in docker/secrets/endpoints.env}:${REDIS_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}"
     command: redis-server --appendonly yes --appendfsync everysec
     volumes:
       - redis_data:/data
@@ -59,8 +59,8 @@ services:
     image: neo4j:5.26.33
     container_name: trading-agents-neo4j
     ports:
-      - "127.0.0.1:${NEO4J_HTTP_PORT:-38422}:7474"
-      - "127.0.0.1:${NEO4J_BOLT_PORT:-38423}:7687"
+      - "${BIND_HOST:?set it in docker/secrets/endpoints.env}:${NEO4J_HTTP_PORT:?set it in docker/secrets/endpoints.env}:${NEO4J_HTTP_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}"
+      - "${BIND_HOST:?set it in docker/secrets/endpoints.env}:${NEO4J_BOLT_PORT:?set it in docker/secrets/endpoints.env}:${NEO4J_BOLT_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}"
     environment:
       - NEO4J_AUTH=${NEO4J_USER:-neo4j}/${NEO4J_PASSWORD}
       - NEO4J_PLUGINS=["apoc"]
@@ -74,7 +74,7 @@ services:
     networks:
       - my-Trading-Agents
     healthcheck:
-      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:7474 || exit 1"]
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://$$(hostname):${NEO4J_HTTP_CONTAINER_PORT:?set it in docker/secrets/endpoints.env} || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -90,19 +90,19 @@ services:
     image: zepai/graphiti:0.31.2
     container_name: trading-agents-zep-graphiti
     extra_hosts:
-      - "host.docker.internal:host-gateway"
+      - "${DOCKER_HOST_NAME:?set it in docker/secrets/endpoints.env}:host-gateway"
     ports:
-      - "127.0.0.1:${GRAPHITI_PORT:-38410}:8000"
+      - "${BIND_HOST:?set it in docker/secrets/endpoints.env}:${GRAPHITI_PORT:?set it in docker/secrets/endpoints.env}:${GRAPHITI_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}"
     environment:
-      - NEO4J_URI=bolt://trading-agents-neo4j:7687
-      - neo4j_uri=bolt://trading-agents-neo4j:7687
+      - NEO4J_URI=bolt://trading-agents-neo4j:${NEO4J_BOLT_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
+      - neo4j_uri=bolt://trading-agents-neo4j:${NEO4J_BOLT_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
       - neo4j_user=${NEO4J_USER:-neo4j}
       - neo4j_password=${NEO4J_PASSWORD}
       # Local Ollama through its OpenAI-compatible API. graphiti 0.31.2 only lets the server override the
       # LLM model; its embedder uses the default model name `text-embedding-3-small`, so an Ollama alias of
       # that name points at ${EMBEDDING_MODEL} (see tools/setup-ollama-models.ps1). Vectors are cut to 1024 dims.
       - OPENAI_API_KEY=ollama
-      - OPENAI_BASE_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}/v1
+      - OPENAI_BASE_URL=${OLLAMA_BASE_URL:?set it in docker/secrets/endpoints.env}/v1
       - MODEL_NAME=${GRAPHITI_LLM_MODEL:?no model set. Put yours in docker/secrets/model-profiles.json and start with tools/compose.ps1}
       - EMBEDDING_MODEL_NAME=text-embedding-3-small
     depends_on:
@@ -111,7 +111,7 @@ services:
     networks:
       - my-Trading-Agents
     healthcheck:
-      test: ["CMD", "python3", "-c", "import socket; s=socket.socket(); s.connect(('localhost',8000)); s.close()"]
+      test: ["CMD", "python3", "-c", "import socket; s=socket.socket(); s.connect((socket.gethostname(),${GRAPHITI_CONTAINER_PORT:?set it in docker/secrets/endpoints.env})); s.close()"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -133,18 +133,18 @@ services:
     environment:
       - NODE_ENV=development
       - LOG_LEVEL=debug
-      - PORT=3004
+      - PORT=${NEWS_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
       - NEWS_API_KEY_FILE=/run/secrets/news_api_key
       - BRAVE_NEWS_API_KEY_FILE=/run/secrets/brave_news_api_key
       - GOOGLE_API_KEY_FILE=/run/secrets/google_api_key
-      - YAHOO_FINANCE_URL=http://yahoo-finance:3002
+      - YAHOO_FINANCE_URL=http://yahoo-finance:${YAHOO_FINANCE_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
     secrets:
       - news_api_key
       - brave_news_api_key
       - google_api_key
       - tavily_api_key
     ports:
-      - "127.0.0.1:${NEWS_PORT:-38404}:3004"
+      - "${BIND_HOST:?set it in docker/secrets/endpoints.env}:${NEWS_PORT:?set it in docker/secrets/endpoints.env}:${NEWS_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}"
     networks:
       - my-Trading-Agents
 
@@ -159,13 +159,13 @@ services:
     environment:
       - NODE_ENV=development
       - LOG_LEVEL=debug
-      - PORT=3005
+      - PORT=${GOVERNMENT_DATA_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
       # Loaded from docker/secrets by tools/compose.ps1; empty means "not configured".
       - FRED_API_KEY=${FRED_API_KEY:-}
       - BLS_API_KEY=${BLS_API_KEY:-}
       - CENSUS_API_KEY=${CENSUS_API_KEY:-}
     ports:
-      - "127.0.0.1:${GOVERNMENT_DATA_PORT:-38405}:3005"
+      - "${BIND_HOST:?set it in docker/secrets/endpoints.env}:${GOVERNMENT_DATA_PORT:?set it in docker/secrets/endpoints.env}:${GOVERNMENT_DATA_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}"
     networks:
       - my-Trading-Agents
 
@@ -179,9 +179,9 @@ services:
     restart: unless-stopped
     environment:
       - NODE_ENV=development
-      - PORT=3002
+      - PORT=${YAHOO_FINANCE_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
     ports:
-      - "127.0.0.1:${YAHOO_FINANCE_PORT:-38402}:3002"
+      - "${BIND_HOST:?set it in docker/secrets/endpoints.env}:${YAHOO_FINANCE_PORT:?set it in docker/secrets/endpoints.env}:${YAHOO_FINANCE_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}"
     networks:
       - my-Trading-Agents
 
@@ -196,15 +196,17 @@ services:
     environment:
       - NODE_ENV=development
       - LOG_LEVEL=debug
-      - PORT=3007
+      - PORT=${SOCIAL_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
+      - CORS_ORIGIN=http://${PUBLIC_HOST:?set it in docker/secrets/endpoints.env}:${FRONTEND_PORT:?set it in docker/secrets/endpoints.env}
       # Reddit is no longer supported: no credentials are passed, so its client stays unconfigured.
+      - SENTISENSE_BASE_URL=${SENTISENSE_BASE_URL:?set it in docker/secrets/endpoints.env}
       - TWITTER_BEARER_TOKEN_FILE=/run/secrets/twitter_bearer_token
     secrets:
       - sentisense_api_key
       - assetfeed_api_key
       - twitter_bearer_token
     ports:
-      - "127.0.0.1:${SOCIAL_PORT:-38407}:3007"
+      - "${BIND_HOST:?set it in docker/secrets/endpoints.env}:${SOCIAL_PORT:?set it in docker/secrets/endpoints.env}:${SOCIAL_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}"
     networks:
       - my-Trading-Agents
 
@@ -224,19 +226,19 @@ services:
     stdin_open: true
     tty: true
     extra_hosts:
-      - "host.docker.internal:host-gateway"
+      - "${DOCKER_HOST_NAME:?set it in docker/secrets/endpoints.env}:host-gateway"
     environment:
       - NODE_ENV=development
       - LOG_LEVEL=debug
       - TRADING_AGENTS_WEB_MODE=true
-      - DATABASE_URL=postgresql://${POSTGRES_USER:-trading_agent}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgresql:5432/${POSTGRES_DB:-trading_agents}
-      - NEO4J_URI=bolt://neo4j:7687
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-trading_agent}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgresql:${POSTGRES_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}/${POSTGRES_DB:-trading_agents}
+      - NEO4J_URI=bolt://neo4j:${NEO4J_BOLT_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
       - NEO4J_USER=neo4j
       - NEO4J_PASSWORD=${NEO4J_PASSWORD}
       # LLM: local Ollama (default port) on the host
       - LLM_PROVIDER=${LLM_PROVIDER:-ollama}
-      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
-      - LLM_BACKEND_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}/v1
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:?set it in docker/secrets/endpoints.env}
+      - LLM_BACKEND_URL=${OLLAMA_BASE_URL:?set it in docker/secrets/endpoints.env}/v1
       - DEFAULT_LLM_MODEL=${DEFAULT_LLM_MODEL:?no model set. Put yours in docker/secrets/model-profiles.json and start with tools/compose.ps1}
       - QUICK_THINK_LLM=${QUICK_THINK_LLM:-}
       - DEEP_THINK_LLM=${DEEP_THINK_LLM:-}
@@ -268,16 +270,16 @@ services:
       - OLLAMA_THINK=${OLLAMA_THINK:-false}
       - LLM_TIMEOUT_MS=${LLM_TIMEOUT_MS:-300000}
       # Data services (compose-internal ports)
-      - GOVERNMENT_DATA_URL=http://government-data:3005
-      - NEWS_AGGREGATOR_URL=http://news-aggregator:3004
-      - YAHOO_FINANCE_URL=http://yahoo-finance:3002
+      - GOVERNMENT_DATA_URL=http://government-data:${GOVERNMENT_DATA_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
+      - NEWS_AGGREGATOR_URL=http://news-aggregator:${NEWS_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
+      - YAHOO_FINANCE_URL=http://yahoo-finance:${YAHOO_FINANCE_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
       # BUY and SELL calls are sized for this paper portfolio: shadow, owner, baseline, random or a portfolio number.
       # Set either one empty in the environment to turn sizing off (the "-" form keeps an empty value empty).
-      - PORTFOLIO_URL=${PORTFOLIO_URL-http://portfolio-service:3008/api/portfolio}
+      - PORTFOLIO_URL=${PORTFOLIO_URL-http://portfolio-service:${PORTFOLIO_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}/api/portfolio}
       - POSITION_SIZING_PORTFOLIO=${POSITION_SIZING_PORTFOLIO-shadow}
-      - REDDIT_SERVICE_URL=http://social-sentiment:3007
-      - ZEP_GRAPHITI_URL=http://zep-graphiti:8000
-      - REDIS_URL=redis://redis:6379
+      - REDDIT_SERVICE_URL=http://social-sentiment:${SOCIAL_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
+      - ZEP_GRAPHITI_URL=http://zep-graphiti:${GRAPHITI_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
+      - REDIS_URL=redis://redis:${REDIS_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
     depends_on:
       postgresql:
         condition: service_healthy
@@ -317,9 +319,19 @@ services:
     environment:
       - NODE_ENV=development
       - LOG_LEVEL=debug
-      - PORT=3001
-      - CORS_ORIGIN=http://localhost:${FRONTEND_PORT:-38400}
-      - FRONTEND_URL=http://localhost:${FRONTEND_PORT:-38400}
+      - PORT=${WEB_API_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
+      - CORS_ORIGIN=http://${PUBLIC_HOST:?set it in docker/secrets/endpoints.env}:${FRONTEND_PORT:?set it in docker/secrets/endpoints.env}
+      - FRONTEND_URL=http://${PUBLIC_HOST:?set it in docker/secrets/endpoints.env}:${FRONTEND_PORT:?set it in docker/secrets/endpoints.env}
+      - ALLOWED_ORIGINS=http://${BIND_HOST:?set it in docker/secrets/endpoints.env}:${FRONTEND_PORT:?set it in docker/secrets/endpoints.env},https://${PUBLIC_HOST:?set it in docker/secrets/endpoints.env}:${FRONTEND_PORT:?set it in docker/secrets/endpoints.env}
+      - FINRA_URL=${FINRA_URL:?set it in docker/secrets/endpoints.env}
+      - STOCKTWITS_URL=${STOCKTWITS_URL:?set it in docker/secrets/endpoints.env}
+      - POLYMARKET_URL=${POLYMARKET_URL:?set it in docker/secrets/endpoints.env}
+      - PUBLIC_API_HOST=${PUBLIC_HOST:?set it in docker/secrets/endpoints.env}:${WEB_API_PORT:?set it in docker/secrets/endpoints.env}
+      - NEWS_URL=http://news-aggregator:${NEWS_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
+      - SOCIAL_URL=http://social-sentiment:${SOCIAL_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
+      - GOVERNMENT_DATA_URL=http://government-data:${GOVERNMENT_DATA_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
+      - YAHOO_URL=http://yahoo-finance:${YAHOO_FINANCE_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
+      - PORTFOLIO_URL=http://portfolio-service:${PORTFOLIO_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}/api/portfolio
     depends_on:
       trading-agents:
         condition: service_healthy
@@ -332,11 +344,11 @@ services:
       # The only writable spot for the page: a queue the nightly launcher reads. It never edits watchlist.json.
       - ./data/requests:/app/requests
     ports:
-      - "127.0.0.1:${WEB_API_PORT:-38401}:3001"
+      - "${BIND_HOST:?set it in docker/secrets/endpoints.env}:${WEB_API_PORT:?set it in docker/secrets/endpoints.env}:${WEB_API_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}"
     networks:
       - my-Trading-Agents
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://localhost:3001/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://'+require('os').hostname()+':'+process.env.PORT+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -352,13 +364,15 @@ services:
     container_name: trading-agents-portfolio
     restart: unless-stopped
     extra_hosts:
-      - "host.docker.internal:host-gateway"
+      - "${DOCKER_HOST_NAME:?set it in docker/secrets/endpoints.env}:host-gateway"
     environment:
       - NODE_ENV=production
-      - PORT=3008
-      - YAHOO_URL=http://yahoo-finance:3002
-      - NEWS_URL=http://news-aggregator:3004
-      - OLLAMA_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      - PORT=${PORTFOLIO_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
+      - YAHOO_URL=http://yahoo-finance:${YAHOO_FINANCE_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
+      - NEWS_URL=http://news-aggregator:${NEWS_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
+      - OLLAMA_URL=${OLLAMA_BASE_URL:?set it in docker/secrets/endpoints.env}
+      - PGHOST=postgresql
+      - PGPORT=${POSTGRES_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
       - LEDGER_PATH=/app/data/ledger/decisions.jsonl
       - TOOLS_DIR=/app/tools
       # The weekly review uses the decision model.
@@ -377,7 +391,7 @@ services:
       yahoo-finance:
         condition: service_started
     ports:
-      - "127.0.0.1:${PORTFOLIO_PORT:-38408}:3008"
+      - "${BIND_HOST:?set it in docker/secrets/endpoints.env}:${PORTFOLIO_PORT:?set it in docker/secrets/endpoints.env}:${PORTFOLIO_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}"
     networks:
       - my-Trading-Agents
 
@@ -390,8 +404,14 @@ services:
     restart: unless-stopped
     environment:
       - NODE_ENV=development
+      - PUBLIC_HOST=${PUBLIC_HOST:?set it in docker/secrets/endpoints.env}
+      - BIND_HOST=${BIND_HOST:?set it in docker/secrets/endpoints.env}
+      - FRONTEND_CONTAINER_PORT=${FRONTEND_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
+      - PORTFOLIO_UPSTREAM=http://portfolio-service:${PORTFOLIO_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
+      - WEB_API_UPSTREAM=http://web-api:${WEB_API_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
+      - NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1   # nginx asks the resolver Docker gives the container
     ports:
-      - "127.0.0.1:${FRONTEND_PORT:-38400}:80"
+      - "${BIND_HOST:?set it in docker/secrets/endpoints.env}:${FRONTEND_PORT:?set it in docker/secrets/endpoints.env}:${FRONTEND_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}"
     depends_on:
       web-api:
         condition: service_healthy
@@ -400,7 +420,7 @@ services:
     networks:
       - my-Trading-Agents
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/health"]
+      test: ["CMD-SHELL", "wget -qO- http://$$(hostname):${FRONTEND_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}/health"]
       interval: 30s
       timeout: 10s
       retries: 3

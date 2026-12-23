@@ -1,3 +1,4 @@
+import { requiredEnv } from '../required-env.js';
 /**
  * Simple Agent State Test
  * Figure out the correct state structure for agents
@@ -17,7 +18,7 @@ async function testSingleAgent() {
     const model = ModelProvider.createModel({
       provider: 'remote_lmstudio',
       modelName: 'your-model',
-      baseURL: 'http://localhost:1234/v1',
+      baseURL: requiredEnv('REMOTE_LM_STUDIO_BASE_URL'),
       temperature: 0.1,
       maxTokens: 150,
       timeout: 60000

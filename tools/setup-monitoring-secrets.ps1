@@ -63,7 +63,8 @@ if (Test-Path $EnvFile) {
         Add-Content $EnvFile "POSTGRES_HOST=postgresql"
     }
     if ($EnvContent -notmatch "^POSTGRES_PORT=") {
-        Add-Content $EnvFile "POSTGRES_PORT=5432"
+        . (Join-Path $PSScriptRoot 'endpoints.ps1')
+        Add-Content $EnvFile "POSTGRES_PORT=$(Get-Endpoint 'POSTGRES_CONTAINER_PORT')"
     }
     if ($EnvContent -notmatch "^POSTGRES_DB=") {
         Add-Content $EnvFile "POSTGRES_DB=trading_agents"
@@ -83,7 +84,7 @@ Write-Host "2. Start the monitoring system with:"
 Write-Host "   docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d"
 Write-Host ""
 Write-Host "Database Information:" -ForegroundColor $Yellow
-Write-Host "- PostgreSQL will be available at localhost:5432"
+Write-Host "- PostgreSQL: BIND_HOST and POSTGRES_PORT in docker/secrets/endpoints.env"
 Write-Host "- Database: trading_agents"
 Write-Host "- Username: postgres"
 Write-Host "- Password: (stored in $PostgresSecret)"

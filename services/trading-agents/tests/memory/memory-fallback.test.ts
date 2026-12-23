@@ -1,4 +1,5 @@
 #!/usr/bin/env tsx
+import { requiredEnv } from '../../src/config/required-env';
 /**
  * Test memory provider fallback behavior
  * This test verifies that:
@@ -53,7 +54,7 @@ async function testMemoryProviderSelection() {
       config: {
         provider: 'ollama',
         model: 'your-model',
-        baseUrl: process.env.OLLAMA_BASE_URL || 'http://localhost:11434',
+        baseUrl: requiredEnv('OLLAMA_BASE_URL'),
       },
       expectation: 'Should use fallback (local provider)'
     }

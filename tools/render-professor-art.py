@@ -28,6 +28,9 @@ import urllib.request
 from datetime import date as _date, timedelta
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from endpoints import endpoint, fill  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 SECTIONS = ('summary', 'timing', 'figures', 'buy_low', 'risk', 'portfolio', 'trend')
 TICKER_RE = re.compile(r'^[A-Z][A-Z0-9.\-]{0,9}$')
@@ -61,6 +64,9 @@ def load_profile(path=ROOT / 'tools' / 'art-profiles.json', local=ROOT / 'docker
         for name, settings in override.pop('backends', {}).items():
             profile['backends'].setdefault(name, {}).update(settings)
         profile.update(override)
+    for owner, key in [(profile, 'history_url')] + [(settings, 'url') for settings in profile['backends'].values()]:
+        if owner.get(key):
+            owner[key] = fill(owner[key])
     return profile
 
 
@@ -464,7 +470,7 @@ def free_vram(ollama, http):
         print(f'ART: could not unload Ollama models ({error})')
 
 
-def render(rows, date, out_dir, profile, http=http_call, model_profile='', ollama='http://127.0.0.1:11434', nights=None):
+def render(rows, date, out_dir, profile, http=http_call, model_profile='', ollama='', nights=None):
     if not DATE_RE.match(date):
         raise ValueError('date must be YYYY-MM-DD')
     jobs = []
@@ -595,7 +601,7 @@ def main(argv=None):
     tickers = [t.strip().upper() for t in args.tickers.split(',') if t.strip()]
     ledger = Path(args.history) if args.history else source
     render(load_rows(source, args.date, tickers), args.date, ROOT / 'data' / 'infographics', load_profile(),
-           model_profile=args.profile, ollama=os.environ.get('OLLAMA_HOST_URL', 'http://127.0.0.1:11434'),
+           model_profile=args.profile, ollama=endpoint('OLLAMA_HOST_URL'),
            nights=load_nights(ledger, tickers, args.date))
     return 0
 

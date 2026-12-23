@@ -31,7 +31,7 @@ $ErrorActionPreference = 'Continue'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 . (Join-Path $PSScriptRoot 'market-calendar.ps1')
 . (Join-Path $PSScriptRoot 'service-url.ps1')
-$YahooUrl = Get-ServiceUrl -Service yahoo-finance -ContainerPort 3002 -Url $YahooUrl
+$YahooUrl = Get-ServiceUrl -Service yahoo-finance -Url $YahooUrl
 $root = Split-Path $PSScriptRoot -Parent
 
 $first = [datetime]::ParseExact("$Month-01", 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)

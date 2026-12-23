@@ -6,31 +6,33 @@ picks), shows the calls with their reasoning, and lets you record picks in paper
 
 ## What runs where
 
-Everything is bound to `127.0.0.1`; nothing is reachable from other machines.
+Everything is published on this computer only; nothing is reachable from other machines. Hosts and ports are your own settings in
+`docker/secrets/endpoints.env`.
 
-| Service | URL / port | Job |
+| Service | Port setting | Job |
 |---|---|---|
-| web-frontend (nginx) | http://localhost:38400 | The app (React + Vite build) |
-| web-api | 38401 | Backend for the app |
-| yahoo-finance-service | 38402 | Prices, trends, valuation |
-| news-aggregator-service | 38404 | News |
-| government-data-service | 38405 | BLS / Federal Reserve macro data |
-| social-sentiment-service | 38407 | Reddit sentiment (optional) |
-| portfolio-service | 38408 | Picks, orders, positions, results (Postgres schema `portfolio`) |
+| web-frontend (nginx) | `FRONTEND_PORT` | The app (React + Vite build) |
+| web-api | `WEB_API_PORT` | Backend for the app |
+| yahoo-finance-service | `YAHOO_FINANCE_PORT` | Prices, trends, valuation |
+| news-aggregator-service | `NEWS_PORT` | News |
+| government-data-service | `GOVERNMENT_DATA_PORT` | BLS / Federal Reserve macro data |
+| social-sentiment-service | `SOCIAL_PORT` | Reddit sentiment (optional) |
+| portfolio-service | `PORTFOLIO_PORT` | Picks, orders, positions, results (Postgres schema `portfolio`) |
 | trading-agents | (container, no port) | The LangGraph analysis pipeline, driven by the scripts in `tools/` |
-| postgres / redis / neo4j | 38420 - 38423 | Storage |
+| postgres / redis / neo4j | `POSTGRES_PORT`, `REDIS_PORT`, `NEO4J_HTTP_PORT`, `NEO4J_BOLT_PORT` | Storage |
 
 The agent pipeline is reached only through scripts on the host (`tools/analyze-ticker.ps1`, `tools/portfolio-worker.ps1`,
 `tools/nightly-run.ps1`), never from inside the portfolio-service container.
 
 ## First run
 
-1. Create the secret files (see [Secrets](#secrets)), then start the stack:
+1. Copy `tools/endpoints.env.example` to `docker/secrets/endpoints.env` and fill in your hosts and ports. Create the secret files
+   (see [Secrets](#secrets)), then start the stack:
    ```powershell
    .\tools\compose.ps1 up -d --build
    .\tools\compose.ps1 ps          # everything should be healthy
    ```
-2. Open http://localhost:38400. The pages stay empty until the first nightly run (or an on-demand analysis).
+2. Open the app at your `PUBLIC_HOST` and `FRONTEND_PORT`. The pages stay empty until the first nightly run (or an on-demand analysis).
 3. Analyse one stock to see the whole loop. Ask for it from the Picks page, or from a shell:
    ```powershell
    .\tools\analyze-ticker.ps1 -Ticker KO -OutFile $env:TEMP\ko.json
@@ -137,7 +139,7 @@ This is a public repository:
 - Create the files in an editor. Never paste a key into an issue, PR, chat or commit message.
 - Never commit anything from `docker/secrets/`, `.env*` (except the `*.example` templates), `.mcp.json` or anything in `.claude/` except `.claude/skills/`.
 - The git hooks check every commit and push for keys, private values and collected data; install them (`.\scripts\setup-hooks.ps1`, see [Git hooks](GIT-HOOKS.md)) and do not bypass them.
-- portfolio-service has no authentication because it listens on localhost only. Add auth before exposing it anywhere else.
+- portfolio-service has no authentication because it listens on this computer only. Add auth before exposing it anywhere else.
 
 ## Development
 
@@ -147,11 +149,11 @@ npm ci
 npm test                      # vitest
 npx tsc --noEmit -p .         # type check
 npm run lint
-npm run dev                   # Vite on http://localhost:38440
+npm run dev                   # Vite on FRONTEND_DEV_PORT
 ```
 
-Vite proxies `/api/portfolio` to portfolio-service (`PORTFOLIO_URL`, default `http://localhost:38408`; the dev Compose
-override sets `http://portfolio-service:3008` inside the container) and `/api` to web-api.
+Vite proxies `/api/portfolio` to portfolio-service (`PORTFOLIO_URL`) and `/api` to web-api (`WEB_API_URL`); the dev Compose
+override sets both. Outside Compose, set them and `FRONTEND_DEV_PORT` yourself first.
 
 portfolio-service and the other services each have `npm test` and `npx tsc --noEmit -p .`. Logic that needs
 testing lives in pure modules (for example `headerFit.ts`, `modePages.ts`, `analysisStages.ts`) so it can be tested

@@ -380,11 +380,11 @@ services:
 
 ```bash
 # Check government data service
-curl http://localhost:3005/health
+curl http://<host>:<port>/health
 
 # Test specific endpoints
-curl http://localhost:3005/api/company/AAPL
-curl http://localhost:3005/api/fred/GDP
+curl http://<host>:<port>/api/company/AAPL
+curl http://<host>:<port>/api/fred/GDP
 
 # Check API key configuration
 docker-compose exec government-data printenv | grep API_KEY
@@ -454,12 +454,12 @@ docker-compose exec trading-agents npm run test:marketstack
 1. **Port Conflicts**
 ```bash
 # Check port usage
-netstat -tulpn | grep :5432
-netstat -tulpn | grep :6379
+netstat -tulpn | grep :<port>
+netstat -tulpn | grep :<port>
 
 # Change ports in docker-compose.yml if needed
 ports:
-  - "5433:5432"  # Use different external port
+  - "<port>:<port>"  # Use different external port
 ```
 
 2. **Volume Issues**

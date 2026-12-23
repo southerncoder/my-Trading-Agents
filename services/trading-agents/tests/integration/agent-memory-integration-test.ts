@@ -1,4 +1,5 @@
 #!/usr/bin/env tsx
+import { requiredEnv } from '../../src/config/required-env';
 /**
  * Test agent-specific memory provider configuration
  * This test verifies that different agents use the appropriate memory providers
@@ -21,7 +22,7 @@ const testAgentConfigs = {
   'local_agent': {
     provider: 'remote_lmstudio' as const,
     model: 'local-model',
-    baseUrl: process.env.LM_STUDIO_BASE_URL || 'http://localhost:1234/v1'
+    baseUrl: requiredEnv('LM_STUDIO_BASE_URL')
   }
 };
 

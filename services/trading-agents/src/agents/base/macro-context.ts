@@ -1,3 +1,4 @@
+import { requiredEnv } from '../../config/required-env';
 import { GovernmentDataClient } from '../../clients/government-data-client';
 import { createLogger } from '../../utils/enhanced-logger';
 
@@ -8,7 +9,7 @@ type Fetcher = (asOf: string) => Promise<{ digest: string }>;
 let client: GovernmentDataClient | null = null;
 function defaultFetcher(): Fetcher {
   // The first request of a night builds the summary from BLS and FRED; later ones come from the service's cache.
-  client ??= new GovernmentDataClient({ baseUrl: process.env.GOVERNMENT_DATA_URL ?? 'http://localhost:3005', timeout: 60000 });
+  client ??= new GovernmentDataClient({ baseUrl: requiredEnv('GOVERNMENT_DATA_URL'), timeout: 60000 });
   return (asOf) => client!.getMacroSummary(asOf);
 }
 

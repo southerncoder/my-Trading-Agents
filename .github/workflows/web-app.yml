@@ -35,6 +35,7 @@ jobs:
 
   portfolio-service:
     runs-on: ubuntu-latest
+    container: node:24   # on the services' network: the database is reached by name
     defaults:
       run:
         working-directory: services/portfolio-service
@@ -45,7 +46,6 @@ jobs:
           POSTGRES_USER: ci
           POSTGRES_PASSWORD: ci-only-throwaway
           POSTGRES_DB: ci
-        ports: [ '5432:5432' ]
         options: >-
           --health-cmd "pg_isready -U ci"
           --health-interval 5s
@@ -53,8 +53,7 @@ jobs:
           --health-retries 10
     env:
       # Throwaway credentials for the disposable CI database only.
-      PGHOST: 127.0.0.1
-      PGPORT: '5432'
+      PGHOST: postgres
       PGUSER: ci
       PGPASSWORD: ci-only-throwaway
       PGDATABASE: ci

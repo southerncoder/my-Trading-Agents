@@ -71,13 +71,15 @@ const logger = winston.createLogger({
 
 // Initialize Express app
 const app = express();
-const port = process.env.PORT || 3007;
+const port = process.env.PORT;
+if (!port) throw new Error('PORT is not set. Compose sets it from docker/secrets/endpoints.env.');
 
 // Security middleware
 app.use(helmet());
 app.use(compression());
+if (!process.env.CORS_ORIGIN) throw new Error('CORS_ORIGIN is not set. Compose sets it from docker/secrets/endpoints.env.');
 app.use(cors({
-  origin: process.env.CORS_ORIGIN || 'http://localhost:3000',
+  origin: process.env.CORS_ORIGIN,
   credentials: true
 }));
 app.use(express.json({ limit: '10mb' }));
@@ -405,10 +407,9 @@ app.use((req, res) => {
 });
 
 // Start server
-app.listen(port, '0.0.0.0', () => {
+app.listen(port, () => {
   logger.info(`Social sentiment service running on port ${port}`);
-  console.log(`🚀 Social Sentiment Service running on http://0.0.0.0:${port}`);
-  console.log(`📊 Health check: http://0.0.0.0:${port}/health`);
+  console.log(`🚀 Social Sentiment Service listening on port ${port}`);
 });
 
 // Graceful shutdown

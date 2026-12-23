@@ -4,7 +4,7 @@ import { createPool, dbConfig } from '../db/pool.js'
 import { migrate } from '../db/migrate.js'
 
 /**
- * Creates a throwaway schema in the local Postgres (published on 127.0.0.1:38420), migrates it, and returns a
+ * Creates a throwaway schema in the local Postgres (its published port), migrates it, and returns a
  * pool whose search_path points at it. Call drop() in afterAll. Credentials come from docker/secrets.
  */
 export async function testDb(): Promise<{ pool: pg.Pool; schema: string; drop: () => Promise<void> }> {

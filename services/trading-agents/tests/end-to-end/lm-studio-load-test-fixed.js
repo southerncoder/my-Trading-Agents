@@ -1,3 +1,4 @@
+import { requiredEnv } from '../required-env.js';
 /**
  * LM Studio Load Testing
  *
@@ -12,7 +13,7 @@ config({ path: '.env.local' });
 
 class LMStudioLoadTester {
   constructor() {
-    this.baseUrl = process.env.LM_STUDIO_BASE_URL || process.env.OPENAI_BASE_URL || 'http://localhost:1234/v1';
+    this.baseUrl = process.env.LM_STUDIO_BASE_URL || requiredEnv('OPENAI_BASE_URL');
     this.results = [];
   }
 

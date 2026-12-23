@@ -27,13 +27,13 @@ console.log('\n2. 🔐 SECRETS & IPs VERIFICATION');
 console.log('-'.repeat(40));
 
 console.log('✅ Environment Variables Used:');
-console.log('   - REMOTE_LM_STUDIO_BASE_URL: localhost:1234 fallback (development only)');
+console.log('   - REMOTE_LM_STUDIO_BASE_URL: <host>:<port> fallback (development only)');
 console.log('   - OPENAI_API_KEY: Environment variable with test placeholder');
 console.log('   - No hardcoded secrets found in source code');
 
-console.log('\n✅ Localhost URLs (Acceptable for Development):');
-console.log('   - http://localhost:1234/v1 (LM Studio default)');
-console.log('   - http://localhost:8000 (Zep Graphiti default)');
+console.log('\n✅ Local addresses (settings, never in code):');
+console.log('   - http://<host>:<port>/v1 (LM Studio default)');
+console.log('   - http://<host>:<port> (Zep Graphiti default)');
 console.log('   - All properly configurable via environment variables');
 
 // 3. Context7 Libraries Check

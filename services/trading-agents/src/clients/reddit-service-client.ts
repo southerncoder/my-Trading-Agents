@@ -5,6 +5,7 @@
  * Provides sentiment analysis and social trading data with security isolation.
  */
 
+import { requiredEnv } from '../config/required-env';
 import axios, { AxiosInstance, AxiosResponse } from 'axios';
 import { createLogger } from '../utils/enhanced-logger.js';
 import { RedditPost as DataflowRedditPost } from '../types/dataflows.js';
@@ -60,14 +61,19 @@ export class RedditServiceClient {
   private cache = new Map<string, { data: any; timestamp: number }>();
   private readonly cacheTimeout = 5 * 60 * 1000; // 5 minutes
 
-  constructor(serviceUrl: string = 'http://social-sentiment:3007') {
+  /** The address is read on the first request: the shared instance below is created when this file loads. */
+  constructor(serviceUrl?: string) {
     this.client = axios.create({
-      baseURL: serviceUrl,
       timeout: 30000,
       headers: {
         'Content-Type': 'application/json',
         'User-Agent': 'TradingAgents/1.0'
       }
+    });
+
+    this.client.interceptors.request.use((config) => {
+      config.baseURL = serviceUrl ?? requiredEnv('REDDIT_SERVICE_URL');
+      return config;
     });
 
     // Request interceptor for logging
@@ -355,8 +361,6 @@ export class RedditServiceClient {
 }
 
 // Export singleton instance
-export const redditServiceClient = new RedditServiceClient(
-  process.env.SOCIAL_SENTIMENT_SERVICE_URL || 'http://social-sentiment:3007'
-);
+export const redditServiceClient = new RedditServiceClient();
 
 export default redditServiceClient;

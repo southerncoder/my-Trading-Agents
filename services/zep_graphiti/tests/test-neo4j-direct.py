@@ -3,6 +3,7 @@
 Direct Neo4j connection test to debug authentication issues.
 """
 
+import os
 import asyncio
 from neo4j import AsyncGraphDatabase
 import logging
@@ -21,7 +22,7 @@ async def test_neo4j_direct():
     
     try:
         driver = AsyncGraphDatabase.driver(
-            "bolt://localhost:7687",
+            os.environ["NEO4J_URI"],
             auth=("neo4j", password)
         )
         
@@ -41,7 +42,7 @@ async def test_neo4j_direct():
         logger.info("Trying with default password 'password'...")
         try:
             driver = AsyncGraphDatabase.driver(
-                "bolt://localhost:7687",
+                os.environ["NEO4J_URI"],
                 auth=("neo4j", "password")
             )
             

@@ -37,9 +37,9 @@ class GraphitiClientConfig:
     """Configuration for Graphiti client connections"""
     
     def __init__(self, 
-                 neo4j_uri: str = "bolt://localhost:7687",
+                 neo4j_uri: str = os.environ["NEO4J_URI"],
                  neo4j_user: str = "neo4j",
-            openai_base_url: str = "http://localhost:1234/v1",
+            openai_base_url: str = os.environ["OPENAI_BASE_URL"],
                  api_key: str = "sk-local",
                  model_name: str = os.environ["OPENAI_MODEL"],
                  embedding_model: str = os.environ["EMBEDDING_MODEL"],

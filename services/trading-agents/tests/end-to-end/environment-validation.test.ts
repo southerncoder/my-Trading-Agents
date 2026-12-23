@@ -1,3 +1,4 @@
+import { requiredEnv } from '../../src/config/required-env';
 /**
  * End-to-End Environment Validation Test
  *
@@ -62,7 +63,7 @@ class EnvironmentValidator {
       'NEO4J_URI',
       'NEO4J_USER',
       'OPENAI_BASE_URL',
-      'ZEP_SERVICE_URL'
+      'ZEP_GRAPHITI_URL'
     ];
 
     const optionalEnvVars = [
@@ -259,7 +260,7 @@ class EnvironmentValidator {
 
     // Test Zep Service connectivity
     try {
-      const zepUrl = process.env.ZEP_SERVICE_URL || 'http://localhost:8000';
+      const zepUrl = requiredEnv('ZEP_GRAPHITI_URL');
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 5000);
       

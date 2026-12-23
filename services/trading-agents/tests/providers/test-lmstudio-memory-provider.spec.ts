@@ -14,7 +14,7 @@ describe('LMStudioMemoryProvider', () => {
     config = {
       provider: 'remote_lmstudio',
       model: 'your-embedding-model',
-      baseUrl: 'http://localhost:1234/v1'
+      baseUrl: 'http://lm-studio.test/v1'
     };
 
     provider = new LMStudioMemoryProvider(config);
@@ -35,7 +35,7 @@ describe('LMStudioMemoryProvider', () => {
       const configWithoutModel: AgentLLMConfig = {
         provider: 'remote_lmstudio',
         model: 'your-embedding-model', // Default model
-        baseUrl: 'http://localhost:1234/v1'
+        baseUrl: 'http://lm-studio.test/v1'
       };
       const providerWithoutModel = new LMStudioMemoryProvider(configWithoutModel);
       expect(providerWithoutModel.getProviderName()).toBe('lmstudio-memory');
@@ -61,7 +61,7 @@ describe('LMStudioMemoryProvider', () => {
 
       expect(mockEnsureModelLoaded).toHaveBeenCalledWith(
         'your-embedding-model',
-        'http://localhost:1234/v1',
+        'http://lm-studio.test/v1',
         {
           pollIntervalMs: 1000,
           timeoutMs: 30000
@@ -143,7 +143,7 @@ describe('LMStudioMemoryProvider', () => {
 
       expect(result).toEqual([0.1, 0.2, 0.3, 0.4, 0.5]);
       expect(global.fetch).toHaveBeenCalledWith(
-        'http://localhost:1234/v1/embeddings',
+        'http://lm-studio.test/v1/embeddings',
         expect.objectContaining({
           method: 'POST',
           headers: {

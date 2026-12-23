@@ -3,13 +3,14 @@
 Simple Integration Test for Zep-Graphiti Data Flow
 Tests basic data writing and retrieval functionality
 """
+import os
 import requests
 import time
 import json
 from datetime import datetime, timezone
 
 # Configuration
-ZEP_SERVICE_URL = "http://localhost:8000"
+ZEP_SERVICE_URL = os.environ["ZEP_GRAPHITI_URL"]
 TEST_GROUP_ID = f"simple-test-{int(time.time())}"
 
 def log(message):

@@ -14,6 +14,7 @@
  * - Graceful degradation with cached data
  */
 
+import { requiredEnv } from '../config/required-env';
 import { createLogger } from '../utils/enhanced-logger';
 import { CircuitBreaker } from '../utils/circuit-breaker';
 import { TradingAgentError, ErrorType, ErrorSeverity } from '../utils/trading-agent-error';
@@ -170,7 +171,7 @@ export class DataProviderFailover {
       config: NEWS_PROVIDER_CONFIG,
       healthCheck: async () => {
         try {
-          const response = await fetch(`${process.env.GOOGLE_NEWS_URL || 'http://localhost:3003'}/health`, {
+          const response = await fetch(`${requiredEnv('GOOGLE_NEWS_URL')}/health`, {
             signal: AbortSignal.timeout(5000)
           });
           return response.ok;
@@ -286,7 +287,7 @@ export class DataProviderFailover {
       healthCheck: async () => {
         if (process.env.REDDIT_ENABLED?.toLowerCase() !== 'true') return false;
         try {
-          const response = await fetch(`${process.env.REDDIT_SERVICE_URL || 'http://localhost:3001'}/health`, {
+          const response = await fetch(`${requiredEnv('REDDIT_SERVICE_URL')}/health`, {
             signal: AbortSignal.timeout(5000)
           });
           return response.ok;
@@ -342,7 +343,7 @@ export class DataProviderFailover {
       config: FINANCIAL_PROVIDER_CONFIG,
       healthCheck: async () => {
         try {
-          const response = await fetch(`${process.env.YAHOO_FINANCE_URL || 'http://localhost:3002'}/health`, {
+          const response = await fetch(`${requiredEnv('YAHOO_FINANCE_URL')}/health`, {
             signal: AbortSignal.timeout(5000)
           });
           return response.ok;

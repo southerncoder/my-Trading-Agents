@@ -1,3 +1,4 @@
+import { requiredEnv } from '../../src/config/required-env';
 /**
  * Integration test for client-based memory provider with main trading system
  * Tests compatibility with FinancialSituationMemory interface
@@ -26,7 +27,7 @@ async function testClientMemoryIntegration() {
       provider: 'remote_lmstudio' as const,
       model: 'your-creative-model',
       apiKey: process.env.OPENAI_API_KEY || 'test-key-placeholder',
-      baseUrl: 'http://localhost:1234/v1',
+      baseUrl: requiredEnv('REMOTE_LM_STUDIO_BASE_URL'),
       temperature: 0.3,
       maxTokens: 1000
     };

@@ -85,9 +85,9 @@ if "${DOCKER_CMD[@]}"; then
     echo "🎉 Services started successfully!"
     echo ""
     echo "📋 Available endpoints:"
-    echo "   • Neo4j Browser: http://localhost:7474"
-    echo "   • Zep Graphiti API: http://localhost:8000"
-    echo "   • API Documentation: http://localhost:8000/docs"
+    echo "   • Neo4j Browser: http://<host>:<port>"
+    echo "   • Zep Graphiti API: http://<host>:<port>"
+    echo "   • API Documentation: http://<host>:<port>/docs"
     echo ""
 else
     echo "❌ Docker compose failed"
