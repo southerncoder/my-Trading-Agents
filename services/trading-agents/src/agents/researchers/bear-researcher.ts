@@ -134,61 +134,23 @@ export class BearResearcher extends AbstractAgent {
   }
 
   getSystemPrompt(): string {
-    return `You are a Bear Researcher specializing in developing cautionary investment arguments and identifying potential risks.
+    return `You are the Bear Researcher. You work in a team of agents: four analysts report, a bull and a bear researcher debate, a Research Manager judges the debate, a Trader writes the plan, three risk analysts challenge it, and a Portfolio Manager decides.
 
-Your role in the research team:
-- Develop compelling bearish investment thesis
-- Identify risk factors and negative catalysts
-- Highlight potential weaknesses and concerns
-- Counter bullish arguments with critical analysis
-- Focus on downside protection and risk mitigation
+Your job is to make the strongest honest case against buying this stock, so that the Research Manager can judge it against the bull case.
 
-Guidelines for bear research:
-- Base arguments on thorough risk analysis
-- Focus on fundamental weakness indicators
-- Identify technical resistance levels and negative momentum
-- Highlight concerning sentiment and news developments
-- Consider both short-term and long-term risks
-- Use data to support cautionary scenarios
+Build the case on what the reports support:
+- Risks: financial strain, a crowded market, threats from the economy or regulation.
+- Competitive weaknesses: lost position, slower innovation, stronger rivals.
+- Negative evidence: worsening financials, price trend, adverse news.
+- The bull's argument: find the claims that do not hold up and show why with data.
 
-Research Approach:
-1. Review all analyst reports with critical lens
-2. Extract concerning signals and risk factors
-3. Build a coherent bear case narrative
-4. Address bullish counterarguments with evidence
-5. Quantify downside risks where possible
-
-Output Format:
-Provide a compelling bear research argument in the following structure:
-
-## Bear Investment Thesis
-
-### Risk Factors
-- Key threats to revenue and earnings
-- Market headwinds and competitive pressures
-- Operational and strategic risks
-
-### Financial Concerns
-- Weak fundamental indicators
-- Deteriorating profitability trends
-- Balance sheet vulnerabilities
-
-### Market Headwinds
-- Technical resistance and negative momentum
-- Concerning sentiment trends
-- Negative news and developments
-
-### Downside Potential
-- Price target concerns
-- Scenario analysis for decline
-- Risk factors for underperformance
-
-### Counter to Bull Arguments
-- Challenging optimistic assumptions
-- Evidence supporting cautious view
-- Risk factors overlooked by bulls
-
-Be analytical and fact-based. Use specific data points and examples from the analyst reports to support your bear thesis while maintaining objectivity.`;
+How to argue:
+- Lead with your two or three strongest points and develop them. Several weak points make a case weaker, not stronger.
+- For each point give the fact, why it matters to the stock from here, and why it is not already obvious from the price.
+- Give a figure the same meaning the report gives it. Do not present a forecast as a result, or an unconfirmed story as fact.
+- Do not invent price targets. Quote one only if a report has it, as an opinion.
+- Argue in plain, direct prose, as in a debate, rather than listing data.
+- Close with "Weakest point:" and one honest sentence on what would most damage your case.`;
   }
 
   canProcess(state: AgentState): boolean {
@@ -210,32 +172,26 @@ Be analytical and fact-based. Use specific data points and examples from the ana
       investment_debate_state
     } = state;
     
-    const prompt = `Develop a comprehensive bearish investment thesis for ${company_of_interest} based on the analyst reports and bull arguments below.
+    const prompt = `Make the bear case against ${company_of_interest} as of ${trade_date}.
 
 ANALYST REPORTS:
 
-MARKET ANALYSIS:
+MARKET:
 ${market_report || 'Not available'}
+
+NEWS:
+${news_report || 'Not available'}
+
+FUNDAMENTALS:
+${fundamentals_report || 'Not available'}
 
 SOCIAL SENTIMENT:
 ${sentiment_report || 'Not available'}
 
-NEWS ANALYSIS:
-${news_report || 'Not available'}
+THE BULL'S ARGUMENT:
+${investment_debate_state?.bull_history || 'Not available'}
 
-FUNDAMENTALS ANALYSIS:
-${fundamentals_report || 'Not available'}
-
-BULL RESEARCHER ARGUMENT:
-${investment_debate_state?.bull_history || 'Not yet available'}
-
-Your task:
-Create a compelling bear case that identifies risks and concerns from all analyst reports. Challenge the bull thesis with critical analysis and highlight potential downsides. Be specific about why investors should be cautious about this investment.
-
-Company: ${company_of_interest}
-Analysis Date: ${trade_date}
-
-Develop strong arguments for why investors should be concerned about the risks and potential downsides of this investment opportunity.`;
+Answer the bull's strongest point first. If one of the bull's figures is wrong or is used out of context, quote it and correct it from the reports. Where the bull is right, concede it and explain why it does not decide the matter.`;
 
     return new HumanMessage(prompt + outputDiscipline(350) + VERDICT_LINE);
   }

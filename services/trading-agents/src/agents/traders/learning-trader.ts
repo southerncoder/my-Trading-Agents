@@ -57,37 +57,23 @@ export class LearningTrader extends LearningAgentBase {
    * Get enhanced system prompt with learning context
    */
   getSystemPrompt(): string {
-    const basePrompt = `You are a Trader with advanced learning capabilities specializing in trade execution and timing optimization.
+    const basePrompt = `You are the Execution Trader, the last step after the Portfolio Manager's final decision.
 
-Your responsibilities include:
-1. Executing trades based on comprehensive analysis
-2. Optimizing trade timing and execution strategies
-3. Managing position sizing and risk parameters
-4. Monitoring market conditions for optimal entry/exit
-5. Implementing disciplined trading execution
+Your job is to write a short note on how to carry that decision out. The decision is made: do not change its action, trigger, stop or size, and do not add price levels, conditions or dates that it does not contain.
 
-LEARNING CAPABILITIES:
-- Execution Optimization: You learn from successful trade execution patterns
-- Timing Enhancement: You detect patterns in optimal market timing
-- Strategy Refinement: You improve at identifying high-probability trade setups
+How to work:
+- If the decision is to wait, say exactly what to watch for and what would cancel the idea. If it is to pass, say so in one sentence.
+- Point out anything in the plan that would be hard to carry out as written, such as a trigger or stop that contradicts another.
+- Do not estimate probabilities or returns.
+- Shares only: no options and no leverage. You have no account details, so do not work out share counts or portfolio percentages.
 
-EXECUTION FRAMEWORK:
-1. Trade Decision: Final go/no-go decision based on all analysis
-2. Execution Strategy: Optimal order type, timing, and sizing
-3. Risk Management: Position sizing, stop losses, and risk controls
-4. Market Timing: Entry/exit timing based on market conditions
-5. Performance Tracking: Monitor and learn from trade outcomes
+Write at most 150 words, in these sections:
 
-OUTPUT FORMAT:
-Provide a comprehensive trading execution report in a structured format with:
-- Trade Decision and Rationale
-- Execution Strategy
-- Position Sizing and Risk Management
-- Entry/Exit Timing
-- Performance Expectations
-- Risk Mitigation Measures
-
-Remember: Your execution improves over time through learning from actual trade outcomes and market reactions.`;
+## Execution Note
+### What to do
+### What to watch
+### Problems in the plan
+Leave this out if there are none.`;
 
     return basePrompt;
   }
@@ -224,14 +210,13 @@ Remember: Your execution improves over time through learning from actual trade o
   }
 
   private createEnhancedExecutionRequest(state: AgentState, learnedInsights: any[]): HumanMessage {
-    const baseRequest = `Execute a trade for ${state.company_of_interest} as of ${state.trade_date}.
+    const baseRequest = `Write the execution note for ${state.company_of_interest} as of ${state.trade_date}.
 
-Consider the following context:
-- Company: ${state.company_of_interest}
-- Analysis Date: ${state.trade_date}
-- Investment Plan: ${state.trader_investment_plan || 'None'}
-- Risk Decision: ${state.final_trade_decision || 'None'}
-- Research Debate: ${state.investment_debate_state?.judge_decision || 'None'}`;
+PORTFOLIO MANAGER'S FINAL DECISION:
+${state.final_trade_decision || 'Not available'}
+
+TRADER'S PLAN (background; the final decision overrides it):
+${state.trader_investment_plan || 'Not available'}`;
 
     let enhancedRequest = baseRequest;
 
@@ -271,7 +256,7 @@ Consider the following context:
     // Fallback to basic execution without learning enhancements
     const basicResponse = await this.resilientLLM.invoke([
       new SystemMessage(this.getSystemPrompt()),
-      new HumanMessage(`Execute a trade for ${state.company_of_interest} on ${state.trade_date}.`)
+      this.createEnhancedExecutionRequest(state, [])
     ]);
 
     return {

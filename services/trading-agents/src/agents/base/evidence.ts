@@ -63,11 +63,16 @@ export function assessDataQuality(state: Partial<AgentState>): DataQuality {
   return { market, news, fundamentals, social, criticalMissing: !(market && (news || newsWithheld) && fundamentals), missing, priceMismatch };
 }
 
-/** Evidence appended to risk / PM / trader prompts. Kept short for the 16k context. */
-export function buildEvidenceBlock(state: Partial<AgentState>, maxPerReport = 1800): string {
+/**
+ * Evidence appended to risk / PM / trader prompts. The analysts are asked for reports well under this limit (reportRules);
+ * it only guards the 16k context against a runaway one, and a report that is cut says so.
+ */
+export function buildEvidenceBlock(state: Partial<AgentState>, maxPerReport = 4500): string {
   const q = assessDataQuality(state);
-  const section = (title: string, text?: string) =>
-    `### ${title}\n${(text ?? 'not available').slice(0, maxPerReport)}`;
+  const section = (title: string, text?: string) => {
+    const full = text ?? 'not available';
+    return `### ${title}\n${full.length > maxPerReport ? full.slice(0, maxPerReport) + '\n[report cut here for length]' : full}`;
+  };
   const sections = reordered([
     section('Market report', state.market_report),
     section('News report', state.news_report),
@@ -82,15 +87,31 @@ export function buildEvidenceBlock(state: Partial<AgentState>, maxPerReport = 18
   );
 }
 
-/** Shared output rules appended to debate / planning prompts: short, sourced, honest about unverified claims. */
-export function outputDiscipline(maxWords: number): string {
+/** Shared rules for the four analysts' reports: supplied data only, short enough to reach the later stages whole. */
+export function reportRules(maxWords: number): string {
+  return (
+    '\n\nREPORT RULES:\n' +
+    `- Maximum ${maxWords} words. Be specific: a figure with its date or period, then what it means. No generic remarks that would fit any company.\n` +
+    '- Use only the data supplied with this request. Do not add figures, events or background from memory, even if you are sure of them.\n' +
+    '- Keep facts apart from your interpretation of them.\n' +
+    '- Leave out a section or point that has no data. Name what is missing once, in one line at the end starting "Gaps:".\n' +
+    '- After the sections, add a Markdown table of the 4 to 6 facts that matter most, with the columns Fact (including its figure), Date or period, and Bullish or bearish.'
+  );
+}
+
+/**
+ * Shared output rules appended to debate / planning prompts: short, sourced, honest about unverified claims.
+ * opponents = false for a stage that speaks before anyone it could answer, or that judges rather than debates.
+ */
+export function outputDiscipline(maxWords: number, opponents = true): string {
   return (
     '\n\nOUTPUT RULES:\n' +
-    `- Maximum ${maxWords} words. Use short bullet points; no preamble and no repeated restatement of the inputs.\n` +
+    `- Maximum ${maxWords} words. No preamble, and do not restate the inputs.\n` +
     '- Tag every figure with its source in brackets: [market], [news], [fundamentals] or [social]. Do not use figures that are not in the supplied reports.\n' +
     '- Label any news item you rely on as confirmed (primary source or several outlets) or unconfirmed. Never present an unconfirmed item as fact.\n' +
-    '- If a report is marked UNAVAILABLE or a figure is missing, say so plainly instead of guessing.\n' +
-    '- Address the opposing arguments directly by naming the specific point you are answering.'
+    "- Another agent's verdict or stated confidence is an opinion, not evidence. Argue from the facts behind it.\n" +
+    '- If a report is marked UNAVAILABLE or a figure is missing, say so plainly instead of guessing.' +
+    (opponents ? '\n- Address the opposing arguments directly by naming the specific point you are answering.' : '')
   );
 }
 
@@ -99,7 +120,7 @@ export function outputDiscipline(maxWords: number): string {
  * tools/archive-run.py reads these lines. Place it just before any ENTRY STANCE line.
  */
 export const VERDICT_LINE =
-  '\n\nWrite one line in exactly this form, immediately before any ENTRY STANCE line (or last if there is none): ' +
+  '\n\nFinish with one line in exactly this form: ' +
   'VERDICT: BULLISH or NEUTRAL or BEARISH; CONFIDENCE: a whole number 1-10 ' +
   '(your own view of the stock for a multi-month buyer, based only on the evidence this stage has), for example "VERDICT: NEUTRAL; CONFIDENCE: 6".'
 
@@ -108,8 +129,8 @@ export const VERDICT_LINE =
  * tools/trace-stance.py reads these lines to show where "wait for a trigger" enters the pipeline.
  */
 export const ENTRY_STANCE_LINE =
-  '\n\nEnd your response with exactly one line in this form: ENTRY STANCE: NOW or ENTRY STANCE: WAIT or ENTRY STANCE: NONE ' +
-  '(NOW = act at today\'s price; WAIT = act only after a price or event trigger; NONE = no trade wanted).';
+  '\n\nAfter the VERDICT line, end your response with exactly one line in this form: ENTRY STANCE: NOW or ENTRY STANCE: WAIT or ENTRY STANCE: NONE ' +
+  '(NOW = act at today\'s price; WAIT = act only after a price or event trigger; NONE = no trade wanted). Write nothing else on that line.';
 
 /**
  * Switchable analysis adjustments, so each one can be measured on its own with
@@ -197,7 +218,7 @@ export function entryVerdictLine(): string {
 export function tradePlanRequest(): string {
   return adjustmentOn('neutral')
     ? 'If a trade is justified, give specific price levels, position size and risk parameters. If it is not, say so and stop there.'
-    : 'Create a detailed trading strategy that can be executed immediately with specific price levels, position sizes, and risk parameters.';
+    : 'Give specific price levels, size and stop for the trade you recommend. If no trade is justified, say so and why.';
 }
 
 /** Position context: removes the "hold existing / wait on new buys" hedge. */

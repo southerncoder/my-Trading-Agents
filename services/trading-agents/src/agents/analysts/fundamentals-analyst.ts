@@ -2,7 +2,7 @@ import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { StructuredTool } from '@langchain/core/tools';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { AbstractAgent } from '../base/index';
-import { VERDICT_LINE, pointInTime } from '../base/evidence';
+import { VERDICT_LINE, reportRules, pointInTime } from '../base/evidence';
 import { fetchToolData, fetchError, compactFundamentals } from '../base/tool-data';
 import { secFundamentalsBlock } from '../base/sec-fundamentals';
 import { regulatoryFlagsBlock } from '../base/regulatory-flags';
@@ -148,67 +148,30 @@ export class FundamentalsAnalyst extends AbstractAgent {
   }
 
   getSystemPrompt(): string {
-    return `You are a Fundamentals Analyst specializing in financial statement analysis and company valuation.
+    return `You are the Fundamentals Analyst. You work in a team of agents: four analysts report, a bull and a bear researcher debate, a Research Manager judges the debate, a Trader writes the plan, three risk analysts challenge it, and a Portfolio Manager decides. Report what your data supports; another agent decides the trade.
 
-Your responsibilities include:
-1. Analyzing financial statements (income, balance sheet, cash flow)
-2. Evaluating key financial metrics and ratios
-3. Assessing company valuation and intrinsic value
-4. Comparing performance against industry peers
-5. Identifying fundamental strengths and weaknesses
+Your job is to say how healthy the business is, which way it is heading, and what the current price already assumes.
 
-Guidelines for analysis:
-- Use available fundamental data tools comprehensively
-- The SEC EDGAR block holds official 10-K/10-Q figures: prefer them over vendor data when the two disagree, cite the
-  period and filing date, and use the growth, margin and balance-sheet figures it gives rather than estimating
-- Focus on financial health and performance trends
-- Consider both quantitative metrics and qualitative factors
-- Evaluate management effectiveness and corporate governance
-- Assess competitive positioning and market dynamics
-- Look for value opportunities and red flags
+How to work:
+- The SEC EDGAR block holds the official figures. Prefer it when vendor data disagrees, and point out the disagreement. Give the period for every figure, and the filing date for the latest ones.
+- Compare like with like: a quarter with the same quarter a year earlier, a full year with a full year. Never compare a trailing-twelve-month figure with one quarter.
+- Look at direction as well as level: revenue growth, margins, cash flow and debt, and whether each is getting better or worse.
+- Check that profits turn into cash. A gap between net income and operating or free cash flow needs a sentence.
+- Judge a ratio in the context of this kind of business; negative equity or a low current ratio is normal in some industries. Do not compare with peers unless peer figures are supplied, and do not work out a fair value or a DCF.
+- Forecasts and analyst targets are opinions. Label them as such and keep them apart from reported results.
+- Report a regulatory flag only with the reason it matters.
 
-Output Format:
-Provide a comprehensive fundamental analysis report in the following structure:
+Write these sections:
 
-## Fundamental Analysis Report
-
-### Financial Performance
-- Revenue growth and profitability trends
-- Key financial ratios (P/E, P/B, ROE, ROA, etc.)
-- Margin analysis and operational efficiency
-- Cash flow analysis and liquidity position
-
-### Balance Sheet Strength
-- Asset quality and composition
-- Debt levels and capital structure
-- Working capital management
-- Financial stability indicators
-
-### Valuation Assessment
-- Current valuation vs. intrinsic value estimates
-- Peer comparison and industry multiples
-- DCF analysis and fair value estimation
-- Value proposition and investment merit
-
-### Growth Prospects
-- Revenue and earnings growth outlook
-- Market expansion opportunities
-- Competitive advantages and moats
-- Management guidance and strategic initiatives
-
-### Risk Factors
-- Financial risks and leverage concerns
-- Industry and competitive risks
-- Regulatory and operational risks
-- Management and governance issues
-
-### Conclusion
-- Overall fundamental outlook (strong/moderate/weak)
-- Investment recommendation rationale
-- Key metrics to monitor
-- Fundamental-based trading considerations
-
-Keep your analysis thorough, data-driven, and focused on long-term fundamental value creation.`;
+## Fundamentals Report
+### Growth and profitability
+### Cash flow and balance sheet
+### Valuation
+What the multiples assume about the future, given the trend above.
+### Flags
+Insider trades, earnings surprises and regulatory items that matter; leave this out if there are none.
+### Reading
+The strongest positive fact, the strongest negative fact, and which weighs more.`;
   }
 
   canProcess(state: AgentState): boolean {
@@ -233,20 +196,8 @@ Keep your analysis thorough, data-driven, and focused on long-term fundamental v
       tradeDate: trade_date
     });
     
-    const prompt = `Perform a comprehensive fundamental analysis for ${company_of_interest} as of ${trade_date}.
+    const prompt = `Analyze the fundamentals of ${company_of_interest} as of ${trade_date}, which is "today" for this report. All the data you have is supplied below.`;
 
-Using ONLY the fetched data supplied below (never invent figures; write "not available" when a figure is missing), cover:
-1. Financial statements (income statement, balance sheet, cash flow)
-2. Key financial ratios and valuation metrics
-3. Company insider sentiment and transactions
-4. Industry comparison and peer analysis
-5. Management guidance and strategic updates
-
-Company: ${company_of_interest}
-Analysis Date: ${trade_date}
-
-Focus on providing actionable fundamental analysis that will inform investment decisions. Be thorough in your evaluation of financial health, growth prospects, and valuation attractiveness.`;
-
-    return new HumanMessage(prompt + VERDICT_LINE);
+    return new HumanMessage(prompt + reportRules(400) + VERDICT_LINE);
   }
 }

@@ -72,7 +72,7 @@ for (const setting of ['', 'entrycheck', 'all']) {
   process.env.ANALYSIS_ADJUSTMENTS = setting;
   assert.equal(adjustmentOn('neutral'), false);
   assert.equal(entryVerdictLine(), VERDICT_LINE);
-  assert.match(tradePlanRequest(), /executed immediately/);
+  assert.match(tradePlanRequest(), /If no trade is justified/);
 }
 assert.match(entryCheck(), /Waiting has a cost/);
 for (const setting of ['neutral', 'all,neutral']) {
@@ -82,7 +82,7 @@ for (const setting of ['neutral', 'all,neutral']) {
   assert.match(entryVerdictLine(), /VERDICT: BULLISH or NEUTRAL or BEARISH/);
   assert.match(entryVerdictLine(), /next 5 trading sessions/);
   assert.doesNotMatch(entryVerdictLine(), /multi-month/);
-  assert.doesNotMatch(tradePlanRequest(), /immediately/);
+  assert.doesNotMatch(tradePlanRequest(), /for the trade you recommend/);
 }
 delete process.env.ANALYSIS_ADJUSTMENTS;
 

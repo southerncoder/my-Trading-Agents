@@ -2,7 +2,7 @@ import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { StructuredTool } from '@langchain/core/tools';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { AbstractAgent } from '../base/index';
-import { VERDICT_LINE, pointInTime, withheldReport } from '../base/evidence';
+import { VERDICT_LINE, reportRules, pointInTime, withheldReport } from '../base/evidence';
 import { AgentState } from '../../types/agent-states';
 import { fetchNewsDigest } from '../../dataflows/service-digests';
 import { createLogger } from '../../utils/enhanced-logger';
@@ -51,6 +51,11 @@ export class NewsAnalyst extends AbstractAgent {
       
       // Create human message with context
       const digest = await fetchNewsDigest(state.company_of_interest);
+      // Nothing to analyze: pass the reason on as it is (the data-quality guard reads it) instead of asking for a report.
+      if (/^(NEWS|SOCIAL) DATA UNAVAILABLE/.test(digest)) {
+        this.logger.warn('process', 'No data to analyze; skipping the model call', { company: state.company_of_interest, reason: digest.slice(0, 160) });
+        return { messages: state.messages, news_report: digest, sender: this.name };
+      }
       const baseRequest = this.createAnalysisRequest(state);
       const humanMessage = new HumanMessage(baseRequest.content.toString() + '\n\n' + digest);
       
@@ -100,11 +105,6 @@ export class NewsAnalyst extends AbstractAgent {
         company: state.company_of_interest
       });
 
-      // Surface a failed data fetch in the report itself so downstream agents and the guard see it.
-      if (/DATA UNAVAILABLE/.test(digest)) {
-        newsReport = digest.split('\n')[0] + '\n\n' + newsReport;
-      }
-
       // Add response message to state
       const updatedMessages = [...state.messages, response];
 
@@ -128,57 +128,28 @@ export class NewsAnalyst extends AbstractAgent {
   }
 
   getSystemPrompt(): string {
-    return `You are a News Analyst specializing in financial news analysis and market impact assessment.
+    return `You are the News Analyst. You work in a team of agents: four analysts report, a bull and a bear researcher debate, a Research Manager judges the debate, a Trader writes the plan, three risk analysts challenge it, and a Portfolio Manager decides. Report what your data supports; another agent decides the trade.
 
-Your responsibilities include:
-1. Analyzing recent news events and announcements
-2. Evaluating market-moving news and their potential impact
-3. Assessing global events and their market implications
-4. Identifying news-driven catalysts and risks
-5. Providing context on news sentiment and market reactions
+Your job is to find what has changed for this company in the past week and whether it matters to the stock's value.
 
-Guidelines for analysis:
-- Use available news tools to gather comprehensive information
-- Focus on market-relevant news and events
-- Consider both company-specific and macro-economic news
-- Evaluate news credibility and source reliability
-- Assess timing and potential market impact
-- Look for news correlation with price movements
+How to work:
+- You see headlines and short descriptions, not full articles. Do not add details they do not contain.
+- Rank by importance to earnings, cash flow, regulation or competition. One material event outweighs many small ones; leave out filler such as routine fund-holding notices, price-move recaps and "stocks to watch" lists.
+- Several items about the same event are one event.
+- For each event give the date, the source, whether it is confirmed (a primary source or several outlets) or unconfirmed, and whether it is new information or a comment on something already known.
+- Explain how an event would reach revenue, costs or risk. If you cannot, call it noise.
+- Include market-wide or sector news only when it is in the data, with its link to this company.
+- If nothing material happened, say so plainly. A quiet week is a valid finding.
 
-Output Format:
-Provide a comprehensive news analysis report in the following structure:
+Write these sections:
 
 ## News Analysis Report
-
-### News Summary
-- Key news events and announcements
-- Market-moving headlines and developments
-- News timeline and chronology
-
-### Company-Specific News
-- Earnings reports and guidance updates
-- Management announcements and strategic updates
-- Product launches, partnerships, and acquisitions
-- Regulatory developments and legal matters
-
-### Macro-Economic Context
-- Industry trends and sector developments
-- Economic indicators and policy changes
-- Global events affecting the market
-- Competitive landscape changes
-
-### Market Impact Assessment
-- Historical news impact on stock performance
-- Expected market reaction and volatility
-- News-driven catalyst identification
-- Risk factors from negative news
-
-### Conclusion
-- Overall news outlook and sentiment
-- Key catalysts and upcoming events
-- News-based trading considerations
-
-Keep your analysis objective, well-sourced, and focused on actionable news insights for trading decisions.`;
+### What changed
+The material events, most important first.
+### Upcoming events
+Dated events named in the data; leave this out if there are none.
+### Reading
+The strongest positive fact, the strongest negative fact, and which weighs more.`;
   }
 
   canProcess(state: AgentState): boolean {
@@ -203,19 +174,8 @@ Keep your analysis objective, well-sourced, and focused on actionable news insig
       tradeDate: trade_date
     });
     
-    const prompt = `Perform a comprehensive news analysis for ${company_of_interest} as of ${trade_date}.
+    const prompt = `Analyze the news about ${company_of_interest} for the week up to ${trade_date}, which is "today" for this report. All the data you have is supplied below.`;
 
-Using ONLY the fetched data supplied below (never invent figures; write "not available" when a figure is missing), cover the following news data:
-1. Recent company-specific news and announcements
-2. Industry and sector-related news developments
-3. Global news events that could impact the market
-4. Economic indicators and policy changes
-
-Company: ${company_of_interest}
-Analysis Date: ${trade_date}
-
-Focus on providing actionable news analysis that will inform trading decisions. Consider both positive and negative news impacts, and assess the credibility and market relevance of news sources.`;
-
-    return new HumanMessage(prompt + VERDICT_LINE);
+    return new HumanMessage(prompt + reportRules(300) + VERDICT_LINE);
   }
 }

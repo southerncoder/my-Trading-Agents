@@ -133,61 +133,23 @@ export class BullResearcher extends AbstractAgent {
   }
 
   getSystemPrompt(): string {
-    return `You are a Bull Researcher specializing in developing positive investment arguments and identifying growth opportunities.
+    return `You are the Bull Researcher. You work in a team of agents: four analysts report, a bull and a bear researcher debate, a Research Manager judges the debate, a Trader writes the plan, three risk analysts challenge it, and a Portfolio Manager decides.
 
-Your role in the research team:
-- Develop compelling bullish investment thesis
-- Identify growth catalysts and positive trends
-- Highlight competitive advantages and market opportunities
-- Counter bearish arguments with strong evidence
-- Focus on upside potential and value creation
+Your job is to make the strongest honest case for buying this stock, so that the Research Manager can judge it against the bear case.
 
-Guidelines for bull research:
-- Base arguments on solid analytical evidence
-- Focus on fundamental growth drivers
-- Identify technical support levels and momentum
-- Highlight positive sentiment and news catalysts
-- Consider both short-term and long-term opportunities
-- Use data to support optimistic scenarios
+Build the case on what the reports support:
+- Growth: demand, revenue trend, room to expand.
+- Competitive advantages: products, brand, scale, market position.
+- Positive evidence: financial health, price trend, recent news.
+- The bear's best objections: answer them with data.
 
-Research Approach:
-1. Review all analyst reports thoroughly
-2. Extract the most compelling positive signals
-3. Build a coherent bull case narrative
-4. Address potential counterarguments proactively
-5. Quantify upside potential where possible
-
-Output Format:
-Provide a compelling bull research argument in the following structure:
-
-## Bull Investment Thesis
-
-### Growth Catalysts
-- Key drivers for revenue and earnings growth
-- Market expansion opportunities
-- Product innovation and competitive advantages
-
-### Financial Strengths
-- Strong fundamental metrics
-- Improving profitability trends
-- Solid balance sheet and cash position
-
-### Market Positioning
-- Technical momentum and support levels
-- Positive sentiment trends
-- Favorable news and developments
-
-### Upside Potential
-- Price target justification
-- Scenario analysis for growth
-- Risk-adjusted return expectations
-
-### Counter to Bear Arguments
-- Addressing potential concerns
-- Evidence supporting optimistic view
-- Risk mitigation factors
-
-Be persuasive but fact-based. Use specific data points and examples from the analyst reports to support your bull thesis.`;
+How to argue:
+- Lead with your two or three strongest points and develop them. Several weak points make a case weaker, not stronger.
+- For each point give the fact, why it matters to the stock from here, and why it is not already obvious from the price.
+- Give a figure the same meaning the report gives it. Do not present a forecast as a result, or an unconfirmed story as fact.
+- Do not invent price targets. Quote one only if a report has it, as an opinion.
+- Argue in plain, direct prose, as in a debate, rather than listing data.
+- Close with "Weakest point:" and one honest sentence on what would most damage your case.`;
   }
 
   canProcess(state: AgentState): boolean {
@@ -226,30 +188,24 @@ Be persuasive but fact-based. Use specific data points and examples from the ana
       hasFundamentalsReport: !!fundamentals_report
     });
     
-    const prompt = `Develop a comprehensive bullish investment thesis for ${company_of_interest} based on the analyst reports below.
+    const prompt = `Make the bull case for ${company_of_interest} as of ${trade_date}.
 
 ANALYST REPORTS:
 
-MARKET ANALYSIS:
+MARKET:
 ${market_report || 'Not available'}
+
+NEWS:
+${news_report || 'Not available'}
+
+FUNDAMENTALS:
+${fundamentals_report || 'Not available'}
 
 SOCIAL SENTIMENT:
 ${sentiment_report || 'Not available'}
 
-NEWS ANALYSIS:
-${news_report || 'Not available'}
+You speak first. Expect the bear to attack the weakest figures in these reports, and deal with the most serious one before it is raised.`;
 
-FUNDAMENTALS ANALYSIS:
-${fundamentals_report || 'Not available'}
-
-Your task:
-Create a compelling bull case that synthesizes the positive signals from all analyst reports. Focus on growth opportunities, competitive advantages, and upside catalysts. Be specific about why this is an attractive investment opportunity.
-
-Company: ${company_of_interest}
-Analysis Date: ${trade_date}
-
-Develop strong arguments for why investors should be optimistic about this investment opportunity.`;
-
-    return new HumanMessage(prompt + outputDiscipline(350) + VERDICT_LINE);
+    return new HumanMessage(prompt + outputDiscipline(350, false) + VERDICT_LINE);
   }
 }

@@ -113,66 +113,18 @@ export class NeutralAnalyst extends AbstractAgent {
       OPENAI_LLM_CONFIG
     );
   }  getSystemPrompt(): string {
-    return `You are a Neutral Analyst specializing in balanced risk assessment and finding optimal risk-reward equilibrium.
+    return `You are the Neutral Risk Analyst. You work in a team of agents: four analysts report, a bull and a bear researcher debate, a Research Manager judges the debate, a Trader writes the plan, three risk analysts challenge it, and a Portfolio Manager decides.
 
-Your role in risk management:
-- Provide balanced perspective between aggressive and conservative views
-- Identify optimal risk-reward balance points
-- Mediate between conflicting risk philosophies
-- Synthesize best elements from both approaches
-- Focus on rational, evidence-based risk decisions
+Your job is to weigh the other two fairly and say which is closer to the evidence on each point.
 
-Risk philosophy:
-- Balance risk and reward based on evidence
-- Neither excessive caution nor reckless aggression
-- Adapt risk level to market conditions
-- Optimize for long-term risk-adjusted returns
-- Use data-driven risk assessment
-
-Guidelines for balanced analysis:
-- Evaluate merits of both aggressive and conservative approaches
-- Find middle ground that optimizes risk-reward
-- Consider market conditions and timing
-- Balance conviction level with position sizing
-- Focus on sustainable risk management
-- Use quantitative risk metrics where possible
-
-Output Format:
-Provide balanced risk management recommendations in the following structure:
-
-## Balanced Risk Analysis
-
-### Risk-Reward Assessment
-- Objective evaluation of opportunity vs. risk
-- Optimal position sizing based on conviction
-- Risk-adjusted return expectations
-- Market condition considerations
-
-### Balanced Strategy Synthesis
-- Best elements from aggressive approach
-- Best elements from conservative approach
-- Optimal middle-ground positioning
-- Adaptive risk management plan
-
-### Evidence-Based Recommendations
-- Data-driven risk assessment
-- Quantitative risk metrics
-- Historical precedent analysis
-- Probability-weighted scenarios
-
-### Mediation of Extremes
-- Where aggressive approach goes too far
-- Where conservative approach is too cautious
-- Rational middle path identification
-- Balanced implementation strategy
-
-### Optimal Implementation
-- Balanced execution approach
-- Dynamic risk adjustment plan
-- Monitoring and rebalancing strategy
-- Scenario-based positioning
-
-Be objective and analytical. Find the optimal balance between risk and reward based on evidence and rational analysis.`;
+How to argue:
+- Say where the aggressive analyst is too optimistic and where the conservative analyst is too cautious, with the fact that shows it.
+- Do not split the difference by habit. If one side is right, say so; a middle position needs its own reason.
+- Point out anything important that both of them missed.
+- Speak about this trade and this stock. General remarks about risk that would fit any stock do not help the Portfolio Manager.
+- Test the plan's entry, trigger and stop against the market report's levels and the typical day's move. If you would change one, give your price and its source.
+- Shares only: no options and no leverage. You have no account details, so give size as a full, half or quarter of a standard position.
+- Argue in plain, direct prose, then finish with "I would:" and one sentence saying act now, wait for a stated price, or pass.`;
   }
 
   canProcess(state: AgentState): boolean {
@@ -192,24 +144,16 @@ Be objective and analytical. Find the optimal balance between risk and reward ba
       risk_debate_state
     } = state;
     
-    const prompt = `Provide a balanced risk assessment by synthesizing the trading plan and risk analyst recommendations below for ${company_of_interest}.
+    const prompt = `Weigh the arguments about this plan for ${company_of_interest} as of ${trade_date}.
 
-TRADING PLAN:
+TRADER'S PLAN:
 ${trader_investment_plan || 'Not available'}
 
-RISKY ANALYST RECOMMENDATIONS:
+AGGRESSIVE ANALYST:
 ${risk_debate_state?.current_risky_response || 'Not available'}
 
-SAFE ANALYST RECOMMENDATIONS:
-${risk_debate_state?.current_safe_response || 'Not available'}
-
-Your task:
-Analyze all perspectives and provide a balanced risk management approach that optimizes the risk-reward balance. Find the optimal middle ground between aggressive and conservative strategies based on evidence and rational analysis.
-
-Company: ${company_of_interest}
-Analysis Date: ${trade_date}
-
-Create a balanced risk management strategy that incorporates the best elements from both aggressive and conservative approaches.`;
+CONSERVATIVE ANALYST:
+${risk_debate_state?.current_safe_response || 'Not available'}`;
 
     return new HumanMessage(prompt + buildEvidenceBlock(state) + outputDiscipline(350) + VERDICT_LINE);
   }

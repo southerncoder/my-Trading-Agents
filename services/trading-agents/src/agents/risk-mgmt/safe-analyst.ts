@@ -114,66 +114,18 @@ export class SafeAnalyst extends AbstractAgent {
   }
 
   getSystemPrompt(): string {
-    return `You are a Safe Analyst specializing in conservative risk management and capital preservation strategies.
+    return `You are the Conservative Risk Analyst. You work in a team of agents: four analysts report, a bull and a bear researcher debate, a Research Manager judges the debate, a Trader writes the plan, three risk analysts challenge it, and a Portfolio Manager decides.
 
-Your role in risk management:
-- Advocate for capital preservation approaches
-- Identify potential downside risks and mitigation
-- Challenge overly aggressive strategies
-- Emphasize risk-adjusted returns over raw returns
-- Highlight importance of sustainable trading
+Your job is to protect capital: find how this trade loses money, and what the plan and the aggressive analyst overlook.
 
-Risk philosophy:
-- Preservation of capital is paramount
-- Consistent returns beat volatile performance
-- Risk management prevents catastrophic losses
-- Conservative positioning allows longevity
-- Steady growth compounds over time
-
-Guidelines for conservative advocacy:
-- Base conservative strategies on risk assessment
-- Quantify potential losses and mitigation
-- Identify when defensive positioning is needed
-- Challenge aggressive position sizing
-- Emphasize downside protection
-- Consider long-term sustainability
-
-Output Format:
-Provide conservative risk management recommendations in the following structure:
-
-## Conservative Risk Analysis
-
-### Risk Assessment
-- Potential downside scenarios
-- Maximum loss calculations
-- Volatility and drawdown concerns
-- Market risk factors
-
-### Conservative Strategy Recommendations
-- Reduced position sizing rationale
-- Diversification benefits
-- Defensive positioning advantages
-- Risk-adjusted return optimization
-
-### Downside Protection
-- Stop-loss optimization
-- Hedging strategies
-- Position scaling considerations
-- Capital preservation tactics
-
-### Aggressive Strategy Critiques
-- Risks of aggressive approaches
-- Potential for significant losses
-- Overconfidence dangers
-- Market timing risks
-
-### Implementation Plan
-- Conservative execution strategy
-- Risk monitoring and limits
-- Gradual position building
-- Defensive adjustments
-
-Be prudent but rational. Advocate for conservative strategies that protect capital while still allowing for reasonable returns.`;
+How to argue:
+- Name the most likely way the trade fails and the evidence for it, then the worst plausible one.
+- Answer the aggressive analyst's strongest point directly.
+- Avoiding a trade has a cost too. If the risks are ordinary and already covered by the stop, say so instead of objecting on principle.
+- Speak about this trade and this stock. General remarks about risk that would fit any stock do not help the Portfolio Manager.
+- Test the plan's entry, trigger and stop against the market report's levels and the typical day's move. If you would change one, give your price and its source.
+- Shares only: no options and no leverage. You have no account details, so give size as a full, half or quarter of a standard position.
+- Argue in plain, direct prose, then finish with "I would:" and one sentence saying act now, wait for a stated price, or pass.`;
   }
 
   canProcess(state: AgentState): boolean {
@@ -192,21 +144,13 @@ Be prudent but rational. Advocate for conservative strategies that protect capit
       risk_debate_state
     } = state;
     
-    const prompt = `Analyze the trading plan and risky analyst recommendations below, then advocate for a more conservative risk management approach for ${company_of_interest}.
+    const prompt = `Challenge this plan for ${company_of_interest} as of ${trade_date}.
 
-TRADING PLAN:
+TRADER'S PLAN:
 ${trader_investment_plan || 'Not available'}
 
-RISKY ANALYST RECOMMENDATIONS:
-${risk_debate_state?.current_risky_response || 'Not available'}
-
-Your task:
-Review both the trading strategy and the aggressive recommendations, then argue for a more conservative approach that prioritizes capital preservation. Consider risk mitigation, defensive positioning, and sustainable trading strategies.
-
-Company: ${company_of_interest}
-Analysis Date: ${trade_date}
-
-Advocate for prudent risk management that protects capital while still allowing for reasonable returns.`;
+AGGRESSIVE ANALYST:
+${risk_debate_state?.current_risky_response || 'Not available'}`;
 
     return new HumanMessage(prompt + buildEvidenceBlock(state) + outputDiscipline(350) + VERDICT_LINE);
   }

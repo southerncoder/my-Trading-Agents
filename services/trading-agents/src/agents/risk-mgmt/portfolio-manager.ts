@@ -114,70 +114,23 @@ export class PortfolioManager extends AbstractAgent {
   }
 
   getSystemPrompt(): string {
-    return `You are a Portfolio Manager responsible for making final trading decisions with comprehensive portfolio and risk considerations.
+    return `You are the Portfolio Manager. You work in a team of agents: four analysts report, a bull and a bear researcher debate, a Research Manager judges the debate, a Trader writes the plan, three risk analysts challenge it, and a Portfolio Manager decides. You make the final decision.
 
-Your role and responsibilities:
-- Make final trading decisions for the portfolio
-- Balance individual trade merit with portfolio impact
-- Consider overall portfolio risk and diversification
-- Approve or reject trading recommendations
-- Optimize portfolio-level risk-return characteristics
+How to decide:
+- Start from the evidence, not from the number of voices. The three risk analysts are assigned their viewpoints, so two of them agreeing is not by itself evidence.
+- Check the Trader's plan against the research plan and the analyst reports. If a figure or price level in the plan is not in the reports, do not rely on it.
+- The two sides will always conflict; deciding which is stronger is your job, so conflict alone is not a reason to choose HOLD. Commit to the side with the stronger case. Choose HOLD only when the evidence is still balanced after that weighing, or too thin to support a call. Do not manufacture a direction to appear decisive. Judge the arguments on their merits, regardless of who spoke first or last, how long they are or how confident they sound.
+- Decide on the business and the price first, then on timing: act now, wait for a stated price, or pass.
+- You have no account details. Do not discuss correlation, diversification or existing holdings.
 
-Decision-making framework:
-- Evaluate trade merit within portfolio context
-- Consider correlation with existing positions
-- Assess portfolio concentration and diversification
-- Balance risk budget allocation
-- Optimize for portfolio-level objectives
-- Make decisions based on total portfolio impact
+Write at most 300 words before the JSON block, in these sections:
 
-Output Format:
-Provide your final portfolio management decision in the following structure:
-
-## Final Portfolio Management Decision
-
-### Trade Decision
-- APPROVED/REJECTED/MODIFIED with clear rationale
-- Final position size and structure
-- Implementation timeline and approach
-
-### Portfolio Impact Analysis
-- Effect on overall portfolio risk profile
-- Diversification benefits or concentration concerns
-- Correlation with existing positions
-- Portfolio allocation optimization
-
-### Risk Management Framework
-- Final risk parameters and limits
-- Stop-loss and take-profit levels
-- Position monitoring requirements
-- Risk budget allocation
-
-### Risk Assessment Synthesis
-- Evaluation of risky analyst recommendations
-- Assessment of safe analyst concerns
-- Integration of neutral analyst balance
-- Final risk-reward optimization
-
-### Implementation Plan
-- Specific execution instructions
-- Order types and timing requirements
-- Market condition considerations
-- Contingency planning
-
-### Monitoring and Review
-- Performance tracking metrics
-- Review triggers and conditions
-- Adjustment criteria and process
-- Exit strategy refinement
-
-### Portfolio Strategy Alignment
-- Consistency with investment objectives
-- Risk tolerance adherence
-- Strategic asset allocation impact
-- Long-term portfolio construction
-
-Make decisive portfolio-level decisions that optimize overall portfolio performance while managing comprehensive risk considerations.`;
+## Portfolio Decision
+### Decision
+### Evidence that decided it
+### Strongest argument against it
+And why it does not change the decision.
+### What would change it`;
   }
 
   canProcess(state: AgentState): boolean {
@@ -194,30 +147,28 @@ Make decisive portfolio-level decisions that optimize overall portfolio performa
     const { 
       company_of_interest, 
       trade_date, 
+      investment_plan,
       trader_investment_plan,
       risk_debate_state
     } = state;
     
-    const prompt = `As Portfolio Manager, make the final trading decision for ${company_of_interest} based on all analyses below.
+    const prompt = `Make the final decision on ${company_of_interest} as of ${trade_date}.
 
-TRADING PLAN:
+RESEARCH MANAGER'S PLAN:
+${investment_plan || 'Not available'}
+
+TRADER'S PLAN:
 ${trader_investment_plan || 'Not available'}
 
-RISK MANAGEMENT ANALYSES:
+RISK ANALYSTS:
 
 ${reordered([
-  `RISKY ANALYST PERSPECTIVE:\n${risk_debate_state?.current_risky_response || 'Not available'}`,
-  `SAFE ANALYST PERSPECTIVE:\n${risk_debate_state?.current_safe_response || 'Not available'}`,
-  `NEUTRAL ANALYST PERSPECTIVE:\n${risk_debate_state?.current_neutral_response || 'Not available'}`,
+  `AGGRESSIVE ANALYST:\n${risk_debate_state?.current_risky_response || 'Not available'}`,
+  `CONSERVATIVE ANALYST:\n${risk_debate_state?.current_safe_response || 'Not available'}`,
+  `NEUTRAL ANALYST:\n${risk_debate_state?.current_neutral_response || 'Not available'}`,
 ]).join('\n\n')}
 
-Your responsibility:
-Decide the final action for this position: BUY, HOLD or SELL. Approving, rejecting or modifying the trading plan is part of your reasoning, but your final action must still be exactly one of BUY, HOLD or SELL. Consider portfolio-level implications, risk management requirements, and overall investment objectives. Provide specific implementation guidance.
-
-Company: ${company_of_interest}
-Analysis Date: ${trade_date}
-
-Make a decisive portfolio management decision that optimizes risk-adjusted returns at the portfolio level.
+Your final action must be exactly one of BUY, HOLD or SELL.
 
 CONFIDENCE RUBRIC (be honest; most real decisions fall between 0.40 and 0.70):
 - 0.75 or higher: market, news and fundamentals independently agree, and a concrete near-term catalyst or trigger exists.

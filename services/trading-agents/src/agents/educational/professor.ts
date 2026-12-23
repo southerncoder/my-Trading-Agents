@@ -177,7 +177,8 @@ Each value should be one to three sentences, except figures_explained which may 
   }
 
   private createRequest(state: AgentState): HumanMessage {
-    const pmText = String(state.final_trade_decision ?? '');
+    // The Learning Trader replaces final_trade_decision with its execution note; the Portfolio Manager's own text has the call.
+    const pmText = String(state.risk_debate_state?.judge_decision || state.final_trade_decision || '');
     const risk = state.risk_debate_state;
     const plan = state.trader_investment_plan || 'Not available';
     const market = state.market_report || 'Not available';
