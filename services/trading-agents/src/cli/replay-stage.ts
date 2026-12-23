@@ -1,6 +1,7 @@
 /**
  * `replay-stage`: runs the pipeline again from one stage on, on saved states, with the models and prompt settings of
- * this container (ANALYSIS_ADJUSTMENTS as passed to this process). One JSON line per repeat goes to --out; lines
+ * this container (ANALYSIS_ADJUSTMENTS as passed to this process). One JSON line per repeat goes to --out, with the
+ * calls, tokens and time it took; the texts of the stages that ran go to the same name ending .texts.jsonl. Lines
  * already there are kept, so a stopped run continues where it left off. tools/replay-stages.ps1 drives it.
  */
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -8,10 +9,12 @@ import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AgentFactory } from '../graph/agent-factory';
 import { configuredProvider, sharedModels } from '../config/agent-models';
+import { emptyTotals, withUsageContext } from '../observability/llm-usage';
 import {
   isStage,
   replayFrom,
   replayOutcome,
+  stageTexts,
   STAGES,
   type SavedState,
   type Stage,
@@ -25,6 +28,9 @@ export interface ReplayStageOptions {
   arm: string;
   parallel: string;
 }
+
+/** Failed runs in a row after which the batch stops instead of spending calls that keep failing. */
+const STOP_AFTER_FAILURES = 5;
 
 function factory(): AgentFactory {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -80,6 +86,7 @@ export async function runReplayStage(paths: string[], o: ReplayStageOptions): Pr
           .map(r => `${r.case}#${r.repeat}`)
       : []
   );
+  const textsFile = o.out.replace(/(\.jsonl)?$/, '.texts.jsonl');
   const f = factory();
   const jobs = stateFiles
     .flatMap(file =>
@@ -94,8 +101,9 @@ export async function runReplayStage(paths: string[], o: ReplayStageOptions): Pr
     `replay-stage: ${jobs.length} runs from ${from} (arm ${o.arm}, adjustments "${process.env.ANALYSIS_ADJUSTMENTS ?? ''}"), ${done.size} already done`
   );
   let next = 0;
+  let failuresInARow = 0;
   const worker = async () => {
-    while (next < jobs.length) {
+    while (next < jobs.length && failuresInARow < STOP_AFTER_FAILURES) {
       const job = jobs[next++]!;
       const started = Date.now();
       const base = {
@@ -105,20 +113,45 @@ export async function runReplayStage(paths: string[], o: ReplayStageOptions): Pr
         from,
         adjustments: process.env.ANALYSIS_ADJUSTMENTS ?? ''
       };
+      const usage = emptyTotals();
       try {
         const saved = JSON.parse(readFileSync(job.file, 'utf8')) as SavedState;
-        const state = await replayFrom(saved, from, stage => CREATE[stage](f));
+        const state = await withUsageContext(
+          { case: job.id, repeat: job.repeat, arm: o.arm },
+          () => replayFrom(saved, from, stage => CREATE[stage](f)),
+          usage
+        );
+        // An agent turns a failed call into error text and carries on; such a run is no repeat of the stage.
+        if (usage.failed) throw new Error(`${usage.failed} model call(s) failed`);
+        failuresInARow = 0;
+        // The texts first: a result line is only there once its texts are kept.
+        const texts = stageTexts(state);
+        appendFileSync(
+          textsFile,
+          JSON.stringify({
+            ...base,
+            texts: Object.fromEntries(STAGES.slice(STAGES.indexOf(from)).map(s => [s, texts[s]]))
+          }) + '\n'
+        );
         appendFileSync(
           o.out,
-          JSON.stringify({ ...base, ...replayOutcome(state, from), ms: Date.now() - started }) + '\n'
+          JSON.stringify({ ...base, ...replayOutcome(state, from), usage, ms: Date.now() - started }) + '\n'
         );
-        console.log(`${job.id} #${job.repeat}: done in ${Math.round((Date.now() - started) / 1000)}s`);
+        console.log(
+          `${job.id} #${job.repeat}: done in ${Math.round((Date.now() - started) / 1000)}s, ${usage.calls} calls, ${usage.input_tokens + usage.output_tokens} tokens`
+        );
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        appendFileSync(o.out, JSON.stringify({ ...base, error: message, ms: Date.now() - started }) + '\n');
+        appendFileSync(o.out, JSON.stringify({ ...base, error: message, usage, ms: Date.now() - started }) + '\n');
         console.log(`${job.id} #${job.repeat}: FAILED ${message}`);
+        failuresInARow += 1;
       }
     }
   };
   await Promise.all(Array.from({ length: Math.min(parallel, jobs.length) }, worker));
+  if (failuresInARow >= STOP_AFTER_FAILURES) {
+    throw new Error(
+      `Stopped after ${failuresInARow} failed runs in a row (a spent model allowance?); run again to resume.`
+    );
+  }
 }

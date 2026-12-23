@@ -11,6 +11,7 @@ import { AgentState } from '../types/agent-states';
 import { logger } from '../utils/enhanced-logger';
 import { AgentFactory } from './agent-factory';
 import { configuredModel } from '../config/agent-models';
+import { withUsageContext } from '../observability/llm-usage';
 
 export type AnalystType = 'market' | 'social' | 'news' | 'fundamentals';
 
@@ -148,8 +149,8 @@ export class LangGraphSetup {
               ...state // company_of_interest, trade_date, reports, debate states, messages
             };
             
-            const result = await agent.process(agentState);
-            
+            const result = await withUsageContext({ stage: agentName }, (): Promise<any> => agent.process(agentState));
+
             return {
               messages: result.messages || state.messages,
               ...result // Merge all result properties into state

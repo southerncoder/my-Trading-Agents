@@ -9,6 +9,7 @@
 import { assessDataQuality } from '../agents/base/evidence';
 import { parseDecision } from '../agents/base/decision-parser';
 import { AgentStateHelpers, type AgentState } from '../types/agent-states';
+import { withUsageContext } from '../observability/llm-usage';
 
 export const STAGES = [
   'bull',
@@ -214,7 +215,8 @@ export async function replayFrom(
   let state = frozenState(saved, from);
   for (const stage of STAGES.slice(STAGES.indexOf(from))) {
     const agent = await agentFor(stage);
-    const result = await agent.process(state);
+    const input = state;
+    const result = await withUsageContext({ stage }, () => agent.process(input));
     state = { ...state, ...result, messages: [] };
   }
   return state;

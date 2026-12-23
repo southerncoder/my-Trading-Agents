@@ -16,6 +16,16 @@ def run(case, repeat, decision, action='wait_for_trigger', trader='WAIT', **kw):
 
 
 class ScoreReplayTest(unittest.TestCase):
+    def test_load_skips_texts_and_spend_sums_usage(self):
+        with tempfile.TemporaryDirectory() as d:
+            u = {'calls': 5, 'failed': 0, 'input_tokens': 1000, 'output_tokens': 500, 'ms': 1}
+            lines = [run('a', 1, 'BUY', usage=u), run('a', 2, 'BUY', usage=u), run('b', 1, 'HOLD')]
+            (Path(d) / 'control.jsonl').write_text('\n'.join(json.dumps(r) for r in lines), encoding='utf-8')
+            (Path(d) / 'control.texts.jsonl').write_text(json.dumps({'case': 'a', 'repeat': 1, 'texts': {}}), encoding='utf-8')
+            arms = sr.load(d)
+            self.assertEqual(list(arms), ['control'])
+            self.assertEqual(sr.spend(arms['control']), {'runs': 2, 'calls': 10, 'tokens': 3000})
+
     def test_within_and_between(self):
         self.assertAlmostEqual(sr.within([run('a', 1, 'BUY'), run('a', 2, 'BUY'), run('a', 3, 'HOLD')]), 2 / 3)
         self.assertIsNone(sr.within([run('a', 1, 'BUY')]))

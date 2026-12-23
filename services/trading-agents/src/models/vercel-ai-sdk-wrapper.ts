@@ -13,6 +13,7 @@ import { LanguageModel } from 'ai';
 import { generateText } from 'ai';
 import { VercelAISDKProviderFactory } from '../providers/vercel-ai-sdk-provider-factory';
 import { createLogger } from '../utils/enhanced-logger';
+import { recordLlmCall } from '../observability/llm-usage';
 
 const logger = createLogger('system', 'VercelAISDKLangChainWrapper');
 
@@ -79,6 +80,8 @@ export class VercelAISDKLangChainWrapper extends BaseChatModel {
     _options?: this['ParsedCallOptions'],
     _runManager?: CallbackManagerForLLMRun
   ): Promise<ChatResult> {
+    const started = Date.now();
+    const who = { provider: this.config.provider, model: this.config.model };
     try {
       logger.debug('_generate', 'Converting messages for Vercel AI SDK', {
         messageCount: messages.length,
@@ -95,7 +98,7 @@ export class VercelAISDKLangChainWrapper extends BaseChatModel {
       const vercelMessages = converted.filter((m) => m.role !== 'system') as Array<{ role: 'user' | 'assistant'; content: string }>;
 
       // Use Vercel AI SDK's generateText function
-      const { text } = await generateText({
+      const { text, usage } = await generateText({
         model: this.vercelModel,
         ...(system ? { system } : {}),
         messages: vercelMessages,
@@ -125,6 +128,10 @@ export class VercelAISDKLangChainWrapper extends BaseChatModel {
         provider: this.config.provider
       });
 
+      const inputTokens = usage?.inputTokens ?? null;
+      const outputTokens = usage?.outputTokens ?? null;
+      recordLlmCall({ input_tokens: inputTokens, output_tokens: outputTokens, ms: Date.now() - started, ok: true }, who);
+
       const aiMessage = new AIMessage(text);
 
       return {
@@ -134,14 +141,14 @@ export class VercelAISDKLangChainWrapper extends BaseChatModel {
         }],
         llmOutput: {
           tokenUsage: {
-            // TODO: Extract token usage from Vercel AI SDK response when available
-            promptTokens: 0,
-            completionTokens: 0,
-            totalTokens: 0
+            promptTokens: inputTokens ?? 0,
+            completionTokens: outputTokens ?? 0,
+            totalTokens: (inputTokens ?? 0) + (outputTokens ?? 0)
           }
         }
       };
     } catch (error) {
+      recordLlmCall({ input_tokens: null, output_tokens: null, ms: Date.now() - started, ok: false }, who);
       logger.error('_generate', 'Error generating response with Vercel AI SDK', {
         error: error instanceof Error ? error.message : 'Unknown error',
         provider: this.config.provider,

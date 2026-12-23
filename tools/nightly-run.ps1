@@ -209,7 +209,7 @@ if ($rows.Count -gt 0) {
   $armTickers = @($rows | ForEach-Object { [string]$_.ticker } | Where-Object { $_ } | Select-Object -Unique)
   foreach ($arm in @(@{ Name = 'control'; Adj = 'all' }, @{ Name = 'cooloff'; Adj = 'all,cooloff' })) {
     try {
-      & (Join-Path $PSScriptRoot 'eval-decisions.ps1') -Tickers $armTickers -Repeats 1 -Date $date -Adjustments $arm.Adj -Label "$($arm.Name)-$date" *> (Join-Path $outDir "$($arm.Name)-arm.log")
+      & (Join-Path $PSScriptRoot 'eval-decisions.ps1') -Tickers $armTickers -Repeats 1 -Date $date -Adjustments $arm.Adj -NoReview -Label "$($arm.Name)-$date" *> (Join-Path $outDir "$($arm.Name)-arm.log")
       $pfLines += "A/B arm $($arm.Name): $($armTickers.Count) tickers (logs\eval\*-$($arm.Name)-$date)"
     } catch { $pfLines += "A/B arm $($arm.Name) failed: $($_.Exception.Message)" }
   }

@@ -96,7 +96,9 @@ export class Professor extends AbstractAgent {
   }
 
   async process(state: AgentState): Promise<Partial<AgentState>> {
-    if (pointInTime()) return { sender: this.name }; // a replay is for scoring the call, not for teaching it (no review, so no slides)
+    // A replay or an evaluation is for scoring the call, not for teaching it (no review, so no slides): it saves about
+    // a quarter of a run's tokens and the Illustrator's dozen calls.
+    if (pointInTime() || process.env.EDUCATIONAL_REVIEW === 'off') return { sender: this.name };
     this.logger.info('process', 'Starting educational review', {
       company: state.company_of_interest,
       tradeDate: state.trade_date,

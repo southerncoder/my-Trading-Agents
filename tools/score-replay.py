@@ -22,6 +22,8 @@ def load(folder):
     """{arm: {case: [run, ...]}} from <arm>.jsonl files; failed runs left out, later lines for a repeat win."""
     arms = {}
     for f in sorted(Path(folder).glob('*.jsonl')):
+        if f.name.endswith('.texts.jsonl'):  # the replayed texts, kept beside each arm's results
+            continue
         runs = {}
         for line in f.read_text(encoding='utf-8').splitlines():
             if line.strip():
@@ -33,6 +35,14 @@ def load(folder):
             by_case.setdefault(case, []).append(r)
         arms[f.stem] = by_case
     return arms
+
+
+def spend(by_case):
+    """Model calls and tokens of an arm's runs, from the usage replay-stage writes on each line (none before it did)."""
+    runs = [r for rs in by_case.values() for r in rs if r.get('usage')]
+    tot = lambda k: sum(r['usage'][k] for r in runs)
+    return {'runs': len(runs), 'calls': tot('calls') if runs else 0,
+            'tokens': (tot('input_tokens') + tot('output_tokens')) if runs else 0}
 
 
 def call(r):
@@ -135,6 +145,9 @@ def main():
         if s['splits']:
             total = sum(s['splits'].values())
             print('               first stage to split: ' + ', '.join(f'{k} {v}/{total}' for k, v in sorted(s['splits'].items(), key=lambda kv: -kv[1])))
+        u = spend(by_case)
+        if u['runs']:
+            print(f"               spent {u['calls']} model calls, {u['tokens'] / 1e6:.2f}M tokens ({u['tokens'] / u['runs'] / 1e3:.1f}k a run)")
     for (na, ca), (nb, cb) in itertools.combinations(arms.items(), 2):
         c = compare(ca, cb, a.draws)
         verdict = 'no result' if c['excess'] is None or not c['se'] else (
