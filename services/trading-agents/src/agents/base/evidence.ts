@@ -128,10 +128,11 @@ export const ENTRY_STANCE_LINE =
  *                told not to buy at today's price (wait for a pullback trigger or pass). Shorts are not affected.
  *   levels     - still being measured, so 'all' leaves it out: ENTRY LEVELS computed in code (breakout, pullback,
  *                breakdown, walk-away at 2 typical days) for the Trader and Portfolio Manager, who must use them
+ *   coldanalysts - still being measured, so 'all' leaves it out: the four analysts run at temperature 0
  */
-type Adjustment = 'indicators' | 'entrycheck' | 'flat' | 'noise' | 'neutral' | 'noconsensus' | 'cooloff' | 'levels';
+type Adjustment = 'indicators' | 'entrycheck' | 'flat' | 'noise' | 'neutral' | 'noconsensus' | 'cooloff' | 'levels' | 'coldanalysts';
 /** Adjustments still being measured: only on when named, never through 'all'. */
-const MEASURING: Adjustment[] = ['neutral', 'noconsensus', 'cooloff', 'levels'];
+const MEASURING: Adjustment[] = ['neutral', 'noconsensus', 'cooloff', 'levels', 'coldanalysts'];
 
 export function adjustmentOn(name: Adjustment): boolean {
   const set = (process.env.ANALYSIS_ADJUSTMENTS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);

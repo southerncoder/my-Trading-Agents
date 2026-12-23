@@ -1,4 +1,5 @@
 import type { LLMProvider } from '../types/config';
+import { adjustmentOn } from '../agents/base/evidence';
 /**
  * Which model an agent runs on. `<AGENT>_LLM_MODEL` wins, then the agent's group setting, then the shared model the
  * caller falls back to (QUICK_THINK_LLM or DEEP_THINK_LLM). tools/model-profile.ps1 fills these from the model profiles.
@@ -28,6 +29,13 @@ export function agentModel(agent: AgentName, shared: string | undefined, env: No
  * reports should give the same answer.
  */
 export const AGENT_TEMPERATURE: Partial<Record<AgentName, number>> = { portfolio_manager: 0 };
+
+/** An agent's fixed temperature, or undefined to leave it to the provider. */
+export function agentTemperature(agent: AgentName): number | undefined {
+  // Their reports are where most repeat-to-repeat noise starts; measured before it becomes the default.
+  if (GROUP[agent] === 'ANALYSTS' && adjustmentOn('coldanalysts')) return 0;
+  return AGENT_TEMPERATURE[agent];
+}
 
 /** The fast or the decision model from the settings; blank when none is set. No model is built in. */
 export function configuredModel(kind: 'quick' | 'deep' = 'quick', env: NodeJS.ProcessEnv = process.env): string {
