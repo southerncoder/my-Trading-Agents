@@ -192,8 +192,9 @@ export async function fetchSocialDigest(symbol: string): Promise<string> {
     return 'SOCIAL DATA UNAVAILABLE: not requested for this run (test runs do not use the monthly SentiSense allowance)';
   }
   // SentiSense only: Reddit is no longer supported, so there is no fallback.
-  // AssetFeed (optional): its block is added after the SentiSense text, and only when it has data.
-  const [sentiSense, assetFeed] = await Promise.all([fetchSentiSenseDigest(symbol), fetchAssetFeedBlock(symbol)]);
+  // AssetFeed (optional, on with ASSETFEED_DIGEST=on): its block is added after the SentiSense text, when it has data.
+  const assetFeedOn = process.env.ASSETFEED_DIGEST === 'on';
+  const [sentiSense, assetFeed] = await Promise.all([fetchSentiSenseDigest(symbol), assetFeedOn ? fetchAssetFeedBlock(symbol) : null]);
   if (!assetFeed) return sentiSense;
   // With SentiSense unavailable the block stands alone, so its unavailable line is not carried along.
   if (sentiSense.startsWith('SOCIAL DATA UNAVAILABLE')) return assetFeed;

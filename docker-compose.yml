@@ -231,6 +231,8 @@ services:
       - NODE_ENV=development
       - LOG_LEVEL=debug
       - TRADING_AGENTS_WEB_MODE=true
+      # Optional AssetFeed block in the social digest; also needs docker/secrets/assetfeed_api_key.txt
+      - ASSETFEED_DIGEST=${ASSETFEED_DIGEST:-off}
       - DATABASE_URL=postgresql://${POSTGRES_USER:-trading_agent}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgresql:${POSTGRES_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}/${POSTGRES_DB:-trading_agents}
       - NEO4J_URI=bolt://neo4j:${NEO4J_BOLT_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
       - NEO4J_USER=neo4j

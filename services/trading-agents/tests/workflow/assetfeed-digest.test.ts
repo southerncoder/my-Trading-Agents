@@ -86,6 +86,9 @@ async function main() {
   const realFetch = (globalThis as any).fetch;
   const realUrl = process.env.REDDIT_SERVICE_URL;
   process.env.REDDIT_SERVICE_URL = 'http://social.test:3007';
+  const saved = { SOCIAL_DATA: process.env.SOCIAL_DATA, ASSETFEED_DIGEST: process.env.ASSETFEED_DIGEST };
+  process.env.SOCIAL_DATA = 'live';
+  process.env.ASSETFEED_DIGEST = 'on';
   try {
     // ---------- formatAssetFeedBlock ----------
     {
@@ -203,6 +206,15 @@ async function main() {
       check('both services were asked', r.calls.some(u => u.endsWith('/api/sentisense/NVDA')) && r.calls.some(u => u.endsWith('/api/assetfeed/NVDA')), r.calls);
     }
 
+    // Not switched on: the digest is unchanged and AssetFeed is not asked.
+    {
+      delete process.env.ASSETFEED_DIGEST;
+      const r = await runDigest(ok(SENTISENSE), ok(AF_OK));
+      check('not switched on: unchanged output', norm(r.text) === GOLDEN, norm(r.text));
+      check('not switched on: only SentiSense is asked', r.calls.length === 1 && r.calls[0].endsWith('/api/sentisense/NVDA'), r.calls);
+      process.env.ASSETFEED_DIGEST = 'on';
+    }
+
     // SentiSense down, AssetFeed has data: the block alone, which the social analyst and the guard read as data.
     {
       const r = await runDigest({ status: 503, body: { success: false } }, ok(AF_OK));
@@ -228,12 +240,15 @@ async function main() {
         if (!u.includes('/api/assetfeed/')) return Promise.resolve({ ok: true, status: 200, json: async () => SENTISENSE });
         return new Promise((_, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal?.reason ?? new Error('aborted'))));
       };
+      // AbortSignal timers do not keep Node alive on their own; without this the script can exit before the checks.
+      const keepAlive = setTimeout(() => {}, 5000);
       const started = Date.now();
       let text = '';
       try {
         text = await fetchSocialDigest('NVDA');
       } finally {
         (AbortSignal as any).timeout = originalTimeout;
+        clearTimeout(keepAlive);
       }
       check('AssetFeed hangs: the digest returns well under 20 s', Date.now() - started < 2000, Date.now() - started);
       check('AssetFeed hangs: the SentiSense text is unchanged', norm(text) === GOLDEN, norm(text));
@@ -260,6 +275,10 @@ async function main() {
     (globalThis as any).fetch = realFetch;
     if (realUrl === undefined) delete process.env.REDDIT_SERVICE_URL;
     else process.env.REDDIT_SERVICE_URL = realUrl;
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
   }
 
   if (failures.length) {
