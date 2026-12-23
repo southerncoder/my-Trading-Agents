@@ -33,7 +33,7 @@ node cli.js analyze NVDA 2026-11-17                 # run CLI from built dist/
 ```
 
 - `test` is not a jest run: `scripts/run-workflow-tests.ts` imports a hard-coded list of `tests/workflow/*.test.ts` files and exits 0 unless one is critical. A new workflow test must be added to that list. Many files under `tests/` are standalone vite-node scripts, not picked up by any runner; jest only matches `*.test.ts`/`*.spec.ts` (`jest.config.json`).
-- Other services: `news-aggregator` uses jest (`npm test`, `npm run test:unit`); `government-data` uses vitest (`npm run test:unit`, `type-check`); `social-sentiment` uses `node --test`; `yahoo-finance` has no tests.
+- Other services: `news-aggregator` uses jest (`npm test`, `npm run test:unit`); `government-data` uses vitest (`npm run test:unit`, `type-check`); `social-sentiment` uses `node --test`; `yahoo-finance` uses `node --test` (its cache only).
 - Compose must go through `tools/compose.ps1` (loads credentials from `docker/secrets/*.txt` into env): `.\tools\compose.ps1 up -d`, `.\tools\compose.ps1 ps`. Plain `docker compose` lacks the Neo4j/Postgres credentials.
 - Shell is PowerShell on Windows; most `tools/*.ps1` are PowerShell-only.
 
