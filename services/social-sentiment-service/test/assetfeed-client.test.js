@@ -9,7 +9,8 @@ const KEY = 'placeholder-key-for-tests';
 const day = offset => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
 
 // Points for consecutive days, oldest first, the last one dated `lastOffset` days from today.
-const points = (values, lastOffset = -1) =>
+// Daily data arrives late, so by default a series ends the day before yesterday.
+const points = (values, lastOffset = -2) =>
   values.map((value, i) => ({ date: day(lastOffset - (values.length - 1 - i)), value }));
 
 const okBody = (kind, series, extra = {}) => ({
@@ -18,7 +19,7 @@ const okBody = (kind, series, extra = {}) => ({
     asset: { class: 'stock', identifier: 'NVDA', name: 'NVIDIA' },
     kind,
     unit: kind === 'index' ? 'index points' : 'mentions per day',
-    days: 30,
+    days: 7,
     series,
     ...extra
   }
@@ -42,13 +43,13 @@ function mockFetch(handler) {
 
 const standard = call =>
   call.params.kind === 'index'
-    ? okBody('index', points([50, 52, 55, null]))
-    : okBody('mentions', points([4, 6, 5, 9]));
+    ? okBody('index', points([48, 49, 51, 50, 52, 55, null]))
+    : okBody('mentions', points([3, 5, 4, 4, 6, 8, 9]));
 
 // ---------- pure helpers ----------
 
 test('summarizeMentions ignores a point dated today', () => {
-  const s = summarizeMentions([...points([5, 7, 9]), { date: day(0), value: 100 }], day(0));
+  const s = summarizeMentions([...points([5, 7, 9], -1), { date: day(0), value: 100 }], day(0));
   assert.equal(s.latestDate, day(-1));
   assert.equal(s.latestMentions, 9);
   assert.equal(s.avgPrevMentions, 6);
@@ -62,7 +63,25 @@ test('summarizeMentions carries the date of a series that ends two days back', (
   assert.equal(s.latestMentions, 8);
 });
 
-test('summarizeMentions counts an empty mention day as 0', () => {
+test('summarizeMentions on a 7-day answer whose last days have not arrived takes the newest day with a value', () => {
+  const s = summarizeMentions(points([2, 4, 6, 4, 8, null, null]), day(0));
+  assert.equal(s.latestDate, day(-4));
+  assert.equal(s.latestMentions, 8);
+  assert.equal(s.daysUsed, 4);
+  assert.equal(s.recent.length, 5);
+  assert.equal(summarizeMentions(points([null, null, null, null, null, null, null]), day(0)), null);
+});
+
+test('summarizeMentions on 7 points compares the latest day with the 6 before it', () => {
+  const s = summarizeMentions(points([2, 4, 6, 4, 2, 6, 8]), day(0));
+  assert.equal(s.latestDate, day(-2));
+  assert.equal(s.daysUsed, 6);
+  assert.equal(s.avgPrevMentions, 4);
+  assert.equal(s.ratio, 2);
+  assert.equal(s.recent.length, 7);
+});
+
+test('summarizeMentions counts an empty mention day between days with values as 0', () => {
   const s = summarizeMentions(points([6, null, null, 3]), day(0));
   assert.equal(s.latestMentions, 3);
   assert.equal(s.avgPrevMentions, 2);
@@ -101,7 +120,7 @@ test('summarizeMentions sorts its input and returns null without a complete day'
 
 test('summarizeIndex skips null values and takes the newest real one with its date and unit', () => {
   const s = summarizeIndex(points([50, 55, null]), 'index points', day(0));
-  assert.equal(s.latestDate, day(-2));
+  assert.equal(s.latestDate, day(-3));
   assert.equal(s.latestValue, 55);
   assert.equal(s.unit, 'index points');
   assert.deepEqual(s.recent.map(p => p.value), [50, 55]);
@@ -135,7 +154,7 @@ test('not configured: no key means a plain error and no request', async () => {
   assert.equal(f.calls.length, 0);
 });
 
-test('getSymbol asks for 30 days of mentions and of the index, stock class, cleaned uppercase ticker', async () => {
+test('getSymbol asks for 7 days of mentions and of the index, stock class, cleaned uppercase ticker', async () => {
   const f = mockFetch(standard);
   const data = await new AssetFeedClient(KEY, f).getSymbol(' nvda$ ');
   assert.equal(f.calls.length, 2);
@@ -143,41 +162,25 @@ test('getSymbol asks for 30 days of mentions and of the index, stock class, clea
     assert.equal(c.url.split('?')[0], 'https://api.assetfeed.com/api/v2/get_chart_data');
     assert.equal(c.params.class, 'stock');
     assert.equal(c.params.identifier, 'NVDA');
-    assert.equal(c.params.days, '30');
+    assert.equal(c.params.days, '7');
   }
   assert.deepEqual(f.calls.map(c => c.params.kind).sort(), ['index', 'mentions']);
   assert.equal(data.symbol, 'NVDA');
   assert.equal(data.provider, 'assetfeed');
-  assert.equal(data.windowDays, 30);
-  assert.equal(data.mentions.latestDate, day(-1));
+  assert.equal(data.windowDays, 7);
+  assert.equal(data.mentions.latestDate, day(-2));
   assert.equal(data.mentions.latestMentions, 9);
+  assert.equal(data.mentions.daysUsed, 6);
+  assert.equal(data.mentions.recent.length, 7);
   assert.equal(data.index.latestValue, 55);
-  assert.equal(data.index.latestDate, day(-2));
+  assert.equal(data.index.latestDate, day(-3));
   assert.equal(data.index.unit, 'index points');
 });
 
-test('window falls back from 30 to 7 to 3 on tier_restricted and the index starts at the window that worked', async () => {
-  const f = mockFetch(call => {
-    if (call.params.days === '30' || call.params.days === '7') return errBody(403, 'tier_restricted');
-    return standard(call);
-  });
-  const data = await new AssetFeedClient(KEY, f).getSymbol('NVDA');
-  const mentionDays = f.calls.filter(c => c.params.kind === 'mentions').map(c => c.params.days);
-  assert.deepEqual(mentionDays, ['30', '7', '3']);
-  assert.deepEqual(f.calls.filter(c => c.params.kind === 'index').map(c => c.params.days), ['3']);
-  assert.equal(data.windowDays, 3);
-});
-
-test('a 403 with another code does not shrink the window', async () => {
-  const f = mockFetch(() => errBody(403, 'something_else'));
-  await assert.rejects(new AssetFeedClient(KEY, f).getSymbol('NVDA'), /HTTP 403/);
-  assert.equal(f.calls.length, 1);
-});
-
-test('tier_restricted at 3 days is an error', async () => {
+test('one 7-day request per series: a 403 is an error and no other window is tried', async () => {
   const f = mockFetch(() => errBody(403, 'tier_restricted'));
   await assert.rejects(new AssetFeedClient(KEY, f).getSymbol('NVDA'), /HTTP 403/);
-  assert.deepEqual(f.calls.map(c => c.params.days), ['30', '7', '3']);
+  assert.deepEqual(f.calls.map(c => c.params.days), ['7']);
 });
 
 test('401 gives a clear error and the key is not in it', async () => {
@@ -221,7 +224,7 @@ test('an index with only missing values gives index null, mentions still served'
   const f = mockFetch(call => (call.params.kind === 'index' ? okBody('index', points([null, null])) : standard(call)));
   const data = await new AssetFeedClient(KEY, f).getSymbol('NVDA');
   assert.equal(data.index, null);
-  assert.equal(data.mentions.latestDate, day(-1));
+  assert.equal(data.mentions.latestDate, day(-2));
 });
 
 test('a mentions series with no complete day is an error', async () => {

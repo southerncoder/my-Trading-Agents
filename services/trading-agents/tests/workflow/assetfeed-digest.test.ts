@@ -49,7 +49,7 @@ const AF_DATA: any = {
   symbol: 'NVDA',
   provider: 'assetfeed',
   fetchedAt: '2026-12-19T09:00:00.000Z',
-  windowDays: 30,
+  windowDays: 7,
   mentions: { latestDate: '2026-12-17', latestMentions: 48, avgPrevMentions: 30.5, ratio: 1.57, daysUsed: 6, recent: mentionDays(7) },
   index: {
     latestDate: '2026-12-16',

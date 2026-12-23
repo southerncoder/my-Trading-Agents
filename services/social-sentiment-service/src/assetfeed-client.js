@@ -5,8 +5,7 @@
 const BASE = 'https://api.assetfeed.com/api/v2/get_chart_data';
 const TTL_MS = 3 * 60 * 60 * 1000;
 const TIMEOUT_MS = 20000;
-// Longest window first; a key that may not read that far answers 403 tier_restricted and we ask for less.
-const WINDOWS = [30, 7, 3];
+const DAYS = 7;
 const PREV_DAYS = 6;
 const RECENT_DAYS = 7;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -21,11 +20,14 @@ function finishedDays(series, today) {
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
-// Mentions: a day with no value had no posts, so it counts as 0.
+// Mentions: the newest days without a value have not arrived yet and are left out.
+// An empty day between days with values counts as 0 posts.
 export function summarizeMentions(series, today = utcToday()) {
-  const days = finishedDays(series, today).map(p => ({
+  const finished = finishedDays(series, today);
+  const arrived = finished.findLastIndex(p => Number.isFinite(p.value)) + 1;
+  const days = finished.slice(0, arrived).map(p => ({
     date: p.date,
-    mentions: typeof p.value === 'number' && Number.isFinite(p.value) ? p.value : 0
+    mentions: Number.isFinite(p.value) ? p.value : 0
   }));
   if (!days.length) return null;
   const latest = days[days.length - 1];
@@ -93,32 +95,24 @@ export class AssetFeedClient {
     return { ok: res.ok, status: res.status, body };
   }
 
-  // One series, starting at class `cls` and window `windowIdx`. Returns what worked so the next call can start there.
-  async #series(sym, kind, cls, windowIdx) {
+  // One series, starting at class `cls`. Returns the class that worked so the next call can start there.
+  async #series(sym, kind, cls) {
     let c = cls;
-    let w = windowIdx;
-    while (w < WINDOWS.length) {
-      const r = await this.#request({ class: c, identifier: sym, kind, days: WINDOWS[w] });
-      if (r.status === 403 && r.body?.error?.code === 'tier_restricted') {
-        w += 1;
-        continue;
-      }
-      // A fund is not a stock: ask once more as an ETF.
-      if (r.status === 422 && c === 'stock') {
-        c = 'etf';
-        continue;
-      }
-      if (r.status === 401) throw new Error('AssetFeed API key rejected (HTTP 401)');
-      if (r.status === 429) throw new Error('AssetFeed rate limited (HTTP 429)');
-      if (r.status === 422) throw new Error(`AssetFeed has no data for ${sym} (HTTP 422)`);
-      if (!r.ok) throw new Error(`AssetFeed ${kind} -> HTTP ${r.status}`);
-      const data = r.body?.data;
-      if (r.body?.success !== true || !Array.isArray(data?.series)) {
-        throw new Error('AssetFeed answered in an unexpected shape');
-      }
-      return { data, cls: c, windowIdx: w };
+    let r = await this.#request({ class: c, identifier: sym, kind, days: DAYS });
+    // A fund is not a stock: ask once more as an ETF.
+    if (r.status === 422 && c === 'stock') {
+      c = 'etf';
+      r = await this.#request({ class: c, identifier: sym, kind, days: DAYS });
     }
-    throw new Error('AssetFeed refused every window (HTTP 403)');
+    if (r.status === 401) throw new Error('AssetFeed API key rejected (HTTP 401)');
+    if (r.status === 429) throw new Error('AssetFeed rate limited (HTTP 429)');
+    if (r.status === 422) throw new Error(`AssetFeed has no data for ${sym} (HTTP 422)`);
+    if (!r.ok) throw new Error(`AssetFeed ${kind} -> HTTP ${r.status}`);
+    const data = r.body?.data;
+    if (r.body?.success !== true || !Array.isArray(data?.series)) {
+      throw new Error('AssetFeed answered in an unexpected shape');
+    }
+    return { data, cls: c };
   }
 
   async getSymbol(symbol) {
@@ -129,12 +123,12 @@ export class AssetFeedClient {
     if (hit && Date.now() - hit.at < TTL_MS) return hit.data;
 
     const today = utcToday();
-    const m = await this.#series(sym, 'mentions', 'stock', 0);
+    const m = await this.#series(sym, 'mentions', 'stock');
     const mentions = summarizeMentions(m.data.series, today);
     if (!mentions) throw new Error(`AssetFeed returned no complete day for ${sym}`);
 
     // The index is a bonus: its failure leaves the mentions result as it is.
-    const index = await this.#series(sym, 'index', m.cls, m.windowIdx).then(
+    const index = await this.#series(sym, 'index', m.cls).then(
       i => summarizeIndex(i.data.series, i.data.unit, today),
       () => null
     );
@@ -143,7 +137,7 @@ export class AssetFeedClient {
       symbol: sym,
       provider: 'assetfeed',
       fetchedAt: new Date().toISOString(),
-      windowDays: WINDOWS[m.windowIdx],
+      windowDays: DAYS,
       mentions,
       index
     };
