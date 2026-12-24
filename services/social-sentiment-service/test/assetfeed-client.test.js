@@ -304,3 +304,63 @@ test('a symbol with nothing usable in it is refused before any request', async (
   await assert.rejects(new AssetFeedClient(KEY, f).getSymbol('$$$'), /symbol/i);
   assert.equal(f.calls.length, 0);
 });
+
+test('a mention value that is not a count is left out, never shown and never counted as 0', () => {
+  for (const bad of [JSON.parse('1e400'), JSON.parse('1' + '0'.repeat(400)), 1e308, -50, 2.5, '7']) {
+    const s = summarizeMentions(points([3, 5, bad, 4, 6, 8, 9]), day(0));
+    assert.deepEqual(s.recent.map(p => p.mentions), [3, 5, 4, 6, 8, 9], `middle day ${bad}`);
+    assert.equal(s.avgPrevMentions, 5.2);
+    const last = summarizeMentions(points([3, 5, 4, 4, 6, 8, bad]), day(0));
+    assert.equal(last.latestDate, day(-3), `latest day ${bad}`);
+    assert.equal(last.latestMentions, 8);
+  }
+});
+
+test('an index value outside 0 to 100 is left out', () => {
+  for (const bad of [JSON.parse('1e400'), 1e308, -50, 100.5]) {
+    const s = summarizeIndex(points([48, 55, bad]), 'index points', day(0));
+    assert.equal(s.latestValue, 55, `value ${bad}`);
+    assert.equal(s.recent.length, 2);
+  }
+  assert.equal(summarizeIndex(points([0, 100]), 'index points', day(0)).latestValue, 100);
+});
+
+// The index request fails once, then works.
+const indexFailsOnce = fail => {
+  let failed = false;
+  return mockFetch(call => {
+    if (call.params.kind !== 'index' || failed) return standard(call);
+    failed = true;
+    return fail();
+  });
+};
+
+test('a result whose index request failed is not cached, so the index comes back after the API recovers', async () => {
+  const cutOff = () => ({ status: 200, body: null });
+  for (const fail of [() => errBody(429, 'rate_limited'), () => errBody(500, 'server_error'), cutOff]) {
+    const client = new AssetFeedClient(KEY, indexFailsOnce(fail));
+    assert.equal((await client.getSymbol('NVDA')).index, null);
+    assert.equal((await client.getSymbol('NVDA')).index.latestValue, 55);
+  }
+});
+
+test('an HTTP 422 for the index means the asset has none, so that result is cached', async () => {
+  const f = mockFetch(call => (call.params.kind === 'index' ? errBody(422, 'unavailable') : standard(call)));
+  const client = new AssetFeedClient(KEY, f);
+  await client.getSymbol('NVDA');
+  const asked = f.calls.length;
+  await client.getSymbol('NVDA');
+  assert.equal(f.calls.length, asked);
+});
+
+test('a body cut off while it is read is an ordinary error and nothing is cached', async () => {
+  let cut = true;
+  const inner = mockFetch(standard);
+  const client = new AssetFeedClient(KEY, async (url, init) => {
+    const res = await inner(url, init);
+    return cut ? { ...res, json: async () => { throw new TypeError('terminated'); } } : res;
+  });
+  await assert.rejects(client.getSymbol('NVDA'), /unexpected shape/);
+  cut = false;
+  assert.equal((await client.getSymbol('NVDA')).mentions.latestMentions, 9);
+});

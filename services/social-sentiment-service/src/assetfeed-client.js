@@ -12,6 +12,9 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 const round = (n, d = 2) => (typeof n === 'number' && Number.isFinite(n) ? Number(n.toFixed(d)) : null);
 const utcToday = () => new Date().toISOString().slice(0, 10);
+// A number of posts is a whole number, 0 or more. The API gives the index as points from 0 to 100.
+const isCount = n => Number.isSafeInteger(n) && n >= 0;
+const isIndexValue = n => Number.isFinite(n) && n >= 0 && n <= 100;
 
 // Points of finished days (dated before `today`), oldest first.
 function finishedDays(series, today) {
@@ -21,13 +24,13 @@ function finishedDays(series, today) {
 }
 
 // Mentions: the newest days without a value have not arrived yet and are left out.
-// An empty day between days with values counts as 0 posts.
+// An empty day between days with values counts as 0 posts. A value that is not a count leaves its day out.
 export function summarizeMentions(series, today = utcToday()) {
-  const finished = finishedDays(series, today);
-  const arrived = finished.findLastIndex(p => Number.isFinite(p.value)) + 1;
+  const finished = finishedDays(series, today).filter(p => p.value === null || p.value === undefined || isCount(p.value));
+  const arrived = finished.findLastIndex(p => isCount(p.value)) + 1;
   const days = finished.slice(0, arrived).map(p => ({
     date: p.date,
-    mentions: Number.isFinite(p.value) ? p.value : 0
+    mentions: isCount(p.value) ? p.value : 0
   }));
   if (!days.length) return null;
   const latest = days[days.length - 1];
@@ -46,7 +49,7 @@ export function summarizeMentions(series, today = utcToday()) {
 // Index: a null value means the day is missing, never 0.
 export function summarizeIndex(series, unit, today = utcToday()) {
   const points = finishedDays(series, today)
-    .filter(p => typeof p.value === 'number' && Number.isFinite(p.value))
+    .filter(p => isIndexValue(p.value))
     .map(p => ({ date: p.date, value: p.value }));
   if (!points.length) return null;
   const latest = points[points.length - 1];
@@ -106,7 +109,7 @@ export class AssetFeedClient {
     }
     if (r.status === 401) throw new Error('AssetFeed API key rejected (HTTP 401)');
     if (r.status === 429) throw new Error('AssetFeed rate limited (HTTP 429)');
-    if (r.status === 422) throw new Error(`AssetFeed has no data for ${sym} (HTTP 422)`);
+    if (r.status === 422) throw Object.assign(new Error(`AssetFeed has no data for ${sym} (HTTP 422)`), { status: 422 });
     if (!r.ok) throw new Error(`AssetFeed ${kind} -> HTTP ${r.status}`);
     const data = r.body?.data;
     if (r.body?.success !== true || !Array.isArray(data?.series)) {
@@ -128,9 +131,14 @@ export class AssetFeedClient {
     if (!mentions) throw new Error(`AssetFeed returned no complete day for ${sym}`);
 
     // The index is a bonus: its failure leaves the mentions result as it is.
+    // HTTP 422 says the asset has no index. After any other failure the result is not cached, so the next call asks again.
+    let complete = true;
     const index = await this.#series(sym, 'index', m.cls).then(
       i => summarizeIndex(i.data.series, i.data.unit, today),
-      () => null
+      e => {
+        complete = e.status === 422;
+        return null;
+      }
     );
 
     const data = {
@@ -141,7 +149,7 @@ export class AssetFeedClient {
       mentions,
       index
     };
-    this.#cache.set(sym, { at: Date.now(), data });
+    if (complete) this.#cache.set(sym, { at: Date.now(), data });
     return data;
   }
 }
