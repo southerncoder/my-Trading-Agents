@@ -29,7 +29,7 @@ const redditConfig = {
 const redditClient = new RedditAPIClient(redditConfig);
 const sentimentAnalyzer = new SentimentAnalyzer();
 const sentiSense = new SentiSenseClient(process.env.SENTISENSE_API_KEY);
-const assetFeed = new AssetFeedClient(process.env.ASSETFEED_API_KEY);
+const assetFeed = new AssetFeedClient(process.env.ASSETFEED_API_KEY, globalThis.fetch, process.env.ASSETFEED_DAYS);
 
 // Simple in-memory cache
 const cache = new Map();
@@ -375,7 +375,8 @@ app.get('/api/assetfeed/:symbol', async (req, res) => {
   } catch (error) {
     // Without a key every call answers 503; that is not worth an error line per request.
     if (assetFeed.configured) logger.error('AssetFeed request failed', { error: error.message });
-    res.status(503).json({ success: false, error: error.message });
+    // `notice` is set when the user can act on the refusal (key, window, requests).
+    res.status(503).json({ success: false, error: error.message, notice: error.notice });
   }
 });
 

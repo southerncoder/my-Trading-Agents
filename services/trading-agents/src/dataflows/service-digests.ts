@@ -166,7 +166,8 @@ export function formatAssetFeedBlock(data: any, retrieved: string): string {
 }
 
 /**
- * The AssetFeed block, or null when there is nothing to add: not configured, any error, or no data.
+ * The AssetFeed block; one "AssetFeed: ..." line when the key, the window or the requests left stop it, so the
+ * user learns why; or null when there is nothing to add: not configured, service or network error, or no data.
  * Null is deliberate. A failure here must not put UNAVAILABLE text into the digest, because the social analyst
  * and the data-quality guard read that text as missing social data, and AssetFeed is only an optional extra.
  */
@@ -175,10 +176,14 @@ export async function fetchAssetFeedBlock(symbol: string): Promise<string | null
   if (!base) return null;
   const retrieved = new Date().toISOString();
   try {
-    const body = await getJson(`${base}/api/assetfeed/${encodeURIComponent(symbol)}`, ASSETFEED_TIMEOUT_MS);
+    // Not getJson: a refusal comes with an error status and its reason is in the body.
+    const res = await fetch(`${base}/api/assetfeed/${encodeURIComponent(symbol)}`, { signal: AbortSignal.timeout(ASSETFEED_TIMEOUT_MS) });
+    const body: any = await res.json();
+    if (!res.ok) return typeof body?.notice === 'string' ? clip(body.notice, 200) : null;
     const m = body?.data?.mentions;
     if (body?.success !== true || typeof m?.latestDate !== 'string' || typeof m?.latestMentions !== 'number') return null;
-    return formatAssetFeedBlock(body.data, retrieved);
+    const block = formatAssetFeedBlock(body.data, retrieved);
+    return typeof body.data.notice === 'string' ? `${block}\n${clip(body.data.notice, 200)}` : block;
   } catch {
     return null;
   }
@@ -197,6 +202,7 @@ export async function fetchSocialDigest(symbol: string): Promise<string> {
   const [sentiSense, assetFeed] = await Promise.all([fetchSentiSenseDigest(symbol), assetFeedOn ? fetchAssetFeedBlock(symbol) : null]);
   if (!assetFeed) return sentiSense;
   // With SentiSense unavailable the block stands alone, so its unavailable line is not carried along.
-  if (sentiSense.startsWith('SOCIAL DATA UNAVAILABLE')) return assetFeed;
+  // A refusal line alone is not data, so then the unavailable line stays.
+  if (sentiSense.startsWith('SOCIAL DATA UNAVAILABLE') && assetFeed.startsWith('SOCIAL DIGEST')) return assetFeed;
   return `${sentiSense}\n\n${assetFeed}`;
 }

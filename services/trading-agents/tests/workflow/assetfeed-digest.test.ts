@@ -197,6 +197,19 @@ async function main() {
       check(`no unavailable text added when AssetFeed is absent: ${label}`, !/UNAVAILABLE/.test(r.text), r.text);
     }
 
+    // A refusal the user can act on is said in one line, after whatever SentiSense gave.
+    {
+      const line = 'AssetFeed: this key has no requests left for now, try again later or check the key in your AssetFeed account';
+      const refused: Reply = { status: 503, body: { success: false, error: line, notice: line } };
+      const r = await runDigest(ok(SENTISENSE), refused);
+      check('a refusal adds its line after the unchanged SentiSense text', norm(r.text) === `${GOLDEN}\n\n${line}`, norm(r.text));
+      check('the refusal line does not mark the digest unavailable', !isUnavailable(r.text), r.text);
+      const down = await runDigest({ status: 503 }, refused);
+      check('a refusal line does not stand in for social data', isUnavailable(down.text) && down.text.endsWith(line), down.text);
+      const partial = await runDigest(ok(SENTISENSE), ok({ success: true, data: { ...AF_DATA, index: null, notice: line } }));
+      check('a refused index request is said under the block', partial.text.endsWith(line) && partial.text.includes('SOCIAL DIGEST via AssetFeed'), partial.text);
+    }
+
     // AssetFeed present: the SentiSense text first, one blank line, then the block.
     {
       const r = await runDigest(ok(SENTISENSE), ok(AF_OK));

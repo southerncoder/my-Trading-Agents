@@ -179,14 +179,14 @@ test('getSymbol asks for 7 days of mentions and of the index, stock class, clean
 
 test('one 7-day request per series: a 403 is an error and no other window is tried', async () => {
   const f = mockFetch(() => errBody(403, 'tier_restricted'));
-  await assert.rejects(new AssetFeedClient(KEY, f).getSymbol('NVDA'), /HTTP 403/);
+  await assert.rejects(new AssetFeedClient(KEY, f).getSymbol('NVDA'), /does not include that many days, set ASSETFEED_DAYS to 7/);
   assert.deepEqual(f.calls.map(c => c.params.days), ['7']);
 });
 
 test('401 gives a clear error and the key is not in it', async () => {
   const f = mockFetch(() => errBody(401, 'invalid_api_key'));
   await assert.rejects(new AssetFeedClient(KEY, f).getSymbol('NVDA'), err => {
-    assert.match(err.message, /AssetFeed API key rejected \(HTTP 401\)/);
+    assert.match(err.message, /AssetFeed: the API key was not accepted \(HTTP 401\)/);
     assert.ok(!err.message.includes(KEY));
     return true;
   });
@@ -195,7 +195,7 @@ test('401 gives a clear error and the key is not in it', async () => {
 
 test('429 is reported as rate limited', async () => {
   const f = mockFetch(() => errBody(429, 'rate_limited'));
-  await assert.rejects(new AssetFeedClient(KEY, f).getSymbol('NVDA'), /rate limited \(HTTP 429\)/);
+  await assert.rejects(new AssetFeedClient(KEY, f).getSymbol('NVDA'), /too many requests with this key for now \(HTTP 429\)/);
 });
 
 test('a fund: HTTP 422 for stock is retried once with class etf, and the index uses etf straight away', async () => {
@@ -363,4 +363,55 @@ test('a body cut off while it is read is an ordinary error and nothing is cached
   await assert.rejects(client.getSymbol('NVDA'), /unexpected shape/);
   cut = false;
   assert.equal((await client.getSymbol('NVDA')).mentions.latestMentions, 9);
+});
+
+test('every refusal says what happened, in our words, and carries it as a notice', async () => {
+  const cases = [
+    [403, 'waitlist_access_required', /not allowed to read this data/],
+    [429, 'credits_exhausted', /no requests left for now/],
+    [429, 'insufficient_credits', /no requests left for now/],
+    [429, 'member_limit_reached', /no requests left for now/]
+  ];
+  for (const [status, code, expected] of cases) {
+    const client = new AssetFeedClient(KEY, mockFetch(() => errBody(status, code)));
+    await assert.rejects(client.getSymbol('NVDA'), err => {
+      assert.match(err.message, expected);
+      assert.equal(err.notice, err.message);
+      assert.doesNotMatch(err.message, /not for parsing|placeholder-key/);
+      return true;
+    });
+  }
+});
+
+test('ASSETFEED_DAYS widens the request and the average; empty means 7', async () => {
+  const values = [...Array(23).fill(100), ...Array(6).fill(10), 40];
+  const f = mockFetch(call =>
+    call.params.kind === 'index' ? okBody('index', points(values.map(() => 50))) : okBody('mentions', points(values))
+  );
+  const data = await new AssetFeedClient(KEY, f, '30').getSymbol('NVDA');
+  assert.deepEqual(f.calls.map(c => c.params.days), ['30', '30']);
+  assert.equal(data.windowDays, 30);
+  assert.equal(data.mentions.daysUsed, 29);
+  assert.equal(data.mentions.avgPrevMentions, 81.38);
+
+  const g = mockFetch(standard);
+  await new AssetFeedClient(KEY, g, '').getSymbol('NVDA');
+  assert.equal(g.calls[0].params.days, '7');
+});
+
+test('a window the API does not have is refused without a request', async () => {
+  for (const days of ['60', 'month']) {
+    const f = mockFetch(standard);
+    await assert.rejects(new AssetFeedClient(KEY, f, days).getSymbol('NVDA'), /ASSETFEED_DAYS must be 3, 7, 14/);
+    assert.equal(f.calls.length, 0);
+  }
+});
+
+test('requests running out between the two series keeps the mentions and reports why', async () => {
+  const f = mockFetch(call => (call.params.kind === 'index' ? errBody(429, 'credits_exhausted') : standard(call)));
+  const client = new AssetFeedClient(KEY, f);
+  const data = await client.getSymbol('NVDA');
+  assert.equal(data.index, null);
+  assert.equal(data.mentions.latestMentions, 9);
+  assert.match(data.notice, /no requests left for now/);
 });

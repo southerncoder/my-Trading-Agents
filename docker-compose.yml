@@ -201,6 +201,8 @@ services:
       # Reddit is no longer supported: no credentials are passed, so its client stays unconfigured.
       - SENTISENSE_BASE_URL=${SENTISENSE_BASE_URL:?set it in docker/secrets/endpoints.env}
       - TWITTER_BEARER_TOKEN_FILE=/run/secrets/twitter_bearer_token
+      # AssetFeed window in days; raise it only if your key includes a longer history
+      - ASSETFEED_DAYS=${ASSETFEED_DAYS:-7}
     secrets:
       - sentisense_api_key
       - assetfeed_api_key
