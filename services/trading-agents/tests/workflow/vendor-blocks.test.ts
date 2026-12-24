@@ -2,7 +2,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { VendorStore } from '../../src/dataflows/vendor-store';
+import { savedOnly, VendorStore } from '../../src/dataflows/vendor-store';
 import { alphaVantageBlock, finnhubBlock, marketstackCheck, priceCrossCheck, tiingoCheck, realKey, GetJson } from '../../src/agents/base/vendor-blocks';
 import { assessDataQuality, buildEvidenceBlock } from '../../src/agents/base/evidence';
 
@@ -206,6 +206,26 @@ async function main() {
     t = new Date('2026-11-25T23:30:00Z');
     await tiingoCheck('PG', today, bars([70, 70]), d3);
     check('daily refusal still lasts until tomorrow', day.calls.length === 1, day.calls.length);
+  }
+
+  // Test runs read saved vendor answers but never call one, and leave the Platform page's status alone.
+  {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'saved-only-'));
+    const now = () => new Date('2026-01-05T15:00:00Z');
+    let calls = 0;
+    const deps = (store: VendorStore) => ({
+      store, now, env: { TIINGO_API_KEY: 'k' },
+      getJson: (async () => { calls++; return { status: 200, body: [{ date: '2026-01-05T00:00:00Z', close: 10 }] }; }) as GetJson
+    });
+    const live = new VendorStore(dir, now);
+    const bars: any = [{ date: '2026-01-05', close: 10 }];
+    const line = async (store: VendorStore) => (await tiingoCheck('AAA', '2026-01-05', bars, deps(store))).line;
+    const refused = await line(savedOnly(live));
+    if (calls !== 0 || !/test runs do not spend/.test(refused)) failures.push(`a test run called a vendor: ${calls}, ${refused}`);
+    if (fs.existsSync(path.join(dir, 'status.json'))) failures.push('a test run changed the vendor status');
+    const real = await line(live);
+    if ((await line(savedOnly(live))) !== real || calls !== 1) failures.push(`a test run did not reuse the saved answer (${calls} calls)`);
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 
   if (failures.length) {

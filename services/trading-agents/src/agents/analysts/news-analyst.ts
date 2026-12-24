@@ -52,7 +52,7 @@ export class NewsAnalyst extends AbstractAgent {
       // Create human message with context
       const digest = await fetchNewsDigest(state.company_of_interest);
       // Nothing to analyze: pass the reason on as it is (the data-quality guard reads it) instead of asking for a report.
-      if (/^(NEWS|SOCIAL) DATA UNAVAILABLE/.test(digest)) {
+      if (/^NEWS (DATA UNAVAILABLE|WITHHELD)/.test(digest)) {
         this.logger.warn('process', 'No data to analyze; skipping the model call', { company: state.company_of_interest, reason: digest.slice(0, 160) });
         return { messages: state.messages, news_report: digest, sender: this.name };
       }

@@ -17,9 +17,9 @@ export function pointInTime(): boolean {
   return process.env.POINT_IN_TIME === '1';
 }
 
-const WITHHELD = / WITHHELD: replay of a past date\b/;
+const WITHHELD = / WITHHELD: (replay of a past date|test run)\b/;
 
-/** Stands in for a report that a replay leaves out on purpose. Not a failed fetch, so it does not force HOLD. */
+/** Stands in for a report that a replay leaves out on purpose (a test run without saved news writes its own line). Not a failed fetch, so it does not force HOLD. */
 export function withheldReport(kind: 'NEWS' | 'SOCIAL', tradeDate: string): string {
   return (
     `${kind} WITHHELD: replay of a past date. Only today's ${kind.toLowerCase()} data can be fetched, not what was known on ${tradeDate}. ` +
@@ -163,6 +163,7 @@ export const ENTRY_STANCE_LINE =
  *   entrycheck - make the Market Analyst and Trader judge today's price and the cost of waiting
  *   flat       - tell the deciding stages that no position is held (until the portfolio supplies it)
  *   noise      - triggers at least half a typical day from the price, stops at least one day from entry
+ *   sharedprefix - text several stages receive comes first in each prompt, so the provider can bill it as cached input
  *   all        - everything above
  *   neutral    - still being measured, so 'all' leaves it out: buying, waiting and passing are put to the Market Analyst and
  *                Trader as equals, judged over the 5 sessions the calls are scored on (replaces the entrycheck wording)
@@ -174,11 +175,10 @@ export const ENTRY_STANCE_LINE =
  *   levels     - still being measured, so 'all' leaves it out: ENTRY LEVELS computed in code (breakout, pullback,
  *                breakdown, walk-away at 2 typical days) for the Trader and Portfolio Manager, who must use them
  *   coldanalysts - still being measured, so 'all' leaves it out: the four analysts run at temperature 0
- *   sharedprefix - still being measured, so 'all' leaves it out: text several stages receive comes first, so it can be reused
  */
 type Adjustment = 'indicators' | 'entrycheck' | 'flat' | 'noise' | 'neutral' | 'noconsensus' | 'cooloff' | 'levels' | 'coldanalysts' | 'sharedprefix';
 /** Adjustments still being measured: only on when named, never through 'all'. */
-const MEASURING: Adjustment[] = ['neutral', 'noconsensus', 'cooloff', 'levels', 'coldanalysts', 'sharedprefix'];
+const MEASURING: Adjustment[] = ['neutral', 'noconsensus', 'cooloff', 'levels', 'coldanalysts'];
 
 export function adjustmentOn(name: Adjustment): boolean {
   const set = (process.env.ANALYSIS_ADJUSTMENTS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);

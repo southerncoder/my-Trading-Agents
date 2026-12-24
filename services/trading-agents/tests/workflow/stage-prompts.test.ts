@@ -1,6 +1,6 @@
 /** Every stage's prompt as the model receives it: whole reports, the plan it judges, and no request to answer no one. */
 import assert from 'node:assert/strict';
-import { buildEvidenceBlock, outputDiscipline, reportRules } from '../../src/agents/base/evidence';
+import { assessDataQuality, buildEvidenceBlock, outputDiscipline, reportRules } from '../../src/agents/base/evidence';
 import { NewsAnalyst } from '../../src/agents/analysts/news-analyst';
 import { SocialAnalyst } from '../../src/agents/analysts/social-analyst';
 import { BullResearcher } from '../../src/agents/researchers/bull-researcher';
@@ -12,7 +12,7 @@ import { SafeAnalyst } from '../../src/agents/risk-mgmt/safe-analyst';
 import { NeutralAnalyst } from '../../src/agents/risk-mgmt/neutral-analyst';
 import { PortfolioManager } from '../../src/agents/risk-mgmt/portfolio-manager';
 
-process.env.ANALYSIS_ADJUSTMENTS = 'all';
+process.env.ANALYSIS_ADJUSTMENTS = 'indicators,entrycheck,flat,noise';
 process.env.SOCIAL_DATA = 'off';
 
 let calls: string[] = [];
@@ -73,15 +73,22 @@ const realFetch = globalThis.fetch;
 process.env.NEWS_AGGREGATOR_URL = 'http://news.test';
 globalThis.fetch = (async () => { throw new Error('source down'); }) as any;
 const news = await new NewsAnalyst(llm, []).process(state());
-globalThis.fetch = realFetch;
 assert.match(String(news.news_report), /^NEWS DATA UNAVAILABLE/);
+// A test run asks for saved news only; with none saved, news is left out on purpose and does not force HOLD.
+let asked = '';
+globalThis.fetch = (async (url: any) => { asked = String(url); return new Response(JSON.stringify({ data: { articles: [] } })); }) as any;
+const withheld = await new NewsAnalyst(llm, []).process(state());
+assert.match(asked, /&savedOnly=1$/);
+assert.match(String(withheld.news_report), /^NEWS WITHHELD: test run/);
+assert.equal(assessDataQuality({ ...state(), news_report: withheld.news_report }).criticalMissing, false);
+globalThis.fetch = realFetch;
 assert.equal(calls.length, 0, 'no model call without data');
 
 assert.match(buildEvidenceBlock({ market_report: 'M'.repeat(9000) }), /report cut here for length/);
 assert.match(reportRules(300), /Maximum 300 words/);
 assert.match(outputDiscipline(200), ANSWER);
 // sharedprefix: what several stages receive comes first and word for word the same, so the provider can reuse it.
-process.env.ANALYSIS_ADJUSTMENTS = 'all,sharedprefix';
+process.env.ANALYSIS_ADJUSTMENTS = 'all';
 const start = async (A: any, B: any) => {
   const [a, b] = [await promptOf(A), await promptOf(B)];
   let n = 0;

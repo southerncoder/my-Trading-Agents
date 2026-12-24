@@ -134,6 +134,8 @@ services:
       - NODE_ENV=development
       - LOG_LEVEL=debug
       - PORT=${NEWS_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
+      # Saved searches, so a restart never spends the providers' allowances twice
+      - NEWS_CACHE_DIR=/app/cache
       - NEWS_API_KEY_FILE=/run/secrets/news_api_key
       - BRAVE_NEWS_API_KEY_FILE=/run/secrets/brave_news_api_key
       - GOOGLE_API_KEY_FILE=/run/secrets/google_api_key
@@ -143,6 +145,8 @@ services:
       - brave_news_api_key
       - google_api_key
       - tavily_api_key
+    volumes:
+      - ./logs/provider-cache/news:/app/cache
     ports:
       - "${BIND_HOST:?set it in docker/secrets/endpoints.env}:${NEWS_PORT:?set it in docker/secrets/endpoints.env}:${NEWS_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}"
     networks:
@@ -200,10 +204,14 @@ services:
       - CORS_ORIGIN=http://${PUBLIC_HOST:?set it in docker/secrets/endpoints.env}:${FRONTEND_PORT:?set it in docker/secrets/endpoints.env}
       # Reddit is no longer supported: no credentials are passed, so its client stays unconfigured.
       - SENTISENSE_BASE_URL=${SENTISENSE_BASE_URL:?set it in docker/secrets/endpoints.env}
+      # Saved answers, so a restart never spends the monthly allowance twice
+      - SENTISENSE_CACHE_DIR=/app/cache
       - TWITTER_BEARER_TOKEN_FILE=/run/secrets/twitter_bearer_token
     secrets:
       - sentisense_api_key
       - twitter_bearer_token
+    volumes:
+      - ./logs/provider-cache/sentisense:/app/cache
     ports:
       - "${BIND_HOST:?set it in docker/secrets/endpoints.env}:${SOCIAL_PORT:?set it in docker/secrets/endpoints.env}:${SOCIAL_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}"
     networks:

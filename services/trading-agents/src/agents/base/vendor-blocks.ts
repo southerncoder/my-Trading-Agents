@@ -1,5 +1,6 @@
 import { createLogger } from '../../utils/enhanced-logger';
-import { VendorStore, Vendor } from '../../dataflows/vendor-store';
+import { savedOnly, VendorStore, Vendor } from '../../dataflows/vendor-store';
+import { liveRun } from '../../dataflows/service-digests';
 import { Bar } from './indicators';
 import { adjustmentOn } from './evidence';
 
@@ -42,7 +43,7 @@ const defaultGetJson: GetJson = async (url) => {
 let sharedStore: VendorStore | undefined;
 function defaults(over: Partial<VendorDeps> = {}): VendorDeps {
   sharedStore ??= new VendorStore();
-  return { getJson: defaultGetJson, store: sharedStore, now: () => new Date(), env: process.env, ...over };
+  return { getJson: defaultGetJson, store: liveRun() ? sharedStore : savedOnly(sharedStore), now: () => new Date(), env: process.env, ...over };
 }
 
 const DAY = 86_400_000;

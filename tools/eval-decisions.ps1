@@ -16,7 +16,7 @@ param(
   [int]$Repeats = 3,
   [string]$Date = (Get-Date -Format yyyy-MM-dd),
   [string]$ModelProfile,   # if set: apply this profile from docker/secrets/model-profiles.json and recreate the container
-  [string]$Adjustments = $env:ANALYSIS_ADJUSTMENTS,   # comma list: indicators,entrycheck,flat,noise or all, plus neutral,noconsensus,cooloff by name; when passed, it is set on each run (no container recreate needed)
+  [string]$Adjustments = $env:ANALYSIS_ADJUSTMENTS,   # comma list: indicators,entrycheck,flat,noise,sharedprefix or all, plus neutral,noconsensus,cooloff by name; when passed, it is set on each run (no container recreate needed)
   [switch]$PointInTime,   # replay -Date with only what was known then (POINT_IN_TIME=1 on each run): keep results apart from the ledger
   [string]$Label,         # appended to the log folder name, e.g. cooloff-2026-12-21
   [switch]$LiveSocial,   # spends the monthly SentiSense allowance: for the nightly run only, never for tests
