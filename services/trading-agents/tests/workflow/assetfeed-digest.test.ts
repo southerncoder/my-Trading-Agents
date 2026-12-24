@@ -85,7 +85,7 @@ const lineCount = (s: string) => s.split('\n').length;
 async function main() {
   const realFetch = (globalThis as any).fetch;
   const realUrl = process.env.REDDIT_SERVICE_URL;
-  process.env.REDDIT_SERVICE_URL = 'http://social.test:3007';
+  process.env.REDDIT_SERVICE_URL = 'http://social.test';
   const saved = { SOCIAL_DATA: process.env.SOCIAL_DATA, ASSETFEED_DIGEST: process.env.ASSETFEED_DIGEST };
   process.env.SOCIAL_DATA = 'live';
   process.env.ASSETFEED_DIGEST = 'on';
@@ -170,7 +170,7 @@ async function main() {
         return { ok: true, status: 200, json: async () => AF_OK };
       };
       const b = await fetchAssetFeedBlock('BRK.B');
-      check('fetchAssetFeedBlock asks the social service by symbol', calls.length === 1 && calls[0] === 'http://social.test:3007/api/assetfeed/BRK.B', calls);
+      check('fetchAssetFeedBlock asks the social service by symbol', calls.length === 1 && calls[0] === 'http://social.test/api/assetfeed/BRK.B', calls);
       check('fetchAssetFeedBlock returns the block', typeof b === 'string' && b.startsWith('SOCIAL DIGEST via AssetFeed (retrieved '), b);
       (globalThis as any).fetch = async () => ({ ok: false, status: 503, json: async () => ({ success: false, error: 'ASSETFEED_API_KEY not configured' }) });
       check('fetchAssetFeedBlock gives null when not configured', (await fetchAssetFeedBlock('NVDA')) === null);
@@ -269,7 +269,7 @@ async function main() {
       const r = await runDigest(ok(SENTISENSE), ok(AF_OK));
       check('no service URL: the same unavailable line as before', r.text === 'SOCIAL DATA UNAVAILABLE: social service URL not configured', r.text);
       check('no service URL: no request is made', r.calls.length === 0, r.calls);
-      process.env.REDDIT_SERVICE_URL = 'http://social.test:3007';
+      process.env.REDDIT_SERVICE_URL = 'http://social.test';
     }
   } finally {
     (globalThis as any).fetch = realFetch;
