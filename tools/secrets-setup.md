@@ -44,7 +44,7 @@ The following secret files are created by the migration script:
 - `marketstack_api_key.txt` - Marketstack API key
 
 ### Social Data Secrets
-- `assetfeed_api_key.txt` - AssetFeed API key for the Social Analyst (optional). The file must exist when Compose starts, and an empty file means the source is off (if Compose made an empty folder with this name, delete the folder first). Keys are issued at https://assetfeed.com/market-data/api. The analyst reads it only when Compose starts with `ASSETFEED_DIGEST=on`
+- `assetfeed_api_key.txt` - AssetFeed API key for the Social Analyst (optional). The file must exist when Compose starts, and an empty file means the source is off (if Compose made an empty folder with this name, delete the folder first). Keys are issued at https://assetfeed.com/market-data/api?utm_source=github&utm_medium=pr&utm_campaign=integrations&utm_content=my-Trading-Agents. The analyst reads it only when Compose starts with `ASSETFEED_DIGEST=on`
 
 ### Reddit API Secrets
 - `reddit_client_id.txt` - Reddit OAuth client ID

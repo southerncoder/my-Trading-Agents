@@ -1,5 +1,5 @@
 // AssetFeed client: posts mentioning a stock per day, and the AssetFeed sentiment index, for one symbol.
-// Optional source: each user brings their own key (https://assetfeed.com/market-data/api).
+// Optional source: each user brings their own key (https://assetfeed.com/market-data/api?utm_source=github&utm_medium=pr&utm_campaign=integrations&utm_content=my-Trading-Agents).
 // Values are daily (UTC). The day still in progress is left out, and the newest complete day can be
 // more than one day back, so the date used is always carried with the numbers.
 const BASE = 'https://api.assetfeed.com/api/v2/get_chart_data';
