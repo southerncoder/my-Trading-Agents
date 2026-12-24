@@ -1,3 +1,4 @@
+import { HumanMessage, SystemMessage, type BaseMessage } from '@langchain/core/messages';
 import { AgentState } from '../../types/agent-states';
 
 const UNAVAILABLE_PATTERNS = [
@@ -87,6 +88,29 @@ export function buildEvidenceBlock(state: Partial<AgentState>, maxPerReport = 45
   );
 }
 
+const TEAM_SYSTEM = 'You are one of a team of agents that analyzes a stock. The shared material comes first; your own role and task follow it.';
+
+/**
+ * The two messages a stage sends. Usually the stage's role, then its request. With 'sharedprefix' the text that several
+ * stages receive (`shared`, in pipeline order) moves to the front and the role comes after it, so calls to the same model
+ * start with the same text and the provider can reuse it (cached input). Each item is the text as it stands in the
+ * request, or a pair: that text, and the wording to share instead.
+ */
+export function stageMessages(role: string, request: string, shared: Array<string | [inRequest: string, share: string]>): BaseMessage[] {
+  if (!adjustmentOn('sharedprefix')) return [new SystemMessage(role), new HumanMessage(request)];
+  let rest = request;
+  const front: string[] = [];
+  for (const item of shared) {
+    const [inRequest, share] = typeof item === 'string' ? [item, item] : item;
+    const at = rest.indexOf(inRequest);
+    if (at < 0) throw new Error('sharedprefix: a shared text is not in the request');
+    rest = rest.slice(0, at) + '\n\n' + rest.slice(at + inRequest.length);
+    front.push(share.trim());
+  }
+  rest = rest.replace('with the analyst evidence below', 'with the analyst evidence above').replace(/\n{3,}/g, '\n\n').trim();
+  return [new SystemMessage(TEAM_SYSTEM), new HumanMessage(`${front.join('\n\n')}\n\n---\nYOUR ROLE\n${role}\n\nYOUR TASK\n${rest}`)];
+}
+
 /** Shared rules for the four analysts' reports: supplied data only, short enough to reach the later stages whole. */
 export function reportRules(maxWords: number): string {
   return (
@@ -150,10 +174,11 @@ export const ENTRY_STANCE_LINE =
  *   levels     - still being measured, so 'all' leaves it out: ENTRY LEVELS computed in code (breakout, pullback,
  *                breakdown, walk-away at 2 typical days) for the Trader and Portfolio Manager, who must use them
  *   coldanalysts - still being measured, so 'all' leaves it out: the four analysts run at temperature 0
+ *   sharedprefix - still being measured, so 'all' leaves it out: text several stages receive comes first, so it can be reused
  */
-type Adjustment = 'indicators' | 'entrycheck' | 'flat' | 'noise' | 'neutral' | 'noconsensus' | 'cooloff' | 'levels' | 'coldanalysts';
+type Adjustment = 'indicators' | 'entrycheck' | 'flat' | 'noise' | 'neutral' | 'noconsensus' | 'cooloff' | 'levels' | 'coldanalysts' | 'sharedprefix';
 /** Adjustments still being measured: only on when named, never through 'all'. */
-const MEASURING: Adjustment[] = ['neutral', 'noconsensus', 'cooloff', 'levels', 'coldanalysts'];
+const MEASURING: Adjustment[] = ['neutral', 'noconsensus', 'cooloff', 'levels', 'coldanalysts', 'sharedprefix'];
 
 export function adjustmentOn(name: Adjustment): boolean {
   const set = (process.env.ANALYSIS_ADJUSTMENTS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);

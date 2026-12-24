@@ -1,11 +1,11 @@
 
 import { createLogger } from '../../utils/enhanced-logger';
 import { withLLMResilience, OPENAI_LLM_CONFIG, createResilientLLM } from '../../utils/resilient-llm';
-import { HumanMessage, SystemMessage } from '@langchain/core/messages';
+import type { BaseMessage } from '@langchain/core/messages';
 import { StructuredTool } from '@langchain/core/tools';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { AbstractAgent } from '../base';
-import { buildEvidenceBlock, outputDiscipline, VERDICT_LINE } from '../base/evidence';
+import { buildEvidenceBlock, outputDiscipline, VERDICT_LINE, stageMessages } from '../base/evidence';
 import { AgentState, AgentStateHelpers } from '../../types/agent-states';
 
 /**
@@ -49,18 +49,15 @@ export class RiskyAnalyst extends AbstractAgent {
         const systemPrompt = this.getSystemPrompt();
         
         // Create human message with context from trading plan
-        const humanMessage = this.createRiskAnalysisRequest(state);
+        const messages = this.createRiskAnalysisRequest(state);
         
         this.logger.debug('process', 'Invoking resilient LLM for risky analysis', {
           systemPromptLength: systemPrompt.length,
-          humanMessageLength: typeof humanMessage.content === 'string' ? humanMessage.content.length : 0
+          humanMessageLength: String(messages.at(-1)?.content ?? '').length
         });
         
         // Invoke resilient LLM
-        const response = await this.resilientLLM.invoke([
-          new SystemMessage(systemPrompt),
-          humanMessage,
-        ]);
+        const response = await this.resilientLLM.invoke(messages);
 
         // Extract risky analysis from response
         let riskyAnalysis = '';
@@ -134,18 +131,20 @@ How to argue:
            !AgentStateHelpers.isRiskManagementComplete(state);
   }
 
-  private createRiskAnalysisRequest(state: AgentState): HumanMessage {
+  private createRiskAnalysisRequest(state: AgentState): BaseMessage[] {
     const { 
       company_of_interest, 
       trade_date, 
       trader_investment_plan 
     } = state;
     
+    const plan = `TRADER'S PLAN:
+${trader_investment_plan || 'Not available'}`;
     const prompt = `Challenge this plan for ${company_of_interest} as of ${trade_date}.
 
-TRADER'S PLAN:
-${trader_investment_plan || 'Not available'}`;
+${plan}`;
 
-    return new HumanMessage(prompt + buildEvidenceBlock(state) + outputDiscipline(350, false) + VERDICT_LINE);
+    const evidence = buildEvidenceBlock(state);
+    return stageMessages(this.getSystemPrompt(), prompt + evidence + outputDiscipline(350, false) + VERDICT_LINE, [evidence, plan]);
   }
 }

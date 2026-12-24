@@ -98,10 +98,11 @@ export class VercelAISDKLangChainWrapper extends BaseChatModel {
       const vercelMessages = converted.filter((m) => m.role !== 'system') as Array<{ role: 'user' | 'assistant'; content: string }>;
 
       // Use Vercel AI SDK's generateText function
-      const { text, usage } = await generateText({
+      const { text, usage, response } = await generateText({
         model: this.vercelModel,
         ...(system ? { system } : {}),
         messages: vercelMessages,
+        include: { responseBody: true }, // for the cached-token count below
         ...(this.config.maxTokens === undefined ? {} : { maxOutputTokens: this.config.maxTokens }),
         // Ollama reads the temperature only from its own options, below.
         ...(this.config.provider !== 'ollama' && this.config.temperature !== undefined ? { temperature: this.config.temperature } : {}),
@@ -130,7 +131,12 @@ export class VercelAISDKLangChainWrapper extends BaseChatModel {
 
       const inputTokens = usage?.inputTokens ?? null;
       const outputTokens = usage?.outputTokens ?? null;
-      recordLlmCall({ input_tokens: inputTokens, output_tokens: outputTokens, ms: Date.now() - started, ok: true }, who);
+      // The Ollama provider package drops this field, so read it from the raw answer; null when the server did not say.
+      const cached = (response?.body as { prompt_eval_cached_count?: unknown } | undefined)?.prompt_eval_cached_count;
+      recordLlmCall({
+        input_tokens: inputTokens, output_tokens: outputTokens, cached_tokens: typeof cached === 'number' ? cached : null,
+        ms: Date.now() - started, ok: true
+      }, who);
 
       const aiMessage = new AIMessage(text);
 

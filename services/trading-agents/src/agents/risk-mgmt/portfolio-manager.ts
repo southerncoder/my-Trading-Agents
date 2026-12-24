@@ -1,11 +1,11 @@
 
 import { createLogger } from '../../utils/enhanced-logger';
 import { withLLMResilience, OPENAI_LLM_CONFIG, createResilientLLM } from '../../utils/resilient-llm';
-import { HumanMessage, SystemMessage } from '@langchain/core/messages';
+import type { BaseMessage } from '@langchain/core/messages';
 import { StructuredTool } from '@langchain/core/tools';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { AbstractAgent } from '../base';
-import { buildEvidenceBlock, positionContext, noiseRule, coolOffRule, reordered } from '../base/evidence';
+import { buildEvidenceBlock, positionContext, noiseRule, coolOffRule, reordered, stageMessages } from '../base/evidence';
 import { AgentState, AgentStateHelpers } from '../../types/agent-states';
 import { entryLevelsBlock } from '../base/entry-levels';
 
@@ -53,18 +53,15 @@ export class PortfolioManager extends AbstractAgent {
         const systemPrompt = this.getSystemPrompt();
         
         // Create human message with context from all risk analyses
-        const humanMessage = this.createPortfolioManagementRequest(state, await entryLevelsBlock(state.company_of_interest, state.trade_date));
+        const messages = this.createPortfolioManagementRequest(state, await entryLevelsBlock(state.company_of_interest, state.trade_date));
         
         this.logger.debug('process', 'Invoking resilient LLM for portfolio decision', {
           systemPromptLength: systemPrompt.length,
-          humanMessageLength: typeof humanMessage.content === 'string' ? humanMessage.content.length : 0
+          humanMessageLength: String(messages.at(-1)?.content ?? '').length
         });
         
         // Invoke resilient LLM
-        const response = await this.resilientLLM.invoke([
-          new SystemMessage(systemPrompt),
-          humanMessage,
-        ]);
+        const response = await this.resilientLLM.invoke(messages);
 
         // Extract portfolio decision from response
         let portfolioDecision = '';
@@ -143,7 +140,7 @@ And why it does not change the decision.
            !AgentStateHelpers.isRiskManagementComplete(state);
   }
 
-  private createPortfolioManagementRequest(state: AgentState, levels: string): HumanMessage {
+  private createPortfolioManagementRequest(state: AgentState, levels: string): BaseMessage[] {
     const { 
       company_of_interest, 
       trade_date, 
@@ -152,10 +149,11 @@ And why it does not change the decision.
       risk_debate_state
     } = state;
     
+    const research = `RESEARCH MANAGER'S PLAN:
+${investment_plan || 'Not available'}`;
     const prompt = `Make the final decision on ${company_of_interest} as of ${trade_date}.
 
-RESEARCH MANAGER'S PLAN:
-${investment_plan || 'Not available'}
+${research}
 
 TRADER'S PLAN:
 ${trader_investment_plan || 'Not available'}
@@ -186,6 +184,7 @@ FINAL DECISION: <exactly one word: BUY or HOLD or SELL>
 CONFIDENCE: <a decimal between 0.00 and 1.00>
 In the JSON, choose exactly one value for decision and for action_now (BUY means you would enter now; if you would wait for a trigger, the decision is HOLD with action_now=wait_for_trigger). SELL means reduce or exit an existing position, or open a short now (action_now=enter_now; a short is a bet the price falls). If you would short only after a trigger, the decision is HOLD with action_now=wait_for_trigger and the trigger stated in the rationale. trigger_price is a single number: the price at which you would act when action_now is wait_for_trigger (the nearest trigger if there are several); otherwise null. trigger_type is "breakout" (act only after the price RISES to trigger_price), "pullback" (act only after it FALLS to trigger_price) or "event" (a non-price trigger); null when not waiting. trigger_reason says in 15 words or fewer why that exact level matters (for example: the recent high, the 50-day average, last month's low); null when not waiting. walk_away_price is the single price at which the idea is abandoned (the stop level) for any buy, short or pending entry; otherwise null. Write plain numbers and plain text in the JSON: no backslashes, no dollar signs around numbers. Replace all placeholders with real values; do not repeat the placeholder text.`;
 
-    return new HumanMessage(prompt + positionContext() + noiseRule() + coolOffRule(state.market_report) + levels + buildEvidenceBlock(state));
+    const evidence = buildEvidenceBlock(state);
+    return stageMessages(this.getSystemPrompt(), prompt + positionContext() + noiseRule() + coolOffRule(state.market_report) + levels + evidence, [evidence, research]);
   }
 }

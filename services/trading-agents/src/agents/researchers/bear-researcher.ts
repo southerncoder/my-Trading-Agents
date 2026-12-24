@@ -1,12 +1,12 @@
 
 import { createLogger } from '../../utils/enhanced-logger';
 import { withLLMResilience, OPENAI_LLM_CONFIG, createResilientLLM } from '../../utils/resilient-llm';
-import { HumanMessage, SystemMessage } from '@langchain/core/messages';
+import type { BaseMessage } from '@langchain/core/messages';
 import { StructuredTool } from '@langchain/core/tools';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { AbstractAgent } from '../base/index';
 import { AgentState, AgentStateHelpers } from '../../types/agent-states';
-import { outputDiscipline, VERDICT_LINE } from '../base/evidence';
+import { outputDiscipline, VERDICT_LINE, buildEvidenceBlock, stageMessages } from '../base/evidence';
 
 /**
  * Bear Researcher Agent
@@ -51,21 +51,18 @@ export class BearResearcher extends AbstractAgent {
       const systemPrompt = this.getSystemPrompt();
       
       // Create human message with context from analyst reports and bull arguments
-      const humanMessage = this.createResearchRequest(state);
+      const messages = this.createResearchRequest(state);
       
       this.logger.debug('process', 'Prepared LLM messages for bear research', {
         systemPromptLength: systemPrompt.length,
-        humanMessageLength: humanMessage.content.toString().length
+        humanMessageLength: String(messages.at(-1)?.content ?? '').length
       });
 
       // Use resilient LLM wrapper for bear research
       const response = await withLLMResilience(
         'BearResearcher.research',
         async () => {
-          return await this.resilientLLM.invoke([
-            new SystemMessage(systemPrompt),
-            humanMessage,
-          ]);
+          return await this.resilientLLM.invoke(messages);
         },
         OPENAI_LLM_CONFIG
       );
@@ -161,7 +158,7 @@ How to argue:
            !AgentStateHelpers.isInvestmentDebateComplete(state);
   }
 
-  private createResearchRequest(state: AgentState): HumanMessage {
+  private createResearchRequest(state: AgentState): BaseMessage[] {
     const { 
       company_of_interest, 
       trade_date, 
@@ -172,9 +169,7 @@ How to argue:
       investment_debate_state
     } = state;
     
-    const prompt = `Make the bear case against ${company_of_interest} as of ${trade_date}.
-
-ANALYST REPORTS:
+    const reports = `ANALYST REPORTS:
 
 MARKET:
 ${market_report || 'Not available'}
@@ -186,13 +181,16 @@ FUNDAMENTALS:
 ${fundamentals_report || 'Not available'}
 
 SOCIAL SENTIMENT:
-${sentiment_report || 'Not available'}
+${sentiment_report || 'Not available'}`;
+    const prompt = `Make the bear case against ${company_of_interest} as of ${trade_date}.
+
+${reports}
 
 THE BULL'S ARGUMENT:
 ${investment_debate_state?.bull_history || 'Not available'}
 
 Answer the bull's strongest point first. If one of the bull's figures is wrong or is used out of context, quote it and correct it from the reports. Where the bull is right, concede it and explain why it does not decide the matter.`;
 
-    return new HumanMessage(prompt + outputDiscipline(350) + VERDICT_LINE);
+    return stageMessages(this.getSystemPrompt(), prompt + outputDiscipline(350) + VERDICT_LINE, [[reports, buildEvidenceBlock(state)]]);
   }
 }

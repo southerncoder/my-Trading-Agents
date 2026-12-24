@@ -80,5 +80,25 @@ assert.equal(calls.length, 0, 'no model call without data');
 assert.match(buildEvidenceBlock({ market_report: 'M'.repeat(9000) }), /report cut here for length/);
 assert.match(reportRules(300), /Maximum 300 words/);
 assert.match(outputDiscipline(200), ANSWER);
+// sharedprefix: what several stages receive comes first and word for word the same, so the provider can reuse it.
+process.env.ANALYSIS_ADJUSTMENTS = 'all,sharedprefix';
+const start = async (A: any, B: any) => {
+  const [a, b] = [await promptOf(A), await promptOf(B)];
+  let n = 0;
+  while (n < a.length && a[n] === b[n]) n++;
+  return a.slice(0, n);
+};
+const EVERY_REPORT = /MARKET end[^]*NEWS end[^]*FUND end[^]*SOCIAL end/;
+for (const Stage of [BearResearcher, RiskyAnalyst, SafeAnalyst, NeutralAnalyst]) assert.match(await start(BullResearcher, Stage), EVERY_REPORT, Stage.name);
+assert.match(await start(RiskyAnalyst, SafeAnalyst), /TRADER PLAN/);
+assert.match(await start(SafeAnalyst, NeutralAnalyst), /TRADER PLAN[^]*RISKY VIEW/);
+assert.match(await start(Trader, PortfolioManager), new RegExp(EVERY_REPORT.source + '[^]*RESEARCH PLAN'));
+assert.match(await promptOf(Trader), /YOUR ROLE\nYou are the Trader[^]*YOUR TASK\nWrite the trading plan[^]*analyst evidence above/);
+for (const Stage of [BearResearcher, SafeAnalyst, NeutralAnalyst, Trader, PortfolioManager]) {
+  const text = await promptOf(Stage);
+  for (const part of ['MARKET end', 'TRADER PLAN', 'RISKY VIEW', 'SAFE VIEW', 'RESEARCH PLAN', 'BULL CASE']) {
+    assert.ok(text.split(part).length <= 2, `${Stage.name} has ${part} once`);
+  }
+}
 delete process.env.ANALYSIS_ADJUSTMENTS;
 console.log('stage-prompts tests passed');

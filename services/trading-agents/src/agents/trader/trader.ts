@@ -1,8 +1,8 @@
-import { HumanMessage, SystemMessage } from '@langchain/core/messages';
+import type { BaseMessage } from '@langchain/core/messages';
 import { StructuredTool } from '@langchain/core/tools';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { AbstractAgent } from '../base';
-import { buildEvidenceBlock, outputDiscipline, ENTRY_STANCE_LINE, entryCheck, entryVerdictLine, tradePlanRequest, positionContext, noiseRule, coolOffRule } from '../base/evidence';
+import { buildEvidenceBlock, outputDiscipline, ENTRY_STANCE_LINE, entryCheck, entryVerdictLine, tradePlanRequest, positionContext, noiseRule, coolOffRule, stageMessages } from '../base/evidence';
 import { AgentState, AgentStateHelpers } from '../../types/agent-states';
 import { entryLevelsBlock } from '../base/entry-levels';
 import { createLogger } from '../../utils/enhanced-logger';
@@ -47,21 +47,18 @@ export class Trader extends AbstractAgent {
       const systemPrompt = this.getSystemPrompt();
       
       // Create human message with context from research decision
-      const humanMessage = this.createTradingRequest(state, await entryLevelsBlock(state.company_of_interest, state.trade_date));
+      const messages = this.createTradingRequest(state, await entryLevelsBlock(state.company_of_interest, state.trade_date));
       
       this.logger.debug('process', 'Prepared LLM messages for trading strategy planning', {
         systemPromptLength: systemPrompt.length,
-        humanMessageLength: humanMessage.content.toString().length
+        humanMessageLength: String(messages.at(-1)?.content ?? '').length
       });
 
       // Use resilient LLM wrapper for trading strategy creation
       const response = await withLLMResilience(
         'Trader.createStrategy',
         async () => {
-          return await this.resilientLLM.invoke([
-            new SystemMessage(systemPrompt),
-            humanMessage,
-          ]);
+          return await this.resilientLLM.invoke(messages);
         },
         OPENAI_LLM_CONFIG
       );
@@ -159,7 +156,7 @@ Why this trade, at this price, now. Name the biggest risk to it.`;
     return canProcess;
   }
 
-  private createTradingRequest(state: AgentState, levels: string): HumanMessage {
+  private createTradingRequest(state: AgentState, levels: string): BaseMessage[] {
     const { 
       company_of_interest, 
       trade_date, 
@@ -173,15 +170,17 @@ Why this trade, at this price, now. Name the biggest risk to it.`;
       hasMarketReport: !!state.market_report
     });
     
+    const research = `RESEARCH MANAGER'S PLAN:
+${investment_plan || 'Not available'}`;
     const prompt = `Write the trading plan for ${company_of_interest} as of ${trade_date}.
 
-RESEARCH MANAGER'S PLAN:
-${investment_plan || 'Not available'}
+${research}
 
 The full market report is with the analyst evidence below.
 
 ${tradePlanRequest()}`;
 
-    return new HumanMessage(prompt + positionContext() + entryCheck() + noiseRule() + coolOffRule(state.market_report) + levels + buildEvidenceBlock(state) + outputDiscipline(400, false) + entryVerdictLine() + ENTRY_STANCE_LINE);
+    const evidence = buildEvidenceBlock(state);
+    return stageMessages(this.getSystemPrompt(), prompt + positionContext() + entryCheck() + noiseRule() + coolOffRule(state.market_report) + levels + evidence + outputDiscipline(400, false) + entryVerdictLine() + ENTRY_STANCE_LINE, [evidence, research]);
   }
 }

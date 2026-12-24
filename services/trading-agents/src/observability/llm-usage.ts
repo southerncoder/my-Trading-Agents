@@ -13,12 +13,15 @@ export interface UsageTotals {
   failed: number;
   input_tokens: number;
   output_tokens: number;
+  /** Part of input_tokens the provider reused from an earlier call; left out when it never said. */
+  cached_tokens?: number;
   ms: number;
 }
 
 export interface LlmCall {
   input_tokens: number | null;
   output_tokens: number | null;
+  cached_tokens?: number | null;
   ms: number;
   ok: boolean;
 }
@@ -57,6 +60,7 @@ export function recordLlmCall(call: LlmCall, model: { provider: string; model: s
     if (!call.ok) t.failed += 1;
     t.input_tokens += call.input_tokens ?? 0;
     t.output_tokens += call.output_tokens ?? 0;
+    if (typeof call.cached_tokens === 'number') t.cached_tokens = (t.cached_tokens ?? 0) + call.cached_tokens;
     t.ms += call.ms;
   }
   const file = process.env.LLM_USAGE_FILE;

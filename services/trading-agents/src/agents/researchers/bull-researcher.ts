@@ -1,12 +1,12 @@
 
 import { createLogger } from '../../utils/enhanced-logger';
 import { withLLMResilience, OPENAI_LLM_CONFIG, createResilientLLM } from '../../utils/resilient-llm';
-import { HumanMessage, SystemMessage } from '@langchain/core/messages';
+import type { BaseMessage } from '@langchain/core/messages';
 import { StructuredTool } from '@langchain/core/tools';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { AbstractAgent } from '../base/index';
 import { AgentState, AgentStateHelpers } from '../../types/agent-states';
-import { outputDiscipline, VERDICT_LINE } from '../base/evidence';
+import { outputDiscipline, VERDICT_LINE, buildEvidenceBlock, stageMessages } from '../base/evidence';
 
 /**
  * Bull Researcher Agent
@@ -50,21 +50,18 @@ export class BullResearcher extends AbstractAgent {
       const systemPrompt = this.getSystemPrompt();
       
       // Create human message with context from analyst reports
-      const humanMessage = this.createResearchRequest(state);
+      const messages = this.createResearchRequest(state);
       
       this.logger.debug('process', 'Prepared LLM messages for bull research', {
         systemPromptLength: systemPrompt.length,
-        humanMessageLength: humanMessage.content.toString().length
+        humanMessageLength: String(messages.at(-1)?.content ?? '').length
       });
 
       // Use resilient LLM wrapper for bull research
       const response = await withLLMResilience(
         'BullResearcher.research',
         async () => {
-          return await this.resilientLLM.invoke([
-            new SystemMessage(systemPrompt),
-            humanMessage,
-          ]);
+          return await this.resilientLLM.invoke(messages);
         },
         OPENAI_LLM_CONFIG
       );
@@ -169,7 +166,7 @@ How to argue:
     return canProcess;
   }
 
-  private createResearchRequest(state: AgentState): HumanMessage {
+  private createResearchRequest(state: AgentState): BaseMessage[] {
     const { 
       company_of_interest, 
       trade_date, 
@@ -188,9 +185,7 @@ How to argue:
       hasFundamentalsReport: !!fundamentals_report
     });
     
-    const prompt = `Make the bull case for ${company_of_interest} as of ${trade_date}.
-
-ANALYST REPORTS:
+    const reports = `ANALYST REPORTS:
 
 MARKET:
 ${market_report || 'Not available'}
@@ -202,10 +197,13 @@ FUNDAMENTALS:
 ${fundamentals_report || 'Not available'}
 
 SOCIAL SENTIMENT:
-${sentiment_report || 'Not available'}
+${sentiment_report || 'Not available'}`;
+    const prompt = `Make the bull case for ${company_of_interest} as of ${trade_date}.
+
+${reports}
 
 You speak first. Expect the bear to attack the weakest figures in these reports, and deal with the most serious one before it is raised.`;
 
-    return new HumanMessage(prompt + outputDiscipline(350, false) + VERDICT_LINE);
+    return stageMessages(this.getSystemPrompt(), prompt + outputDiscipline(350, false) + VERDICT_LINE, [[reports, buildEvidenceBlock(state)]]);
   }
 }
