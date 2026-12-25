@@ -135,6 +135,7 @@ function Invoke-SecretsMigration {
 
     # Social Media API Secrets
     New-SecretFile "TWITTER_BEARER_TOKEN" (Join-Path $SECRETS_DIR "twitter_bearer_token.txt") "Twitter Bearer Token"
+    New-SecretFile "ASSETFEED_API_KEY" (Join-Path $SECRETS_DIR "assetfeed_api_key.txt") "AssetFeed API Key (optional)"
 
     # Reddit is no longer supported; only the social-sentiment service key remains.
     New-SecretFile "REDDIT_SERVICE_API_KEY" (Join-Path $SECRETS_DIR "reddit_service_api_key.txt") "Reddit Service API Key"
@@ -209,6 +210,7 @@ function Show-SecretsList {
     Write-Host ""
     Write-Host "Social Media API Secrets:" -ForegroundColor $YELLOW
     Write-Host "  - twitter_bearer_token.txt"
+    Write-Host "  - assetfeed_api_key.txt (optional)"
     Write-Host ""
     Write-Host "Social service key:" -ForegroundColor $YELLOW
     Write-Host "  - reddit_service_api_key.txt"

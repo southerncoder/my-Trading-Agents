@@ -20,6 +20,7 @@ const tests = [
   ,'tests/workflow/no-invented-data.test.ts'
   ,'tests/workflow/position-sizing.test.ts'
   ,'tests/workflow/social-allowance.test.ts'
+  ,'tests/workflow/assetfeed-digest.test.ts'
 ];
 
 interface RawImportResult { name: string; ok: boolean; error?: string }
