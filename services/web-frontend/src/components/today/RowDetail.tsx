@@ -6,10 +6,12 @@ import { TickerName } from '../TickerLink'
 import { AlertTriangle, ArrowRight, Flag, LogOut, RefreshCw, Target } from 'lucide-react'
 import type { NightlyRow } from '../../services/nightly'
 import { fmtPct, fmtPrice, muted } from './format'
+import { chanceText, useChance } from './chanceView'
 import { PriceSpark, typicalDays, type Closes } from './triggerViz'
 import { newsSearches, riskQuery } from '../stock/research'
 import { useName } from '../brandStore'
 import { ProfessorNote } from './ProfessorNote'
+import { nightPoint } from '../stock/infographics/layout'
 
 const STAGES: Array<[string, string]> = [
   ['market', 'Market'],
@@ -43,6 +45,7 @@ function Fig({ icon: Icon, label, value, hint, color }: { icon: React.ElementTyp
 export function RowDetail({ row, closes = [] }: { row: NightlyRow; closes?: Closes }) {
   const risks = row.pm.key_risks ?? []
   const days = typicalDays(row)
+  const chance = chanceText(useChance(row.ticker, row.date))
   // Searches use the company's name: a bare ticker like "T" matches T-Mobile, T-bills and T. Rowe Price.
   const company = useName(row.ticker) ?? row.ticker
   const pre = `rd${useId().replace(/[^a-zA-Z0-9]/g, '')}`
@@ -51,7 +54,7 @@ export function RowDetail({ row, closes = [] }: { row: NightlyRow; closes?: Clos
     <div className="space-y-4 py-3 text-base">
       {row.pm.rationale && <p className="text-lg leading-relaxed"><InsightText text={row.pm.rationale} links={links} /></p>}
 
-      <ProfessorNote review={row.educational_review} infographics={row.educational_infographics} label={row.label} />
+      <ProfessorNote review={row.educational_review} infographics={row.educational_infographics} label={row.label} data={{ history: [nightPoint(row)], date: row.date, notes: [] }} />
 
       <div id={`${pre}-levels`} className="grid scroll-mt-16 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="rounded-xl p-3" style={box}>
@@ -72,7 +75,8 @@ export function RowDetail({ row, closes = [] }: { row: NightlyRow; closes?: Clos
           <Fig icon={Target} label={`Trigger${row.trigger_type ? ` · ${row.trigger_type}` : ''}`} value={fmtPrice(row.trigger_price)} hint={row.distance_to_trigger_pct !== null ? `${fmtPct(row.distance_to_trigger_pct)} away` : undefined} color="var(--tone-good, #0A8F80)" />
           <Fig icon={LogOut} label="Walk away below" value={fmtPrice(row.walk_away)} hint="the idea is dropped" color="var(--tone-bad, #D4501A)" />
           <Fig icon={Flag} label="Typical days away" value={days === null ? '—' : Math.abs(days).toFixed(1)} hint={row.atr ? `one day ≈ ${fmtPrice(row.atr)}` : undefined} />
-          <Fig icon={Flag} label="Confidence" value={`${Math.round(row.confidence * 100)}%`} hint="not yet calibrated" />
+          <Fig icon={Flag} label="Chance of beating SPY" value={chance.value} hint={`next 5 trading days; ${chance.hint}`} />
+          <Fig icon={Flag} label="Evidence agreement" value={`${Math.round(row.confidence * 100)}%`} hint="the model's own rating, not odds" />
         </div>
       </div>
 

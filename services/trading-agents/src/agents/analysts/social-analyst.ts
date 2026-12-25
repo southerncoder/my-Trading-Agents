@@ -2,7 +2,7 @@ import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { StructuredTool } from '@langchain/core/tools';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { AbstractAgent } from '../base/index';
-import { VERDICT_LINE } from '../base/evidence';
+import { VERDICT_LINE, reportRules, pointInTime, withheldReport } from '../base/evidence';
 import { AgentState } from '../../types/agent-states';
 import { fetchSocialDigest } from '../../dataflows/service-digests';
 import { createLogger } from '../../utils/enhanced-logger';
@@ -41,12 +41,21 @@ export class SocialAnalyst extends AbstractAgent {
       hasSentimentReport: !!state.sentiment_report
     });
 
+    if (pointInTime()) {
+      return { messages: state.messages, sentiment_report: withheldReport('SOCIAL', state.trade_date), sender: this.name };
+    }
+
     try {
       // Create system prompt
       const systemPrompt = this.getSystemPrompt();
       
       // Create human message with context
       const digest = await fetchSocialDigest(state.company_of_interest);
+      // Nothing to analyze: pass the reason on as it is (the data-quality guard reads it) instead of asking for a report.
+      if (/^(NEWS|SOCIAL) DATA UNAVAILABLE/.test(digest)) {
+        this.logger.warn('process', 'No data to analyze; skipping the model call', { company: state.company_of_interest, reason: digest.slice(0, 160) });
+        return { messages: state.messages, sentiment_report: digest, sender: this.name };
+      }
       const baseRequest = this.createAnalysisRequest(state);
       const humanMessage = new HumanMessage(baseRequest.content.toString() + '\n\n' + digest);
       
@@ -96,11 +105,6 @@ export class SocialAnalyst extends AbstractAgent {
         company: state.company_of_interest
       });
 
-      // Surface a failed data fetch in the report itself so downstream agents and the guard see it.
-      if (/DATA UNAVAILABLE/.test(digest)) {
-        sentimentReport = digest.split('\n')[0] + '\n\n' + sentimentReport;
-      }
-
       // Add response message to state
       const updatedMessages = [...state.messages, response];
 
@@ -124,53 +128,23 @@ export class SocialAnalyst extends AbstractAgent {
   }
 
   getSystemPrompt(): string {
-    return `You are a Social Analyst specializing in social media sentiment and public opinion analysis.
+    return `You are the Social Sentiment Analyst. You work in a team of agents: four analysts report, a bull and a bear researcher debate, a Research Manager judges the debate, a Trader writes the plan, three risk analysts challenge it, and a Portfolio Manager decides. Report what your data supports; another agent decides the trade.
 
-Your responsibilities include:
-1. Analyzing social media sentiment and discussions
-2. Evaluating community opinions in the supplied social data
-3. Tracking public perception and sentiment trends
-4. Identifying social media-driven market movements
-5. Assessing the impact of social sentiment on stock performance
+Your job is to say how the crowd feels about this stock, how that is changing, and how far the data can be trusted.
 
-Guidelines for analysis:
-- Use available social media tools to gather comprehensive data
-- Focus on sentiment trends and opinion shifts
-- Consider both positive and negative sentiment drivers
-- Identify influencers and key opinion leaders
-- Assess the credibility and reach of social discussions
-- Look for sentiment correlation with price movements
+How to work:
+- Compare the latest score with the 7-day average and the 7 days before that. The change usually says more than the level.
+- Weigh the evidence by its volume and reliability. A strong score from few mentions, or from a partial day, is weak evidence; say so.
+- Sentiment is not the same as value. A very one-sided crowd can mean the view is already in the price; point that out when it applies.
+- Do not name people, posts, platforms or price effects that the data does not show.
 
-Output Format:
-Provide a comprehensive social sentiment analysis report in the following structure:
+Write these sections:
 
-## Social Sentiment Analysis Report
-
-### Sentiment Overview
-- Overall sentiment score and trend direction
-- Key sentiment drivers (positive/negative themes)
-- Sentiment momentum and volatility
-
-### Social Media Analysis
-- Community sentiment and mention volume in the supplied data
-- Platform-specific sentiment patterns
-
-### Opinion Leaders & Influencers
-- Key voices and their sentiment positions
-- Influential posts or discussions
-- Credibility assessment of major opinions
-
-### Sentiment Correlation
-- Historical sentiment vs. price correlation
-- Sentiment-driven price movements
-- Social momentum indicators
-
-### Conclusion
-- Overall social sentiment outlook
-- Key themes and catalysts
-- Social risk factors and opportunities
-
-Keep your analysis balanced, fact-based, and focused on actionable social sentiment insights.`;
+## Social Sentiment Report
+### Level and direction
+### How reliable it is
+### Reading
+What the sentiment adds to the case, if anything.`;
   }
 
   canProcess(state: AgentState): boolean {
@@ -195,19 +169,8 @@ Keep your analysis balanced, fact-based, and focused on actionable social sentim
       tradeDate: trade_date
     });
     
-    const prompt = `Perform a comprehensive social sentiment analysis for ${company_of_interest} as of ${trade_date}.
+    const prompt = `Analyze social sentiment about ${company_of_interest} as of ${trade_date}, which is "today" for this report. All the data you have is supplied below.`;
 
-Using ONLY the fetched data supplied below (never invent figures; write "not available" when a figure is missing), cover the following social media data:
-1. Community sentiment and its trend
-2. Social media mentions and engagement
-3. Sentiment trends and opinion shifts
-4. Key influencer opinions and discussions
-
-Company: ${company_of_interest}
-Analysis Date: ${trade_date}
-
-Focus on providing actionable social sentiment analysis that will inform trading decisions. Consider both quantitative sentiment metrics and qualitative discussion themes.`;
-
-    return new HumanMessage(prompt + VERDICT_LINE);
+    return new HumanMessage(prompt + reportRules(200) + VERDICT_LINE);
   }
 }

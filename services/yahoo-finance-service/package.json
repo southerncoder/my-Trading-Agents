@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
-    "test": "node --check src/index.js",
+    "test": "node --check src/index.js && node --test",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix"
   },

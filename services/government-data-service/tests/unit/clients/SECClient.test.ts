@@ -513,4 +513,24 @@ describe('SECClient', () => {
       await expect(secClient.getCompanyTickers()).rejects.toThrow();
     });
   });
+
+  describe('getArchiveText', () => {
+    const url = 'https://www.sec.gov/Archives/edgar/data/1/000000000000000001/form4.xml';
+
+    it('downloads a filed document once', async () => {
+      mockAxiosInstance.mockResolvedValue({ data: '<form/>', status: 200 });
+      const before = mockAxiosInstance.mock.calls.length;
+      expect(await secClient.getArchiveText(url)).toBe('<form/>');
+      expect(await secClient.getArchiveText(url)).toBe('<form/>');
+      expect(mockAxiosInstance.mock.calls.length - before).toBe(1);
+    });
+
+    it('does not keep very long documents', async () => {
+      mockAxiosInstance.mockResolvedValue({ data: 'x'.repeat(100_001), status: 200 });
+      const before = mockAxiosInstance.mock.calls.length;
+      await secClient.getArchiveText(url);
+      await secClient.getArchiveText(url);
+      expect(mockAxiosInstance.mock.calls.length - before).toBe(2);
+    });
+  });
 });

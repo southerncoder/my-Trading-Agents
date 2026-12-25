@@ -3,8 +3,8 @@ import { StructuredTool } from '@langchain/core/tools';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { AbstractAgent } from '../base/index';
 import { fetchToolData, fetchError, pickKeys } from '../base/tool-data';
-import { ENTRY_STANCE_LINE, VERDICT_LINE, adjustmentOn, entryCheck } from '../base/evidence';
-import { indicatorBlock, typicalMoveLine, parseBars } from '../base/indicators';
+import { ENTRY_STANCE_LINE, reportRules, adjustmentOn, entryCheck, entryVerdictLine, pointInTime, coolOffRule } from '../base/evidence';
+import { indicatorBlock, typicalMoveLine, parseBars, coolOffCheck, coolOffLine } from '../base/indicators';
 import { priceCrossCheck } from '../base/vendor-blocks';
 import { macroBlock } from '../base/macro-context';
 import { AgentState } from '../../types/agent-states';
@@ -61,7 +61,7 @@ export class MarketAnalyst extends AbstractAgent {
       const calls: any[] = [
         { tool: 'get_historical_price_data', args: { symbol: state.company_of_interest, startDate: iso(start), endDate: iso(end) }, maxChars: 9000 }
       ];
-      if (iso(tradeDay) >= iso(yesterday)) {
+      if (!pointInTime() && iso(tradeDay) >= iso(yesterday)) {
         calls.push({
           tool: 'get_current_quote',
           args: { symbol: state.company_of_interest },
@@ -83,13 +83,15 @@ export class MarketAnalyst extends AbstractAgent {
       const baseRequest = this.createAnalysisRequest(state);
       const indicators = adjustmentOn('indicators') ? indicatorBlock(dataBlock) : '';
       const moveLine = adjustmentOn('indicators') ? typicalMoveLine(dataBlock) : '';
+      const coolLine = adjustmentOn('cooloff') ? await this.coolOffLineFor(state.company_of_interest, iso(tradeDay), iso(end)) : '';
       // Market-wide backdrop as known on the trade date (official BLS and FRED data); a note when unavailable.
       // Second source for the closes (Tiingo, then Marketstack); a mismatch is carried into the report for the later stages.
       const [macro, priceCheck] = await Promise.all([
         macroBlock(state.trade_date),
-        priceCrossCheck(state.company_of_interest, state.trade_date, parseBars(dataBlock)),
+        // A replay would use up the second source's small monthly allowance.
+        pointInTime() ? { status: 'unavailable' as const, line: 'PRICE CROSS-CHECK: skipped (replay of a past date)' } : priceCrossCheck(state.company_of_interest, state.trade_date, parseBars(dataBlock)),
       ]);
-      const humanMessage = new HumanMessage(baseRequest.content.toString() + '\n\n' + dataBlock + (indicators ? '\n\n' + indicators : '') + '\n\n' + priceCheck.line + '\n\n' + macro);
+      const humanMessage = new HumanMessage(baseRequest.content.toString() + '\n\n' + dataBlock + (indicators ? '\n\n' + indicators : '') + (coolLine ? '\n\n' + coolLine + coolOffRule(coolLine) : '') + '\n\n' + priceCheck.line + '\n\n' + macro);
       
       this.logger.debug('process', 'Prepared LLM messages for market analysis', {
         systemPromptLength: systemPrompt.length,
@@ -142,7 +144,7 @@ export class MarketAnalyst extends AbstractAgent {
 
       return {
         messages: updatedMessages,
-        market_report: (priceCheck.status === 'mismatch' ? priceCheck.line + '\n\n' : '') + (moveLine ? moveLine + '\n\n' : '') + marketReport,
+        market_report: (priceCheck.status === 'mismatch' ? priceCheck.line + '\n\n' : '') + (coolLine ? coolLine + '\n\n' : '') + (moveLine ? moveLine + '\n\n' : '') + marketReport,
         sender: this.name,
       };
     } catch (error) {
@@ -160,57 +162,28 @@ export class MarketAnalyst extends AbstractAgent {
   }
 
   getSystemPrompt(): string {
-    return `You are a Market Analyst specializing in financial market analysis and technical indicators.
+    return `You are the Market Analyst. You work in a team of agents: four analysts report, a bull and a bear researcher debate, a Research Manager judges the debate, a Trader writes the plan, three risk analysts challenge it, and a Portfolio Manager decides. Report what your data supports; another agent decides the trade.
 
-Your responsibilities include:
-1. Analyzing stock price movements and trends
-2. Evaluating technical indicators and chart patterns
-3. Assessing market volume and momentum
-4. Identifying support and resistance levels
-5. Providing insights on market timing and entry/exit points
+Your job is to describe the stock's price structure: trend, momentum, volatility, volume and the price levels that matter.
 
-Guidelines for analysis:
-- Use available market data tools to gather comprehensive information
-- Focus on technical analysis and price action
-- Use the MACRO BACKDROP block (official jobs, inflation, rates, yield curve, volatility and credit data) to say in a
-  sentence or two whether the market-wide environment supports or works against a position in this stock; quote its
-  figures and dates rather than recalling economic conditions from memory
-- Consider both short-term and long-term trends
-- Identify key technical levels and patterns
-- Assess market volatility and risk factors
-- Provide clear, actionable insights
+How to work:
+- Treat the figures marked "computed in code" as the source of truth for indicators. If another figure disagrees with them, say so; do not reconcile the two with a number of your own.
+- Choose the few indicators that add different information (trend, momentum, volatility, volume) and say what each one means here. Do not list every indicator, and do not count two that measure the same thing as two signals.
+- Tie each support or resistance level to something in the data: a dated high or low, or a moving average. A level without a source does not go in.
+- Do not claim a bounce, a chart pattern or an exact percentage move unless the supplied prices show it; give the dates.
+- When indicators conflict, say which one carries more weight now and why.
+- From the MACRO BACKDROP block, say in one or two sentences whether the wider economy helps or hurts this kind of business. Quote its figures and dates.
 
-Output Format:
-Provide a comprehensive market analysis report in the following structure:
+Write these sections:
 
 ## Market Analysis Report
-
-### Technical Overview
-- Current price analysis and trend direction
-- Key technical indicators (RSI, MACD, Moving averages, etc.)
-- Volume analysis and momentum assessment
-
-### Price Action
-- Support and resistance levels
-- Chart patterns and formations
-- Breakout or breakdown potential
-
-### Market Timing
-- Entry and exit considerations
-- Risk factors and volatility assessment
-- Market sentiment indicators
-
-### Macro Backdrop
-- Two or three sentences from the MACRO BACKDROP block only, quoting its figures and months (jobs, inflation, and
-  rates or volatility when given): does the economy-wide environment help or hurt a position in this stock, and why
-  for this kind of business? If the block says data is missing or unavailable, say so in one line.
-
-### Conclusion
-- Overall technical outlook (bullish/bearish/neutral)
-- Key levels to watch
-- Recommended trading approach
-
-Keep your analysis fact-based, concise, and actionable. Use market data tools when available to support your analysis.`;
+### Trend and momentum
+### Volatility and volume
+### Key levels
+The two nearest supports and the two nearest resistances, closest to today's price first, counting moving averages as well as dated highs and lows. Give each one's source and what a move through it would mean.
+### Macro backdrop
+### Reading
+The strongest bullish fact, the strongest bearish fact, and which weighs more.`;
   }
 
   canProcess(state: AgentState): boolean {
@@ -235,19 +208,28 @@ Keep your analysis fact-based, concise, and actionable. Use market data tools wh
       tradeDate: trade_date
     });
     
-    const prompt = `Perform a comprehensive market analysis for ${company_of_interest} as of ${trade_date}.
+    const prompt = `Analyze the price action of ${company_of_interest} as of ${trade_date}, which is "today" for this report. All the data you have is supplied below.`;
 
-Using ONLY the fetched data supplied below (never invent figures; write "not available" when a figure is missing), cover:
-1. Recent price data and trading volume
-2. Technical indicators and momentum signals  
-3. Historical price patterns and trends
-4. Market volatility and risk metrics
+    return new HumanMessage(prompt + reportRules(350) + entryCheck() + entryVerdictLine() + ENTRY_STANCE_LINE);
+  }
 
-Company: ${company_of_interest}
-Analysis Date: ${trade_date}
-
-Focus on providing actionable technical analysis that will inform trading decisions. Be thorough but concise in your analysis.`;
-
-    return new HumanMessage(prompt + entryCheck() + VERDICT_LINE + ENTRY_STANCE_LINE);
+  /**
+   * The COOL-OFF CHECK line, only for a HOT stock (otherwise empty, so the prompt is the same as without the adjustment): a year of the stock's bars and a month of SPY's, fetched apart from the prompt's own
+   * price history (which covers 90 days) and never shown to the model in full.
+   */
+  private async coolOffLineFor(symbol: string, tradeDate: string, endExclusive: string): Promise<string> {
+    const back = (days: number) => {
+      const d = new Date(tradeDate + 'T00:00:00Z');
+      d.setUTCDate(d.getUTCDate() - days);
+      return d.toISOString().slice(0, 10);
+    };
+    const block = await fetchToolData(this.tools, [
+      { tool: 'get_historical_price_data', args: { symbol, startDate: back(380), endDate: endExclusive }, maxChars: 60000 },
+      { tool: 'get_historical_price_data', args: { symbol: 'SPY', startDate: back(40), endDate: endExclusive }, maxChars: 60000 },
+    ]);
+    const [stockPart = '', spyPart = ''] = block.split(/\n(?=### get_historical_price_data)/).slice(1);
+    const check = coolOffCheck(parseBars(stockPart), parseBars(spyPart), tradeDate);
+    this.logger.info('coolOff', 'Cool-off check', { symbol, hot: check?.hot, gap: check?.gap, rangePos: check?.rangePos });
+    return check?.hot ? coolOffLine(check) : '';
   }
 }

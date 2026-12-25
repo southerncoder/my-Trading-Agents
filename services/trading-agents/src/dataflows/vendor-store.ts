@@ -52,6 +52,14 @@ export interface VendorStatus {
 
 const utcDay = (d: Date) => d.toISOString().slice(0, 10);
 
+/** For test runs: answers already saved can be read, but no call is allowed and the Platform page's status stays as it was. */
+export function savedOnly(store: VendorStore): VendorStore {
+  return Object.assign(Object.create(store) as VendorStore, {
+    refusal: () => 'not saved today; test runs do not spend vendor allowances',
+    setStatus: () => undefined,
+  });
+}
+
 export class VendorStore {
   constructor(
     readonly dir: string = process.env.PROVIDER_CACHE_DIR || path.resolve(process.cwd(), 'logs', 'provider-cache'),

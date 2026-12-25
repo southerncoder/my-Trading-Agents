@@ -37,30 +37,35 @@ export async function backfillFullAnalysis(pool: pg.Pool, ledgerPath: string): P
   return filled
 }
 
+/** Every readable line of the decision ledger, in order; unreadable ones are counted. Null when there is no ledger. */
+export function readLedger(path: string): { lines: Analysis[]; skippedLines: number } | null {
+  if (!existsSync(path)) return null
+  const lines: Analysis[] = []
+  let skippedLines = 0
+  for (const raw of readFileSync(path, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/)) {
+    if (!raw.trim()) continue
+    try {
+      const r = analysisSchema.safeParse(JSON.parse(raw))
+      if (!r.success) throw new Error('shape')
+      lines.push(r.data)
+    } catch {
+      skippedLines++
+    }
+  }
+  return { lines, skippedLines }
+}
+
 /**
  * Copies one night's calls from the nightly decision ledger (data/ledger/decisions.jsonl) into the decision
  * journal. Unreadable lines are counted and skipped. When a ticker appears twice for the night (a re-run),
  * the later line wins, as it does in the ledger itself.
  */
 export async function ingestLedger(pool: pg.Pool, path: string, date: string) {
-  if (!existsSync(path)) return { stored: 0, skippedLines: 0, missing: true }
-  const text = readFileSync(path, 'utf8').replace(/^\uFEFF/, '')
+  const ledger = readLedger(path)
+  if (!ledger) return { stored: 0, skippedLines: 0, missing: true }
+  const { skippedLines } = ledger
   const latest = new Map<string, Analysis>()
-  let skippedLines = 0
-  for (const raw of text.split(/\r?\n/)) {
-    if (!raw.trim()) continue
-    let parsed: Analysis
-    try {
-      const r = analysisSchema.safeParse(JSON.parse(raw))
-      if (!r.success) throw new Error('shape')
-      parsed = r.data
-    } catch {
-      skippedLines++
-      continue
-    }
-    if (parsed.date !== date) continue
-    latest.set(`${parsed.ticker}|${sourceForGroup(parsed.group)}`, parsed)
-  }
+  for (const a of ledger.lines) if (a.date === date) latest.set(`${a.ticker}|${sourceForGroup(a.group)}`, a)
   const analysis = readAnalysis(path, date)
   let stored = 0
   for (const a of latest.values()) {

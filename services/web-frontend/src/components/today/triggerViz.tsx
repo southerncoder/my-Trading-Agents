@@ -113,7 +113,7 @@ export function Ladder({ r, width = 170 }: { r: NightlyRow; width?: number }) {
 export function ConfidenceBar({ value }: { value: number }) {
   const pct = Math.round(value * 100)
   return (
-    <span className="inline-flex items-center gap-2" title={`${pct}% sure (not yet calibrated against results)`}>
+    <span className="inline-flex items-center gap-2" title={`${pct}% evidence agreement: the model's own rating, not the odds of being right`}>
       <span className="inline-block h-2 w-16 overflow-hidden rounded-full" style={{ background: 'var(--color-border, #e2e8f0)' }}>
         <span className="block h-full rounded-full" style={{ width: `${pct}%`, background: viz.s1 }} />
       </span>

@@ -271,6 +271,13 @@ export const fetchRequest = async (id: number) =>
 export const requestAnalysis = async (ticker: string) => requestSchema.parse(await post('/analysis-requests', { ticker }))
 /** Queues a full analysis of one random S&P 500 stock; an already-queued draw is returned as is. */
 export const surpriseMe = async () => requestSchema.parse(await post('/analysis-requests/random'))
+const chanceSchema = z.object({
+  ticker: z.string(), chance: n, priceChance: n, group: z.enum(['buy_now', 'not_now', 'sell']),
+  pastCalls: n, pastWins: n, pastNights: n, live: z.boolean(), early: z.boolean(),
+})
+export type Chance = z.infer<typeof chanceSchema>
+/** The measured chance of each of a night's calls: how calls like it did against SPY, not the model's own number. */
+export const fetchChances = async (date: string) => z.array(chanceSchema).parse(await get(`/chances?date=${encodeURIComponent(date)}`))
 export const fetchResults = async () => resultsSchema.parse(await get('/sources/results'))
 export const fetchReviews = async () => z.array(reviewSchema).parse(await get('/reviews'))
 export const fetchReview = async (weekEnding: string) => reviewSchema.parse(await get(`/reviews/${weekEnding}`))

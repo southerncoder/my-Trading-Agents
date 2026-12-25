@@ -85,7 +85,7 @@ export class ProfessorIllustrator extends AbstractAgent {
       return {} as Quote;
     });
     const history = await this.deps.history(ticker).catch(() => [] as HistoryPoint[]);
-    const card = buildCallCard({ ticker, date: state.trade_date, pmText: String(state.final_trade_decision ?? ''), quote, history });
+    const card = buildCallCard({ ticker, date: state.trade_date, pmText: String(state.risk_debate_state?.judge_decision || state.final_trade_decision || ''), quote, history });
 
     const result: Infographics = { schema_version: 1, prompt_version: PROMPT_VERSION, model: this.modelName, sections: {} };
     const queue = [...SECTIONS];

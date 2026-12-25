@@ -1,6 +1,8 @@
 import { createLogger } from '../../utils/enhanced-logger';
-import { VendorStore, Vendor } from '../../dataflows/vendor-store';
+import { savedOnly, VendorStore, Vendor } from '../../dataflows/vendor-store';
+import { liveRun } from '../../dataflows/service-digests';
 import { Bar } from './indicators';
+import { adjustmentOn } from './evidence';
 
 /**
  * Data the Yahoo service does not give, from the metered vendors, as short prompt blocks:
@@ -41,7 +43,7 @@ const defaultGetJson: GetJson = async (url) => {
 let sharedStore: VendorStore | undefined;
 function defaults(over: Partial<VendorDeps> = {}): VendorDeps {
   sharedStore ??= new VendorStore();
-  return { getJson: defaultGetJson, store: sharedStore, now: () => new Date(), env: process.env, ...over };
+  return { getJson: defaultGetJson, store: liveRun() ? sharedStore : savedOnly(sharedStore), now: () => new Date(), env: process.env, ...over };
 }
 
 const DAY = 86_400_000;
@@ -122,12 +124,14 @@ interface FinnhubData {
 
 export function formatFinnhub(ticker: string, data: FinnhubData): string {
   const lines: string[] = [];
+  const noConsensus = adjustmentOn('noconsensus');
   const recs = [...data.recommendation].filter((r) => r?.period).sort((a, b) => String(b.period).localeCompare(String(a.period)));
   const recLine = (r: any) => {
     const total = ['strongBuy', 'buy', 'hold', 'sell', 'strongSell'].reduce((s, k) => s + (num(r[k]) ?? 0), 0);
     return `${String(r.period).slice(0, 7)}: strong buy ${r.strongBuy ?? 0}, buy ${r.buy ?? 0}, hold ${r.hold ?? 0}, sell ${r.sell ?? 0}, strong sell ${r.strongSell ?? 0} (${total} analysts)`;
   };
-  if (recs.length) lines.push(`- Analyst recommendations ${recLine(recs[0])}${recs[3] ? `; three months earlier ${recLine(recs[3])}` : ''}`);
+  if (noConsensus) lines.push('- Analyst recommendations: withheld for this run (noconsensus)');
+  else if (recs.length) lines.push(`- Analyst recommendations ${recLine(recs[0])}${recs[3] ? `; three months earlier ${recLine(recs[3])}` : ''}`);
   else lines.push('- Analyst recommendations: none published');
 
   const eps = [...data.earnings].filter((e) => e?.period).sort((a, b) => String(b.period).localeCompare(String(a.period))).slice(0, 4);
@@ -194,7 +198,7 @@ export function formatOverview(ticker: string, o: Record<string, unknown>): stri
     `- Valuation: P/E ${fmt(num(o.PERatio))}, forward P/E ${fmt(num(o.ForwardPE))}, PEG ${fmt(num(o.PEGRatio))}, price/book ${fmt(num(o.PriceToBookRatio))}, EV/EBITDA ${fmt(num(o.EVToEBITDA))}`,
     `- Profitability: profit margin ${pct(num(o.ProfitMargin))}, operating margin ${pct(num(o.OperatingMarginTTM))}, return on equity ${pct(num(o.ReturnOnEquityTTM))}`,
     `- Growth (quarter, year on year): revenue ${pct(num(o.QuarterlyRevenueGrowthYOY))}, earnings ${pct(num(o.QuarterlyEarningsGrowthYOY))}; dividend yield ${pct(num(o.DividendYield))}; beta ${fmt(num(o.Beta))}`,
-    `- Analyst target price ${fmt(num(o.AnalystTargetPrice))}; ratings strong buy ${ratings[0]}, buy ${ratings[1]}, hold ${ratings[2]}, sell ${ratings[3]}, strong sell ${ratings[4]}`,
+    ...(adjustmentOn('noconsensus') ? [] : [`- Analyst target price ${fmt(num(o.AnalystTargetPrice))}; ratings strong buy ${ratings[0]}, buy ${ratings[1]}, hold ${ratings[2]}, sell ${ratings[3]}, strong sell ${ratings[4]}`]),
   ];
   return `ALPHA VANTAGE company overview for ${ticker}:\n${rows.join('\n')}`;
 }

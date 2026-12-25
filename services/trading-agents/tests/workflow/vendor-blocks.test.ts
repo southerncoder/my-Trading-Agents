@@ -2,7 +2,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { VendorStore } from '../../src/dataflows/vendor-store';
+import { savedOnly, VendorStore } from '../../src/dataflows/vendor-store';
 import { alphaVantageBlock, finnhubBlock, marketstackCheck, priceCrossCheck, tiingoCheck, realKey, GetJson } from '../../src/agents/base/vendor-blocks';
 import { assessDataQuality, buildEvidenceBlock } from '../../src/agents/base/evidence';
 
@@ -47,6 +47,26 @@ async function main() {
     check('finnhub cached for the day', f.calls.length === 3, f.calls.length);
     const past = await finnhubBlock('KO', '2026-06-01', deps);
     check('finnhub skips past trade dates', past.includes('past trade date') && f.calls.length === 3, past);
+  }
+
+  // noconsensus: analyst-opinion lines are withheld, the rest of the blocks survive.
+  {
+    const store = fresh();
+    const f = fake([
+      [/recommendation/, 200, [{ period: '2026-11-01', strongBuy: 5, buy: 10, hold: 8, sell: 1, strongSell: 0 }]],
+      [/earnings/, 200, []],
+      [/insider-sentiment/, 200, { data: [] }],
+    ]);
+    const deps = { getJson: f.getJson, store, now, env };
+    process.env.ANALYSIS_ADJUSTMENTS = 'noconsensus';
+    const text = await finnhubBlock('KO', today, deps);
+    delete process.env.ANALYSIS_ADJUSTMENTS;
+    check('noconsensus withholds Finnhub recommendations', !text.includes('strong buy 5') && text.includes('withheld'), text);
+    const g = fake([[/symbol=KO/, 200, { Symbol: 'KO', Sector: 'CONSUMER DEFENSIVE', Industry: 'BEVERAGES', MarketCapitalization: '300000000000', PERatio: '25.1', AnalystTargetPrice: '75.5', AnalystRatingBuy: '12' }]]);
+    process.env.ANALYSIS_ADJUSTMENTS = 'all,noconsensus';
+    const text2 = await alphaVantageBlock('KO', today, { getJson: g.getJson, store: fresh(), now, env });
+    delete process.env.ANALYSIS_ADJUSTMENTS;
+    check('noconsensus withholds AV target and ratings', !text2.includes('target price') && !text2.includes('strong buy') && text2.includes('P/E 25.1'), text2);
   }
 
   // Finnhub: a rejected key pauses the vendor; no second request the same day.
@@ -186,6 +206,26 @@ async function main() {
     t = new Date('2026-11-25T23:30:00Z');
     await tiingoCheck('PG', today, bars([70, 70]), d3);
     check('daily refusal still lasts until tomorrow', day.calls.length === 1, day.calls.length);
+  }
+
+  // Test runs read saved vendor answers but never call one, and leave the Platform page's status alone.
+  {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'saved-only-'));
+    const now = () => new Date('2026-01-05T15:00:00Z');
+    let calls = 0;
+    const deps = (store: VendorStore) => ({
+      store, now, env: { TIINGO_API_KEY: 'k' },
+      getJson: (async () => { calls++; return { status: 200, body: [{ date: '2026-01-05T00:00:00Z', close: 10 }] }; }) as GetJson
+    });
+    const live = new VendorStore(dir, now);
+    const bars: any = [{ date: '2026-01-05', close: 10 }];
+    const line = async (store: VendorStore) => (await tiingoCheck('AAA', '2026-01-05', bars, deps(store))).line;
+    const refused = await line(savedOnly(live));
+    if (calls !== 0 || !/test runs do not spend/.test(refused)) failures.push(`a test run called a vendor: ${calls}, ${refused}`);
+    if (fs.existsSync(path.join(dir, 'status.json'))) failures.push('a test run changed the vendor status');
+    const real = await line(live);
+    if ((await line(savedOnly(live))) !== real || calls !== 1) failures.push(`a test run did not reuse the saved answer (${calls} calls)`);
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 
   if (failures.length) {

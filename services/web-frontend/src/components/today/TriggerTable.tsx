@@ -127,7 +127,7 @@ export function TriggerTable({ rows, compact }: { rows: NightlyRow[]; compact?: 
               <th className="hidden px-2 py-3 font-normal @md:table-cell">Trigger</th>
               <th className="hidden px-2 py-3 font-normal @2xl:table-cell">Distance</th>
               <th className="hidden px-2 py-3 font-normal @5xl:table-cell">Since last night</th>
-              <th className="hidden px-2 py-3 font-normal @5xl:table-cell">Confidence</th>
+              <th className="hidden px-2 py-3 font-normal @5xl:table-cell">Agreement</th>
             </tr>
           </thead>
           <tbody>

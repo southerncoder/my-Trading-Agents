@@ -111,6 +111,12 @@ Local models need a server (Ollama or LM Studio); raise `LLM_TIMEOUT_MS` for slo
   destination is a sibling folder `my-Trading-Agents-ledger-backup` next to the repo; set another with `-Destination <path>`
   or the `TA_BACKUP_DIR` environment variable (ideally a different disk).
 - `.\tools\score-ledger.ps1` scores past calls against what the price did next (needs a few weeks of nights).
+- **Chance of beating SPY** is measured, not asked of a model (`services/portfolio-service/src/domain/chance.ts`). Each night
+  `POST /api/portfolio/jobs/chances` stores daily prices since 2023 in the `bars` table and saves a chance for every call in
+  `call_chances`: it starts at 50% and moves slowly with how past calls of the same kind did over 5 trading days. Saved
+  chances are never changed; `GET /api/portfolio/chances/grade` compares them with what happened and with always saying 50%.
+  A chance based on price setups is saved and graded beside it, but is not used until it beats 50% on new nights.
+- **Evidence agreement** is the Portfolio Manager's own "confidence" number. It is not the odds of being right.
 - `data/watchlist/watchlist.json` is your stock list, also gitignored. `compose.ps1` or the nightly run starts it from
   `tools/watchlist.example.json` when there is none, and the backup above keeps a dated copy of each version in its
   `watchlist` folder. The nightly status says so for as long as it is still the untouched starter list.

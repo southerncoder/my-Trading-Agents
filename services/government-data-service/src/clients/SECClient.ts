@@ -13,10 +13,14 @@ import { logger } from '../utils/logger.js';
 const TICKERS_TTL_MS = 24 * 60 * 60 * 1000;
 const COMPANY_TTL_MS = 6 * 60 * 60 * 1000;
 const COMPANY_CACHE_MAX = 60;
+/** A filed document never changes, so it is kept until space runs out. Long ones (annual reports) are not kept. */
+const DOCUMENT_CACHE_MAX = 2000;
+const DOCUMENT_MAX_CHARS = 100_000;
 
 export class SECClient extends BaseClient {
     private tickers: { at: number; data: { [key: string]: SECCompany } } | null = null;
     private companyCache = new Map<string, { at: number; data: unknown }>();
+    private documentCache = new Map<string, string>();
 
     /** Cached GET of one company file (facts or submissions), keyed by URL. */
     private async cachedCompanyFile<T>(url: string, options?: RequestOptions): Promise<T> {
@@ -44,7 +48,14 @@ export class SECClient extends BaseClient {
     /** A filing document from www.sec.gov/Archives as text (HTML), for reading a section of it. */
     async getArchiveText(url: string, options?: RequestOptions): Promise<string> {
         if (!url.startsWith('https://www.sec.gov/Archives/')) throw new Error('Not an EDGAR archive URL');
-        return this.makeRequest<string>({ method: 'GET', url, responseType: 'text', transformResponse: (d) => d }, options);
+        const hit = this.documentCache.get(url);
+        if (hit !== undefined) return hit;
+        const text = await this.makeRequest<string>({ method: 'GET', url, responseType: 'text', transformResponse: (d) => d }, options);
+        if (typeof text === 'string' && text.length > 0 && text.length <= DOCUMENT_MAX_CHARS) {
+            this.documentCache.set(url, text);
+            while (this.documentCache.size > DOCUMENT_CACHE_MAX) this.documentCache.delete(this.documentCache.keys().next().value as string);
+        }
+        return text;
     }
 
     /**
