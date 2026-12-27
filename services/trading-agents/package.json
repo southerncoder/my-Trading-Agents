@@ -115,7 +115,7 @@
     "ml-regression": "^6.3.0",
     "newsapi": "^2.4.1",
     "node-fetch": "^3.3.2",
-    "nodemailer": "^10.6.7",
+    "nodemailer": "^11.1.0",
     "ollama-ai-provider-v2": "^4.1.0",
     "openai": "^7.77.0",
     "opossum": "^10.0.0",
