@@ -21,7 +21,7 @@
     "type-check:6": "node node_modules/typescript/bin/tsc --noEmit"
   },
   "dependencies": {
-    "axios": "^1.22.0",
+    "axios": "^1.23.0",
     "express": "^5.3.0",
     "limiter": "^4.1.0",
     "winston": "^3.17.0"
