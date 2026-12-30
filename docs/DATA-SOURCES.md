@@ -18,6 +18,9 @@ flowchart LR
     ST[StockTwits<br/>trader posts]
     FI[FINRA<br/>daily short sale volume]
   end
+  subgraph optional[Optional, needs your own key]
+    AF[AssetFeed, analysts only<br/>daily post counts, sentiment index]
+  end
   Y --> yfs[yahoo-finance-service]
   S & F & G --> gov[government-data-service]
   N --> news[news-aggregator-service]
@@ -27,6 +30,7 @@ flowchart LR
   FI --> api
   api --> ui[web-frontend<br/>tabs, glossary, charts]
   yfs & gov & news & soc --> agents[trading-agents<br/>nightly analysts]
+  AF -->|via social-sentiment-service| agents
   agents --> api
 ```
 
@@ -42,6 +46,7 @@ Two consumers read the same sources: the **nightly analysts** (which write the o
 | Regulators (FDA, NHTSA and others) | Recalls and enforcement tied to a company | No | `government-data-service/src/regulatory` | Notices (regulatory watch) |
 | News providers | Headlines, blurbs, links, images | Free keys for Brave, NewsAPI, SerpAPI, Tavily; Google News needs none | `news-aggregator-service` (merges, de-duplicates, tracks provider health) | Street tab stories |
 | SentiSense | Daily mood score (bullish minus bearish), the documents counted, and its own story titles | Free key: 1,000 requests a month, 30 a minute | `social-sentiment-service/src/sentisense-client.js` | Street tab: mood chart, SentiSense stories, Around the web |
+| AssetFeed (optional) | Posts mentioning a stock per day, and the AssetFeed sentiment index, as daily values | Optional: needs your own AssetFeed key (https://assetfeed.com/market-data/api?utm_source=github&utm_medium=pr&utm_campaign=integrations&utm_content=my-Trading-Agents); without it nothing changes | `social-sentiment-service/src/assetfeed-client.js` | Nightly analysts' social digest only |
 | StockTwits | Recent public posts for a ticker, with the mood the author tagged | No | `web-api/src/services/stock-media.ts` (`pickTraders`) | Street tab: From the traders |
 | FINRA | Daily short sale volume: of the shares traded each day, how many were sold short, for every listed stock | No | `web-api/src/services/short-volume.ts` (one text file per trading day, kept permanently once downloaded) | Street tab: Short selling, day by day |
 
@@ -50,6 +55,7 @@ Two consumers read the same sources: the **nightly analysts** (which write the o
 Knowing the gaps is half of the lesson.
 
 - **SentiSense documents carry no headline or text** — only a link, a publisher and a sentiment number. We read a title off the link address when it has a real slug, and say plainly when it doesn't. Its **stories** have titles written by its own AI, with no summary in the list; full story detail is limited to 20 views a month on the free plan, so we don't use it.
+- **AssetFeed is the one optional source here: it needs your own AssetFeed key, and the nightly run is unchanged without one.** It gives daily counts; the newest complete day can be a day or more back, and the digest states the date it used.
 - **StockTwits is individuals' opinions.** Most posts carry no bullish/bearish tag, so the bar counts only tagged posts and says how many were untagged.
 - **Reddit's API is not usable here**, so the Street tab links to Reddit searches instead of showing posts. SentiSense can list Reddit documents, but without their text.
 - **FINRA short sale volume is not short interest.** It counts trades, including market makers hedging, so a typical stock sits around 40 to 50 percent. The panel shows the trend against the stock's own 20-day average and says so. Short interest (shares currently owed) is published separately on a slower schedule and is not used.

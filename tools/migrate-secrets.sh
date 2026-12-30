@@ -104,6 +104,7 @@ migrate_secrets() {
 
     # Social Media API Secrets
     create_secret_file "TWITTER_BEARER_TOKEN" "$SECRETS_DIR/twitter_bearer_token.txt" "Twitter Bearer Token"
+    create_secret_file "ASSETFEED_API_KEY" "$SECRETS_DIR/assetfeed_api_key.txt" "AssetFeed API Key (optional)"
 
     # Reddit API Secrets
     create_secret_file "REDDIT_CLIENT_ID" "$SECRETS_DIR/reddit_client_id.txt" "Reddit Client ID"
@@ -184,6 +185,7 @@ list_secrets() {
     echo ""
     echo "Social Media API Secrets:"
     echo "  - twitter_bearer_token.txt"
+    echo "  - assetfeed_api_key.txt (optional)"
     echo ""
     echo "Reddit API Secrets:"
     echo "  - reddit_client_id.txt"
