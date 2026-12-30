@@ -136,6 +136,10 @@ if (-not (Test-Url "$portfolioUrl/health")) {
   $deadline = (Get-Date).AddMinutes(5)
   while (-not (Test-Url "$portfolioUrl/health") -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 10 }
 }
+# The news picks come from the news service, which nothing above starts: after a cold start it was still coming up when
+# the picks were asked for, and the night went without them (2026-12-29). Non-fatal: the screen picks do not need it.
+try { if (-not (Wait-Service -Service news-aggregator)) { $pfLines += 'Pick sources: the news service did not answer within 3 minutes' } }
+catch { $pfLines += "Pick sources: the news service could not be checked: $($_.Exception.Message)" }
 $extra = @()
 try {
   try { $src = Post-Portfolio '/sources/tonight' @{ date = $date } }
