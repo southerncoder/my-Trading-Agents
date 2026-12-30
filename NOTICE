@@ -1,0 +1,23 @@
+my-Trading-Agents
+Copyright (c) 2025 SouthernCoder
+
+This repository includes material derived from TradingAgents
+(https://github.com/TauricResearch/TradingAgents), by Yijia Xiao, Edward Sun,
+Di Luo and Wei Wang (Tauric Research), licensed under the Apache License,
+Version 2.0. A copy of that license is in TAURICRESEARCH_LICENSE.
+
+This project is not affiliated with or endorsed by Tauric Research.
+
+Statement of changes relative to the original work:
+- The analysis workflow was rewritten in TypeScript around a LangGraph pipeline.
+- Data gathering was split into separate Node services (market data, news,
+  government data, social sentiment) called over HTTP.
+- Added a Zep Graphiti memory bridge on Neo4j, position sizing and portfolio
+  helpers, a paper-trading portfolio service and a local web app.
+- Added the nightly run, decision ledger, replay and scoring tools, model
+  profiles, and the Professor educational review and slides.
+
+Licensing: our own changes and additions are under the MIT License in LICENSE.
+Portions derived from the original work remain under the Apache License 2.0;
+the top-level MIT license does not replace or limit those terms for derived
+portions.

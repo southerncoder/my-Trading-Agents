@@ -31,7 +31,7 @@
     "services:fresh": "powershell -ExecutionPolicy Bypass -File ../../tools/start.ps1 -Fresh",
     "services:stop": "powershell -Command \"docker compose down\"",
     "services:status": "powershell -Command \"docker compose ps\"",
-    "test:full": "npm run services:start && npm run test-enhanced && npm run test-cli-components && npm run test-memory",
+    "test:full": "npm run test:all",
     "dev:full": "npm run services:start && npm run dev",
     "cli:full": "npm run services:start && npm run cli",
     "check-langgraph": "vite-node debugScripts/check-langgraph.js",

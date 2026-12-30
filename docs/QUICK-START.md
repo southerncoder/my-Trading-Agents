@@ -6,7 +6,7 @@
 
 ## Prerequisites
 
-- **Node.js 18+** and npm
+- **Node.js 22+** and npm
 - **API Key** (OpenAI, Anthropic, or local LM Studio)
 - **Docker** (optional, for advanced memory features)
 
@@ -24,21 +24,28 @@ npm install
 # Copy config template
 cp config.template.json config.json
 
-# Create environment file
-cp .env.example .env.local
+# Create the local environment file from the repository root template
+cp ../../.env.example .env.local
 ```
 
-Edit `.env.local` with your API key:
+Edit `.env.local` with your provider, API key and models (no model is built in):
 ```bash
 # For OpenAI
-OPENAI_API_KEY=sk-your-key-here
+LLM_PROVIDER=openai
+OPENAI_API_KEY=your-openai-key
+QUICK_THINK_LLM=<model>
+DEEP_THINK_LLM=<model>
 
 # OR for local LM Studio (free)
-LOCAL_LM_STUDIO_BASE_URL=http://<host>:<port>/v1
+LLM_PROVIDER=lm_studio
+LM_STUDIO_BASE_URL=http://<host>:<port>/v1
+QUICK_THINK_LLM=<model>
+DEEP_THINK_LLM=<model>
 ```
 
-### 3. Run Your First Analysis
+### 3. Build and Run Your First Analysis
 ```bash
+npm run build
 npm run cli
 ```
 
@@ -159,7 +166,7 @@ npm run build
 ## Next Steps
 
 - **Customize agents**: See [CONFIGURATION.md](./CONFIGURATION.md)
-- **Automate trading**: Set up scheduled runs with cron/Task Scheduler
+- **Schedule analyses**: See [PORTFOLIO-APP.md](./PORTFOLIO-APP.md) for the nightly run
 - **Deploy production**: Use Docker Compose for containerized deployment
 - **Contribute**: See [GIT-HOOKS.md](./GIT-HOOKS.md) for development setup
 

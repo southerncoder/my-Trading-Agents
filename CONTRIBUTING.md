@@ -23,4 +23,5 @@ Agent and tooling guidance (commands, conventions, Windows notes) is in [AGENTS.
 
 1. Branch from `main`, make the change, and add or update tests.
 2. Run, from the service you changed: `npx tsc --noEmit -p .`, `npm run lint`, `npm test`.
-3. Describe what changed and why. CI runs the build, tests and a secret scan.
+3. Describe what changed and why. GitHub Actions are off for this repository; the workflow files are manual-only, so
+   run the checks locally before opening a pull request.
