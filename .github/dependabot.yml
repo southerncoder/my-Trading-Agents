@@ -3,8 +3,10 @@ updates:
   - package-ecosystem: "npm"
     directory: "/services/eslint-config"
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
+      interval: "monthly"
+    open-pull-requests-limit: 2
+    cooldown:
+      default-days: 7
     ignore:
       # Services run on Node 24; types for a newer Node than the runtime hide missing APIs. Move to 24.x, not 26.
       - dependency-name: "@types/node"
@@ -18,8 +20,10 @@ updates:
   - package-ecosystem: "npm"
     directory: "/services/government-data-service"
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
+      interval: "monthly"
+    open-pull-requests-limit: 2
+    cooldown:
+      default-days: 7
     ignore:
       # Services run on Node 24; types for a newer Node than the runtime hide missing APIs. Move to 24.x, not 26.
       - dependency-name: "@types/node"
@@ -33,8 +37,10 @@ updates:
   - package-ecosystem: "npm"
     directory: "/services/news-aggregator-service"
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
+      interval: "monthly"
+    open-pull-requests-limit: 2
+    cooldown:
+      default-days: 7
     ignore:
       # Services run on Node 24; types for a newer Node than the runtime hide missing APIs. Move to 24.x, not 26.
       - dependency-name: "@types/node"
@@ -48,8 +54,10 @@ updates:
   - package-ecosystem: "npm"
     directory: "/services/portfolio-service"
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
+      interval: "monthly"
+    open-pull-requests-limit: 2
+    cooldown:
+      default-days: 7
     ignore:
       # Services run on Node 24; types for a newer Node than the runtime hide missing APIs. Move to 24.x, not 26.
       - dependency-name: "@types/node"
@@ -63,8 +71,10 @@ updates:
   - package-ecosystem: "npm"
     directory: "/services/social-sentiment-service"
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
+      interval: "monthly"
+    open-pull-requests-limit: 2
+    cooldown:
+      default-days: 7
     ignore:
       # Services run on Node 24; types for a newer Node than the runtime hide missing APIs. Move to 24.x, not 26.
       - dependency-name: "@types/node"
@@ -78,8 +88,10 @@ updates:
   - package-ecosystem: "npm"
     directory: "/services/trading-agents"
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
+      interval: "monthly"
+    open-pull-requests-limit: 2
+    cooldown:
+      default-days: 7
     ignore:
       # Services run on Node 24; types for a newer Node than the runtime hide missing APIs. Move to 24.x, not 26.
       - dependency-name: "@types/node"
@@ -93,8 +105,10 @@ updates:
   - package-ecosystem: "npm"
     directory: "/services/web-api"
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
+      interval: "monthly"
+    open-pull-requests-limit: 2
+    cooldown:
+      default-days: 7
     ignore:
       # Services run on Node 24; types for a newer Node than the runtime hide missing APIs. Move to 24.x, not 26.
       - dependency-name: "@types/node"
@@ -108,8 +122,10 @@ updates:
   - package-ecosystem: "npm"
     directory: "/services/web-frontend"
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
+      interval: "monthly"
+    open-pull-requests-limit: 2
+    cooldown:
+      default-days: 7
     ignore:
       # Services run on Node 24; types for a newer Node than the runtime hide missing APIs. Move to 24.x, not 26.
       - dependency-name: "@types/node"
@@ -123,8 +139,10 @@ updates:
   - package-ecosystem: "npm"
     directory: "/services/yahoo-finance-service"
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
+      interval: "monthly"
+    open-pull-requests-limit: 2
+    cooldown:
+      default-days: 7
     ignore:
       # Services run on Node 24; types for a newer Node than the runtime hide missing APIs. Move to 24.x, not 26.
       - dependency-name: "@types/node"
@@ -138,7 +156,10 @@ updates:
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
+      interval: "monthly"
+    open-pull-requests-limit: 2
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ["*"]
