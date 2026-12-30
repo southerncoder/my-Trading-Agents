@@ -1,9 +1,8 @@
 name: gitleaks scan
 
 on:
-  pull_request:
-  schedule:
-    - cron: '0 3 * * *'
+  # Manual only: Actions are off for this repository, so nothing here runs automatically.
+  workflow_dispatch:
 
 jobs:
   gitleaks:

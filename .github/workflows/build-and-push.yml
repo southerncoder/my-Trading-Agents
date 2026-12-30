@@ -1,10 +1,8 @@
 name: Build and push images
 
 on:
-  push:
-    paths:
-      - 'services/**'
-      - '.github/workflows/**'
+  # Manual only: Actions are off for this repository, so nothing here runs automatically.
+  workflow_dispatch:
 
 jobs:
   build-and-push:

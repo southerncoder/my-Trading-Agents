@@ -1,13 +1,8 @@
 name: Performance Regression Testing
 
 on:
-  push:
-    branches: [ main, develop ]
-  pull_request:
-    branches: [ main ]
-  schedule:
-    # Run performance tests daily at 2 AM UTC
-    - cron: '0 2 * * *'
+  # Manual only: Actions are off for this repository, so nothing here runs automatically.
+  workflow_dispatch:
 
 jobs:
   performance-tests:

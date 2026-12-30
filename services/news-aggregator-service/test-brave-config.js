@@ -20,7 +20,7 @@ if (!apiKey || apiKey === 'your_brave_news_api_key_here') {
   console.log('3. Get your API key from the dashboard');
   console.log('4. Replace "your_brave_news_api_key_here" in .env.local with your actual API key');
   console.log('\nExample:');
-  console.log('BRAVE_NEWS_API_KEY=BSAbCdEfGhIjKlMnOpQrStUvWxYz1234567890');
+  console.log('BRAVE_NEWS_API_KEY=<brave-news-api-key>');
   process.exit(1);
 }
 
