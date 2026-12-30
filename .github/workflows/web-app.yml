@@ -1,12 +1,8 @@
 name: Web app CI
 
 on:
-  push:
-    branches: [ main ]
-    paths: [ 'services/web-frontend/**', 'services/portfolio-service/**', '.github/workflows/web-app.yml' ]
-  pull_request:
-    branches: [ main ]
-    paths: [ 'services/web-frontend/**', 'services/portfolio-service/**', '.github/workflows/web-app.yml' ]
+  # Manual only: Actions are off for this repository, so nothing here runs automatically.
+  workflow_dispatch:
 
 permissions:
   contents: read

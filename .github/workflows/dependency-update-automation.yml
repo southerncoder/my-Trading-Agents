@@ -1,9 +1,7 @@
 name: Automated Dependency Updates
 
 on:
-  schedule:
-    # Run weekly on Sundays at 2 AM UTC
-    - cron: '0 2 * * 0'
+  # Manual only: Actions are off for this repository, so nothing here runs automatically.
   workflow_dispatch:
     inputs:
       update_type:

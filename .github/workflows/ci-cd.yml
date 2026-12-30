@@ -1,12 +1,8 @@
 name: Trading Agents CI/CD
 
 on:
-  push:
-    branches: [ main, develop ]
-  pull_request:
-    branches: [ main ]
-  release:
-    types: [ published ]
+  # Manual only: Actions are off for this repository, so nothing here runs automatically.
+  workflow_dispatch:
 
 env:
   NODE_VERSION: '24'
