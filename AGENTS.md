@@ -64,6 +64,8 @@ Tests never spend a metered vendor's allowance (NewsAPI, Brave, Tavily, Finnhub,
 
 Tests never call SentiSense: its free plan allows 1,000 requests a month and one stock costs three. Its answers are saved for three days in `logs/provider-cache/sentisense` and serve for up to two weeks when it does not answer. Analyses leave social data out unless `SOCIAL_DATA=live` is set, which only the nightly run and the portfolio worker do (`-LiveSocial`). Do not set it for tests, evaluations or runs by hand, and do not call the social service's `/api/sentisense` route or a SentiSense connector to check something.
 
+Tests never call AssetFeed either: its free key has 100 credits a month and a stock costs two or three. Its answers are saved for a day in `logs/provider-cache/assetfeed`, a refused key is left alone for a while, and the requests made this month are counted so the allowance cannot be spent by accident. The social service's `/api/assetfeed/:symbol` route spends those credits, so it takes the AssetFeed key in the `x-assetfeed-key` header and only looks up a plain ticker. Do not call that route to check something, and keep the key server-side: the vendor's API answers with a wide-open CORS policy and no HSTS, and its documentation page loads third-party scripts.
+
 ## Web app and portfolio service
 
 `services/web-frontend` (React 19, Vite, Tailwind 4, vitest, no testing-library) and `services/portfolio-service` (Express/TS, Postgres schema `portfolio`). Details: `docs/PORTFOLIO-APP.md`.

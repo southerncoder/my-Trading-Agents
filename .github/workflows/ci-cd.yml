@@ -49,6 +49,15 @@ jobs:
       working-directory: ./services/trading-agents
       run: npm test
 
+    - name: Install social service dependencies
+      working-directory: ./services/social-sentiment-service
+      run: npm ci
+
+    # The social service holds the SentiSense and AssetFeed keys, so its tests run here too.
+    - name: Run social service tests
+      working-directory: ./services/social-sentiment-service
+      run: npm test
+
   otlp-collector-test:
     runs-on: ubuntu-latest
     needs: test

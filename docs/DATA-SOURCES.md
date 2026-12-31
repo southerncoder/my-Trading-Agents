@@ -30,7 +30,7 @@ flowchart LR
   FI --> api
   api --> ui[web-frontend<br/>tabs, glossary, charts]
   yfs & gov & news & soc --> agents[trading-agents<br/>nightly analysts]
-  AF -->|via social-sentiment-service| agents
+  AF --> soc
   agents --> api
 ```
 
@@ -56,6 +56,8 @@ Knowing the gaps is half of the lesson.
 
 - **SentiSense documents carry no headline or text** — only a link, a publisher and a sentiment number. We read a title off the link address when it has a real slug, and say plainly when it doesn't. Its **stories** have titles written by its own AI, with no summary in the list; full story detail is limited to 20 views a month on the free plan, so we don't use it.
 - **AssetFeed is the one optional source here: it needs your own AssetFeed key, and the nightly run is unchanged without one.** It gives daily counts; the newest complete day can be a day or more back, and the digest states the date it used.
+- **The AssetFeed key never leaves the server.** Its API answers with a wide-open CORS policy and no HSTS on the API host, and its documentation page loads third-party scripts, so a key pasted into a browser could be read by them. We only call the API from the social service, and the key stays in `docker/secrets/`. The key is also what the social service asks the caller for, so nothing else on the network can spend the allowance.
+- **The AssetFeed unit is checked before it reaches a prompt.** The index comes with the vendor's own wording, so it is only passed on when it reads as a scale description; anything else is dropped and the digest says the unit is not stated.
 - **StockTwits is individuals' opinions.** Most posts carry no bullish/bearish tag, so the bar counts only tagged posts and says how many were untagged.
 - **Reddit's API is not usable here**, so the Street tab links to Reddit searches instead of showing posts. SentiSense can list Reddit documents, but without their text.
 - **FINRA short sale volume is not short interest.** It counts trades, including market makers hedging, so a typical stock sits around 40 to 50 percent. The panel shows the trend against the stock's own 20-day average and says so. Short interest (shares currently owed) is published separately on a slower schedule and is not used.
