@@ -22,6 +22,9 @@ export const nightlyRowSchema = z.object({
   trigger_reason: z.string().nullish(),
   walk_away: numOpt,
   atr: numOpt,
+  // Filled into the {ma50}/{ma200} slots of the Professor's slide text.
+  ma50: numOpt,
+  ma200: numOpt,
   // The Professor's plain-English review of the call (runs since it was added); malformed reviews are dropped.
   educational_review: z.record(z.string(), z.unknown()).nullish().catch(null),
   educational_infographics: z.unknown().optional(),

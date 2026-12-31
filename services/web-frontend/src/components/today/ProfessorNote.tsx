@@ -4,12 +4,16 @@ import { muted } from './format'
 import { BODY_SECTIONS, titleOf } from '../stock/professorSections'
 import { iconFor } from '../stock/infographics/icons'
 import { parseInfographics } from '../stock/infographics/spec'
+import { Prose, type SlideData } from '../stock/infographics/parts'
 
 const accent = 'var(--color-primary, #2563eb)'
 const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
 
-/** The Professor's review of one call, compact: the summary, then each part as a tab. Nothing when there is no review. */
-export function ProfessorNote({ review, label, infographics }: { review?: Record<string, unknown> | null; label?: string; infographics?: unknown }) {
+/**
+ * The Professor's review of one call, compact: the summary, then each part as a tab. Nothing when there is no review.
+ * `data` is the night the call was made on: the {fact_key} slots in the slide captions are filled from it.
+ */
+export function ProfessorNote({ review, label, infographics, data }: { review?: Record<string, unknown> | null; label?: string; infographics?: unknown; data: SlideData }) {
   const strip = parseInfographics(infographics)?.sections.summary
   const parts = BODY_SECTIONS.filter((s) => text(review?.[s.reviewKey])).map((s) => ({ key: s.reviewKey, icon: s.icon, title: titleOf(s.title, label) }))
   const [open, setOpen] = useState<string | null>(parts[0]?.key ?? null)
@@ -32,7 +36,7 @@ export function ProfessorNote({ review, label, infographics }: { review?: Record
               return (
                 <li key={panel.stage} className="flex items-center gap-1.5 rounded-full px-3 py-1 text-sm" style={{ border: '1px solid var(--color-border, #e2e8f0)' }}>
                   <Icon className="h-3.5 w-3.5 shrink-0" style={{ color: accent }} aria-hidden="true" />
-                  {panel.caption}
+                  <Prose text={panel.caption} data={data} />
                 </li>
               )
             })}

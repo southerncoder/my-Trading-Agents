@@ -32,7 +32,10 @@ export function parseBarsCsv(csv: string): Bar[] {
     const c = line.split(',')
     if (!/^\d{4}-\d{2}-\d{2}$/.test(c[0] ?? '')) continue
     const [open, high, low, close] = c.slice(1, 5).map(Number)
-    if ([open, high, low, close].every((n) => Number.isFinite(n) && n > 0)) out.push({ date: c[0], open, high, low, close })
+    if ([open, high, low, close].every((n) => Number.isFinite(n) && n > 0)) {
+      const volume = Number(c[6] || NaN)
+      out.push({ date: c[0], open, high, low, close, ...(Number.isInteger(volume) && volume >= 0 ? { volume } : {}) })
+    }
   }
   return out
 }

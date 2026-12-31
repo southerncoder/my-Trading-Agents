@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { HistoryPoint } from '../../../services/nightly'
-import { formatFact, gaugeAngle, ladderLayout, previousDate, resolveFact, seesawTilt, sparkPath, splitProse } from './layout'
+import { formatFact, gaugeAngle, ladderLayout, nightPoint, previousDate, resolveFact, seesawTilt, sparkPath, splitProse } from './layout'
 
 const pt = (date: string, price: number, extra: Partial<HistoryPoint> = {}): HistoryPoint => ({ date, profile: 'p', price, label: 'Wait', decision: 'HOLD', confidence: 0.62, ...extra })
 const history = [pt('2026-12-01', 80), pt('2026-12-02', 100, { trigger_price: 108, walk_away: 90, atr: 2.5 }), pt('2026-12-03', 500)]
@@ -82,5 +82,25 @@ describe('gauge, seesaw and spark', () => {
     expect(s.path).toBe('M0.0 25.0 L100.0 0.0')
     expect(s.refs).toEqual({ walk_away: 50 })
     expect(sparkPath([], 10, 10).path).toBe('')
+  })
+})
+
+describe('splitProse spacing', () => {
+  it('drops the space the saved text puts between a slot and punctuation', () => {
+    expect(splitProse('Price is {price} .')).toEqual([{ kind: 'text', text: 'Price is ' }, { kind: 'slot', key: 'price' }, { kind: 'text', text: '.' }])
+    expect(splitProse('At {price} , then up')).toEqual([{ kind: 'text', text: 'At ' }, { kind: 'slot', key: 'price' }, { kind: 'text', text: ', then up' }])
+    expect(splitProse('{price} and more')).toEqual([{ kind: 'slot', key: 'price' }, { kind: 'text', text: ' and more' }])
+  })
+})
+
+describe('nightPoint', () => {
+  it('turns one night of the Today list into the history the slide text is filled from', () => {
+    const row = { date: '2026-12-21', profile: 'p', price: 50, label: 'Wait', decision: 'HOLD', confidence: 0.6, trigger_price: 55, walk_away: null, ma50: 52, atr: 1.5, ticker: 'AAA' }
+    const history = [nightPoint(row)]
+    expect(resolveFact('price', history, row.date)).toBe(50)
+    expect(resolveFact('ma50', history, row.date)).toBe(52)
+    expect(resolveFact('ma200', history, row.date)).toBeNull()
+    expect(resolveFact('walk_away', history, row.date)).toBeNull()
+    expect(resolveFact('trigger_gap_pct', history, row.date)).toBeCloseTo(10, 6)
   })
 })

@@ -27,6 +27,23 @@ function CallLabel($d, $a) {
   if ($a -eq 'hold_existing') { return 'Keep' } else { return 'Wait' }
 }
 
+# How a NEW position (action_now 'enter_now') lines up with Wall Street's average rating, fetched the same
+# night. Yahoo's scale: 1 strong buy, 2 buy, 3 hold, 4 sell, 5 strong sell; its own label turns to Hold above
+# 2.5. A buy-lean is rating <= 2.5, a sell-lean >= 3.5; in between the street has no lean. Returns 'agrees',
+# 'against' or 'none' (also when there is no usable rating), or $null when the call is not a new position.
+# Context only, never a veto; shorts are scored against a sell-lean.
+function Get-StreetFlag($Analyst, $ActionNow, $Label, $Decision) {
+  if ($ActionNow -ne 'enter_now') { return $null }
+  $m = [regex]::Match([string]$Analyst, '[0-9]+(\.[0-9]+)?')
+  $r = if ($m.Success) { [double]$m.Value } else { $null }
+  if ($null -eq $r) { return 'none' }
+  $short = ([string]$Label -match '^Short') -or ([string]$Decision -eq 'SELL')
+  if ($short) { if ($r -ge 3.5) { return 'agrees' }; if ($r -le 2.5) { return 'against' }; return 'none' }
+  if ($r -le 2.5) { return 'agrees' }
+  if ($r -ge 3.5) { return 'against' }
+  return 'none'
+}
+
 # The Portfolio Manager's decision from a log: the last JSON block with a "decision" field, else the
 # "Final trading decision" line, else HOLD at 0.3 marked 'Needs review' (Unreadable), so a parsing failure is never
 # shown as a real Wait. A block whose decision is not BUY, HOLD or SELL is unreadable too.

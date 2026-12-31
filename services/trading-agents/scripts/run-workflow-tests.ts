@@ -19,6 +19,11 @@ const tests = [
   ,'tests/workflow/model-list.test.ts'
   ,'tests/workflow/no-invented-data.test.ts'
   ,'tests/workflow/position-sizing.test.ts'
+  ,'tests/workflow/voting-ballots.test.ts'
+  ,'tests/workflow/model-temperature.test.ts'
+  ,'tests/workflow/analyst-opinions.test.ts'
+  ,'tests/workflow/point-in-time.test.ts'
+  ,'tests/workflow/stage-prompts.test.ts'
   ,'tests/workflow/social-allowance.test.ts'
 ];
 

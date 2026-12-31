@@ -1,12 +1,13 @@
 
 import { createLogger } from '../../utils/enhanced-logger';
 import { withLLMResilience, OPENAI_LLM_CONFIG, createResilientLLM } from '../../utils/resilient-llm';
-import { HumanMessage, SystemMessage } from '@langchain/core/messages';
+import type { BaseMessage } from '@langchain/core/messages';
 import { StructuredTool } from '@langchain/core/tools';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { AbstractAgent } from '../base';
-import { buildEvidenceBlock, positionContext, noiseRule } from '../base/evidence';
+import { buildEvidenceBlock, positionContext, noiseRule, coolOffRule, reordered, stageMessages } from '../base/evidence';
 import { AgentState, AgentStateHelpers } from '../../types/agent-states';
+import { entryLevelsBlock } from '../base/entry-levels';
 
 /**
  * Portfolio Manager Agent
@@ -52,18 +53,15 @@ export class PortfolioManager extends AbstractAgent {
         const systemPrompt = this.getSystemPrompt();
         
         // Create human message with context from all risk analyses
-        const humanMessage = this.createPortfolioManagementRequest(state);
+        const messages = this.createPortfolioManagementRequest(state, await entryLevelsBlock(state.company_of_interest, state.trade_date));
         
         this.logger.debug('process', 'Invoking resilient LLM for portfolio decision', {
           systemPromptLength: systemPrompt.length,
-          humanMessageLength: typeof humanMessage.content === 'string' ? humanMessage.content.length : 0
+          humanMessageLength: String(messages.at(-1)?.content ?? '').length
         });
         
         // Invoke resilient LLM
-        const response = await this.resilientLLM.invoke([
-          new SystemMessage(systemPrompt),
-          humanMessage,
-        ]);
+        const response = await this.resilientLLM.invoke(messages);
 
         // Extract portfolio decision from response
         let portfolioDecision = '';
@@ -113,70 +111,23 @@ export class PortfolioManager extends AbstractAgent {
   }
 
   getSystemPrompt(): string {
-    return `You are a Portfolio Manager responsible for making final trading decisions with comprehensive portfolio and risk considerations.
+    return `You are the Portfolio Manager. You work in a team of agents: four analysts report, a bull and a bear researcher debate, a Research Manager judges the debate, a Trader writes the plan, three risk analysts challenge it, and a Portfolio Manager decides. You make the final decision.
 
-Your role and responsibilities:
-- Make final trading decisions for the portfolio
-- Balance individual trade merit with portfolio impact
-- Consider overall portfolio risk and diversification
-- Approve or reject trading recommendations
-- Optimize portfolio-level risk-return characteristics
+How to decide:
+- Start from the evidence, not from the number of voices. The three risk analysts are assigned their viewpoints, so two of them agreeing is not by itself evidence.
+- Check the Trader's plan against the research plan and the analyst reports. If a figure or price level in the plan is not in the reports, do not rely on it.
+- The two sides will always conflict; deciding which is stronger is your job, so conflict alone is not a reason to choose HOLD. Commit to the side with the stronger case. Choose HOLD only when the evidence is still balanced after that weighing, or too thin to support a call. Do not manufacture a direction to appear decisive. Judge the arguments on their merits, regardless of who spoke first or last, how long they are or how confident they sound.
+- Decide on the business and the price first, then on timing: act now, wait for a stated price, or pass.
+- You have no account details. Do not discuss correlation, diversification or existing holdings.
 
-Decision-making framework:
-- Evaluate trade merit within portfolio context
-- Consider correlation with existing positions
-- Assess portfolio concentration and diversification
-- Balance risk budget allocation
-- Optimize for portfolio-level objectives
-- Make decisions based on total portfolio impact
+Write at most 300 words before the JSON block, in these sections:
 
-Output Format:
-Provide your final portfolio management decision in the following structure:
-
-## Final Portfolio Management Decision
-
-### Trade Decision
-- APPROVED/REJECTED/MODIFIED with clear rationale
-- Final position size and structure
-- Implementation timeline and approach
-
-### Portfolio Impact Analysis
-- Effect on overall portfolio risk profile
-- Diversification benefits or concentration concerns
-- Correlation with existing positions
-- Portfolio allocation optimization
-
-### Risk Management Framework
-- Final risk parameters and limits
-- Stop-loss and take-profit levels
-- Position monitoring requirements
-- Risk budget allocation
-
-### Risk Assessment Synthesis
-- Evaluation of risky analyst recommendations
-- Assessment of safe analyst concerns
-- Integration of neutral analyst balance
-- Final risk-reward optimization
-
-### Implementation Plan
-- Specific execution instructions
-- Order types and timing requirements
-- Market condition considerations
-- Contingency planning
-
-### Monitoring and Review
-- Performance tracking metrics
-- Review triggers and conditions
-- Adjustment criteria and process
-- Exit strategy refinement
-
-### Portfolio Strategy Alignment
-- Consistency with investment objectives
-- Risk tolerance adherence
-- Strategic asset allocation impact
-- Long-term portfolio construction
-
-Make decisive portfolio-level decisions that optimize overall portfolio performance while managing comprehensive risk considerations.`;
+## Portfolio Decision
+### Decision
+### Evidence that decided it
+### Strongest argument against it
+And why it does not change the decision.
+### What would change it`;
   }
 
   canProcess(state: AgentState): boolean {
@@ -189,37 +140,33 @@ Make decisive portfolio-level decisions that optimize overall portfolio performa
            !AgentStateHelpers.isRiskManagementComplete(state);
   }
 
-  private createPortfolioManagementRequest(state: AgentState): HumanMessage {
+  private createPortfolioManagementRequest(state: AgentState, levels: string): BaseMessage[] {
     const { 
       company_of_interest, 
       trade_date, 
+      investment_plan,
       trader_investment_plan,
       risk_debate_state
     } = state;
     
-    const prompt = `As Portfolio Manager, make the final trading decision for ${company_of_interest} based on all analyses below.
+    const research = `RESEARCH MANAGER'S PLAN:
+${investment_plan || 'Not available'}`;
+    const prompt = `Make the final decision on ${company_of_interest} as of ${trade_date}.
 
-TRADING PLAN:
+${research}
+
+TRADER'S PLAN:
 ${trader_investment_plan || 'Not available'}
 
-RISK MANAGEMENT ANALYSES:
+RISK ANALYSTS:
 
-RISKY ANALYST PERSPECTIVE:
-${risk_debate_state?.current_risky_response || 'Not available'}
+${reordered([
+  `AGGRESSIVE ANALYST:\n${risk_debate_state?.current_risky_response || 'Not available'}`,
+  `CONSERVATIVE ANALYST:\n${risk_debate_state?.current_safe_response || 'Not available'}`,
+  `NEUTRAL ANALYST:\n${risk_debate_state?.current_neutral_response || 'Not available'}`,
+]).join('\n\n')}
 
-SAFE ANALYST PERSPECTIVE:
-${risk_debate_state?.current_safe_response || 'Not available'}
-
-NEUTRAL ANALYST PERSPECTIVE:
-${risk_debate_state?.current_neutral_response || 'Not available'}
-
-Your responsibility:
-Decide the final action for this position: BUY, HOLD or SELL. Approving, rejecting or modifying the trading plan is part of your reasoning, but your final action must still be exactly one of BUY, HOLD or SELL. Consider portfolio-level implications, risk management requirements, and overall investment objectives. Provide specific implementation guidance.
-
-Company: ${company_of_interest}
-Analysis Date: ${trade_date}
-
-Make a decisive portfolio management decision that optimizes risk-adjusted returns at the portfolio level.
+Your final action must be exactly one of BUY, HOLD or SELL.
 
 CONFIDENCE RUBRIC (be honest; most real decisions fall between 0.40 and 0.70):
 - 0.75 or higher: market, news and fundamentals independently agree, and a concrete near-term catalyst or trigger exists.
@@ -237,6 +184,7 @@ FINAL DECISION: <exactly one word: BUY or HOLD or SELL>
 CONFIDENCE: <a decimal between 0.00 and 1.00>
 In the JSON, choose exactly one value for decision and for action_now (BUY means you would enter now; if you would wait for a trigger, the decision is HOLD with action_now=wait_for_trigger). SELL means reduce or exit an existing position, or open a short now (action_now=enter_now; a short is a bet the price falls). If you would short only after a trigger, the decision is HOLD with action_now=wait_for_trigger and the trigger stated in the rationale. trigger_price is a single number: the price at which you would act when action_now is wait_for_trigger (the nearest trigger if there are several); otherwise null. trigger_type is "breakout" (act only after the price RISES to trigger_price), "pullback" (act only after it FALLS to trigger_price) or "event" (a non-price trigger); null when not waiting. trigger_reason says in 15 words or fewer why that exact level matters (for example: the recent high, the 50-day average, last month's low); null when not waiting. walk_away_price is the single price at which the idea is abandoned (the stop level) for any buy, short or pending entry; otherwise null. Write plain numbers and plain text in the JSON: no backslashes, no dollar signs around numbers. Replace all placeholders with real values; do not repeat the placeholder text.`;
 
-    return new HumanMessage(prompt + positionContext() + noiseRule() + buildEvidenceBlock(state));
+    const evidence = buildEvidenceBlock(state);
+    return stageMessages(this.getSystemPrompt(), prompt + positionContext() + noiseRule() + coolOffRule(state.market_report) + levels + evidence, [evidence, research]);
   }
 }

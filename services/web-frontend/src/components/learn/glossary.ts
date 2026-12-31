@@ -74,11 +74,19 @@ export const GLOSSARY: Entry[] = [
     appWord: true,
   },
   {
+    id: 'chance',
+    term: 'Chance of beating SPY',
+    short: 'How often calls of this kind have beaten SPY over the next 5 trading days.',
+    long: 'It starts at 50%, a coin flip, and moves slowly as finished calls of the same kind (buy now, not now, sell) win or lose. The model is not asked. Until about 60 nights are scored it says "too early to tell". Each night\'s number is saved before the result is known and then graded.',
+    seeAlso: ['vs-spy', 'sample', 'confidence'],
+    appWord: true,
+  },
+  {
     id: 'confidence',
-    term: 'Confidence',
-    short: 'How sure the model said it was, from 0 to 100%.',
-    long: 'The number is the model\'s own statement, not a measured probability. It is "calibrated" only once surer calls are shown to do better; the scorecard\'s confidence chart is where that is checked. Until then, read it as a ranking at most.',
-    seeAlso: ['sample'],
+    term: 'Evidence agreement',
+    short: 'The model\'s own rating (its "confidence"), from 0 to 100%.',
+    long: 'The model sets it from how complete its data is and how well the reports agree. It is not the odds of being right; the scorecard shows whether higher numbers have done better. For measured odds, see the chance of beating SPY.',
+    seeAlso: ['chance', 'sample'],
     appWord: true,
   },
   {

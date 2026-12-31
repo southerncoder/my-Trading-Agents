@@ -8,6 +8,7 @@ import dotenv from 'dotenv';
 import { RedditAPIClient } from './reddit-client.js';
 import { SentimentAnalyzer } from './sentiment-analyzer.js';
 import { SentiSenseClient } from './sentisense-client.js';
+import { createSavedAnswers } from './saved-answers.js';
 import { loadSecrets } from './utils/secrets.js';
 
 // Load environment variables
@@ -27,7 +28,11 @@ const redditConfig = {
 
 const redditClient = new RedditAPIClient(redditConfig);
 const sentimentAnalyzer = new SentimentAnalyzer();
-const sentiSense = new SentiSenseClient(process.env.SENTISENSE_API_KEY);
+const SENTISENSE_CACHE_DIR = process.env.SENTISENSE_CACHE_DIR;
+if (!SENTISENSE_CACHE_DIR) throw new Error('SENTISENSE_CACHE_DIR is not set. Compose sets it to a folder under logs/.');
+const sentiSense = new SentiSenseClient(process.env.SENTISENSE_API_KEY, {
+  saved: createSavedAnswers(SENTISENSE_CACHE_DIR, (error) => logger.warn('SentiSense cache folder problem', { error: error.message }))
+});
 
 // Simple in-memory cache
 const cache = new Map();
@@ -355,7 +360,7 @@ app.get('/api/post/:subreddit/:postId/comments', cacheMiddleware(600), async (re
 });
 
 // Get service statistics
-// SentiSense: scored news + social sentiment per ticker (30 min in-client cache)
+// SentiSense: scored news + social sentiment per ticker (answers are saved for three days)
 app.get('/api/sentisense/:symbol', async (req, res) => {
   try {
     res.json({ success: true, data: await sentiSense.getSymbol(req.params.symbol) });

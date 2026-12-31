@@ -2,6 +2,7 @@ import { historyThrough, snapshotNotice } from '../components/stock/snapshotView
 import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { BarChart3, Building2, CandlestickChart, Crosshair, Gavel, Landmark, ListChecks, MessagesSquare } from 'lucide-react'
+import { chanceText, useChance } from '../components/today/chanceView'
 import { fetchStock, fetchStockExtras, fetchStockMedia, type StockDetail, type StockExtras, type StockMedia } from '../services/nightly'
 import { SocialDesk } from '../components/stock/SocialDesk'
 import { CompanyOdds } from '../components/stock/CompanyOdds'
@@ -84,6 +85,7 @@ export function Stock() {
   const [extras, setExtras] = useState<Extras | null>(null)
   const [media, setMedia] = useState<Media | null>(null)
   const key = `${ticker}|${date ?? ''}`
+  const chance = chanceText(useChance(ticker, result?.data?.date))
 
   // Learning opens on tabs and Detailed on the full scroll; the reader's own pick (kept in the browser) wins.
   const { mode } = useViewMode()
@@ -220,7 +222,7 @@ export function Stock() {
             hint={point.trigger_type ? `${point.trigger_type}${toTrigger !== null ? ` · ${fmtPct(toTrigger)} away` : ''}` : 'no trigger: acts on the call alone'}
           />
           <Fig label="Walk away below" value={fmtPrice(point.walk_away)} hint="the idea is dropped below this" />
-          <Fig label="Confidence" value={`${Math.round(point.confidence * 100)}%`} hint={`decision: ${point.decision}`} />
+          <Fig label="Chance of beating SPY" value={chance.value} hint={chance.hint} />
           <Fig label="Nights on record" value={data.history.length} hint={`since ${data.history[0].date}`} />
         </div>
       </header>

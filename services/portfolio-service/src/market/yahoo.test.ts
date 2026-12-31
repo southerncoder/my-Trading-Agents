@@ -16,8 +16,8 @@ const reply = (status: number, body: unknown) =>
 describe('yahoo client', () => {
   it('parses the CSV and drops rows without numbers', () => {
     expect(parseBarsCsv(csv)).toEqual([
-      { date: '2026-11-18', open: 95.1, high: 96.2, low: 94.8, close: 96 },
-      { date: '2026-11-19', open: 96, high: 97, low: 95.5, close: 96.5 },
+      { date: '2026-11-18', open: 95.1, high: 96.2, low: 94.8, close: 96, volume: 100 },
+      { date: '2026-11-19', open: 96, high: 97, low: 95.5, close: 96.5, volume: 100 },
     ])
   })
 

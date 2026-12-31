@@ -31,6 +31,7 @@ $scored = foreach ($e in $entries) {
   if (-not $prices[$e.ticker]) { continue }
   [pscustomobject]@{
     Date = $e.date; Ticker = $e.ticker; Label = $e.label; Conf = [double]$e.confidence
+    Street = $e.street
     Band = if ([double]$e.confidence -ge 0.7) { '0.70+' } elseif ([double]$e.confidence -ge 0.6) { '0.60-0.69' } else { '<0.60' }
     Days = $age; RetPct = [math]::Round(($prices[$e.ticker] / [double]$e.price - 1) * 100, 2)
   }
@@ -38,9 +39,40 @@ $scored = foreach ($e in $entries) {
 if (-not $scored) { Write-Host "No calls old enough to score returns yet (need at least $MinDays days)." }
 if ($scored) {
 Write-Host "`n=== By call ==="
-$scored | Group-Object Label | ForEach-Object { [pscustomobject]@{ Call = $_.Name; N = $_.Count; AvgRetPct = [math]::Round(($_.Group | Measure-Object RetPct -Average).Average, 2); UpShare = '{0:P0}' -f (($_.Group | Where-Object RetPct -gt 0).Count / $_.Count) } } | Format-Table -AutoSize
+$scored | Group-Object Label | ForEach-Object { [pscustomobject]@{ Call = $_.Name; N = $_.Count; AvgRetPct = [math]::Round(($_.Group | Measure-Object RetPct -Average).Average, 2); UpShare = '{0:P0}' -f (@($_.Group | Where-Object RetPct -gt 0).Count / $_.Count) } } | Format-Table -AutoSize
 Write-Host "=== By confidence band ==="
-$scored | Group-Object Band | ForEach-Object { [pscustomobject]@{ Band = $_.Name; N = $_.Count; AvgRetPct = [math]::Round(($_.Group | Measure-Object RetPct -Average).Average, 2); UpShare = '{0:P0}' -f (($_.Group | Where-Object RetPct -gt 0).Count / $_.Count) } } | Format-Table -AutoSize
+$scored | Group-Object Band | ForEach-Object { [pscustomobject]@{ Band = $_.Name; N = $_.Count; AvgRetPct = [math]::Round(($_.Group | Measure-Object RetPct -Average).Average, 2); UpShare = '{0:P0}' -f (@($_.Group | Where-Object RetPct -gt 0).Count / $_.Count) } } | Format-Table -AutoSize
+# --- Confidence calibration: do the stated confidences mean anything? Actionable calls only (Buy now / Short).
+# A hit = the price moved the way the call needed. Raw returns since the call, not vs SPY. ---
+$acting = @($scored | Where-Object { $_.Label -in @('Buy now', 'Short (bet price falls)') })
+if ($acting.Count) {
+  Write-Host "=== Confidence calibration (actionable calls) ==="
+  $bands = @(
+    @{ Name = '<0.50'; Test = { param($c) $c -lt 0.50 } },
+    @{ Name = '0.50-0.55'; Test = { param($c) $c -ge 0.50 -and $c -lt 0.55 } },
+    @{ Name = '0.55-0.60'; Test = { param($c) $c -ge 0.55 -and $c -lt 0.60 } },
+    @{ Name = '0.60-0.70'; Test = { param($c) $c -ge 0.60 -and $c -lt 0.70 } },
+    @{ Name = '>=0.70'; Test = { param($c) $c -ge 0.70 } }
+  )
+  $calibration = @()
+  foreach ($band in $bands) {
+    $g = @($acting | Where-Object { & $band.Test $_.Conf })
+    if (-not $g.Count) { continue }
+    $hits = @($g | Where-Object { if ($_.Label -like 'Short*') { $_.RetPct -lt 0 } else { $_.RetPct -gt 0 } }).Count
+    $calibration += [pscustomobject]@{ Band = $band.Name; N = $g.Count; HitRate = '{0:P0}' -f ($hits / $g.Count); AvgRetPct = [math]::Round(($g | Measure-Object RetPct -Average).Average, 2) }
+  }
+  $calibration | Format-Table -AutoSize
+  $overallHits = @($acting | Where-Object { if ($_.Label -like 'Short*') { $_.RetPct -lt 0 } else { $_.RetPct -gt 0 } }).Count
+  Write-Host ("All actionable calls: N={0}, mean confidence {1:N2}, overall hit rate {2:P0}" -f $acting.Count, ($acting | Measure-Object Conf -Average).Average, ($overallHits / $acting.Count))
+  Write-Host "Hold rows are excluded (no directional claim). Hit rate is vs 0%, not vs SPY."
+}
+# --- New positions vs the street: only calls made after the street flag was added carry it. ---
+$streetRows = @($scored | Where-Object { $_.Street })
+if ($streetRows.Count) {
+  Write-Host "=== New positions vs the street (context, not a filter) ==="
+  $streetRows | Group-Object Street | ForEach-Object { [pscustomobject]@{ Street = $_.Name; N = $_.Count; AvgRetPct = [math]::Round(($_.Group | Measure-Object RetPct -Average).Average, 2); UpShare = '{0:P0}' -f (@($_.Group | Where-Object RetPct -gt 0).Count / $_.Count) } } | Format-Table -AutoSize
+  Write-Host "'none' means no street lean (a hold-rated or unrated stock). Rows from before the flag existed are not counted."
+}
 }
 
 # --- Where does "wait" come from, and is it changing? Share of calls per stage that say wait, by week. ---

@@ -1,3 +1,4 @@
+import { quotaError } from '../utils/quota-error.js';
 import { tavily } from '@tavily/core';
 import winston from 'winston';
 
@@ -159,6 +160,8 @@ class TavilyProvider {
         stack: error.stack
       });
 
+      const spent = quotaError('Tavily', error.message, 24 * 3600_000);
+      if (spent) throw spent;
       if (error.message?.includes('401') || error.message?.includes('authentication')) {
         throw new Error('Tavily API authentication failed - check API key');
       } else if (error.message?.includes('429') || error.message?.includes('rate limit')) {

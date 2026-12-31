@@ -7,6 +7,12 @@
 
 import { requiredEnv } from '../config/required-env';
 
+/**
+ * Real runs (the nightly run and requests from the app) set SOCIAL_DATA=live. Every other run is a test: it may read answers
+ * vendors already gave, but never spends a metered vendor's allowance.
+ */
+export const liveRun = () => process.env.SOCIAL_DATA === 'live';
+
 const NEWS_URL = () => requiredEnv('NEWS_AGGREGATOR_URL');
 const REDDIT_URL = () => process.env.REDDIT_SERVICE_URL || '';
 
@@ -21,7 +27,7 @@ const clip = (s: unknown, n: number) => String(s ?? '').replace(/\s+/g, ' ').tri
 export async function fetchNewsDigest(symbol: string): Promise<string> {
   const retrieved = new Date().toISOString();
   try {
-    const url = `${NEWS_URL()}/api/financial-news/${encodeURIComponent(symbol)}?pageSize=12&lookBackDays=7`;
+    const url = `${NEWS_URL()}/api/financial-news/${encodeURIComponent(symbol)}?pageSize=12&lookBackDays=7${liveRun() ? '' : '&savedOnly=1'}`;
     // One retry: an empty answer is usually a transient provider rate limit (empty results are not cached),
     // and a single miss would otherwise force the whole decision to HOLD at 0.3.
     let body: any;
@@ -31,6 +37,7 @@ export async function fetchNewsDigest(symbol: string): Promise<string> {
         body = await getJson(url);
         articles = body?.data?.articles ?? body?.articles ?? body?.data ?? [];
         if (Array.isArray(articles) && articles.length > 0) break;
+        if (!liveRun()) return 'NEWS WITHHELD: test run. No news was saved for this stock today, and tests do not spend the news allowances.';
       } catch (e) {
         if (attempt === 2) throw e;
       }
@@ -89,7 +96,7 @@ async function fetchSentiSenseDigest(symbol: string): Promise<string> {
     const docs: any[] = Array.isArray(d?.documents) ? d.documents : [];
     if (!s && docs.length === 0) return 'SOCIAL DATA UNAVAILABLE: SentiSense returned no data';
     const out: string[] = [
-      `SOCIAL DIGEST via SentiSense (retrieved ${retrieved}; end-of-day data, may lag intraday moves):`
+      `SOCIAL DIGEST via SentiSense (retrieved ${d?.fetchedAt ?? retrieved}; end-of-day data, may lag intraday moves):`
     ];
     if (d?.isPreview) out.push('NOTE: SentiSense free-tier PREVIEW slice, not full coverage.');
     if (s) {
@@ -117,7 +124,7 @@ async function fetchSentiSenseDigest(symbol: string): Promise<string> {
 export async function fetchSocialDigest(symbol: string): Promise<string> {
   // SentiSense allows 1,000 requests a month and a stock costs three, so only real runs (the nightly run and requests
   // from the app) may use it. They set SOCIAL_DATA=live; tests, evaluations and runs by hand go without.
-  if (process.env.SOCIAL_DATA !== 'live') {
+  if (!liveRun()) {
     return 'SOCIAL DATA UNAVAILABLE: not requested for this run (test runs do not use the monthly SentiSense allowance)';
   }
   // SentiSense only: Reddit is no longer supported, so there is no fallback.

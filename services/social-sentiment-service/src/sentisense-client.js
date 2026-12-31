@@ -1,9 +1,13 @@
 // SentiSense client: end-of-day sentiment score + the news/social documents behind it.
-// Free tier: 30 req/min, 1000/month -> every symbol result is cached in memory.
-// One symbol costs 3 requests (score, documents, stories). The score is end-of-day data, so 12 hours keeps a
-// ticker to at most 2 fetches (6 requests) a day; at 30 minutes a single busy ticker could use the whole month.
-const TTL_MS = 12 * 60 * 60 * 1000;
-const cache = new Map();
+// Free tier: 30 req/min, 1000/month, and one symbol costs 3 requests (score, documents, stories). About 30 stocks every
+// night would need twice the month's allowance, so an answer is saved on disk and used for three days: the score is
+// end-of-day data and is read mostly through its 7-day averages.
+const HOUR = 60 * 60 * 1000;
+const FRESH_MS = 72 * HOUR;
+/** When SentiSense does not answer (its allowance is used up), an older answer still serves; it carries its own date. */
+const FALLBACK_MS = 14 * 24 * HOUR;
+/** After "too many requests", leave it alone this long. */
+const PAUSE_MS = 12 * HOUR;
 
 async function get(path, key) {
   const base = process.env.SENTISENSE_BASE_URL;
@@ -12,7 +16,7 @@ async function get(path, key) {
     headers: { 'X-SentiSense-API-Key': key, Accept: 'application/json' },
     signal: AbortSignal.timeout(20000)
   });
-  if (!res.ok) throw new Error(`SentiSense ${path.split('?')[0]} -> HTTP ${res.status}`);
+  if (!res.ok) throw Object.assign(new Error(`SentiSense ${path.split('?')[0]} -> HTTP ${res.status}`), { status: res.status });
   return res.json();
 }
 
@@ -47,8 +51,11 @@ function summarizeSeries(points) {
 }
 
 export class SentiSenseClient {
-  constructor(apiKey) {
+  constructor(apiKey, { saved, now = Date.now }) {
     this.apiKey = apiKey;
+    this.saved = saved;
+    this.now = now;
+    this.loading = new Map();
   }
 
   get configured() {
@@ -58,9 +65,22 @@ export class SentiSenseClient {
   async getSymbol(symbol) {
     if (!this.configured) throw new Error('SENTISENSE_API_KEY not configured');
     const sym = String(symbol).toUpperCase().replace(/[^A-Z0-9.\-]/g, '');
-    const hit = cache.get(sym);
-    if (hit && Date.now() - hit.at < TTL_MS) return hit.data;
+    const hit = this.saved.get(sym);
+    const age = hit ? this.now() - hit.at : Infinity;
+    if (age < FRESH_MS) return hit.data;
+    try {
+      const pause = this.saved.get('_pause');
+      if (pause && this.now() < pause.until) throw new Error('SentiSense allowance used up; not asked again yet');
+      if (!this.loading.has(sym)) this.loading.set(sym, this.fetchSymbol(sym).finally(() => this.loading.delete(sym)));
+      return await this.loading.get(sym);
+    } catch (error) {
+      if (error.status === 429) this.saved.set('_pause', { until: this.now() + PAUSE_MS });
+      if (age < FALLBACK_MS) return hit.data;
+      throw error;
+    }
+  }
 
+  async fetchSymbol(sym) {
     const [score, docs, storyList] = await Promise.all([
       get(`/api/v2/metrics/entity/${sym}/metric/sentisense`, this.apiKey),
       get(`/api/v1/documents/ticker/${sym}`, this.apiKey),
@@ -83,14 +103,14 @@ export class SentiSenseClient {
     const data = {
       symbol: sym,
       provider: 'sentisense',
-      fetchedAt: new Date().toISOString(),
+      fetchedAt: new Date(this.now()).toISOString(),
       isPreview: !!(docs?.isPreview || score?.isPreview),
       score: summarizeSeries(score?.data ?? score),
       documents,
       // Passed through as SentiSense sends them; the web API reads id, cluster.title, brokeAt and impactScore.
       stories: (Array.isArray(storyList) ? storyList : storyList?.stories ?? storyList?.data ?? []).slice(0, 10)
     };
-    cache.set(sym, { at: Date.now(), data });
+    this.saved.set(sym, { at: this.now(), data });
     return data;
   }
 }

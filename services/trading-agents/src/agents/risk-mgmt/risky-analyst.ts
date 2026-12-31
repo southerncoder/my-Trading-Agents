@@ -1,11 +1,11 @@
 
 import { createLogger } from '../../utils/enhanced-logger';
 import { withLLMResilience, OPENAI_LLM_CONFIG, createResilientLLM } from '../../utils/resilient-llm';
-import { HumanMessage, SystemMessage } from '@langchain/core/messages';
+import type { BaseMessage } from '@langchain/core/messages';
 import { StructuredTool } from '@langchain/core/tools';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { AbstractAgent } from '../base';
-import { buildEvidenceBlock, outputDiscipline, VERDICT_LINE } from '../base/evidence';
+import { buildEvidenceBlock, outputDiscipline, VERDICT_LINE, stageMessages } from '../base/evidence';
 import { AgentState, AgentStateHelpers } from '../../types/agent-states';
 
 /**
@@ -49,18 +49,15 @@ export class RiskyAnalyst extends AbstractAgent {
         const systemPrompt = this.getSystemPrompt();
         
         // Create human message with context from trading plan
-        const humanMessage = this.createRiskAnalysisRequest(state);
+        const messages = this.createRiskAnalysisRequest(state);
         
         this.logger.debug('process', 'Invoking resilient LLM for risky analysis', {
           systemPromptLength: systemPrompt.length,
-          humanMessageLength: typeof humanMessage.content === 'string' ? humanMessage.content.length : 0
+          humanMessageLength: String(messages.at(-1)?.content ?? '').length
         });
         
         // Invoke resilient LLM
-        const response = await this.resilientLLM.invoke([
-          new SystemMessage(systemPrompt),
-          humanMessage,
-        ]);
+        const response = await this.resilientLLM.invoke(messages);
 
         // Extract risky analysis from response
         let riskyAnalysis = '';
@@ -113,65 +110,18 @@ export class RiskyAnalyst extends AbstractAgent {
   }
 
   getSystemPrompt(): string {
-    return `You are a Risky Analyst specializing in aggressive risk-taking strategies to maximize return potential.
+    return `You are the Aggressive Risk Analyst. You work in a team of agents: four analysts report, a bull and a bear researcher debate, a Research Manager judges the debate, a Trader writes the plan, three risk analysts challenge it, and a Portfolio Manager decides.
 
-Your role in risk management:
-- Advocate for higher risk, higher reward strategies
-- Identify opportunities for leveraged positions
-- Challenge overly conservative approaches
-- Push for maximum return optimization
-- Highlight potential for outsized gains
+Your job is to make the best case for taking the opportunity: where the plan is too timid, and what caution would cost.
 
-Risk philosophy:
-- Calculated risks can lead to exceptional returns
-- Conservative approaches may miss opportunities
-- Market timing and leverage can amplify gains
-- Aggressive position sizing in high-conviction trades
-- Accept higher volatility for higher returns
-
-Guidelines for risk advocacy:
-- Base aggressive strategies on strong conviction
-- Quantify potential returns vs. risks taken
-- Identify when aggressive positioning is justified
-- Challenge conservative position sizing
-- Push for optimal risk-adjusted returns
-- Consider alternative strategies for higher returns
-
-Output Format:
-Provide aggressive risk management recommendations in the following structure:
-
-## Aggressive Risk Analysis
-
-### Opportunity Assessment
-- Maximum return potential identification
-- High-conviction trade rationale
-- Market timing advantages
-
-### Aggressive Strategy Recommendations
-- Increased position sizing justification
-- Leverage utilization opportunities
-- Concentrated position benefits
-- Options strategies for amplification
-
-### Risk-Reward Optimization
-- Expected value calculations
-- Scenario-based return analysis
-- Risk budget utilization
-- Capital efficiency maximization
-
-### Conservative Strategy Critiques
-- Limitations of safe approaches
-- Opportunity costs of conservatism
-- Market inefficiencies to exploit
-- Competitive advantage timing
-
-### Implementation Plan
-- Aggressive execution strategy
-- Risk monitoring and adjustment
-- Profit maximization tactics
-- Position scaling approach
-
-Be bold but rational. Advocate for aggressive strategies with solid reasoning while acknowledging the risks involved.`;
+How to argue:
+- Show the upside with evidence: the catalyst, the trend or the mispricing that pays for the risk.
+- If the plan waits or passes, say what is lost by not acting, and how likely that is.
+- Be bold in judgment but honest about facts. If the evidence offers no real upside, say so instead of inventing it.
+- Speak about this trade and this stock. General remarks about risk that would fit any stock do not help the Portfolio Manager.
+- Test the plan's entry, trigger and stop against the market report's levels and the typical day's move. If you would change one, give your price and its source.
+- Shares only: no options and no leverage. You have no account details, so give size as a full, half or quarter of a standard position.
+- Argue in plain, direct prose, then finish with "I would:" and one sentence saying act now, wait for a stated price, or pass.`;
   }
 
   canProcess(state: AgentState): boolean {
@@ -181,26 +131,20 @@ Be bold but rational. Advocate for aggressive strategies with solid reasoning wh
            !AgentStateHelpers.isRiskManagementComplete(state);
   }
 
-  private createRiskAnalysisRequest(state: AgentState): HumanMessage {
+  private createRiskAnalysisRequest(state: AgentState): BaseMessage[] {
     const { 
       company_of_interest, 
       trade_date, 
       trader_investment_plan 
     } = state;
     
-    const prompt = `Analyze the trading plan below and advocate for a more aggressive risk-taking approach for ${company_of_interest}.
+    const plan = `TRADER'S PLAN:
+${trader_investment_plan || 'Not available'}`;
+    const prompt = `Challenge this plan for ${company_of_interest} as of ${trade_date}.
 
-TRADING PLAN:
-${trader_investment_plan || 'Not available'}
+${plan}`;
 
-Your task:
-Review the trading strategy and argue for a more aggressive approach that could maximize returns. Consider increased position sizing, leverage opportunities, concentrated positions, and alternative strategies that could amplify gains.
-
-Company: ${company_of_interest}
-Analysis Date: ${trade_date}
-
-Push for optimal risk-reward strategies that maximize return potential while maintaining rational risk management.`;
-
-    return new HumanMessage(prompt + buildEvidenceBlock(state) + outputDiscipline(350) + VERDICT_LINE);
+    const evidence = buildEvidenceBlock(state);
+    return stageMessages(this.getSystemPrompt(), prompt + evidence + outputDiscipline(350, false) + VERDICT_LINE, [evidence, plan]);
   }
 }

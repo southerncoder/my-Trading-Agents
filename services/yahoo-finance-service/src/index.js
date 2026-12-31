@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import YahooFinance from 'yahoo-finance2';
 import winston from 'winston';
 import dotenv from 'dotenv';
+import { createCache, historyTtl, QUOTE_TTL_MS, SUMMARY_TTL_MS } from './cache.js';
 
 // Load environment variables
 dotenv.config();
@@ -35,6 +36,7 @@ const yahooFinance = new YahooFinance({
   }
 });
 
+const cache = createCache();
 const app = express();
 const PORT = process.env.PORT;
 if (!PORT) throw new Error('PORT is not set. Compose sets it from docker/secrets/endpoints.env.');
@@ -65,6 +67,9 @@ app.get('/health', (req, res) => {
   });
 });
 
+/** Yahoo answered, but without any usable price bar. */
+class NoDataError extends Error {}
+
 // Get historical data
 app.get('/api/historical/:symbol', async (req, res) => {
   try {
@@ -78,52 +83,54 @@ app.get('/api/historical/:symbol', async (req, res) => {
       });
     }
 
-    logger.info('Fetching historical data', { symbol, startDate, endDate, interval });
+    const key = `history|${symbol.toUpperCase()}|${startDate}|${endDate}|${interval}`;
+    const { value: response, cached } = await cache.get(key, historyTtl(endDate), async () => {
+      logger.info('Fetching historical data', { symbol, startDate, endDate, interval });
 
-    const queryOptions = {
-      period1: startDate,
-      period2: endDate,
-      interval: interval
-    };
+      const queryOptions = {
+        period1: startDate,
+        period2: endDate,
+        interval: interval
+      };
 
-    // chart() instead of historical(): right after the close Yahoo returns a half-built bar for the
-    // day with null fields, and historical() rejects the whole answer ("SOME (but not all) null
-    // values"). chart() returns it as-is, so drop bars without a close and keep the rest.
-    const chart = await yahooFinance.chart(symbol, queryOptions);
-    const result = (chart?.quotes || [])
-      .filter((q) => q && q.date && Number.isFinite(q.close))
-      .map((q) => ({ ...q, adjClose: q.adjclose ?? q.adjClose ?? q.close }));
+      // chart() instead of historical(): right after the close Yahoo returns a half-built bar for the
+      // day with null fields, and historical() rejects the whole answer ("SOME (but not all) null
+      // values"). chart() returns it as-is, so drop bars without a close and keep the rest.
+      const chart = await yahooFinance.chart(symbol, queryOptions);
+      const result = (chart?.quotes || [])
+        .filter((q) => q && q.date && Number.isFinite(q.close))
+        .map((q) => ({ ...q, adjClose: q.adjclose ?? q.adjClose ?? q.close }));
 
-    if (!result || result.length === 0) {
-      logger.warn('No historical data found', { symbol, startDate, endDate });
-      return res.status(404).json({
-        error: 'No data found',
-        message: `No historical data found for ${symbol}`
-      });
-    }
+      if (!result || result.length === 0) {
+        throw new NoDataError();
+      }
 
-    // Convert to CSV format
-    const header = `# Stock data for ${symbol.toUpperCase()} from ${startDate} to ${endDate}\n`;
-    const timestamp = `# Data retrieved on: ${new Date().toISOString().slice(0, 19).replace('T', ' ')}\n\n`;
-    let csvData = 'Date,Open,High,Low,Close,Adj Close,Volume\n';
+      // Convert to CSV format
+      const header = `# Stock data for ${symbol.toUpperCase()} from ${startDate} to ${endDate}\n`;
+      const timestamp = `# Data retrieved on: ${new Date().toISOString().slice(0, 19).replace('T', ' ')}\n\n`;
+      let csvData = 'Date,Open,High,Low,Close,Adj Close,Volume\n';
 
-    for (const row of result) {
-      const date = row.date.toISOString().split('T')[0];
-      csvData += `${date},${row.open},${row.high},${row.low},${row.close},${row.adjClose || row.close},${row.volume}\n`;
-    }
+      for (const row of result) {
+        const date = row.date.toISOString().split('T')[0];
+        csvData += `${date},${row.open},${row.high},${row.low},${row.close},${row.adjClose || row.close},${row.volume}\n`;
+      }
 
-    const response = header + timestamp + csvData;
-
-    logger.info('Historical data fetched successfully', {
-      symbol,
-      recordCount: result.length,
-      responseSize: response.length
+      logger.info('Historical data fetched successfully', { symbol, recordCount: result.length });
+      return header + timestamp + csvData;
     });
+    if (cached) logger.info('Serving cached historical data', { symbol, startDate, endDate });
 
     res.set('Content-Type', 'text/plain');
     res.send(response);
 
   } catch (error) {
+    if (error instanceof NoDataError) {
+      logger.warn('No historical data found', { symbol: req.params.symbol, startDate: req.query.startDate, endDate: req.query.endDate });
+      return res.status(404).json({
+        error: 'No data found',
+        message: `No historical data found for ${req.params.symbol}`
+      });
+    }
     logger.error('Error fetching historical data', {
       symbol: req.params.symbol,
       error: error.message,
@@ -142,11 +149,12 @@ app.get('/api/quote/:symbol', async (req, res) => {
   try {
     const { symbol } = req.params;
 
-    logger.info('Fetching quote data', { symbol });
+    const { value: quote, cached } = await cache.get(`quote|${symbol.toUpperCase()}`, QUOTE_TTL_MS, () => {
+      logger.info('Fetching quote data', { symbol });
+      return yahooFinance.quote(symbol);
+    });
 
-    const quote = await yahooFinance.quote(symbol);
-
-    logger.info('Quote data fetched successfully', { symbol });
+    logger.info(cached ? 'Serving cached quote data' : 'Quote data fetched successfully', { symbol });
 
     res.json({
       status: 'success',
@@ -221,13 +229,13 @@ app.get('/api/quote-summary/:symbol', async (req, res) => {
       .map((m) => m.trim())
       .filter(Boolean);
 
-    logger.info('Fetching quote summary', { symbol, modules: moduleArray });
-
-    const summary = await yahooFinance.quoteSummary(symbol, {
-      modules: moduleArray
+    const key = `summary|${symbol.toUpperCase()}|${[...moduleArray].sort().join(',')}`;
+    const { value: summary, cached } = await cache.get(key, SUMMARY_TTL_MS, () => {
+      logger.info('Fetching quote summary', { symbol, modules: moduleArray });
+      return yahooFinance.quoteSummary(symbol, { modules: moduleArray });
     });
 
-    logger.info('Quote summary fetched successfully', { symbol });
+    logger.info(cached ? 'Serving cached quote summary' : 'Quote summary fetched successfully', { symbol });
 
     res.json({
       status: 'success',

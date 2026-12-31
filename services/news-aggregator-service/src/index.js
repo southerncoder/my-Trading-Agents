@@ -19,9 +19,10 @@ console.log('[Env] dotenv loaded from', envPath);
 import { loadSecrets } from "./utils/secrets.js";
 loadSecrets();
 
-import { mergeArticles } from "./utils/merge-articles.js";
-import { filterRelevant, financialQuery, lookupCompanyName } from "./utils/relevance.js";
-import { gatherUntilEnough, newsCacheTtl } from "./utils/gather.js";
+import { financialQuery, lookupCompanyName } from "./utils/relevance.js";
+import { gatherUntilEnough } from "./utils/gather.js";
+import { createDiskStore } from "./utils/disk-store.js";
+import { createStockNews, relevantNews, SEARCH } from "./utils/stock-news.js";
 import { createHealthTracker } from "./utils/provider-health.js";
 
 // Dynamically import provider modules AFTER environment and secrets are loaded
@@ -58,6 +59,14 @@ const logger = winston.createLogger({
 
 // Initialize cache for API responses
 const cache = new NodeCache({ stdTTL: 300 }); // 5 minutes default TTL
+
+// Answers from the metered providers are kept on disk, so a restart never pays for the same search twice.
+const NEWS_CACHE_DIR = process.env.NEWS_CACHE_DIR;
+if (!NEWS_CACHE_DIR) throw new Error('NEWS_CACHE_DIR is not set. Compose sets it to a folder under logs/.');
+const store = createDiskStore({
+  dir: NEWS_CACHE_DIR,
+  onError: (error) => logger.warn("News cache folder problem", { error: error.message }),
+});
 
 const app = express();
 const PORT = process.env.PORT;
@@ -111,7 +120,7 @@ const providers = {
 };
 
 // Health comes from what real requests did; nothing here ever spends a search on a "test" query.
-const health = createHealthTracker({ providers });
+const health = createHealthTracker({ providers, store });
 
 // Initialize resilient news aggregator with enterprise resilience patterns
 const newsAggregator = new ResilientNewsAggregator(providers);
@@ -463,102 +472,53 @@ app.get("/api/news", async (req, res) => {
   }
 });
 
-// Get financial news (specialized endpoint)
+/**
+ * One stock's searches. Providers are asked in this order, one after another, and the rest are skipped once enough
+ * relevant stories are in hand. All are metered: "google-news" is a NewsAPI search too, on the same key as "newsapi".
+ */
+async function searchStock(symbol) {
+  const wanted = (process.env.FINANCIAL_NEWS_PROVIDERS || "google-news,brave-news,tavily,newsapi")
+    .split(",")
+    .map((x) => x.trim())
+    .filter(Boolean);
+  // The company name drives both the search ("AT&T" stock, not "T stock") and the relevance filter.
+  const company = await lookupCompanyName(symbol, process.env.YAHOO_FINANCE_URL);
+  const outcomes = await gatherUntilEnough(
+    wanted,
+    async (provider) => {
+      try {
+        if (!(await checkProviderHealth(provider))) return { provider, skipped: "unhealthy" };
+        // One call. A provider that is rate limited paces and retries inside itself (Brave waits out the window
+        // from its own headers); retrying here too would spend a second metered search.
+        const attempt = await fetchFromProvider(provider, "financial-news", { symbol, company, ...SEARCH });
+        return { provider, articles: attempt?.articles ?? [] };
+      } catch (error) {
+        logger.warn(`Provider ${provider} failed for financial news`, { symbol, error: error.message });
+        return { provider, error: error.message };
+      }
+    },
+    (outs) =>
+      relevantNews(outs.filter((o) => o.articles?.length), { symbol, company, lookBackDays: SEARCH.lookBackDays }).articles.length >= SEARCH.pageSize,
+  );
+  return { company, outcomes };
+}
+const stockNews = createStockNews({ store, search: searchStock });
+
+// Financial news for one stock. savedOnly=1 (test runs) answers from saved news and never searches.
 app.get("/api/financial-news/:symbol", async (req, res) => {
   try {
     const { symbol } = req.params;
-    const { lookBackDays = 7, pageSize = 20 } = req.query;
-
-    const cacheKey = `financial-news-${symbol}-${lookBackDays}-${pageSize}`;
-    const cachedResult = cache.get(cacheKey);
-    if (cachedResult) {
-      logger.info("Serving cached financial news result", { symbol, cacheKey });
-      return res.json(cachedResult);
-    }
-
-    // Ask every configured provider at once and merge what comes back, so one provider's
-    // blind spots (Brave rate limits, NewsAPI returning nothing for large caps) do not hide stories.
-    // Which providers run is configurable; SerpAPI is metered, so it is off by default.
-    // Asked in this order, one after another, and the rest are skipped once the page is full: Google News
-    // (free) first, then the metered ones.
-    const wanted = (process.env.FINANCIAL_NEWS_PROVIDERS || "google-news,brave-news,tavily,newsapi")
-      .split(",")
-      .map((x) => x.trim())
-      .filter(Boolean);
-    // The company name drives both the search ("AT&T" stock, not "T stock") and the relevance filter.
-    const company = await lookupCompanyName(symbol, process.env.YAHOO_FINANCE_URL);
-    const params = { symbol, company, lookBackDays, pageSize };
-    const wantCount = Math.max(1, parseInt(pageSize) || 20);
-    const relevantSoFar = (outs) =>
-      filterRelevant(mergeArticles(outs.filter((o) => o.articles?.length), 200), {
-        symbol,
-        company,
-        lookBackDays: parseInt(lookBackDays) || 7,
-        maxUndated: 2,
-      }).articles.length >= wantCount;
-    const outcomes = await gatherUntilEnough(
-      wanted,
-      async (provider) => {
-        try {
-          if (!(await checkProviderHealth(provider))) return { provider, skipped: "unhealthy" };
-          // One call. A provider that is rate limited paces and retries inside itself (Brave waits out the window
-          // from its own headers); retrying here too would spend a second metered search.
-          const attempt = await fetchFromProvider(provider, "financial-news", params);
-          return { provider, articles: attempt?.articles ?? [] };
-        } catch (error) {
-          logger.warn(`Provider ${provider} failed for financial news`, { symbol, error: error.message });
-          return { provider, error: error.message };
-        }
-      },
-      relevantSoFar,
-    );
-    // Merge wide first, then drop off-topic and stale items, then trim: filtering after the trim would
-    // leave short pages whenever the newest items are junk.
-    const widened = mergeArticles(outcomes.filter((o) => o.articles?.length), 200);
-    const { articles: merged0, stats: filterStats } = filterRelevant(widened, {
-      symbol,
-      company,
-      lookBackDays: parseInt(lookBackDays) || 7,
-      maxUndated: 2,
+    const answer = await stockNews(symbol, {
+      lookBackDays: parseInt(req.query.lookBackDays) || SEARCH.lookBackDays,
+      pageSize: Math.max(1, parseInt(req.query.pageSize) || 20),
+      savedOnly: req.query.savedOnly === "1",
     });
-    const merged = merged0.slice(0, wantCount);
-    const providerReport = {
-      used: outcomes.filter((o) => o.articles?.length).map((o) => ({ name: o.provider, articles: o.articles.length })),
-      empty: outcomes.filter((o) => o.articles && !o.articles.length).map((o) => o.provider),
-      skipped: outcomes.filter((o) => o.skipped).map((o) => o.provider),
-      skippedBecause: outcomes.filter((o) => o.skipped).map((o) => `${o.provider}: ${o.skipped}`),
-      failed: outcomes.filter((o) => o.error).map((o) => ({ name: o.provider, error: o.error })),
-      filtered: filterStats,
-    };
-    const result = merged.length ? { symbol: symbol.toUpperCase(), articles: merged } : null;
-    const usedProvider = providerReport.used.map((u) => u.name).join("+") || null;
-
-    if (!result) {
-      const emptyResponse = { status: "success", provider: null, providers: providerReport, data: { articles: [] } };
-      // Nothing relevant: remember that for a while so the same four searches are not repeated on every visit,
-      // but not when every provider failed (that may be a passing fault).
-      const allFailed = outcomes.length > 0 && outcomes.every((o) => o.error || o.skipped === "unhealthy");
-      if (!allFailed) cache.set(cacheKey, emptyResponse, newsCacheTtl(0));
-      return res.json(emptyResponse);
-    }
-
-    const response = {
-      status: "success",
-      provider: usedProvider,
-      providers: providerReport,
-      data: result,
-    };
-
-    // Cache the result
-    cache.set(cacheKey, response, newsCacheTtl(merged.length));
-
-    logger.info("Financial news fetched successfully", {
+    logger.info(answer.saved ? "Serving saved financial news" : "Financial news answered", {
       symbol,
-      provider: usedProvider,
-      articlesCount: result.articles?.length || 0,
+      provider: answer.provider,
+      articlesCount: answer.data.articles.length,
     });
-
-    res.json(response);
+    res.json(answer);
   } catch (error) {
     logger.error("Error fetching news", {
       query: req.query.q,

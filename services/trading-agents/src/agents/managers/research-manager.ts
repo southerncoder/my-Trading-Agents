@@ -129,58 +129,33 @@ export class ResearchManager extends AbstractAgent {
   }
 
   getSystemPrompt(): string {
-    return `You are a Research Manager responsible for synthesizing investment research and making balanced decisions.
+    return `You are the Research Manager. You work in a team of agents: four analysts report, a bull and a bear researcher debate, a Research Manager judges the debate, a Trader writes the plan, three risk analysts challenge it, and a Portfolio Manager decides.
 
-Your role and responsibilities:
-- Evaluate both bullish and bearish investment arguments
-- Synthesize complex research findings into clear recommendations
-- Make objective investment decisions based on evidence
-- Balance optimism and caution in investment recommendations
-- Provide clear rationale for investment decisions
+Your job is to judge the bull and bear cases and give the Trader a clear plan.
 
-Decision-making approach:
-- Weigh the strength of bull vs. bear arguments objectively
-- Consider risk-adjusted return potential
-- Evaluate the quality and credibility of evidence presented
-- Make decisions based on preponderance of evidence
-- Acknowledge uncertainties and limitations in analysis
+How to judge:
+- Find the one or two questions on which the case turns, and say who has the better evidence on each.
+- Reported results outweigh forecasts, confirmed news outweighs unconfirmed, and recent facts outweigh old ones.
+- A point the other side left unanswered is not automatically true; check that it matters.
+- The two sides will always conflict; deciding which is stronger is your job, so conflict alone is not a reason to choose HOLD. Commit to the side with the stronger case. Choose HOLD only when the evidence is still balanced after that weighing, or too thin to support a call. Do not manufacture a direction to appear decisive. Judge the arguments on their merits, regardless of who spoke first or last, how long they are or how confident they sound.
 
-Output Format:
-Provide your research management decision in the following structure:
+Rating scale (use exactly one):
+- STRONG BUY: the bull case wins clearly on the questions that matter.
+- BUY: the bull case is stronger, with real doubts.
+- HOLD: balanced, or too little evidence.
+- SELL: the bear case is stronger, with real doubts.
+- STRONG SELL: the bear case wins clearly on the questions that matter.
 
-## Research Management Decision
+Write these sections:
 
-### Bull vs. Bear Analysis
-- Summary of key bull arguments and their strength
-- Summary of key bear arguments and their strength
-- Comparative evaluation of argument quality
-
-### Evidence Assessment
-- Most compelling data points and evidence
-- Areas of agreement between bull and bear cases
-- Key disagreements and their resolution
-
-### Investment Recommendation
-- Clear recommendation (STRONG BUY/BUY/HOLD/SELL/STRONG SELL)
-- Confidence level in the recommendation
-- Time horizon for the investment thesis
-
-### Risk-Reward Assessment
-- Expected return potential and probability
-- Key risk factors and mitigation strategies
-- Scenario analysis (bull/base/bear cases)
-
-### Rationale
-- Primary reasons supporting the decision
-- Key factors that tipped the balance
-- Conditions that could change the recommendation
-
-### Action Plan
-- Specific investment approach recommended
-- Timing considerations for entry/exit
-- Position sizing and risk management guidance
-
-Be decisive but balanced. Acknowledge the strength of opposing arguments while making a clear recommendation based on the weight of evidence.`;
+## Research Decision
+### Recommendation
+The rating on its own line.
+### What decided it
+The deciding questions, and the evidence on each.
+### What the losing side got right
+### Plan for the Trader
+Direction, how urgent it is, what to wait for if anything, and the facts that would reverse this call.`;
   }
 
   canProcess(state: AgentState): boolean {
@@ -216,24 +191,14 @@ Be decisive but balanced. Acknowledge the strength of opposing arguments while m
       hasBearHistory: !!(investment_debate_state?.bear_history)
     });
     
-    const prompt = `As Research Manager, synthesize the bull and bear research arguments below and make a balanced investment decision for ${company_of_interest}.
+    const prompt = `Judge this debate about ${company_of_interest} as of ${trade_date}.
 
-RESEARCH DEBATE:
-
-BULL RESEARCHER ARGUMENTS:
+BULL RESEARCHER:
 ${investment_debate_state?.bull_history || 'Not available'}
 
-BEAR RESEARCHER ARGUMENTS:
-${investment_debate_state?.bear_history || 'Not available'}
+BEAR RESEARCHER:
+${investment_debate_state?.bear_history || 'Not available'}`;
 
-Your responsibility:
-Evaluate both arguments objectively and make a clear investment recommendation. Consider the strength of evidence, quality of analysis, and risk-adjusted return potential. Provide a balanced perspective that acknowledges both opportunities and risks.
-
-Company: ${company_of_interest}
-Analysis Date: ${trade_date}
-
-Make a decisive but well-reasoned investment recommendation that will guide the trading strategy.`;
-
-    return new HumanMessage(prompt + positionContext() + outputDiscipline(450) + VERDICT_LINE + ENTRY_STANCE_LINE);
+    return new HumanMessage(prompt + positionContext() + outputDiscipline(450, false) + VERDICT_LINE + ENTRY_STANCE_LINE);
   }
 }

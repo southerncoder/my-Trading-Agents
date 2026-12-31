@@ -1,3 +1,4 @@
+import { quotaError } from '../utils/quota-error.js';
 import NewsAPI from 'newsapi';
 import winston from 'winston';
 
@@ -146,6 +147,8 @@ class NewsAPIProvider {
         error: error.message
       });
 
+      const spent = quotaError('NewsAPI', error.message, 3 * 3600_000);
+      if (spent) throw spent;
       if (error.message.includes('apiKeyInvalid')) {
         throw new Error('NewsAPI authentication failed - check API key');
       } else if (error.message.includes('rateLimited')) {

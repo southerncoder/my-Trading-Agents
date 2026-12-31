@@ -23,8 +23,11 @@ import { ModelProvider, LLMProvider } from '../models/provider';
 import { createLogger } from '../utils/enhanced-logger';
 import { YahooFinanceAPI } from '../dataflows/yahoo-finance';
 import { TradingAgentsConfig } from '../types/config';
-import { agentModel, AgentName, configuredProvider } from '../config/agent-models';
+import { agentTemperature, agentModel, AgentName, configuredProvider } from '../config/agent-models';
+import { VercelAISDKProviderFactory } from '../providers/vercel-ai-sdk-provider-factory';
 import { AnalystType } from './langgraph-working';
+import { adjustmentOn } from '../agents/base/evidence';
+import { stripAnalystOpinions } from '../agents/base/analyst-opinions';
 
 const logger = createLogger('graph', 'agent-factory');
 
@@ -188,7 +191,8 @@ export class AgentFactory {
         func: async (input: { symbol: string; startDate: string }) => {
           try {
             const fundamentals = await this.yahooFinance.getFundamentals(input.symbol, input.startDate);
-            return JSON.stringify(fundamentals, null, 2);
+            const payload = adjustmentOn('noconsensus') ? stripAnalystOpinions(fundamentals) : fundamentals;
+            return JSON.stringify(payload, null, 2);
           } catch (error) {
             return `Error fetching fundamentals: ${error instanceof Error ? error.message : String(error)}`;
           }
@@ -330,10 +334,14 @@ export class AgentFactory {
     const modelConfig: any = {
       provider,
       modelName,
-      temperature: 0.3,
-      maxTokens: 2000
+      maxTokens: 256000
     };
-    
+
+    // Ollama and LM Studio never received the 0.3 that hosted providers get; agents without a setting of their own keep
+    // the model's default there, so their answers do not change unmeasured.
+    const temperature = agentTemperature(agent) ?? (VercelAISDKProviderFactory.isProviderSupported(provider) ? undefined : 0.3);
+    if (temperature !== undefined) modelConfig.temperature = temperature;
+
     if (apiKey) {
       modelConfig.apiKey = apiKey;
     }

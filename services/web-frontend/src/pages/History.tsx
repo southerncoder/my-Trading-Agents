@@ -138,7 +138,7 @@ export function History({ embedded = false }: { embedded?: boolean } = {}) {
                 <th className="px-1.5 py-2 font-normal">Stock</th>
                 <th className="hidden px-1.5 py-2 font-normal @5xl:table-cell">Last 30 days</th>
                 <th className="px-1.5 py-2 font-normal">Call</th>
-                <th className="hidden px-1.5 py-2 font-normal @4xl:table-cell">Confidence</th>
+                <th className="hidden px-1.5 py-2 font-normal @4xl:table-cell">Agreement</th>
                 <th className="px-1.5 py-2 text-right font-normal">Price</th>
                 <th className="hidden px-1.5 py-2 text-right font-normal @4xl:table-cell">Trigger</th>
                 <th className="px-1.5 py-2 text-right font-normal">1 day</th>

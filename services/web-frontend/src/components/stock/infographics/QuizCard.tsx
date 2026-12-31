@@ -33,7 +33,7 @@ export function QuizCard({ quiz, label = 'Pop quiz', data, onAnswer }: { quiz: Q
           )
         })}
       </div>
-      <p role="status" className="mt-2 text-sm">{result}</p>
+      <p role="status" className="mt-2 text-sm">{result && prose(result)}</p>
     </div>
   )
 }

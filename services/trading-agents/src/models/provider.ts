@@ -309,7 +309,7 @@ export class ModelProvider {
    * Generate a cache key for model instances
    */
   private static getCacheKey(config: ModelConfig): string {
-    return `${config.provider}-${config.modelName}-${config.baseURL || 'default'}`;
+    return `${config.provider}-${config.modelName}-${config.baseURL || 'default'}-${config.temperature ?? 'default'}-${config.maxTokens ?? 'default'}`;
   }
 
   /**

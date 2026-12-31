@@ -16,8 +16,10 @@ export function createHealthTracker({
   cooldownMs = 5 * 60_000,
   hardCooldownMs = 60 * 60_000,
   now = Date.now,
+  store,
 } = {}) {
-  const state = {};
+  // With a store, a long pause outlives a restart, so a spent allowance is not asked again.
+  const state = store?.get('provider-pauses')?.value ?? {};
   const entry = (name) => (state[name] ??= { consecutiveFailures: 0, coolingUntil: 0, lastError: null, lastOutcomeAt: null });
 
   const isHealthy = (name) => {
@@ -41,7 +43,10 @@ export function createHealthTracker({
     e.consecutiveFailures += 1;
     e.lastError = error?.message ?? String(error);
     e.lastOutcomeAt = now();
-    if (error?.hard) e.coolingUntil = now() + hardCooldownMs;
+    if (error?.hard) {
+      e.coolingUntil = now() + (error.pauseMs ?? hardCooldownMs);
+      store?.set('provider-pauses', state);
+    }
     else if (e.consecutiveFailures >= failuresBeforeCooldown) e.coolingUntil = now() + cooldownMs;
   };
 

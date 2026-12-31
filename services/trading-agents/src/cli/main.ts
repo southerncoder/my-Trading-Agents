@@ -29,6 +29,8 @@ import { mkdirSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { select, confirm, Separator } from '@inquirer/prompts';
 import { configuredProvider, sharedModels } from '../config/agent-models';
+import { savedState } from '../replay/stage-replay';
+import { runReplayStage } from './replay-stage';
 
 /** Exit only after stdout/stderr drain so piped output (final decision, report) is not truncated. */
 function exitAfterFlush(code: number): void {
@@ -387,6 +389,8 @@ export class TradingAgentsCLI {
 
         // Get the full detailed state from execution result
         const fullState = executionResult.result;
+        // Every stage's exact output, for stage-frozen replays (replay-stage); eval-decisions.ps1 sets the path.
+        if (process.env.SAVE_STATE_FILE) writeFileSync(process.env.SAVE_STATE_FILE, JSON.stringify(savedState(fullState)));
         
         // Also get the simplified analysis result for decision extraction
         const analysisResult = await graph.analyzeAndDecide(selections.ticker, selections.analysisDate, executionResult);
@@ -894,6 +898,25 @@ export async function createCLI(): Promise<Command> {
       // Non-interactive runs must terminate; provider health monitors keep the event loop alive.
       if (ticker) {
         exitAfterFlush(0);
+      }
+    });
+
+  program
+    .command('replay-stage')
+    .description('Run the pipeline again from one stage on, on saved states (see tools/replay-stages.ps1)')
+    .argument('<states...>', 'state files or folders of them: written by analyze with SAVE_STATE_FILE, or by tools/archive-states.py')
+    .requiredOption('--from <stage>', 'the first stage to run again: bull, bear, research_manager, trader, risky, safe, neutral or portfolio_manager')
+    .requiredOption('--out <file>', 'JSON lines, one per run; runs already in it are skipped')
+    .requiredOption('--arm <name>', 'label written on every line')
+    .option('--repeats <n>', 'runs per state', '1')
+    .option('--parallel <n>', 'runs at once', '1')
+    .action(async (states: string[], opts) => {
+      try {
+        await runReplayStage(states, opts);
+        exitAfterFlush(0);
+      } catch (error) {
+        console.error(error instanceof Error ? error.message : String(error));
+        exitAfterFlush(1);
       }
     });
 

@@ -181,6 +181,8 @@ foreach ($t in $Tickers) {
     Write-Warning "Market data failed for ${t}: $($_.Exception.Message)"
     if (-not $o.Contains('company')) { $o['company'] = $t }
   }
+  # New positions only: does the call line up with the street's average rating tonight? Context, not a veto.
+  $o['street'] = Get-StreetFlag $o['analyst'] $o['action_now'] $o['label'] $o['decision']
   $rows += [pscustomobject]$o
 }
 
@@ -203,6 +205,7 @@ $lines = foreach ($r in $rows) {
     date = $Date; ticker = $r.ticker; group = $r.group; profile = $prof.Profile; adjustments = $Adjustments; fast_model = $prof.Fast; decision_model = $prof.Decision; agent_models = $agentModels
     decision = $r.decision; confidence = $r.confidence; action_now = $r.action_now; label = $r.label
     price = $r.price; ma50 = $r.ma50; ma200 = $r.ma200; target = $r.target; range_pos = $r.range_pos
+    analyst = $r.analyst; street = $r.street
     pm = if ($r.pm_raw) { $r.pm_raw | ConvertFrom-Json } else { $null }
     stance = if ($trace[$r.ticker]) { [ordered]@{ market = $trace[$r.ticker].market; rm = $trace[$r.ticker].rm; trader = $trace[$r.ticker].trader; pm = $trace[$r.ticker].pm } } else { $null }
     position_size = $r.position_size
