@@ -58,6 +58,17 @@ function New-SecretFile {
     )
 
     try {
+        # Compose makes an empty folder where a secret file should be when the file is missing. Remove it, so the
+        # file can be written; a folder with something in it is left alone and reported.
+        if (Test-Path -PathType Container $SecretFile) {
+            if ((Get-ChildItem -Path $SecretFile -Force | Measure-Object).Count -eq 0) {
+                Remove-Item -Path $SecretFile -Force
+            } else {
+                Write-Error "Cannot write $Description secret: $SecretFile is a folder with something in it. Remove it and run this again."
+                return
+            }
+        }
+
         # Check if environment variable exists in .env.local
         if (Test-Path $ENV_FILE) {
             $content = Get-Content $ENV_FILE -Raw

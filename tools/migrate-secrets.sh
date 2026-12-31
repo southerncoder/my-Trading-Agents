@@ -48,6 +48,17 @@ create_secret_file() {
     local secret_file="$2"
     local description="$3"
 
+    # Compose makes an empty folder where a secret file should be when the file is missing. Remove it, so the
+    # file can be written; a folder with something in it is left alone and reported.
+    if [ -d "$secret_file" ]; then
+        if [ -z "$(ls -A "$secret_file" 2>/dev/null)" ]; then
+            rmdir "$secret_file"
+        else
+            print_error "Cannot write $description secret: $secret_file is a folder with something in it. Remove it and run this again."
+            return
+        fi
+    fi
+
     # Check if environment variable exists in .env.local
     if grep -q "^${env_var}=" "$ENV_FILE" 2>/dev/null; then
         local value=$(grep "^${env_var}=" "$ENV_FILE" | cut -d '=' -f2- | sed 's/^"//' | sed 's/"$//')
