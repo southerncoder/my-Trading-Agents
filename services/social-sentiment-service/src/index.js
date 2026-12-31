@@ -8,7 +8,7 @@ import dotenv from 'dotenv';
 import { RedditAPIClient } from './reddit-client.js';
 import { SentimentAnalyzer } from './sentiment-analyzer.js';
 import { SentiSenseClient } from './sentisense-client.js';
-import { createSavedAnswers } from './saved-answers.js';
+import { AssetFeedClient } from './assetfeed-client.js';
 import { loadSecrets } from './utils/secrets.js';
 
 // Load environment variables
@@ -28,11 +28,8 @@ const redditConfig = {
 
 const redditClient = new RedditAPIClient(redditConfig);
 const sentimentAnalyzer = new SentimentAnalyzer();
-const SENTISENSE_CACHE_DIR = process.env.SENTISENSE_CACHE_DIR;
-if (!SENTISENSE_CACHE_DIR) throw new Error('SENTISENSE_CACHE_DIR is not set. Compose sets it to a folder under logs/.');
-const sentiSense = new SentiSenseClient(process.env.SENTISENSE_API_KEY, {
-  saved: createSavedAnswers(SENTISENSE_CACHE_DIR, (error) => logger.warn('SentiSense cache folder problem', { error: error.message }))
-});
+const sentiSense = new SentiSenseClient(process.env.SENTISENSE_API_KEY);
+const assetFeed = new AssetFeedClient(process.env.ASSETFEED_API_KEY, globalThis.fetch, process.env.ASSETFEED_DAYS);
 
 // Simple in-memory cache
 const cache = new Map();
@@ -153,7 +150,8 @@ app.get('/health', (req, res) => {
     version: '1.0.0',
     uptime: process.uptime(),
     platforms: {
-      sentisense: { configured: sentiSense.configured, ok: sentiSense.configured }
+      sentisense: { configured: sentiSense.configured, ok: sentiSense.configured },
+      assetfeed: { configured: assetFeed.configured, ok: assetFeed.configured }
     }
   });
 });
@@ -360,13 +358,25 @@ app.get('/api/post/:subreddit/:postId/comments', cacheMiddleware(600), async (re
 });
 
 // Get service statistics
-// SentiSense: scored news + social sentiment per ticker (answers are saved for three days)
+// SentiSense: scored news + social sentiment per ticker (30 min in-client cache)
 app.get('/api/sentisense/:symbol', async (req, res) => {
   try {
     res.json({ success: true, data: await sentiSense.getSymbol(req.params.symbol) });
   } catch (error) {
     logger.error('SentiSense request failed', { error: error.message });
     res.status(503).json({ success: false, error: error.message });
+  }
+});
+
+// AssetFeed (optional, own key): daily mention counts and sentiment index per ticker (3 hour in-client cache)
+app.get('/api/assetfeed/:symbol', async (req, res) => {
+  try {
+    res.json({ success: true, data: await assetFeed.getSymbol(req.params.symbol) });
+  } catch (error) {
+    // Without a key every call answers 503; that is not worth an error line per request.
+    if (assetFeed.configured) logger.error('AssetFeed request failed', { error: error.message });
+    // `notice` is set when the user can act on the refusal (key, window, requests).
+    res.status(503).json({ success: false, error: error.message, notice: error.notice });
   }
 });
 
