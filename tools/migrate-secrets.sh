@@ -42,11 +42,26 @@ print_error() {
     echo -e "${RED}[ERROR]${NC} $1"
 }
 
+# An empty secret file: the source stays off, but Compose can start. A file that is already there is left alone.
+create_empty_secret_file() {
+    local secret_file="$1"
+    local description="$2"
+
+    if [ -f "$secret_file" ]; then
+        print_warning "$description secret is there already: $secret_file"
+        return
+    fi
+    : > "$secret_file"
+    print_success "Created empty $description secret: $secret_file"
+}
+
 # Function to create secret file
 create_secret_file() {
     local env_var="$1"
     local secret_file="$2"
     local description="$3"
+    # Compose refuses to start when a secret file is missing, so an optional secret still needs an empty file.
+    local ensure_file="${4:-}"
 
     # Compose makes an empty folder where a secret file should be when the file is missing. Remove it, so the
     # file can be written; a folder with something in it is left alone and reported.
@@ -66,9 +81,13 @@ create_secret_file() {
         if [ -n "$value" ] && [ "$value" != "your_${env_var,,}_here" ]; then
             echo -n "$value" > "$secret_file"
             print_success "Created $description secret: $secret_file"
+        elif [ -n "$ensure_file" ]; then
+            create_empty_secret_file "$secret_file" "$description"
         else
             print_warning "Skipped $description (empty or placeholder value)"
         fi
+    elif [ -n "$ensure_file" ]; then
+        create_empty_secret_file "$secret_file" "$description"
     else
         print_warning "Environment variable $env_var not found in .env.local"
     fi
@@ -115,7 +134,9 @@ migrate_secrets() {
 
     # Social Media API Secrets
     create_secret_file "TWITTER_BEARER_TOKEN" "$SECRETS_DIR/twitter_bearer_token.txt" "Twitter Bearer Token"
-    create_secret_file "ASSETFEED_API_KEY" "$SECRETS_DIR/assetfeed_api_key.txt" "AssetFeed API Key (optional)"
+    # The AssetFeed key belongs here and nowhere else: this file is mounted into the social service only, while
+    # .env.local is mounted into every container. The file is always there, so Compose can start without it.
+    create_secret_file "ASSETFEED_API_KEY" "$SECRETS_DIR/assetfeed_api_key.txt" "AssetFeed API Key (optional)" ensure
 
     # Reddit API Secrets
     create_secret_file "REDDIT_CLIENT_ID" "$SECRETS_DIR/reddit_client_id.txt" "Reddit Client ID"
@@ -124,7 +145,7 @@ migrate_secrets() {
     create_secret_file "REDDIT_USERNAME" "$SECRETS_DIR/reddit_username.txt" "Reddit Username"
     create_secret_file "REDDIT_PASSWORD" "$SECRETS_DIR/reddit_password.txt" "Reddit Password"
     create_secret_file "REDDIT_USER_AGENT" "$SECRETS_DIR/reddit_user_agent.txt" "Reddit User Agent"
-    create_secret_file "REDDIT_SERVICE_API_KEY" "$SECRETS_DIR/reddit_service_api_key.txt" "Reddit Service API Key"
+    create_secret_file "REDDIT_SERVICE_API_KEY" "$SECRETS_DIR/reddit_service_api_key.txt" "Internal service API key" ensure
 
     # Database Secrets
     create_secret_file "NEO4J_USER" "$SECRETS_DIR/neo4j_user.txt" "Neo4j Username"

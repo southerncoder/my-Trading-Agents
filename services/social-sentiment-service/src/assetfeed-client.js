@@ -14,7 +14,9 @@ const FRESH_MS = 24 * HOUR; // on disk: a day's figures do not change within the
 const RATE_LIMIT_MS = 15 * 60 * 1000; // after "too many requests", the key is left alone for this long
 const REFUSAL_MS = 12 * HOUR; // after a refused key (no credits, no access), the key is left alone for this long
 const DEFAULT_MONTHLY_REQUESTS = 90; // of the 100 credits a free key gets a month
-const TIMEOUT_MS = 20000;
+// One request to the vendor. A symbol takes at most four of them (mentions, the retry as an ETF, the index and its
+// retry), so the whole lookup stays under 32 seconds and the caller can wait for it.
+const TIMEOUT_MS = 8000;
 const DAYS = 7; // default window; ASSETFEED_DAYS raises it
 // The windows the API accepts; how far back a key can go depends on the key.
 const ALLOWED_DAYS = [3, 7, 14, 30, 90, 180, 365];
@@ -98,6 +100,10 @@ export class AssetFeedClient {
     this.now = options.now ?? (() => Date.now());
     this.monthlyRequests = Number(options.monthlyRequests ?? DEFAULT_MONTHLY_REQUESTS);
     this.memory = new Map();
+    // The requests made this month and the pause after a refusal are counted in memory, so the allowance is
+    // watched even when nothing can be written to disk, and are written to disk as well, so a restart keeps them.
+    this.usage = new Map();
+    this.pauseUntil = 0;
   }
 
   get configured() {
@@ -118,8 +124,7 @@ export class AssetFeedClient {
 
     try {
       // A key that was refused or rate limited is left alone for a while.
-      const pause = this.#saved('_pause');
-      if (pause && this.now() < pause.until) {
+      if (this.now() < this.#pausedUntil()) {
         throw notice('this key is not asked again for a while; try again later or check the key in your AssetFeed account');
       }
       if (this.#requestsThisMonth() >= this.monthlyRequests) {
@@ -149,7 +154,7 @@ export class AssetFeedClient {
         indexFailed = error.status !== 422;
         indexNotice = error.notice ?? null;
         // A refused key is left alone for a while instead of being asked again on every call.
-        if (error.pauseMs) this.#save('_pause', { at: this.now(), until: this.now() + error.pauseMs });
+        if (error.pauseMs) this.#pauseFor(error.pauseMs);
       }
 
       const entry = {
@@ -165,7 +170,7 @@ export class AssetFeedClient {
       return this.#answer(entry);
     } catch (error) {
       // A refused key is left alone for a while instead of being asked again on every call.
-      if (error.pauseMs) this.#save('_pause', { at: this.now(), until: this.now() + error.pauseMs });
+      if (error.pauseMs) this.#pauseFor(error.pauseMs);
       throw error;
     }
   }
@@ -258,14 +263,33 @@ export class AssetFeedClient {
     return `_usage-${new Date(this.now()).toISOString().slice(0, 7)}`;
   }
 
+  // The requests made this month. Counted in memory, so the allowance is watched whatever the disk can do, and
+  // read from disk once, so a restart does not start the month over.
   #requestsThisMonth() {
-    return this.#saved(this.#usageKey())?.requests ?? 0;
+    const key = this.#usageKey();
+    if (!this.usage.has(key)) {
+      this.usage.set(key, Number(this.#saved(key)?.requests) || 0);
+    }
+    return this.usage.get(key) ?? 0;
   }
 
   #countRequest() {
-    if (!this.saved) return;
     const key = this.#usageKey();
-    const usage = this.#saved(key);
-    this.#save(key, { at: this.now(), requests: (usage?.requests ?? 0) + 1 });
+    const requests = this.#requestsThisMonth() + 1;
+    this.usage.set(key, requests);
+    this.#save(key, { at: this.now(), requests });
+  }
+
+  // Until when the key is left alone after a refusal.
+  #pausedUntil() {
+    if (!this.pauseUntil) {
+      this.pauseUntil = Number(this.#saved('_pause')?.until) || 0;
+    }
+    return this.pauseUntil;
+  }
+
+  #pauseFor(ms) {
+    this.pauseUntil = this.now() + ms;
+    this.#save('_pause', { at: this.now(), until: this.pauseUntil });
   }
 }

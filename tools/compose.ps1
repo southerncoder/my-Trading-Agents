@@ -18,6 +18,8 @@ $env:FRED_API_KEY    = Read-Secret 'fred_api_key.txt'
 $env:BLS_API_KEY     = Read-Secret 'bls_api_key.txt'
 # Optional: Census now refuses keyless requests (free key: https://api.census.gov/data/key_signup.html).
 $env:CENSUS_API_KEY  = Read-Secret 'census_api_key.txt'
+# Optional: the internal service key the social service asks for on its AssetFeed route (absent: the route is closed).
+$env:REDDIT_SERVICE_API_KEY = Read-Secret 'reddit_service_api_key.txt'
 $starts = @($args | Where-Object { $_ -in 'up', 'create', 'run', 'start', 'restart' }).Count -gt 0
 # Your own models, read when containers are created. A model setting the caller already has wins. With none at all Compose
 # refuses to start; other commands (ps, logs, down) never use a model, so they get a stand-in and always work.

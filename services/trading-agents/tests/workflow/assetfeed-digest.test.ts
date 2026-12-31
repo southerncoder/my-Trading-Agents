@@ -90,12 +90,12 @@ async function main() {
   const saved = {
     SOCIAL_DATA: process.env.SOCIAL_DATA,
     ASSETFEED_DIGEST: process.env.ASSETFEED_DIGEST,
-    ASSETFEED_API_KEY: process.env.ASSETFEED_API_KEY
+    REDDIT_SERVICE_API_KEY: process.env.REDDIT_SERVICE_API_KEY
   };
   process.env.SOCIAL_DATA = 'live';
   process.env.ASSETFEED_DIGEST = 'on';
-  // The route takes the key, so the caller needs one; the key is a placeholder here.
-  process.env.ASSETFEED_API_KEY = 'the-assetfeed-key';
+  // The route takes the internal service key, so the caller needs one; the key is a placeholder here.
+  process.env.REDDIT_SERVICE_API_KEY = 'the-service-key';
   try {
     // ---------- formatAssetFeedBlock ----------
     {
@@ -188,21 +188,24 @@ async function main() {
         headers.push(init?.headers);
         return { ok: true, status: 200, json: async () => AF_OK };
       };
-      const savedKey = process.env.ASSETFEED_API_KEY;
-      process.env.ASSETFEED_API_KEY = 'the-assetfeed-key';
+      const savedKey = process.env.REDDIT_SERVICE_API_KEY;
+      process.env.REDDIT_SERVICE_API_KEY = 'the-service-key';
       const b = await fetchAssetFeedBlock('BRK.B');
       check('fetchAssetFeedBlock asks the social service by symbol', calls.length === 1 && calls[0] === 'http://social.test/api/assetfeed/BRK.B', calls);
-      // The route spends the key's credits, so the caller presents it.
-      check('fetchAssetFeedBlock presents the AssetFeed key', headers[0]?.['x-assetfeed-key'] === 'the-assetfeed-key', headers[0]);
+      // The route spends the AssetFeed key's credits, so the caller presents the internal service key. The AssetFeed
+      // key itself is never sent anywhere.
+      check('fetchAssetFeedBlock presents the internal service key', headers[0]?.['x-api-key'] === 'the-service-key', headers[0]);
+      check('fetchAssetFeedBlock never sends the AssetFeed key', headers[0]?.['x-assetfeed-key'] === undefined, headers[0]);
       check('fetchAssetFeedBlock returns the block', typeof b === 'string' && b.startsWith('SOCIAL DIGEST via AssetFeed (retrieved '), b);
-      // Without the key the source cannot work, and the user asked for it: say so instead of leaving it out.
-      delete process.env.ASSETFEED_API_KEY;
+      // Without the key the source cannot work: the block is left out and nothing is asked. The reason goes to the log,
+      // not into the digest, so no internal setting ends up in an analyst prompt.
+      delete process.env.REDDIT_SERVICE_API_KEY;
       const noKey = await fetchAssetFeedBlock('NVDA');
-      check('fetchAssetFeedBlock says why the block is missing when there is no key', noKey === 'AssetFeed: ASSETFEED_API_KEY is not set, so the AssetFeed block is not available', noKey);
+      check('fetchAssetFeedBlock gives null when there is no key', noKey === null, noKey);
       check('fetchAssetFeedBlock asks nothing without the key', calls.length === 1, calls);
-      if (savedKey === undefined) delete process.env.ASSETFEED_API_KEY;
-      else process.env.ASSETFEED_API_KEY = savedKey;
-      (globalThis as any).fetch = async () => ({ ok: false, status: 503, json: async () => ({ success: false, error: 'ASSETFEED_API_KEY not configured' }) });
+      if (savedKey === undefined) delete process.env.REDDIT_SERVICE_API_KEY;
+      else process.env.REDDIT_SERVICE_API_KEY = savedKey;
+      (globalThis as any).fetch = async () => ({ ok: false, status: 503, json: async () => ({ success: false, error: 'REDDIT_SERVICE_API_KEY not configured' }) });
       check('fetchAssetFeedBlock gives null when not configured', (await fetchAssetFeedBlock('NVDA')) === null);
       (globalThis as any).fetch = async () => {
         throw new Error('boom');
@@ -215,7 +218,7 @@ async function main() {
     // ---------- fetchSocialDigest ----------
     // AssetFeed absent in every way: the text is exactly what it was before this source existed.
     const absent: Array<[string, Reply]> = [
-      ['not configured (503)', { status: 503, body: { success: false, error: 'ASSETFEED_API_KEY not configured' } }],
+      ['not configured (503)', { status: 503, body: { success: false, error: 'REDDIT_SERVICE_API_KEY not configured' } }],
       ['a failed request', 'throw'],
       ['success false', ok({ success: false, error: 'x' })],
       ['no data', ok({ success: true, data: { ...AF_DATA, mentions: null } })],
@@ -266,7 +269,7 @@ async function main() {
       check('SentiSense down: the guard does not mark it unavailable', !isUnavailable(r.text), r.text);
     }
 
-    // AssetFeed hangs while SentiSense answers at once: AssetFeed has its own 8 s limit, SentiSense keeps 20 s, and the
+    // AssetFeed hangs while SentiSense answers at once: AssetFeed has its own limit, SentiSense keeps 20 s, and the
     // digest is the unchanged SentiSense text. AbortSignal.timeout is shortened here so the test does not wait.
     {
       const originalTimeout = AbortSignal.timeout;
@@ -295,7 +298,7 @@ async function main() {
       }
       check('AssetFeed hangs: the digest returns well under 20 s', Date.now() - started < 2000, Date.now() - started);
       check('AssetFeed hangs: the SentiSense text is unchanged', norm(text) === GOLDEN, norm(text));
-      check('AssetFeed request has its own 8000 ms limit', msFor.get('assetfeed') === 8000, msFor.get('assetfeed'));
+      check('AssetFeed request waits longer than the social service needs', (msFor.get('assetfeed') ?? 0) > 32000, msFor.get('assetfeed'));
       check('SentiSense request keeps its 20000 ms limit', msFor.get('sentisense') === 20000, msFor.get('sentisense'));
     }
 

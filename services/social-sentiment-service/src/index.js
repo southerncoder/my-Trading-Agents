@@ -9,7 +9,7 @@ import { RedditAPIClient } from './reddit-client.js';
 import { SentimentAnalyzer } from './sentiment-analyzer.js';
 import { SentiSenseClient } from './sentisense-client.js';
 import { AssetFeedClient } from './assetfeed-client.js';
-import { checkAssetFeedAccess } from './assetfeed-access.js';
+import { checkAssetFeedAccess, sameKey } from './assetfeed-access.js';
 import { createSavedAnswers } from './saved-answers.js';
 import { loadSecrets } from './utils/secrets.js';
 
@@ -38,10 +38,11 @@ const sentiSense = new SentiSenseClient(process.env.SENTISENSE_API_KEY, {
 // The AssetFeed key is optional: without one the source is off. Its answers are saved under logs/ as well, so a
 // restart does not spend the key's monthly allowance a second time.
 const ASSETFEED_CACHE_DIR = process.env.ASSETFEED_CACHE_DIR;
+if (!ASSETFEED_CACHE_DIR) {
+  throw new Error('ASSETFEED_CACHE_DIR is not set. Compose sets it to a folder under logs/.');
+}
 const assetFeed = new AssetFeedClient(process.env.ASSETFEED_API_KEY, globalThis.fetch, process.env.ASSETFEED_DAYS, {
-  saved: ASSETFEED_CACHE_DIR
-    ? createSavedAnswers(ASSETFEED_CACHE_DIR, (error) => logger.warn('AssetFeed cache folder problem', { error: error.message }))
-    : undefined
+  saved: createSavedAnswers(ASSETFEED_CACHE_DIR, (error) => logger.warn('AssetFeed cache folder problem', { error: error.message }))
 });
 
 // Simple in-memory cache
@@ -142,7 +143,7 @@ const authenticateAPI = (req, res, next) => {
     return next(); // Skip auth if not configured
   }
 
-  if (!apiKey || apiKey !== expectedKey) {
+  if (!apiKey || !sameKey(apiKey, expectedKey)) {
     logger.warn('Invalid API key', { ip: req.ip, providedKey: apiKey ? 'PROVIDED' : 'MISSING' });
     return res.status(401).json({ error: 'Invalid or missing API key' });
   }
@@ -164,7 +165,8 @@ app.get('/health', (req, res) => {
     uptime: process.uptime(),
     platforms: {
       sentisense: { configured: sentiSense.configured, ok: sentiSense.configured },
-      assetfeed: { configured: assetFeed.configured, ok: assetFeed.configured }
+      // The route is only open when the internal service key is there, so it is reported as well.
+      assetfeed: { configured: assetFeed.configured, ok: assetFeed.configured, routeOpen: !!process.env.REDDIT_SERVICE_API_KEY }
     }
   });
 });
@@ -382,17 +384,17 @@ app.get('/api/sentisense/:symbol', async (req, res) => {
 });
 
 // AssetFeed (optional, own key): daily mention counts and sentiment index per ticker.
-// This route spends the key's credits, so the caller has to present that key: without it nothing is asked of the
-// vendor. The key is the AssetFeed key itself, so no second secret has to be kept for it.
+// This route spends the key's credits, so the caller has to present the internal service key: without it nothing is
+// asked of the vendor. The AssetFeed key itself stays in this service and is never sent anywhere.
 app.get('/api/assetfeed/:symbol', async (req, res) => {
   const access = checkAssetFeedAccess({
-    key: process.env.ASSETFEED_API_KEY,
-    providedKey: req.headers['x-assetfeed-key'],
+    key: process.env.REDDIT_SERVICE_API_KEY,
+    providedKey: req.headers['x-api-key'],
     symbol: req.params.symbol
   });
   if (access.status !== 200) {
     if (access.status === 401) {
-      logger.warn('Invalid AssetFeed key', { ip: req.ip, providedKey: req.headers['x-assetfeed-key'] ? 'PROVIDED' : 'MISSING' });
+      logger.warn('Invalid internal service key', { ip: req.ip, providedKey: req.headers['x-api-key'] ? 'PROVIDED' : 'MISSING' });
     }
     return res.status(access.status).json(access.body);
   }

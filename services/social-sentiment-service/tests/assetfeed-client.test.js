@@ -304,7 +304,8 @@ test('a second call for the same symbol is served from the cache', async () => {
 
 test('errors are not cached', async () => {
   let fail = true;
-  const f = mockFetch(call => (fail ? errBody(429, 'rate_limited') : standard(call)));
+  // A plain error, not a refusal: a refused key is left alone for a while (see the tests below).
+  const f = mockFetch(call => (fail ? errBody(500, 'server_error') : standard(call)));
   const client = new AssetFeedClient(KEY, f);
   await assert.rejects(client.getSymbol('NVDA'));
   fail = false;
@@ -352,11 +353,14 @@ test('a result whose index request failed keeps its mentions, and only the index
   const cutOff = () => ({ status: 200, body: null });
   for (const fail of [() => errBody(429, 'rate_limited'), () => errBody(500, 'server_error'), cutOff]) {
     const f = indexFailsOnce(fail);
-    const client = new AssetFeedClient(KEY, f);
+    const clock = { at: Date.parse('2026-01-05T12:00:00Z') };
+    const client = new AssetFeedClient(KEY, f, '7', { now: () => clock.at });
     const first = await client.getSymbol('NVDA');
     assert.equal(first.index, null);
     assert.equal(first.mentions.latestMentions, 9);
     const asked = f.calls.length;
+    // A refused key is left alone for a quarter of an hour; a plain error is not.
+    clock.at += 16 * 60 * 1000;
     const second = await client.getSymbol('NVDA');
     assert.equal(second.index.latestValue, 55);
     // The mentions were not bought a second time: only the index was asked for.
@@ -478,4 +482,24 @@ test('the requests made this month are counted, so the allowance cannot be spent
   await client().getSymbol('BBB'); // two more: the month's four are used
   await assert.rejects(client().getSymbol('CCC'), /allowance of 4 requests is used up/);
   assert.equal(f.calls.length, 4);
+});
+
+test('the allowance is watched even when nothing can be written to disk', async () => {
+  const f = mockFetch(standard);
+  const clock = { at: Date.parse('2026-01-05T12:00:00Z') };
+  const client = new AssetFeedClient(KEY, f, '7', { now: () => clock.at, monthlyRequests: 4 });
+  await client.getSymbol('AAA'); // two requests
+  await client.getSymbol('BBB'); // two more: the month's four are used
+  await assert.rejects(client.getSymbol('CCC'), /allowance of 4 requests is used up/);
+  assert.equal(f.calls.length, 4);
+});
+
+test('a refused key is left alone for a while even when nothing can be written to disk', async () => {
+  const f = mockFetch(() => errBody(429, 'credits_exhausted'));
+  const clock = { at: Date.parse('2026-01-05T12:00:00Z') };
+  const client = new AssetFeedClient(KEY, f, '7', { now: () => clock.at });
+  await assert.rejects(client.getSymbol('AAA'), /no requests left for now/);
+  const asked = f.calls.length;
+  await assert.rejects(client.getSymbol('AAA'), /not asked again for a while/);
+  assert.equal(f.calls.length, asked);
 });

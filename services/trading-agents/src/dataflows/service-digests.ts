@@ -6,6 +6,7 @@
  */
 
 import { requiredEnv } from '../config/required-env';
+import { createLogger } from '../utils/enhanced-logger';
 
 /**
  * Real runs (the nightly run and requests from the app) set SOCIAL_DATA=live. Every other run is a test: it may read answers
@@ -23,6 +24,7 @@ async function getJson(url: string, timeoutMs = 20000): Promise<any> {
 }
 
 const clip = (s: unknown, n: number) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+const logger = createLogger('dataflow', 'service-digests');
 
 export async function fetchNewsDigest(symbol: string): Promise<string> {
   const retrieved = new Date().toISOString();
@@ -122,7 +124,10 @@ async function fetchSentiSenseDigest(symbol: string): Promise<string> {
 
 const ASSETFEED_MAX_CHARS = 700;
 const ASSETFEED_RECENT_DAYS = 7;
-const ASSETFEED_TIMEOUT_MS = 8000;
+// The social service answers this route after at most four requests to the vendor (mentions, the retry as an ETF,
+// the index and its retry), each of them 8 seconds. This waits longer than that, so a slow vendor is answered
+// instead of cut off: a cut-off answer would cost a credit and be thrown away.
+const ASSETFEED_TIMEOUT_MS = 45000;
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? String(v) : 'n/a');
 
 // The unit is the one piece of the vendor's own wording that reaches the analyst prompt, so only a scale
@@ -220,16 +225,19 @@ export async function fetchAssetFeedBlock(symbol: string): Promise<string | null
   const base = REDDIT_URL();
   if (!base) return null;
   const retrieved = new Date().toISOString();
-  // The route spends the AssetFeed key's credits, so it takes that key: without it the service asks nothing.
-  const key = process.env.ASSETFEED_API_KEY;
+  // The route spends the AssetFeed key's credits, so it takes the internal service key: without it the service asks
+  // nothing. The AssetFeed key itself stays in the social service.
+  const key = process.env.REDDIT_SERVICE_API_KEY;
   if (!key) {
-    // The user turned the source on, so say why it is missing instead of leaving the block out.
-    return 'AssetFeed: ASSETFEED_API_KEY is not set, so the AssetFeed block is not available';
+    // Not configured on this side: the source is off. It is said in the log, not in the digest, so no internal
+    // setting ends up in an analyst prompt or in the report the user reads.
+    logger.warn('AssetFeed is on but REDDIT_SERVICE_API_KEY is not set, so the AssetFeed block is left out');
+    return null;
   }
   try {
     // Not getJson: a refusal comes with an error status and its reason is in the body.
     const res = await fetch(`${base}/api/assetfeed/${encodeURIComponent(symbol)}`, {
-      headers: { 'x-assetfeed-key': key },
+      headers: { 'x-api-key': key },
       signal: AbortSignal.timeout(ASSETFEED_TIMEOUT_MS)
     });
     const body: any = await res.json();

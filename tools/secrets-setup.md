@@ -44,7 +44,7 @@ The following secret files are created by the migration script:
 - `marketstack_api_key.txt` - Marketstack API key
 
 ### Social Data Secrets
-- `assetfeed_api_key.txt` - AssetFeed API key for the Social Analyst (optional). The file must exist when Compose starts, and an empty file means the source is off (if Compose made an empty folder with this name, `tools\migrate-secrets.ps1` removes it and writes the file). Keys are issued at https://assetfeed.com/market-data/api?utm_source=github&utm_medium=pr&utm_campaign=integrations&utm_content=my-Trading-Agents. The analyst reads it only when Compose starts with `ASSETFEED_DIGEST=on`. It looks at 7 days; if your key includes a longer history, set `ASSETFEED_DAYS` to 14, 30, 90, 180 or 365. The same key is what the social service asks the caller for, so nothing else on the network can spend the allowance. Its answers are saved under `logs/provider-cache/assetfeed`, so a restart or a second run of the same stock costs no credit.
+- `assetfeed_api_key.txt` - AssetFeed API key for the Social Analyst (optional). The file must exist when Compose starts, and an empty file means the source is off (if Compose made an empty folder with this name, `tools\migrate-secrets.ps1` removes it and writes the file). Put the key in this file, not in `.env.local`: this file is mounted into the social service only, while `.env.local` is mounted into every container. Keys are issued at https://assetfeed.com/market-data/api?utm_source=github&utm_medium=pr&utm_campaign=integrations&utm_content=my-Trading-Agents. The social service reads it only when Compose starts with `ASSETFEED_DIGEST=on`. It looks at 7 days; if your key includes a longer history, set `ASSETFEED_DAYS` to 14, 30, 90, 180 or 365. The key never leaves the social service: the route that spends its credits asks the caller for the internal service key instead, so nothing else on the network can spend the allowance. Its answers are saved under `logs/provider-cache/assetfeed`, so a restart or a second run of the same stock costs no credit.
 
 ### Reddit API Secrets
 - `reddit_client_id.txt` - Reddit OAuth client ID
@@ -53,7 +53,7 @@ The following secret files are created by the migration script:
 - `reddit_username.txt` - Reddit username
 - `reddit_password.txt` - Reddit password
 - `reddit_user_agent.txt` - Reddit user agent string
-- `reddit_service_api_key.txt` - Internal service API key
+- `reddit_service_api_key.txt` - Internal service API key. It is the key the trading-agents service presents to the social service on the AssetFeed route, so it belongs in `.env.local` as `REDDIT_SERVICE_API_KEY` (the migration copies it there); without it that route is closed and the AssetFeed block is left out. It is not a vendor credential: it only opens the route inside this stack. A local run of the trading-agents service (outside Compose) reads it from `services/trading-agents/.env.local`.
 
 ### Database Secrets
 - `neo4j_user.txt` - Neo4j database username

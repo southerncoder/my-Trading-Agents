@@ -211,6 +211,8 @@ services:
       - ASSETFEED_DAYS=${ASSETFEED_DAYS:-7}
       # Saved answers, so a restart never spends the key's monthly allowance twice
       - ASSETFEED_CACHE_DIR=/app/assetfeed-cache
+      # The internal service key the AssetFeed route asks for; the AssetFeed key itself stays in the secret below
+      - REDDIT_SERVICE_API_KEY=${REDDIT_SERVICE_API_KEY:-}
     secrets:
       - sentisense_api_key
       - assetfeed_api_key
@@ -293,6 +295,8 @@ services:
       - PORTFOLIO_URL=${PORTFOLIO_URL-http://portfolio-service:${PORTFOLIO_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}/api/portfolio}
       - POSITION_SIZING_PORTFOLIO=${POSITION_SIZING_PORTFOLIO-shadow}
       - REDDIT_SERVICE_URL=http://social-sentiment:${SOCIAL_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
+      # The internal service key the social service asks for on the AssetFeed route
+      - REDDIT_SERVICE_API_KEY=${REDDIT_SERVICE_API_KEY:-}
       - ZEP_GRAPHITI_URL=http://zep-graphiti:${GRAPHITI_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
       - REDIS_URL=redis://redis:${REDIS_CONTAINER_PORT:?set it in docker/secrets/endpoints.env}
     depends_on:

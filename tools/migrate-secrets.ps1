@@ -54,7 +54,9 @@ function New-SecretFile {
     param(
         [string]$EnvVar,
         [string]$SecretFile,
-        [string]$Description
+        [string]$Description,
+        # Compose refuses to start when a secret file is missing, so an optional secret still needs an empty file.
+        [switch]$EnsureFile
     )
 
     try {
@@ -84,10 +86,12 @@ function New-SecretFile {
                     [System.IO.File]::WriteAllText($SecretFile, $value, $utf8NoBom)
                     Write-Success "Created $Description secret: $SecretFile"
                 } else {
-                    Write-Warning "Skipped $Description (empty or placeholder value)"
+                    if ($EnsureFile) { New-EmptySecretFile $SecretFile $Description }
+                    else { Write-Warning "Skipped $Description (empty or placeholder value)" }
                 }
             } else {
-                Write-Warning "Environment variable $EnvVar not found in .env.local"
+                if ($EnsureFile) { New-EmptySecretFile $SecretFile $Description }
+                else { Write-Warning "Environment variable $EnvVar not found in .env.local" }
             }
         } else {
             Write-Error ".env.local file not found"
@@ -95,6 +99,20 @@ function New-SecretFile {
     } catch {
         Write-Error "Error creating secret file for ${EnvVar}: $($_.Exception.Message)"
     }
+}
+
+# An empty secret file: the source stays off, but Compose can start. A file that is already there is left alone.
+function New-EmptySecretFile {
+    param(
+        [string]$SecretFile,
+        [string]$Description
+    )
+    if (Test-Path -PathType Leaf $SecretFile) {
+        Write-Warning "$Description secret is there already: $SecretFile"
+        return
+    }
+    [System.IO.File]::WriteAllText($SecretFile, '')
+    Write-Success "Created empty $Description secret: $SecretFile"
 }
 
 # Main migration function
@@ -146,10 +164,13 @@ function Invoke-SecretsMigration {
 
     # Social Media API Secrets
     New-SecretFile "TWITTER_BEARER_TOKEN" (Join-Path $SECRETS_DIR "twitter_bearer_token.txt") "Twitter Bearer Token"
-    New-SecretFile "ASSETFEED_API_KEY" (Join-Path $SECRETS_DIR "assetfeed_api_key.txt") "AssetFeed API Key (optional)"
+    # The AssetFeed key belongs here and nowhere else: this file is mounted into the social service only, while
+    # .env.local is mounted into every container. The file is always there, so Compose can start without it.
+    New-SecretFile "ASSETFEED_API_KEY" (Join-Path $SECRETS_DIR "assetfeed_api_key.txt") "AssetFeed API Key (optional)" -EnsureFile
 
-    # Reddit is no longer supported; only the social-sentiment service key remains.
-    New-SecretFile "REDDIT_SERVICE_API_KEY" (Join-Path $SECRETS_DIR "reddit_service_api_key.txt") "Reddit Service API Key"
+    # Reddit is no longer supported; only the social-sentiment service key remains. It is the key the trading-agents
+    # service presents on the social service's AssetFeed route.
+    New-SecretFile "REDDIT_SERVICE_API_KEY" (Join-Path $SECRETS_DIR "reddit_service_api_key.txt") "Internal service API key" -EnsureFile
 
     # Database Secrets
     New-SecretFile "NEO4J_USER" (Join-Path $SECRETS_DIR "neo4j_user.txt") "Neo4j Username"
