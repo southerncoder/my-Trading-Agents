@@ -2,8 +2,18 @@
 // Optional source: each user brings their own key (https://assetfeed.com/market-data/api?utm_source=github&utm_medium=pr&utm_campaign=integrations&utm_content=my-Trading-Agents).
 // Values are daily (UTC). The day still in progress is left out, and the newest complete day can be
 // more than one day back, so the date used is always carried with the numbers.
+//
+// Every request against the key costs a credit and a free key has few of them a month, so an answer is kept on
+// disk and used for a day: the figures are end-of-day data, and a restart or a second run of the same symbol
+// costs nothing. The requests made this month are counted in the same place, so the allowance cannot be spent by
+// accident, and a refused key is left alone for a while instead of being asked again and again.
 const BASE = 'https://api.assetfeed.com/api/v2/get_chart_data';
-const TTL_MS = 3 * 60 * 60 * 1000;
+const HOUR = 60 * 60 * 1000;
+const TTL_MS = 3 * HOUR; // in memory
+const FRESH_MS = 24 * HOUR; // on disk: a day's figures do not change within the day
+const RATE_LIMIT_MS = 15 * 60 * 1000; // after "too many requests", the key is left alone for this long
+const REFUSAL_MS = 12 * HOUR; // after a refused key (no credits, no access), the key is left alone for this long
+const DEFAULT_MONTHLY_REQUESTS = 90; // of the 100 credits a free key gets a month
 const TIMEOUT_MS = 20000;
 const DAYS = 7; // default window; ASSETFEED_DAYS raises it
 // The windows the API accepts; how far back a key can go depends on the key.
@@ -24,7 +34,9 @@ function finishedDays(series, today) {
 }
 
 // A refusal the user can act on. `notice` is shown to the user, in our own words.
-const notice = text => Object.assign(new Error(`AssetFeed: ${text}`), { notice: `AssetFeed: ${text}` });
+// `pauseMs` says how long the key is left alone afterwards.
+const notice = (text, pauseMs = REFUSAL_MS) =>
+  Object.assign(new Error(`AssetFeed: ${text}`), { notice: `AssetFeed: ${text}`, pauseMs });
 
 function refusal(status, code) {
   if (status === 401) return notice('the API key was not accepted (HTTP 401), check assetfeed_api_key.txt');
@@ -32,7 +44,7 @@ function refusal(status, code) {
   if (['credits_exhausted', 'insufficient_credits', 'member_limit_reached'].includes(code)) {
     return notice('this key has no requests left for now, try again later or check the key in your AssetFeed account');
   }
-  if (status === 429) return notice('too many requests with this key for now (HTTP 429), try again later');
+  if (status === 429) return notice('too many requests with this key for now (HTTP 429), try again later', RATE_LIMIT_MS);
   if (status === 403) return notice('this key is not allowed to read this data (HTTP 403), check the key in your AssetFeed account');
   return null;
 }
@@ -61,6 +73,7 @@ export function summarizeMentions(series, today = utcToday(), windowDays = DAYS)
 }
 
 // Index: a null value means the day is missing, never 0.
+// The unit is the vendor's own wording; it is passed on as it is and made safe where it enters a prompt.
 export function summarizeIndex(series, unit, today = utcToday(), windowDays = DAYS) {
   const points = finishedDays(series, today)
     .filter(p => isIndexValue(p.value))
@@ -76,28 +89,114 @@ export function summarizeIndex(series, unit, today = utcToday(), windowDays = DA
 }
 
 export class AssetFeedClient {
-  #key;
-  #fetch;
-  #cache = new Map();
-  #days;
-
-  constructor(apiKey, fetchFn = globalThis.fetch, days = DAYS) {
-    this.#days = String(days ?? '').trim() === '' ? DAYS : Number(days);
-    this.#key = typeof apiKey === 'string' ? apiKey.trim() : '';
-    this.#fetch = fetchFn;
+  constructor(apiKey, fetchFn = globalThis.fetch, days = DAYS, options = {}) {
+    this.apiKey = typeof apiKey === 'string' ? apiKey.trim() : '';
+    this.fetch = fetchFn;
+    this.days = String(days ?? '').trim() === '' ? DAYS : Number(days);
+    // Where answers are kept between runs; without it every call asks the vendor again.
+    this.saved = options.saved ?? null;
+    this.now = options.now ?? (() => Date.now());
+    this.monthlyRequests = Number(options.monthlyRequests ?? DEFAULT_MONTHLY_REQUESTS);
+    this.memory = new Map();
   }
 
   get configured() {
-    return this.#key !== '';
+    return this.apiKey !== '';
   }
 
-  // One request. Errors never carry the key: only our own words, the status and the error code.
+  async getSymbol(symbol) {
+    if (!this.configured) throw new Error('ASSETFEED_API_KEY not configured');
+    if (!ALLOWED_DAYS.includes(this.days)) {
+      throw notice('ASSETFEED_DAYS must be 3, 7, 14, 30, 90, 180 or 365');
+    }
+    const sym = String(symbol).toUpperCase().replace(/[^A-Z0-9.\-]/g, '');
+    if (!sym) throw new Error('AssetFeed needs a symbol');
+
+    // An answer from earlier: the figures are end-of-day, so it is used for a day before the vendor is asked again.
+    const known = this.#known(sym);
+    if (known && !known.indexFailed) return this.#answer(known);
+
+    try {
+      // A key that was refused or rate limited is left alone for a while.
+      const pause = this.#saved('_pause');
+      if (pause && this.now() < pause.until) {
+        throw notice('this key is not asked again for a while; try again later or check the key in your AssetFeed account');
+      }
+      if (this.#requestsThisMonth() >= this.monthlyRequests) {
+        throw notice(`this month's allowance of ${this.monthlyRequests} requests is used up, try again next month`);
+      }
+
+      // The mentions cost a request each, so an earlier answer is reused: only the index is asked for again.
+      const today = utcToday();
+      let mentions = known?.mentions ?? null;
+      let cls = known?.cls ?? 'stock';
+      if (!mentions) {
+        const got = await this.#series(sym, 'mentions', 'stock');
+        cls = got.cls;
+        mentions = summarizeMentions(got.series, today, this.days);
+        if (!mentions) throw new Error(`AssetFeed returned no complete day for ${sym}`);
+      }
+
+      // The index is a bonus: its failure leaves the mentions as they are, and only the index is asked for later.
+      // A 422 means the asset has no index at all, so that answer is complete.
+      let index = null;
+      let indexFailed = false;
+      let indexNotice = null;
+      try {
+        const got = await this.#series(sym, 'index', cls);
+        index = summarizeIndex(got.series, got.unit, today, this.days);
+      } catch (error) {
+        indexFailed = error.status !== 422;
+        indexNotice = error.notice ?? null;
+        // A refused key is left alone for a while instead of being asked again on every call.
+        if (error.pauseMs) this.#save('_pause', { at: this.now(), until: this.now() + error.pauseMs });
+      }
+
+      const entry = {
+        at: this.now(),
+        symbol: sym,
+        cls,
+        mentions,
+        index,
+        indexFailed,
+        ...(indexNotice ? { notice: indexNotice } : {})
+      };
+      this.#remember(sym, entry);
+      return this.#answer(entry);
+    } catch (error) {
+      // A refused key is left alone for a while instead of being asked again on every call.
+      if (error.pauseMs) this.#save('_pause', { at: this.now(), until: this.now() + error.pauseMs });
+      throw error;
+    }
+  }
+
+  // One series, starting at class `cls`. Returns the series, its unit and the class that worked.
+  async #series(sym, kind, cls) {
+    let c = cls;
+    let res = await this.#request({ class: c, identifier: sym, kind, days: this.days });
+    // A fund is not a stock: ask once more as an ETF.
+    if (res.status === 422 && c === 'stock') {
+      c = 'etf';
+      res = await this.#request({ class: c, identifier: sym, kind, days: this.days });
+    }
+    const refused = refusal(res.status, res.body?.error?.code);
+    if (refused) throw Object.assign(refused, { status: res.status });
+    if (res.status === 422) throw Object.assign(new Error(`AssetFeed has no data for ${sym} (HTTP 422)`), { status: 422 });
+    if (!res.ok) throw Object.assign(new Error(`AssetFeed ${kind} -> HTTP ${res.status}`), { status: res.status });
+    const data = res.body?.data;
+    if (res.body?.success !== true || !Array.isArray(data?.series)) {
+      throw Object.assign(new Error('AssetFeed answered in an unexpected shape'), { status: res.status });
+    }
+    return { series: data.series, unit: data.unit, cls: c };
+  }
+
+  // One request. The key never appears in the URL or in an error message.
   async #request(params) {
     let res;
     let failure = null;
     try {
-      res = await this.#fetch(`${BASE}?${new URLSearchParams(params)}`, {
-        headers: { Authorization: `Bearer ${this.#key}`, Accept: 'application/json' },
+      res = await this.fetch(`${BASE}?${new URLSearchParams(params)}`, {
+        headers: { Authorization: `Bearer ${this.apiKey}`, Accept: 'application/json' },
         signal: AbortSignal.timeout(TIMEOUT_MS)
       });
     } catch (e) {
@@ -105,6 +204,7 @@ export class AssetFeedClient {
     }
     // Only our own words: the transport's message is dropped so nothing from the request can reach a log.
     if (failure) throw new Error(`AssetFeed request failed (${failure})`);
+    this.#countRequest();
     let body = null;
     try {
       body = await res.json();
@@ -114,62 +214,58 @@ export class AssetFeedClient {
     return { ok: res.ok, status: res.status, body };
   }
 
-  // One series, starting at class `cls`. Returns the class that worked so the next call can start there.
-  async #series(sym, kind, cls) {
-    let c = cls;
-    let r = await this.#request({ class: c, identifier: sym, kind, days: this.#days });
-    // A fund is not a stock: ask once more as an ETF.
-    if (r.status === 422 && c === 'stock') {
-      c = 'etf';
-      r = await this.#request({ class: c, identifier: sym, kind, days: this.#days });
-    }
-    const refused = refusal(r.status, r.body?.error?.code);
-    if (refused) throw refused;
-    if (r.status === 422) throw Object.assign(new Error(`AssetFeed has no data for ${sym} (HTTP 422)`), { status: 422 });
-    if (!r.ok) throw new Error(`AssetFeed ${kind} -> HTTP ${r.status}`);
-    const data = r.body?.data;
-    if (r.body?.success !== true || !Array.isArray(data?.series)) {
-      throw new Error('AssetFeed answered in an unexpected shape');
-    }
-    return { data, cls: c };
+  // ---------- what is kept, and where ----------
+
+  // The answer we have for this symbol, from memory or from disk.
+  #known(sym) {
+    const hit = this.memory.get(sym);
+    if (hit && this.now() - hit.at < TTL_MS) return hit;
+    const saved = this.#saved(sym);
+    if (!saved) return null;
+    if (this.now() - saved.at >= FRESH_MS) return null;
+    this.memory.set(sym, saved);
+    return saved;
   }
 
-  async getSymbol(symbol) {
-    if (!this.configured) throw new Error('ASSETFEED_API_KEY not configured');
-    if (!ALLOWED_DAYS.includes(this.#days)) throw notice('ASSETFEED_DAYS must be 3, 7, 14, 30, 90, 180 or 365');
-    const sym = String(symbol).toUpperCase().replace(/[^A-Z0-9.-]/g, '');
-    if (!sym) throw new Error('AssetFeed needs a symbol');
-    const hit = this.#cache.get(sym);
-    if (hit && Date.now() - hit.at < TTL_MS) return hit.data;
+  #remember(sym, entry) {
+    this.memory.set(sym, entry);
+    this.#save(sym, entry);
+  }
 
-    const today = utcToday();
-    const m = await this.#series(sym, 'mentions', 'stock');
-    const mentions = summarizeMentions(m.data.series, today, this.#days);
-    if (!mentions) throw new Error(`AssetFeed returned no complete day for ${sym}`);
-
-    // The index is a bonus: its failure leaves the mentions result as it is.
-    // HTTP 422 says the asset has no index. After any other failure the result is not cached, so the next call asks again.
-    let complete = true;
-    let indexNotice = null;
-    const index = await this.#series(sym, 'index', m.cls).then(
-      i => summarizeIndex(i.data.series, i.data.unit, today, this.#days),
-      e => {
-        complete = e.status === 422;
-        indexNotice = e.notice ?? null;
-        return null;
-      }
-    );
-
-    const data = {
-      symbol: sym,
+  #answer(entry) {
+    return {
+      symbol: entry.symbol,
       provider: 'assetfeed',
-      fetchedAt: new Date().toISOString(),
-      windowDays: this.#days,
-      mentions,
-      index,
-      ...(indexNotice ? { notice: indexNotice } : {})
+      fetchedAt: new Date(entry.at).toISOString(),
+      windowDays: this.days,
+      mentions: entry.mentions,
+      index: entry.index,
+      ...(entry.notice ? { notice: entry.notice } : {})
     };
-    if (complete) this.#cache.set(sym, { at: Date.now(), data });
-    return data;
+  }
+
+  #saved(key) {
+    if (!this.saved) return undefined;
+    return this.saved.get(key);
+  }
+
+  #save(key, entry) {
+    if (!this.saved) return;
+    this.saved.set(key, entry);
+  }
+
+  #usageKey() {
+    return `_usage-${new Date(this.now()).toISOString().slice(0, 7)}`;
+  }
+
+  #requestsThisMonth() {
+    return this.#saved(this.#usageKey())?.requests ?? 0;
+  }
+
+  #countRequest() {
+    if (!this.saved) return;
+    const key = this.#usageKey();
+    const usage = this.#saved(key);
+    this.#save(key, { at: this.now(), requests: (usage?.requests ?? 0) + 1 });
   }
 }

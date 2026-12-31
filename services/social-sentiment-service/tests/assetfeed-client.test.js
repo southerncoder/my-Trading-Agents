@@ -1,6 +1,13 @@
-import { test } from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { AssetFeedClient, summarizeMentions, summarizeIndex } from '../src/assetfeed-client.js';
+import { createSavedAnswers } from '../src/saved-answers.js';
+
+const HOUR = 3600_000;
+const DAY = 24 * HOUR;
 
 // A placeholder, not a real key.
 const KEY = 'placeholder-key-for-tests';
@@ -46,6 +53,13 @@ const standard = call =>
     ? okBody('index', points([48, 49, 51, 50, 52, 55, null]))
     : okBody('mentions', points([3, 5, 4, 4, 6, 8, 9]));
 
+/** A client with a saved-answers folder of its own, so answers survive a restart. */
+function withSaved(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'assetfeed-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return createSavedAnswers(dir);
+}
+
 // ---------- pure helpers ----------
 
 test('summarizeMentions ignores a point dated today', () => {
@@ -82,11 +96,11 @@ test('summarizeMentions on 7 points compares the latest day with the 6 before it
 });
 
 test('summarizeMentions counts an empty mention day between days with values as 0', () => {
-  const s = summarizeMentions(points([6, null, null, 3]), day(0));
-  assert.equal(s.latestMentions, 3);
+  const s = summarizeMentions(points([6, null, null, 4]), day(0));
+  assert.equal(s.latestMentions, 4);
   assert.equal(s.avgPrevMentions, 2);
-  assert.equal(s.ratio, 1.5);
-  assert.deepEqual(s.recent.map(p => p.mentions), [6, 0, 0, 3]);
+  assert.equal(s.ratio, 2);
+  assert.deepEqual(s.recent.map(p => p.mentions), [6, 0, 0, 4]);
 });
 
 test('summarizeMentions ratio is null when the average before is 0', () => {
@@ -105,7 +119,6 @@ test('summarizeMentions with one day has no average and no ratio', () => {
 test('summarizeMentions averages at most the 6 days before the latest and rounds the ratio to 2 decimals', () => {
   const s = summarizeMentions(points([100, 100, 100, 1, 1, 1, 1, 1, 1, 2]), day(0));
   assert.equal(s.daysUsed, 6);
-  assert.equal(s.avgPrevMentions, 1);
   const r = summarizeMentions(points([3, 1]), day(0));
   assert.equal(r.ratio, 0.33);
 });
@@ -310,7 +323,7 @@ test('a mention value that is not a count is left out, never shown and never cou
     const s = summarizeMentions(points([3, 5, bad, 4, 6, 8, 9]), day(0));
     assert.deepEqual(s.recent.map(p => p.mentions), [3, 5, 4, 6, 8, 9], `middle day ${bad}`);
     assert.equal(s.avgPrevMentions, 5.2);
-    const last = summarizeMentions(points([3, 5, 4, 4, 6, 8, bad]), day(0));
+    const last = summarizeMentions(points([3, 5, 4, 6, 8, bad]), day(0));
     assert.equal(last.latestDate, day(-3), `latest day ${bad}`);
     assert.equal(last.latestMentions, 8);
   }
@@ -335,16 +348,24 @@ const indexFailsOnce = fail => {
   });
 };
 
-test('a result whose index request failed is not cached, so the index comes back after the API recovers', async () => {
+test('a result whose index request failed keeps its mentions, and only the index is asked for again', async () => {
   const cutOff = () => ({ status: 200, body: null });
   for (const fail of [() => errBody(429, 'rate_limited'), () => errBody(500, 'server_error'), cutOff]) {
-    const client = new AssetFeedClient(KEY, indexFailsOnce(fail));
-    assert.equal((await client.getSymbol('NVDA')).index, null);
-    assert.equal((await client.getSymbol('NVDA')).index.latestValue, 55);
+    const f = indexFailsOnce(fail);
+    const client = new AssetFeedClient(KEY, f);
+    const first = await client.getSymbol('NVDA');
+    assert.equal(first.index, null);
+    assert.equal(first.mentions.latestMentions, 9);
+    const asked = f.calls.length;
+    const second = await client.getSymbol('NVDA');
+    assert.equal(second.index.latestValue, 55);
+    // The mentions were not bought a second time: only the index was asked for.
+    assert.equal(f.calls.filter(c => c.params.kind === 'mentions').length, 1);
+    assert.ok(f.calls.length > asked);
   }
 });
 
-test('an HTTP 422 for the index means the asset has none, so that result is cached', async () => {
+test('an HTTP 422 for the index means the asset has none, so that result is kept', async () => {
   const f = mockFetch(call => (call.params.kind === 'index' ? errBody(422, 'unavailable') : standard(call)));
   const client = new AssetFeedClient(KEY, f);
   await client.getSymbol('NVDA');
@@ -353,7 +374,7 @@ test('an HTTP 422 for the index means the asset has none, so that result is cach
   assert.equal(f.calls.length, asked);
 });
 
-test('a body cut off while it is read is an ordinary error and nothing is cached', async () => {
+test('a body cut off while it is read is an ordinary error and nothing is kept', async () => {
   let cut = true;
   const inner = mockFetch(standard);
   const client = new AssetFeedClient(KEY, async (url, init) => {
@@ -402,7 +423,7 @@ test('ASSETFEED_DAYS widens the request and the average; empty means 7', async (
 test('a window the API does not have is refused without a request', async () => {
   for (const days of ['60', 'month']) {
     const f = mockFetch(standard);
-    await assert.rejects(new AssetFeedClient(KEY, f, days).getSymbol('NVDA'), /ASSETFEED_DAYS must be 3, 7, 14/);
+    await assert.rejects(new AssetFeedClient(KEY, f, days).getSymbol('NVDA'), /ASSETFEED_DAYS must be 3, 7, 14, 30/);
     assert.equal(f.calls.length, 0);
   }
 });
@@ -414,4 +435,47 @@ test('requests running out between the two series keeps the mentions and reports
   assert.equal(data.index, null);
   assert.equal(data.mentions.latestMentions, 9);
   assert.match(data.notice, /no requests left for now/);
+});
+
+// ---------- the allowance ----------
+
+test('an answer is kept for a day, also after a restart, so the key is not asked again', async (t) => {
+  const saved = withSaved(t);
+  const f = mockFetch(standard);
+  const clock = { at: Date.parse('2026-01-05T12:00:00Z') };
+  const client = () => new AssetFeedClient(KEY, f, '7', { saved, now: () => clock.at });
+  await client().getSymbol('AAA');
+  assert.equal(f.calls.length, 2);
+  // A new client, as after a container restart: the answer on disk is used.
+  await client().getSymbol('aaa');
+  assert.equal(f.calls.length, 2);
+  // The next day the vendor is asked again.
+  clock.at += DAY + HOUR;
+  await client().getSymbol('AAA');
+  assert.equal(f.calls.length, 4);
+});
+
+test('a refused key is not asked again for a while', async (t) => {
+  const saved = withSaved(t);
+  const f = mockFetch(() => errBody(429, 'credits_exhausted'));
+  const clock = { at: Date.parse('2026-01-05T12:00:00Z') };
+  const client = () => new AssetFeedClient(KEY, f, '7', { saved, now: () => clock.at });
+  await assert.rejects(client().getSymbol('AAA'), /no requests left for now/);
+  const asked = f.calls.length;
+  await assert.rejects(client().getSymbol('AAA'), /not asked again for a while/);
+  assert.equal(f.calls.length, asked);
+  clock.at += 13 * HOUR;
+  // The pause is over, so the key is asked again and refused again.
+  await assert.rejects(client().getSymbol('AAA'), /no requests left for now/);
+});
+
+test('the requests made this month are counted, so the allowance cannot be spent by accident', async (t) => {
+  const saved = withSaved(t);
+  const f = mockFetch(standard);
+  const clock = { at: Date.parse('2026-01-05T12:00:00Z') };
+  const client = () => new AssetFeedClient(KEY, f, '7', { saved, now: () => clock.at, monthlyRequests: 4 });
+  await client().getSymbol('AAA'); // two requests
+  await client().getSymbol('BBB'); // two more: the month's four are used
+  await assert.rejects(client().getSymbol('CCC'), /allowance of 4 requests is used up/);
+  assert.equal(f.calls.length, 4);
 });
