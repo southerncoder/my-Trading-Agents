@@ -459,6 +459,35 @@ test('an answer is kept for a day, also after a restart, so the key is not asked
   assert.equal(f.calls.length, 4);
 });
 
+test('an answer for another window is not used, so the figures match the window asked for', async (t) => {
+  const saved = withSaved(t);
+  const f = mockFetch(standard);
+  const clock = { at: Date.parse('2026-01-05T12:00:00Z') };
+  const seven = new AssetFeedClient(KEY, f, '7', { saved, now: () => clock.at });
+  await seven.getSymbol('AAA');
+  assert.equal(f.calls.length, 2);
+  // Another window says something different, so the vendor is asked again.
+  const thirty = new AssetFeedClient(KEY, f, '30', { saved, now: () => clock.at });
+  await thirty.getSymbol('AAA');
+  assert.equal(f.calls.length, 4);
+  // The first window's answer is still there and is used.
+  await seven.getSymbol('AAA');
+  assert.equal(f.calls.length, 4);
+});
+
+test('the answer says the window it was built with, and it is kept under that window', async (t) => {
+  const saved = withSaved(t);
+  const f = mockFetch(standard);
+  const client = new AssetFeedClient(KEY, f, '7', { saved });
+  const data = await client.getSymbol('AAA');
+  assert.equal(data.windowDays, 7);
+  const kept = saved.get('AAA-7');
+  assert.ok(kept, 'the answer is kept under its own window');
+  assert.equal(kept.windowDays, 7);
+  // A client for another window does not find it.
+  assert.equal(saved.get('AAA-30'), undefined);
+});
+
 test('a refused key is not asked again for a while', async (t) => {
   const saved = withSaved(t);
   const f = mockFetch(() => errBody(429, 'credits_exhausted'));

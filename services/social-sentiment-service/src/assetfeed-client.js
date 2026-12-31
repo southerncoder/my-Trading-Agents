@@ -5,7 +5,8 @@
 //
 // Every request against the key costs a credit and a free key has few of them a month, so an answer is kept on
 // disk and used for a day: the figures are end-of-day data, and a restart or a second run of the same symbol
-// costs nothing. The requests made this month are counted in the same place, so the allowance cannot be spent by
+// costs nothing. The window is part of the key, so an answer built for 7 days is never handed to a run that asked
+// for 30. The requests made this month are counted in the same place, so the allowance cannot be spent by
 // accident, and a refused key is left alone for a while instead of being asked again and again.
 const BASE = 'https://api.assetfeed.com/api/v2/get_chart_data';
 const HOUR = 60 * 60 * 1000;
@@ -119,7 +120,9 @@ export class AssetFeedClient {
     if (!sym) throw new Error('AssetFeed needs a symbol');
 
     // An answer from earlier: the figures are end-of-day, so it is used for a day before the vendor is asked again.
-    const known = this.#known(sym);
+    // The window is part of the key: an answer built for 7 days says something different from one built for 30.
+    const cacheKey = this.#cacheKey(sym);
+    const known = this.#known(cacheKey);
     if (known && !known.indexFailed) return this.#answer(known);
 
     try {
@@ -160,13 +163,15 @@ export class AssetFeedClient {
       const entry = {
         at: this.now(),
         symbol: sym,
+        // The window the figures were built with, so a later answer never claims another one.
+        windowDays: this.days,
         cls,
         mentions,
         index,
         indexFailed,
         ...(indexNotice ? { notice: indexNotice } : {})
       };
-      this.#remember(sym, entry);
+      this.#remember(cacheKey, entry);
       return this.#answer(entry);
     } catch (error) {
       // A refused key is left alone for a while instead of being asked again on every call.
@@ -221,20 +226,26 @@ export class AssetFeedClient {
 
   // ---------- what is kept, and where ----------
 
-  // The answer we have for this symbol, from memory or from disk.
-  #known(sym) {
-    const hit = this.memory.get(sym);
+  // Where the answer for this symbol and window is kept: the file name carries the window, so an answer built for
+  // 7 days is never handed to a run that asked for 30.
+  #cacheKey(sym) {
+    return `${sym}-${this.days}`;
+  }
+
+  // The answer we have for this symbol and window, from memory or from disk.
+  #known(key) {
+    const hit = this.memory.get(key);
     if (hit && this.now() - hit.at < TTL_MS) return hit;
-    const saved = this.#saved(sym);
+    const saved = this.#saved(key);
     if (!saved) return null;
     if (this.now() - saved.at >= FRESH_MS) return null;
-    this.memory.set(sym, saved);
+    this.memory.set(key, saved);
     return saved;
   }
 
-  #remember(sym, entry) {
-    this.memory.set(sym, entry);
-    this.#save(sym, entry);
+  #remember(key, entry) {
+    this.memory.set(key, entry);
+    this.#save(key, entry);
   }
 
   #answer(entry) {
@@ -242,7 +253,8 @@ export class AssetFeedClient {
       symbol: entry.symbol,
       provider: 'assetfeed',
       fetchedAt: new Date(entry.at).toISOString(),
-      windowDays: this.days,
+      // The window the figures were built with, not the one this client would ask for now.
+      windowDays: entry.windowDays ?? this.days,
       mentions: entry.mentions,
       index: entry.index,
       ...(entry.notice ? { notice: entry.notice } : {})
