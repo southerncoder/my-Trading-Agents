@@ -109,7 +109,7 @@ export class AssetFeedClient {
     if (!ALLOWED_DAYS.includes(this.days)) {
       throw notice('ASSETFEED_DAYS must be 3, 7, 14, 30, 90, 180 or 365');
     }
-    const sym = String(symbol).toUpperCase().replace(/[^A-Z0-9.\-]/g, '');
+    const sym = String(symbol).toUpperCase().replace(/[^A-Z0-9.-]/g, '');
     if (!sym) throw new Error('AssetFeed needs a symbol');
 
     // An answer from earlier: the figures are end-of-day, so it is used for a day before the vendor is asked again.

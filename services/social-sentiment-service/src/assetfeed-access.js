@@ -4,7 +4,7 @@
 // vendor for anything else.
 
 /** A ticker: letters, digits, a dot or a dash, up to 12 characters. */
-const TICKER = /^[A-Z0-9.\-]{1,12}$/;
+const TICKER = /^[A-Z0-9.-]{1,12}$/;
 
 /**
  * What the AssetFeed route does with a request.
