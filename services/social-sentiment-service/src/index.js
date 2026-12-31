@@ -9,6 +9,8 @@ import { RedditAPIClient } from './reddit-client.js';
 import { SentimentAnalyzer } from './sentiment-analyzer.js';
 import { SentiSenseClient } from './sentisense-client.js';
 import { AssetFeedClient } from './assetfeed-client.js';
+import { checkAssetFeedAccess } from './assetfeed-access.js';
+import { createSavedAnswers } from './saved-answers.js';
 import { loadSecrets } from './utils/secrets.js';
 
 // Load environment variables
@@ -28,8 +30,19 @@ const redditConfig = {
 
 const redditClient = new RedditAPIClient(redditConfig);
 const sentimentAnalyzer = new SentimentAnalyzer();
-const sentiSense = new SentiSenseClient(process.env.SENTISENSE_API_KEY);
-const assetFeed = new AssetFeedClient(process.env.ASSETFEED_API_KEY, globalThis.fetch, process.env.ASSETFEED_DAYS);
+const SENTISENSE_CACHE_DIR = process.env.SENTISENSE_CACHE_DIR;
+if (!SENTISENSE_CACHE_DIR) throw new Error('SENTISENSE_CACHE_DIR is not set. Compose sets it to a folder under logs/.');
+const sentiSense = new SentiSenseClient(process.env.SENTISENSE_API_KEY, {
+  saved: createSavedAnswers(SENTISENSE_CACHE_DIR, (error) => logger.warn('SentiSense cache folder problem', { error: error.message }))
+});
+// The AssetFeed key is optional: without one the source is off. Its answers are saved under logs/ as well, so a
+// restart does not spend the key's monthly allowance a second time.
+const ASSETFEED_CACHE_DIR = process.env.ASSETFEED_CACHE_DIR;
+const assetFeed = new AssetFeedClient(process.env.ASSETFEED_API_KEY, globalThis.fetch, process.env.ASSETFEED_DAYS, {
+  saved: ASSETFEED_CACHE_DIR
+    ? createSavedAnswers(ASSETFEED_CACHE_DIR, (error) => logger.warn('AssetFeed cache folder problem', { error: error.message }))
+    : undefined
+});
 
 // Simple in-memory cache
 const cache = new Map();
@@ -358,7 +371,7 @@ app.get('/api/post/:subreddit/:postId/comments', cacheMiddleware(600), async (re
 });
 
 // Get service statistics
-// SentiSense: scored news + social sentiment per ticker (30 min in-client cache)
+// SentiSense: scored news + social sentiment per ticker (answers are saved for three days)
 app.get('/api/sentisense/:symbol', async (req, res) => {
   try {
     res.json({ success: true, data: await sentiSense.getSymbol(req.params.symbol) });
@@ -368,10 +381,23 @@ app.get('/api/sentisense/:symbol', async (req, res) => {
   }
 });
 
-// AssetFeed (optional, own key): daily mention counts and sentiment index per ticker (3 hour in-client cache)
+// AssetFeed (optional, own key): daily mention counts and sentiment index per ticker.
+// This route spends the key's credits, so the caller has to present that key: without it nothing is asked of the
+// vendor. The key is the AssetFeed key itself, so no second secret has to be kept for it.
 app.get('/api/assetfeed/:symbol', async (req, res) => {
+  const access = checkAssetFeedAccess({
+    key: process.env.ASSETFEED_API_KEY,
+    providedKey: req.headers['x-assetfeed-key'],
+    symbol: req.params.symbol
+  });
+  if (access.status !== 200) {
+    if (access.status === 401) {
+      logger.warn('Invalid AssetFeed key', { ip: req.ip, providedKey: req.headers['x-assetfeed-key'] ? 'PROVIDED' : 'MISSING' });
+    }
+    return res.status(access.status).json(access.body);
+  }
   try {
-    res.json({ success: true, data: await assetFeed.getSymbol(req.params.symbol) });
+    res.json({ success: true, data: await assetFeed.getSymbol(access.symbol) });
   } catch (error) {
     // Without a key every call answers 503; that is not worth an error line per request.
     if (assetFeed.configured) logger.error('AssetFeed request failed', { error: error.message });

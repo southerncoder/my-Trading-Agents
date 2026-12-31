@@ -7,6 +7,12 @@
 
 import { requiredEnv } from '../config/required-env';
 
+/**
+ * Real runs (the nightly run and requests from the app) set SOCIAL_DATA=live. Every other run is a test: it may read answers
+ * vendors already gave, but never spends a metered vendor's allowance.
+ */
+export const liveRun = () => process.env.SOCIAL_DATA === 'live';
+
 const NEWS_URL = () => requiredEnv('NEWS_AGGREGATOR_URL');
 const REDDIT_URL = () => process.env.REDDIT_SERVICE_URL || '';
 
@@ -21,7 +27,7 @@ const clip = (s: unknown, n: number) => String(s ?? '').replace(/\s+/g, ' ').tri
 export async function fetchNewsDigest(symbol: string): Promise<string> {
   const retrieved = new Date().toISOString();
   try {
-    const url = `${NEWS_URL()}/api/financial-news/${encodeURIComponent(symbol)}?pageSize=12&lookBackDays=7`;
+    const url = `${NEWS_URL()}/api/financial-news/${encodeURIComponent(symbol)}?pageSize=12&lookBackDays=7${liveRun() ? '' : '&savedOnly=1'}`;
     // One retry: an empty answer is usually a transient provider rate limit (empty results are not cached),
     // and a single miss would otherwise force the whole decision to HOLD at 0.3.
     let body: any;
@@ -31,6 +37,7 @@ export async function fetchNewsDigest(symbol: string): Promise<string> {
         body = await getJson(url);
         articles = body?.data?.articles ?? body?.articles ?? body?.data ?? [];
         if (Array.isArray(articles) && articles.length > 0) break;
+        if (!liveRun()) return 'NEWS WITHHELD: test run. No news was saved for this stock today, and tests do not spend the news allowances.';
       } catch (e) {
         if (attempt === 2) throw e;
       }
@@ -89,7 +96,7 @@ async function fetchSentiSenseDigest(symbol: string): Promise<string> {
     const docs: any[] = Array.isArray(d?.documents) ? d.documents : [];
     if (!s && docs.length === 0) return 'SOCIAL DATA UNAVAILABLE: SentiSense returned no data';
     const out: string[] = [
-      `SOCIAL DIGEST via SentiSense (retrieved ${retrieved}; end-of-day data, may lag intraday moves):`
+      `SOCIAL DIGEST via SentiSense (retrieved ${d?.fetchedAt ?? retrieved}; end-of-day data, may lag intraday moves):`
     ];
     if (d?.isPreview) out.push('NOTE: SentiSense free-tier PREVIEW slice, not full coverage.');
     if (s) {
@@ -118,6 +125,44 @@ const ASSETFEED_RECENT_DAYS = 7;
 const ASSETFEED_TIMEOUT_MS = 8000;
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? String(v) : 'n/a');
 
+// The unit is the one piece of the vendor's own wording that reaches the analyst prompt, so only a scale
+// description is passed on: a label from a fixed vocabulary, optionally with "number = phrase" pairs that say what
+// the scale means. Anything else is dropped, and the block says the unit is not stated.
+const UNIT_LABEL_WORDS = new Set([
+  'index', 'point', 'points', 'score', 'z-score', 'zscore', 'sentiment', 'percent', 'percentage', 'ratio',
+  'count', 'counts', 'mentions', 'posts', 'value', 'values', 'level', 'unit', 'units', 'net', 'gross',
+  'total', 'breadth', 'volume', 'price', 'close', 'average', 'avg', 'daily', 'per', 'day', 'days', 'raw',
+  'adjusted', 'the', 'of', 'in', 'on', 'a', 'an', 'and', 'or', 'to', 'from', 'with', 'at', 'by', 'is', 'are'
+]);
+const UNIT_SCALE_WORDS = new Set([
+  'bullish', 'bearish', 'neutral', 'oversold', 'overbought', 'very', 'slightly', 'extremely', 'moderately',
+  'strongly', 'weakly', 'high', 'low', 'max', 'min', 'flat', 'positive', 'negative', 'zero', 'one', 'ten',
+  'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety', 'hundred'
+]);
+
+/** The unit when it reads as a scale description, otherwise null. */
+function safeUnit(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const text = raw.trim().replace(/\s+/g, ' ');
+  if (!text || text.length > 120) return null;
+  const m = /^([^(]{1,60}?)(?:\s*\(([^)]{1,60})\))?$/.exec(text);
+  if (!m) return null;
+  const label = m[1] ?? '';
+  const scale = m[2];
+  const labelWords = label.toLowerCase().split(/[^a-z0-9.+-]+/).filter(Boolean);
+  if (!labelWords.length || labelWords.length > 4 || !labelWords.every((w) => UNIT_LABEL_WORDS.has(w))) return null;
+  if (scale === undefined) return label.trim();
+  const pairs = scale.split(',');
+  if (!pairs.length || pairs.length > 3) return null;
+  for (const pair of pairs) {
+    const pm = /^\s*(-?\d+(?:\.\d+)?)\s*=\s*([A-Za-z][A-Za-z ]{0,30}?)\s*$/.exec(pair);
+    if (!pm) return null;
+    const words = (pm[2] ?? '').toLowerCase().split(/[^a-z]+/).filter(Boolean);
+    if (!words.length || words.length > 3 || !words.every((w) => UNIT_SCALE_WORDS.has(w))) return null;
+  }
+  return text;
+}
+
 /**
  * AssetFeed block: daily counts of posts mentioning the stock, and the AssetFeed sentiment index, as plain facts.
  * 4 to 6 lines, at most ASSETFEED_MAX_CHARS characters. The dates used are always stated: the newest complete day
@@ -143,7 +188,7 @@ export function formatAssetFeedBlock(data: any, retrieved: string): string {
   }
 
   const index = ix
-    ? `AssetFeed sentiment index: latest ${num(ix.latestValue)} (${clip(ix.unit, 80) || 'unit not stated'}) on ${ix.latestDate}`
+    ? `AssetFeed sentiment index: latest ${num(ix.latestValue)} (${safeUnit(ix.unit) || 'unit not stated'}) on ${ix.latestDate}`
     : 'AssetFeed sentiment index: no value in this window';
 
   const build = (days: number): string => {
@@ -177,7 +222,11 @@ export async function fetchAssetFeedBlock(symbol: string): Promise<string | null
   const retrieved = new Date().toISOString();
   try {
     // Not getJson: a refusal comes with an error status and its reason is in the body.
-    const res = await fetch(`${base}/api/assetfeed/${encodeURIComponent(symbol)}`, { signal: AbortSignal.timeout(ASSETFEED_TIMEOUT_MS) });
+    // The route spends the AssetFeed key's credits, so it takes that key: without it the service asks nothing.
+    const res = await fetch(`${base}/api/assetfeed/${encodeURIComponent(symbol)}`, {
+      headers: { 'x-assetfeed-key': process.env.ASSETFEED_API_KEY ?? '' },
+      signal: AbortSignal.timeout(ASSETFEED_TIMEOUT_MS)
+    });
     const body: any = await res.json();
     if (!res.ok) return typeof body?.notice === 'string' ? clip(body.notice, 200) : null;
     const m = body?.data?.mentions;
@@ -193,7 +242,7 @@ export async function fetchAssetFeedBlock(symbol: string): Promise<string | null
 export async function fetchSocialDigest(symbol: string): Promise<string> {
   // SentiSense allows 1,000 requests a month and a stock costs three, so only real runs (the nightly run and requests
   // from the app) may use it. They set SOCIAL_DATA=live; tests, evaluations and runs by hand go without.
-  if (process.env.SOCIAL_DATA !== 'live') {
+  if (!liveRun()) {
     return 'SOCIAL DATA UNAVAILABLE: not requested for this run (test runs do not use the monthly SentiSense allowance)';
   }
   // SentiSense only: Reddit is no longer supported, so there is no fallback.
