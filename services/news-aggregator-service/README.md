@@ -32,7 +32,7 @@ Get your Brave API key from: https://api-dashboard.search.brave.com/
 
 ## Features
 
-- **Multi-Provider Support**: Integrates Tavily API, Brave News, NewsAPI, SERP API (Bing News), and Google News
+- **Multi-Provider Support**: Integrates Tavily API, Brave News, NewsAPI, SERP API (Bing News), and Google News, plus Keenable when KEENABLE_API_KEY is set (tried last)
 - **Enterprise Resilience**: Circuit breakers, retry with exponential backoff, graceful degradation
 - **Dual Response Modes**: Bulk JSON responses and Server-Sent Events streaming
 - **Intelligent Fallback**: Automatically switches to healthy providers when others fail
