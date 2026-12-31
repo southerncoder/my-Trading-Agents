@@ -210,7 +210,7 @@ services:
       # AssetFeed window in days; raise it only if your key includes a longer history
       - ASSETFEED_DAYS=${ASSETFEED_DAYS:-7}
       # Saved answers, so a restart never spends the key's monthly allowance twice
-      - ASSETFEED_CACHE_DIR=/app/cache
+      - ASSETFEED_CACHE_DIR=/app/assetfeed-cache
     secrets:
       - sentisense_api_key
       - assetfeed_api_key
