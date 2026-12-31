@@ -87,9 +87,15 @@ async function main() {
   const realFetch = (globalThis as any).fetch;
   const realUrl = process.env.REDDIT_SERVICE_URL;
   process.env.REDDIT_SERVICE_URL = 'http://social.test';
-  const saved = { SOCIAL_DATA: process.env.SOCIAL_DATA, ASSETFEED_DIGEST: process.env.ASSETFEED_DIGEST };
+  const saved = {
+    SOCIAL_DATA: process.env.SOCIAL_DATA,
+    ASSETFEED_DIGEST: process.env.ASSETFEED_DIGEST,
+    ASSETFEED_API_KEY: process.env.ASSETFEED_API_KEY
+  };
   process.env.SOCIAL_DATA = 'live';
   process.env.ASSETFEED_DIGEST = 'on';
+  // The route takes the key, so the caller needs one; the key is a placeholder here.
+  process.env.ASSETFEED_API_KEY = 'the-assetfeed-key';
   try {
     // ---------- formatAssetFeedBlock ----------
     {
@@ -189,6 +195,11 @@ async function main() {
       // The route spends the key's credits, so the caller presents it.
       check('fetchAssetFeedBlock presents the AssetFeed key', headers[0]?.['x-assetfeed-key'] === 'the-assetfeed-key', headers[0]);
       check('fetchAssetFeedBlock returns the block', typeof b === 'string' && b.startsWith('SOCIAL DIGEST via AssetFeed (retrieved '), b);
+      // Without the key the source cannot work, and the user asked for it: say so instead of leaving it out.
+      delete process.env.ASSETFEED_API_KEY;
+      const noKey = await fetchAssetFeedBlock('NVDA');
+      check('fetchAssetFeedBlock says why the block is missing when there is no key', noKey === 'AssetFeed: ASSETFEED_API_KEY is not set, so the AssetFeed block is not available', noKey);
+      check('fetchAssetFeedBlock asks nothing without the key', calls.length === 1, calls);
       if (savedKey === undefined) delete process.env.ASSETFEED_API_KEY;
       else process.env.ASSETFEED_API_KEY = savedKey;
       (globalThis as any).fetch = async () => ({ ok: false, status: 503, json: async () => ({ success: false, error: 'ASSETFEED_API_KEY not configured' }) });

@@ -220,11 +220,16 @@ export async function fetchAssetFeedBlock(symbol: string): Promise<string | null
   const base = REDDIT_URL();
   if (!base) return null;
   const retrieved = new Date().toISOString();
+  // The route spends the AssetFeed key's credits, so it takes that key: without it the service asks nothing.
+  const key = process.env.ASSETFEED_API_KEY;
+  if (!key) {
+    // The user turned the source on, so say why it is missing instead of leaving the block out.
+    return 'AssetFeed: ASSETFEED_API_KEY is not set, so the AssetFeed block is not available';
+  }
   try {
     // Not getJson: a refusal comes with an error status and its reason is in the body.
-    // The route spends the AssetFeed key's credits, so it takes that key: without it the service asks nothing.
     const res = await fetch(`${base}/api/assetfeed/${encodeURIComponent(symbol)}`, {
-      headers: { 'x-assetfeed-key': process.env.ASSETFEED_API_KEY ?? '' },
+      headers: { 'x-assetfeed-key': key },
       signal: AbortSignal.timeout(ASSETFEED_TIMEOUT_MS)
     });
     const body: any = await res.json();
