@@ -38,6 +38,7 @@ class NewsManager {
         'serp-api',
         'newsapi',
         'google-news',
+        'keenable',
       ],
       maxRetries: options.maxRetries || 3,
       ...options,

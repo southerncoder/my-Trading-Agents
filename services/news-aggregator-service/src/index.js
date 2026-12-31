@@ -30,6 +30,7 @@ const { default: NewsAPIProvider } = await import("./providers/newsapi.js");
 const { default: GoogleNewsProvider } = await import("./providers/google-news.js");
 const { default: TavilyProvider } = await import("./providers/tavily.js");
 const { default: SerpApiProvider } = await import("./providers/serp-api.js");
+const { default: KeenableProvider } = await import("./providers/keenable.js");
 
 // Import resilient aggregator
 import { ResilientNewsAggregator } from "./aggregators/resilient-news-aggregator.js";
@@ -70,6 +71,7 @@ const PROVIDERS = {
   GOOGLE_NEWS: "google-news",
   NEWSAPI: "newsapi",
   SERP_API: "serp-api",
+  KEENABLE: "keenable",
 };
 
 // Provider status tracking (legacy - kept for backward compatibility)
@@ -99,6 +101,11 @@ const providerStatus = {
     lastChecked: null,
     consecutiveFailures: 0,
   },
+  [PROVIDERS.KEENABLE]: {
+    healthy: false,
+    lastChecked: null,
+    consecutiveFailures: 0,
+  },
 };
 
 // Initialize providers (news providers only - no finance providers)
@@ -108,6 +115,7 @@ const providers = {
   newsapi: new NewsAPIProvider(),
   "serp-api": new SerpApiProvider(),
   "google-news": new GoogleNewsProvider(),
+  keenable: new KeenableProvider(),
 };
 
 // Health comes from what real requests did; nothing here ever spends a search on a "test" query.
@@ -398,11 +406,13 @@ app.get("/api/news", async (req, res) => {
     }
 
     // Try providers in order of preference (Tavily first for AI-optimized results, then Brave News, then others)
+    // Keenable is last and only runs when KEENABLE_API_KEY is set (it is unhealthy otherwise).
     const providers = [
       PROVIDERS.TAVILY,
       PROVIDERS.BRAVE_NEWS,
       PROVIDERS.GOOGLE_NEWS,
       PROVIDERS.NEWSAPI,
+      PROVIDERS.KEENABLE,
     ];
     let result = null;
     let usedProvider = null;
@@ -481,7 +491,7 @@ app.get("/api/financial-news/:symbol", async (req, res) => {
     // Which providers run is configurable; SerpAPI is metered, so it is off by default.
     // Asked in this order, one after another, and the rest are skipped once the page is full: Google News
     // (free) first, then the metered ones.
-    const wanted = (process.env.FINANCIAL_NEWS_PROVIDERS || "google-news,brave-news,tavily,newsapi")
+    const wanted = (process.env.FINANCIAL_NEWS_PROVIDERS || "google-news,brave-news,tavily,newsapi,keenable")
       .split(",")
       .map((x) => x.trim())
       .filter(Boolean);

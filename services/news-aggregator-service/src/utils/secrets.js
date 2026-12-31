@@ -19,6 +19,7 @@ export function loadSecrets() {
     'news_api_key': 'NEWS_API_KEY',
     'yahoo_finance_api_key': 'YAHOO_FINANCE_API_KEY',
     'tavily_api_key': 'TAVILY_API_KEY',
+    'keenable_api_key': 'KEENABLE_API_KEY',
     
     // Service configuration
     'node_env': 'NODE_ENV',
